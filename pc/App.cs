@@ -168,10 +168,8 @@ partial class Desktop {
             e.Handled=true;
             if(!e.IsRepeat && !Busy && !paused) await Run();
         };
-        TryFirst.Click += async delegate {
-            if(OfflineStart)await RunDemo();
-            else TryRequest(ExampleTask(true));
-        };
+        // Before a key is saved the first example is not shown; the demo is in the tray menu.
+        TryFirst.Click += delegate { TryRequest(ExampleTask(true)); };
         TrySecond.Click += delegate {
             if(OfflineStart){if(!PracticeBusy()){Restore();Edit();}}
             else TryRequest(ExampleTask(false));
@@ -208,6 +206,10 @@ partial class Desktop {
             tray.DoubleClick+=delegate{Restore();};
             var menu=new Forms.ContextMenuStrip();
             menu.Items.Add("Open Jump Master",null,delegate{Restore();});
+            // The demo is offered only before a key is saved: the first screen has one action.
+            var demoItem=new Forms.ToolStripMenuItem("Run the demo",null,async delegate{Restore();await RunDemo();});
+            menu.Items.Add(demoItem);
+            menu.Opening+=delegate{demoItem.Visible=OfflineStart && !Busy && !paused;};
             trayOpenItem=menu.Items.Add("Open companion",null,delegate{Compact();}) as Forms.ToolStripMenuItem;
             if(trayOpenItem!=null)trayOpenItem.ShortcutKeyDisplayString=summon;
             menu.Items.Add("Stop task",null,delegate{Stop();});
@@ -349,6 +351,8 @@ partial class Desktop {
         bool keyFirst=OfflineStart && !task;
         TaskField.Visibility=Show(!liveNow && !keyFirst);
         KeyBlock.Visibility=Show(keyFirst);
+        // The first screen is one action: no footer facts, no examples, one quiet link.
+        Foot.Visibility=Show(!keyFirst);
         bool fresh=!activity && !task && !liveNow;
         TryBlock.Visibility=Show(fresh);
         Scroll.Visibility=Show(!fresh);
@@ -367,11 +371,11 @@ partial class Desktop {
         // One hint beside the button: the talk shortcut, why Live cannot start yet, or how to stop.
         Hotkey.Text=liveNow?(ConnectionStep==""?"Esc twice stops everything":ConnectionStep):task || keyChecking?"":OfflineStart?(keyAsked?"Copy the key, then come back":"Opens Google AI Studio"):LiveReady?talkKeys:"Needs a Gemini or OpenAI key";
         ShowExamplesTitle();
-        TryFirst.Content=OfflineStart?"Run the demo":Quoted(ExampleTask(true));
-        TryFirst.ToolTip=OfflineStart?"Run a sample task on a simulated screen, with no key":"Put this in the task field";
+        ExamplesTitle.Visibility=TryFirst.Visibility=Show(!OfflineStart);
+        TryFirst.Content=Quoted(ExampleTask(true));
         TrySecond.Content=OfflineStart?"Use another service":Quoted(ExampleTask(false));
-        TryRow.Orientation=OfflineStart?Orientation.Horizontal:Orientation.Vertical;
-        TrySecond.Margin=OfflineStart?Theme.BeforeWide:Theme.NoBorder;
+        Ui.Paint(TrySecond,Control.ForegroundProperty,OfflineStart?Token.InkSoft:Token.Ink);
+        TrySecond.FontSize=OfflineStart?Theme.SizeBody:Theme.SizeField;
         TrySecond.ToolTip=OfflineStart?"Choose OpenAI, Anthropic, a local model or another service in Settings":"Put this in the task field";
         // The footer: the Live or model service, the mode, the scope. The demo has no mode or scope to choose.
         Provider.Content=liveNow || LiveReady?LiveName:Current;
@@ -413,9 +417,9 @@ partial class Desktop {
         if(n!=1 && guideTargets.Count!=0)ForgetGuideTargets();
         ModeMenu.Content=ModeNames[mode];
     }
-    // The fact line shows the shared app: "notepad · 4312".
+    // The heading over the two example requests (not shown before a key is saved).
     void ShowExamplesTitle(){
-        ExamplesTitle.Text=OfflineStart?"More options":cfg.Vendor!=7?"Try a task":
+        ExamplesTitle.Text=cfg.Vendor!=7?"Try a task":
             Scope.SelectedIndex>0?"Try in the selected app":"Choose an app below to try these";
     }
     void ShowScope(){

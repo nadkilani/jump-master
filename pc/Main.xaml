@@ -271,10 +271,10 @@
    </StackPanel>
    <!-- Feature blocks (AddDashboardCard). Collapsed while empty. -->
    <StackPanel Grid.Row="4" Name="Dashboard" Visibility="Collapsed" Margin="{DynamicResource FeedGap}"/>
-   <!-- Before anything happened: two example requests. After: the activity. -->
+   <!-- Before anything happened: two example requests. After: the activity.
+        On the first screen with no key saved: only the quiet "Use another service". -->
    <StackPanel Grid.Row="5" Name="TryBlock" Margin="{DynamicResource TryGap}">
-    <TextBlock Name="ExamplesTitle" Text="More options" FontSize="{DynamicResource SizeSmall}" FontWeight="Medium" Foreground="{DynamicResource InkSoft}" Margin="{DynamicResource TryLabelGap}"/>
-    <!-- Stacked for example requests; side by side on the first screen with no key, where the key field takes the height. -->
+    <TextBlock Name="ExamplesTitle" Text="Try a task" FontSize="{DynamicResource SizeSmall}" FontWeight="Medium" Foreground="{DynamicResource InkSoft}" Margin="{DynamicResource TryLabelGap}"/>
     <StackPanel Name="TryRow">
      <Button Name="TryFirst" HorizontalAlignment="Left"/>
      <Button Name="TrySecond" HorizontalAlignment="Left"/>
@@ -285,8 +285,9 @@
    <DockPanel Grid.Row="6" Name="DoneLinks" Visibility="Collapsed">
     <Button Name="Clear" DockPanel.Dock="Right" Content="Clear activity" Visibility="Collapsed"/>
    </DockPanel>
-   <!-- The current choices as plain words (each opens its picker), and what is shared. -->
-   <Border Grid.Row="7" Margin="{DynamicResource FootGap}" Padding="{DynamicResource FootPad}" BorderThickness="{DynamicResource RuleAbove}" BorderBrush="{DynamicResource Line}" TextElement.FontSize="{DynamicResource SizeFoot}">
+   <!-- The current choices as plain words (each opens its picker), and what is shared.
+        Not on the first screen with no key saved (App.cs ShowHome). -->
+   <Border Grid.Row="7" Name="Foot" Margin="{DynamicResource FootGap}" Padding="{DynamicResource FootPad}" BorderThickness="{DynamicResource RuleAbove}" BorderBrush="{DynamicResource Line}" TextElement.FontSize="{DynamicResource SizeFoot}">
     <WrapPanel>
      <Grid Name="Options" Margin="{DynamicResource After}">
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
