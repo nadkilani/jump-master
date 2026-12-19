@@ -2428,6 +2428,7 @@ class LiveAgent:
                 frame_before = self.s.ring.newest()
                 seq_before = frame_before.seq if frame_before is not None else -1
                 ran: list[str] = []
+                ran_names: dict[str, str] = {}  # each place clicked: the name of what was there
                 last_click_target: tuple[str, str] | None = None
                 for i, line in enumerate(batch):
                     if waits[i] is not None:
@@ -2462,6 +2463,17 @@ class LiveAgent:
                             and self._lists_sent() == getattr(self, "_lists_at_act", 0)
                             and same_named_target(prev_target[1], cur_target[1])
                         )
+                        # Another control now sits where an earlier click
+                        # landed: Settings, System, Display are rows at one
+                        # place on three pages, and `click #8` after `click
+                        # #1` was refused as a repeat every time it was sent.
+                        was_there = getattr(self, "_clicked_names", {}).get(resolved, "")
+                        moved_on = bool(
+                            cur_target is not None
+                            and cur_target[1]
+                            and was_there
+                            and not same_named_target(was_there, cur_target[1])
+                        )
                         if (
                             # One click sent again under another spelling
                             # (`double #"beta-notes"` then `double #36`), or on
@@ -2477,9 +2489,14 @@ class LiveAgent:
                             and last is not None
                             and click_m is not None
                             and (
-                                getattr(self, "_last_resolved", ()) == (resolved,)
-                                or same_name
-                                or resolved in clicked_since_input
+                                same_name
+                                or (
+                                    not moved_on
+                                    and (
+                                        getattr(self, "_last_resolved", ()) == (resolved,)
+                                        or resolved in clicked_since_input
+                                    )
+                                )
                             )
                             and last[2] == self.user_inputs
                             and self.s.clock.now() - last[3] < self.REPEAT_WINDOW_S
@@ -2505,6 +2522,8 @@ class LiveAgent:
                         await self.s.ring.wait_for(lambda f, seq=seq: f.seq > seq, STALE_WAIT_S)
                     done.append(status)
                     ran.append(resolved)
+                    if click_m is not None:
+                        ran_names[resolved] = cur_target[1] if cur_target is not None else ""
                     self.last_act_t = self.s.clock.now()
                     if act_failed(status):
                         if act_denied(status):
@@ -2565,6 +2584,10 @@ class LiveAgent:
             if lines:
                 ran_t = self.s.clock.now()
                 self._clicked = {**clicked_recent, **dict.fromkeys((r for r in ran if _CLICK_LINE.match(r)), ran_t)}
+                self._clicked_names = {
+                    **{k: v for k, v in getattr(self, "_clicked_names", {}).items() if k in clicked_recent},
+                    **ran_names,
+                }
                 self._last_act = (key, self.frames_out, self.user_inputs, ran_t)
                 if getattr(self, "_turn_acts_inputs", -1) != self.user_inputs:
                     self._turn_acts, self._turn_acts_inputs = {}, self.user_inputs
