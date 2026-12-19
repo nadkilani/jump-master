@@ -473,6 +473,13 @@ LIST_EMPTY = "(nothing listed)"
 LIST_MAX_LINES = 150
 LIST_MAX_CHARS = 6000
 LIST_NAME_CHARS = PROMPT_VALUE_CHARS  # 60
+# What a line of text says, and what a field holds, is read from the list
+# alone while the picture stays with the client (LIVE_FRAMES_WITH_LIST off):
+# cut at 60, a note's third sentence was never seen (10 of 10 tries). Longer
+# for text and values, and a cut there is marked so the model knows there is
+# more. The name of a control is cut as before.
+LIST_TEXT_CHARS = 240
+LIST_CUT_MARK = "\u2026"
 LIST_KEEP = 5  # lists sent that a number is still looked up in
 # Off until it is measured against a real Live model: every accuracy and speed
 # figure we have was taken with whole lists, and a model that has to apply
@@ -675,6 +682,11 @@ def in_page(c: dict, pages: list[tuple[int, int, int, int]]) -> bool:
     return any(px <= x < px + pw and py <= y < py + ph for px, py, pw, ph in pages)
 
 
+def _cut(text: str, limit: int) -> str:
+    """`text` at most `limit` characters long, marked where it was cut."""
+    return text if len(text) <= limit else text[:limit].rstrip() + LIST_CUT_MARK
+
+
 def list_line(n: int, c: dict, side: str = "", page: bool = False) -> str:
     """`#12 button "Send"`, with value, (disabled) and (in open menu) as
     ElementTable.lines writes them, and no coordinates. `side`: listed out
@@ -684,13 +696,14 @@ def list_line(n: int, c: dict, side: str = "", page: bool = False) -> str:
 
     raw_name = element_name(c)
     name = sanitize_screen_text(raw_name)
-    line = f"#{n} {element_role(c)}"
+    role = element_role(c)
+    line = f"#{n} {role}"
     if name:
-        line += " " + quote(name[:LIST_NAME_CHARS])
+        line += " " + quote(_cut(name, LIST_TEXT_CHARS) if role in ("text", "document") else name[:LIST_NAME_CHARS])
     raw_value = c.get("value")
     value = sanitize_screen_text(raw_value) if isinstance(raw_value, str) else ""
     if value and value != name and (LIST_ADDRESS_VALUE or not address_bar(c)):
-        line += " = " + quote(value[:LIST_NAME_CHARS])
+        line += " = " + quote(_cut(value, LIST_TEXT_CHARS))
     if c.get("enabled") is False:
         line += " (disabled)"
     if c.get("layer"):
