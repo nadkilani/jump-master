@@ -1,0 +1,1281 @@
+diff --git a/src/freefall/live/agent.py b/src/freefall/live/agent.py
+index 01bcc49..e4fd05a 100644
+--- a/src/freefall/live/agent.py
++++ b/src/freefall/live/agent.py
+@@ -29,7 +29,7 @@ from PIL import Image, ImageChops
+ 
+ from .. import draw
+ from ..audio.utterance import is_stop
+-from ..commands import POINTER, VERB_ALIASES, VERBS, Command, Rejected, element_name, parse_line, quote
++from ..commands import POINTER, VERB_ALIASES, VERBS, Command, Rejected, element_name, element_role, parse_line, quote
+ from ..decide.base import Question
+ from ..elements import NOT_ANSWERING_REASON
+ from ..types import Frame, ToolSpec
+@@ -39,6 +39,7 @@ from .resolve import (
+     AX_POLL_S,
+     Found,
+     Resolver,
++    ScreenList,
+     by_role_and_name,
+     centre,
+     confirm,
+@@ -118,6 +119,7 @@ CHECK_LINE = (
+ 
+ TOOL_NAMES = frozenset({"act", "find", "check", "say", "task", "draw"})
+ WAITING = 'Waiting for "{target}" to appear. Say "never mind" to stop.'
++WAITING_CHANGE = 'Watching the screen for a change. Say "never mind" to stop.'
+ ACT_WAITED = (
+     "{target} is on screen now. The act had no line after the wait, so nothing was clicked: "
+     "if the user asked for a click, send it now."
+@@ -127,6 +129,33 @@ WAIT_FOR_EXAMPLE = '           wait @"target" 30'
+ WAIT_FOR_LINE = (
+     '  To act when something shows up later ("click OK when the dialog appears"), wait for it first in the same act: '
+     'wait @"OK" 30, then click @"OK". It waits up to that many seconds and stops if the user speaks.\n'
++    '  Only when the user asks for something that has not shown up and cannot be named yet ("click whatever comes '
++    'up next", "click each new button as it appears"): the one line wait change 30 returns the list lines that are '
++    "new or changed as soon as the screen changes, to act on by number. When they asked for each or every one, "
++    "end every such act with wait change 30 again until they say stop.\n"
++)
++# Text typed into a listed field that the field does not show after the act,
++# while something new came on screen during it (a dialog in the way).
++ACT_NOT_SHOWN = (
++    "The app received these steps, but the text in not_shown is not in its field and something new came on "
++    "screen during the act (see screen_changes): it was probably in the way. Deal with it first, then send "
++    "the not_shown steps again; do not send the steps that did land, and do not tell the user it is done yet."
++)
++_TYPED = re.compile(r'^\s*type\s+"(.*)"\s*$', re.I | re.S)
++_SUBMITS = re.compile(r"^\s*press\s+(enter|return)\b", re.I)
++# A repeated act that ended on `wait change`: the wait did not run either.
++ACT_REPEATED_WATCH = " The wait did not run either: to keep watching, call act with the one line wait change 30."
++# After an act that answered a change and did not end on `wait change`.
++ACT_WATCH_ON = (
++    " You were watching the screen for the user. If they asked for each or every one, more may come and the "
++    "request stands until they say stop: call act with wait change 30 now, before you say anything. "
++    "Only a request for one thing is done."
++)
++# What an act that ended on `wait change` returns.
++ACT_CHANGED = (
++    "The screen changed; screen_changes holds the lines that are new (+), changed (~) or gone (-). "
++    "If this is what the user is waiting for, act on it now (and end that act with wait change 30 when they "
++    "asked for each or every one); if not, wait change again."
+ )
+ 
+ 
+@@ -335,6 +364,13 @@ NUDGE = (
+ )
+ 
+ 
++NUDGE_CHANGE = (
++    "[Freefall note] wait change told you what changed on screen and you sent no tool call, so nothing was clicked "
++    "and nothing is watching now. If the user is waiting for that change, act on it now; if they asked for each "
++    "or every one, end the act with wait change 30. If there is nothing to do, say nothing more."
++)
++
++
+ SILENT_NOTE = (
+     '[Freefall note] The user said: "{heard}". You have not answered. '
+     "If that was a request, act on it or answer now. If it was not meant for you, say nothing."
+@@ -409,9 +445,11 @@ _NAV_LINE = re.compile(
+ _SCROLL_LINE = re.compile(r"^(scroll\b.*|press (page ?up|page ?down|pgup|pgdn|home|end))$")
+ # A line of an act key (act_key) that enters text.
+ _TEXT_LINE = re.compile(r"^type\b")
+-# A wait of a set time: it changes nothing on screen, so it is not an act the
+-# repeat check compares with (`click #18`, `wait 1`, `click #18` clicked twice).
+-_PLAIN_WAIT = re.compile(r"^(wait|sleep)\s+\d+(\.\d+)?$")
++# A wait of a set time, or for the screen to change (`wait change 30`): it
++# changes nothing on screen, so it is not an act the repeat check compares with
++# (`click #18`, `wait 1`, `click #18` clicked twice; `click #4`, then
++# `click #4`, `wait change 30` clicked twice).
++_PLAIN_WAIT = re.compile(r"^(wait|sleep)\s+(\d+(\.\d+)?|change( \d+(\.\d+)?)?)$")
+ # A trailing word the model adds or drops between two wordings of one target
+ # (click @"Send" and click @"Send button").
+ _TARGET_TAIL = re.compile(r"\s+(button|link|field|icon|tab|box|menu|item)$")
+@@ -560,6 +598,8 @@ _WAIT_WORD = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?wait\s+(?=[@#\"'\u2
+ _WAIT_ANY = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?wait\b", re.I)
+ _WAIT_SECONDS = re.compile(r"(\d{1,6}(?:\.\d+)?)\s*(?:s|secs?|seconds?)?", re.I)
+ WAIT_FOR_USAGE = 'wait for a target as wait @"OK" 30 or wait #12 30 (the seconds are optional)'
++# `wait change 30`: until the screen list changes, whatever changes.
++_WAIT_CHANGE = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?wait\s+(?:for\s+)?(?:a\s+)?changes?\b\s*(.*?)`*\s*$", re.I)
+ 
+ 
+ @dataclass
+@@ -569,15 +609,27 @@ class WaitFor:
+     desc: str | None  # @"description"
+     number: int | None  # #12
+     seconds: float
++    change: bool = False  # `wait change`: any change of the screen list
+ 
+     @property
+     def label(self) -> str:
++        if self.change:
++            return "the screen"
+         return f"#{self.number}" if self.number is not None else (self.desc or "")
+ 
+ 
+ def wait_for_line(line: str) -> WaitFor | str | None:
+     """A `wait` line that waits for a target: its WaitFor, or why it cannot
+     be read. None for every other line, `wait 300` included."""
++    c = _WAIT_CHANGE.match(str(line))
++    if c is not None:
++        seconds = WAIT_FOR_DEFAULT_S
++        if c.group(1):
++            s = _WAIT_SECONDS.fullmatch(c.group(1))
++            if s is None:
++                return f"bad line {line!r}: wait for the screen to change as wait change 30 (the seconds are optional)"
++            seconds = min(float(s.group(1)), WAIT_FOR_MAX_S)
++        return WaitFor(None, None, seconds, change=True)
+     m = _WAIT_WORD.match(str(line))
+     if m is None:
+         if _WAIT_ANY.match(str(line)) and isinstance(p := parse_line(str(line)), Rejected):
+@@ -816,10 +868,10 @@ def diff_box(
+ 
+ 
+ QUEUED_AFTER_DENY = "skipped: an earlier action was denied, so this one did not run"
+-# The denial count at the moment a tool call was queued. Each call's task gets
+-# a copy of the context it was created in, so the count travels with the call:
+-# a call queued in the same burst as one refused straight away still sees the
+-# count from before that refusal and is dropped.
++# The denial count when the model's turn made its first tool call. Each call's
++# task gets a copy of the context it was created in, so the count travels with
++# the call: a call of the same turn as one refused, queued with it or arriving
++# after its answer, still sees the count from before that refusal and is dropped.
+ _DENIALS_AT_QUEUE: ContextVar[int | None] = ContextVar("denials_at_queue", default=None)
+ 
+ # Outcome words that mean the line did not run. They also appear inside text
+@@ -1475,6 +1527,11 @@ class LiveAgent:
+             ev = replace(ev, name=ev.name.rsplit(":", 1)[1])
+         if ev.kind == "tool_call":
+             self._turn_calls = getattr(self, "_turn_calls", 0) + 1
++            if self._turn_calls == 1 or getattr(self, "_turn_inputs", None) != getattr(self, "user_inputs", 0):
++                # The first call of the model's turn. The calls of one turn
++                # were all written before the result of any of them was read.
++                self._turn_denials, self._turn_inputs = self.denials, getattr(self, "user_inputs", 0)
++            self._change_told = None  # a call after a reported change answers it
+             self._called_inputs, self._called_t = getattr(self, "user_inputs", 0), s.clock.now()
+             self._answered_inputs = self._called_inputs
+             self._call_turn_ended = False
+@@ -1491,7 +1548,11 @@ class LiveAgent:
+                 self.trace.append({"t": round(s.clock.now(), 3), "refused_after_stop": ev.name})
+                 await self._reply(ev, {"ok": False, "error": HEARD_STOP})
+                 return
+-            token = _DENIALS_AT_QUEUE.set(self.denials)
++            # The count from the start of the model's turn, not from now: a
++            # call written in the same turn as one already refused (gemini-live-1
++            # sent a form as two acts 50 ms apart; the first was over the line
++            # limit and answered before the second arrived) is dropped too.
++            token = _DENIALS_AT_QUEUE.set(self._turn_denials)
+             try:
+                 row = self._request_for(ev)
+             except Exception:  # timings are a report, never a reason to drop a call
+@@ -1631,6 +1692,21 @@ class LiveAgent:
+                 self.nudges = getattr(self, "nudges", 0) + 1
+                 self.trace.append({"t": round(s.clock.now(), 3), "nudged": said[-120:]})
+                 await self.backend.send_text(NUDGE)
++            elif (
++                resolve.LIVE_NUDGE
++                and calls == 0
++                and said.strip()
++                and getattr(self, "_change_told", None) == self.user_inputs
++                and not self.heard_stop
++                and not self._tool_tasks
++            ):
++                # `wait change` reported a change and the model spoke about it
++                # ("A Retry button just popped up.") with no call: nothing was
++                # clicked and nothing is watching any more. Once per change.
++                self._change_told = None
++                self.nudges = getattr(self, "nudges", 0) + 1
++                self.trace.append({"t": round(s.clock.now(), 3), "nudged": said[-120:], "after": "change"})
++                await self.backend.send_text(NUDGE_CHANGE)
+             if getattr(self, "_called_inputs", -1) >= 0:
+                 self._call_turn_ended = True
+         elif ev.kind == "usage" and ev.usage:
+@@ -2051,6 +2127,11 @@ class LiveAgent:
+         # also looked for in the part of the app's lists scrolled away.
+         virtual = self._in_lists if reveal and r.finds_items and self._scrolls() else None
+         waits = {} if wait_s is None else {"wait_s": wait_s}
++        if getattr(self, "_act_lines_ran", 0):
++            # Earlier lines of this act ran, so the list the model read may be
++            # behind the screen: `click #17` opened a menu and `click "Portugal"`
++            # matched the text "Country: Portugal" from before it, 3 of 20 forms.
++            waits["fresh"] = True
+         f = await r.find(desc, virtual=virtual, **waits)
+         if f is None:
+             if self._front_not_answering():
+@@ -2272,6 +2353,8 @@ class LiveAgent:
+         batch = tuple(lines)  # the checked batch, unchanged across awaits
+         key = act_key(batch)
+         done: list[str] = []
++        changed = ""  # what the last `wait change` line saw
++        not_shown: list[dict] = []  # typed text that did not land (_not_shown)
+         # The lines that wait for a target, read before anything runs: one
+         # that cannot be read stops the act before its first line.
+         waits = [wait_for_line(line) for line in batch]
+@@ -2301,7 +2384,7 @@ class LiveAgent:
+             if (
+                 # An act that waits for its target is left to the rule for
+                 # batches further down: a lone wait may be asked for again.
+-                not any(waits)
++                not any(w is not None and not w.change for w in waits)
+                 and last is not None
+                 # The same act, or the same lines a different number of times:
+                 # one model pressed a button 12 times by sending "click #12"
+@@ -2340,7 +2423,7 @@ class LiveAgent:
+             ):
+                 if not nav:
+                     self._last_act = (last[0], last[1], last[2], self.s.clock.now())
+-                return await self._repeated(batch)
++                return await self._repeated(batch, watching=bool(waits[-1] is not None and waits[-1].change))
+             # A batch of several lines that already ran since the person last
+             # spoke, also when another act came in between (A, B, then A and B
+             # again) and also when it waits for its target (the wait is met at
+@@ -2368,12 +2451,24 @@ class LiveAgent:
+                 frame_before = self.s.ring.newest()
+                 seq_before = frame_before.seq if frame_before is not None else -1
+                 ran: list[str] = []
++                ran_names: dict[str, str] = {}  # each place clicked: the name of what was there
++                # Text typed after a click on a listed field: checked against
++                # the field once the act has run (_not_shown).
++                typed: list[dict] = []
++                focused: dict | None = None
++                shown_before = await self._field_values() if any(_TEXT_LINE.match(k) for k in key) else {}
+                 last_click_target: tuple[str, str] | None = None
+                 for i, line in enumerate(batch):
+                     if waits[i] is not None:
+                         # Never sent to the client: the act waits here until
+                         # the target is on screen, then goes on.
+                         waited = time.perf_counter()
++                        if waits[i].change:
++                            err, changed = await self._wait_change(waits[i], after_lines=bool(ran))
++                            if err:
++                                return {"ok": False, "done": done, "error": err}
++                            done.append(f"{line.strip()} (ok: changed after {time.perf_counter() - waited:.1f} s)")
++                            continue
+                         err = await self._wait_for(waits[i], batch[i + 1 :])
+                         if err:
+                             return {"ok": False, "done": done, "error": err}
+@@ -2383,7 +2478,11 @@ class LiveAgent:
+                     for attempt in range(STALE_RETRIES + 1):
+                         before = self.s.ring.newest()
+                         self._resolved_targets = []
+-                        resolved, err = await self._resolve_line(line.strip(), **reveal)
++                        self._act_lines_ran = len(ran)  # a name is looked up afresh after them (_described)
++                        try:
++                            resolved, err = await self._resolve_line(line.strip(), **reveal)
++                        finally:
++                            self._act_lines_ran = 0
+                         if err:
+                             return {"ok": False, "done": done, "error": err}
+                         click_m = _CLICK_LINE.match(resolved)
+@@ -2396,6 +2495,17 @@ class LiveAgent:
+                             and self._lists_sent() == getattr(self, "_lists_at_act", 0)
+                             and same_named_target(prev_target[1], cur_target[1])
+                         )
++                        # Another control now sits where an earlier click
++                        # landed: Settings, System, Display are rows at one
++                        # place on three pages, and `click #8` after `click
++                        # #1` was refused as a repeat every time it was sent.
++                        was_there = getattr(self, "_clicked_names", {}).get(resolved, "")
++                        moved_on = bool(
++                            cur_target is not None
++                            and cur_target[1]
++                            and was_there
++                            and not same_named_target(was_there, cur_target[1])
++                        )
+                         if (
+                             # One click sent again under another spelling
+                             # (`double #"beta-notes"` then `double #36`), or on
+@@ -2411,9 +2521,14 @@ class LiveAgent:
+                             and last is not None
+                             and click_m is not None
+                             and (
+-                                getattr(self, "_last_resolved", ()) == (resolved,)
+-                                or same_name
+-                                or resolved in clicked_since_input
++                                same_name
++                                or (
++                                    not moved_on
++                                    and (
++                                        getattr(self, "_last_resolved", ()) == (resolved,)
++                                        or resolved in clicked_since_input
++                                    )
++                                )
+                             )
+                             and last[2] == self.user_inputs
+                             and self.s.clock.now() - last[3] < self.REPEAT_WINDOW_S
+@@ -2439,6 +2554,15 @@ class LiveAgent:
+                         await self.s.ring.wait_for(lambda f, seq=seq: f.seq > seq, STALE_WAIT_S)
+                     done.append(status)
+                     ran.append(resolved)
++                    if click_m is not None:
++                        ran_names[resolved] = cur_target[1] if cur_target is not None else ""
++                        found = self._resolved_targets[0] if len(self._resolved_targets) == 1 else None
++                        rn = role_and_name(found.label) if found is not None else None
++                        focused = {"field": rn, "click": line.strip(), "resolved": resolved} if rn else None
++                    elif focused is not None and (m_typed := _TYPED.match(line)) and not act_failed(status):
++                        typed.append({**focused, "line": line.strip(), "text": m_typed.group(1)})
++                    elif typed and _SUBMITS.match(line):
++                        typed[-1]["submitted"] = True  # the field may be empty again by now
+                     self.last_act_t = self.s.clock.now()
+                     if act_failed(status):
+                         if act_denied(status):
+@@ -2495,10 +2619,27 @@ class LiveAgent:
+                     post_changed = True
+                 elif after is not None and not after.changed and any(_CLICK_LINE.match(r_line) for r_line in ran):
+                     post_changed = False
++            not_shown = await self._not_shown(typed, shown_before) if typed and not planned else []
++            if not_shown:
++                # The model is shown the screen as it is now, whole, with
++                # whatever came up; a frame that did not change sent no list.
++                try:
++                    await self.refresh_list(force=True)
++                except Exception as exc:
++                    self.metrics.errors.append(f"screen list after act: {exc}"[:200])
++                post_diff = self.resolver.screen.last_text or post_diff
++                # What did not land may be sent again: it is not a repeat.
++                again = set(act_key([x for t in not_shown for x in (t["click"], t["line"])]))
++                key = tuple(k for k in key if k not in again)
++                ran = [r_line for r_line in ran if r_line not in {t["resolved"] for t in not_shown}]
+             self._lists_at_act = self._lists_sent()
+             if lines:
+                 ran_t = self.s.clock.now()
+                 self._clicked = {**clicked_recent, **dict.fromkeys((r for r in ran if _CLICK_LINE.match(r)), ran_t)}
++                self._clicked_names = {
++                    **{k: v for k, v in getattr(self, "_clicked_names", {}).items() if k in clicked_recent},
++                    **ran_names,
++                }
+                 self._last_act = (key, self.frames_out, self.user_inputs, ran_t)
+                 if getattr(self, "_turn_acts_inputs", -1) != self.user_inputs:
+                     self._turn_acts, self._turn_acts_inputs = {}, self.user_inputs
+@@ -2510,11 +2651,24 @@ class LiveAgent:
+             # The list itself, in the result: the model reads a tool result
+             # within the turn, but not a list sent as context beside it.
+             return {"ok": True, "done": done, "screen_list": self.resolver.screen.last_text, "note": ACT_SCROLLED}
++        if waits and waits[-1] is not None and waits[-1].change:
++            # The model is told what changed and decides: what it does next
++            # answers the new screen, so it is not a repeat of an earlier act.
++            self._last_act, self._turn_acts, self._clicked = None, {}, {}
++            self._watched_at = self._change_told = self.user_inputs
++            return {"ok": True, "done": done, "screen_changes": changed, "note": ACT_CHANGED}
+         if waits and waits[-1] is not None:
+             # A wait with nothing after it (1 of 20 tries): the model then
+             # told the user the dialog never appeared. Say what happened.
+             return {"ok": True, "done": done, "note": ACT_WAITED.format(target=waits[-1].label)}
+         result: dict[str, Any] = {"ok": True, "done": done, "note": ACT_PLANNED if planned else ACT_DONE}
++        if not_shown:
++            result["note"] = ACT_NOT_SHOWN
++            result["not_shown"] = [f"{t['click']}, {t['line']}" for t in not_shown]
++        if not planned and getattr(self, "_watched_at", -1) == self.user_inputs:
++            # The act answered a change the model was told of and does not
++            # watch on: the model stopped after the first of "each new button".
++            result["note"] += ACT_WATCH_ON
+         if post_diff is not None:
+             result["screen_changes"] = post_diff
+         elif post_changed is False:
+@@ -2681,10 +2835,11 @@ class LiveAgent:
+             await asyncio.sleep(0.05)
+         return True
+ 
+-    async def _repeated(self, batch) -> dict:
++    async def _repeated(self, batch, *, watching: bool = False) -> dict:
+         """The same act again within REPEAT_WINDOW_S of its success, with no
+         new user input since: not run. The newest frame goes to the model
+-        instead."""
++        instead. `watching`: the act ended on `wait change`, which did not
++        run either; the result says how to go on watching."""
+         self.repeats_skipped += 1
+         self.trace.append({"t": round(self.s.clock.now(), 3), "repeat_skipped": list(batch)})
+         f = self.s.ring.newest()
+@@ -2697,7 +2852,12 @@ class LiveAgent:
+                     self.metrics.frames_sent += 1
+             except Exception as exc:
+                 self.metrics.errors.append(f"refresh frame: {exc}"[:200])
+-        return {"ok": True, "done": [], "repeated": True, "note": ACT_REPEATED}
++        return {
++            "ok": True,
++            "done": [],
++            "repeated": True,
++            "note": ACT_REPEATED + (ACT_REPEATED_WATCH if watching else ""),
++        }
+ 
+     async def _wait_for(self, w: WaitFor, after: tuple[str, ...] = ()) -> str | None:
+         """Wait up to w.seconds for w's target to be on screen: None once it
+@@ -2767,6 +2927,104 @@ class LiveAgent:
+             rest = ""
+         return f"{label} did not appear in {w.seconds:g} s{rest}"
+ 
++    async def _field_values(self, elements: list[dict] | None = None) -> dict[tuple[str, str], str]:
++        """What each named element on screen holds, by role and name (the
++        first of each): from `elements`, else from what is known of the
++        screen (the client is asked only when nothing is)."""
++        r = getattr(self, "resolver", None)
++        if elements is None and r is not None:
++            try:
++                elements = r.known(fresh_s=None) or await r.refresh()
++            except Exception:
++                elements = None
++        out: dict[tuple[str, str], str] = {}
++        for c in elements or []:
++            if isinstance(c, dict) and not c.get("side"):
++                value = c.get("value")
++                out.setdefault((element_role(c), element_name(c)), value if isinstance(value, str) else "")
++        return out
++
++    async def _not_shown(self, typed: list[dict], before: dict[tuple[str, str], str]) -> list[dict]:
++        """The typed texts that did not land: the field holds what it held
++        before the act, without the text, and an element that was not on
++        screen before the act is there now. Both must hold: many apps do not
++        say what a field holds, and a wrong "did not land" would have the
++        text typed twice. A text followed by Enter is not checked (the field
++        may have emptied itself)."""
++        r = self.resolver
++        if r is None or not before:
++            return []
++        try:
++            elements = r.known(fresh_s=1.0) or await r.refresh()
++        except Exception:
++            return []
++        after = await self._field_values(elements or [])
++        if not any(k not in before for k in after):
++            return []
++        out = []
++        for t in typed:
++            k = t["field"]
++            if t.get("submitted") or k[0] != "field" or k not in before or k not in after:
++                continue
++            text = " ".join(t["text"].split()).casefold()
++            if text and after[k] == before[k] and text not in " ".join(after[k].split()).casefold():
++                out.append(t)
++        return out
++
++    async def _wait_change(self, w: WaitFor, *, after_lines: bool) -> tuple[str | None, str]:
++        """Wait up to w.seconds for the screen list to differ from the one
++        the model last read: (None, the changed lines) once it does, else
++        (why the act stops here, ""). After lines of the same act, what they
++        did is let show first and the wait starts from that screen. Only the
++        accessibility elements are read, as in _wait_for, and the changed
++        list goes out before the result so its numbers can be clicked."""
++        r = self.resolver
++        if r is None or not self.lists_ok:
++            return "the screen cannot be watched here: its elements are not read; nothing after the wait ran", ""
++        screen = r.screen
++        store = r.elements
++
++        async def read() -> list[dict] | None:
++            known = r.known(fresh_s=0) if store is not None and store.latest is not None else None
++            return known if known is not None else await r.refresh()
++
++        def listed(elements: list[dict] | None) -> dict[int, str]:
++            text, _entries = screen.build(elements or [], not_answering=self._front_not_answering())
++            return screen.lines_of(text)
++
++        if after_lines:
++            seq = r.ring.seq if r.ring is not None else 0
++            if r.ring is not None:
++                await r.ring.wait_for(lambda f: f.seq > seq, getattr(self, "POST_ACT_WAIT_S", 0.30))
++            before = listed(await read())
++        else:
++            if not screen.last_text:
++                await self.refresh_list(force=True)
++            before = screen.lines_of(screen.last_text)
++        t0 = time.perf_counter()
++        deadline = t0 + w.seconds
++        told = False
++        while True:
++            previous = store.latest if store is not None else None
++            seq = r.ring.seq if r.ring is not None else 0
++            elements = await read()
++            changes = ScreenList.changed_lines(before, listed(elements)) if elements is not None else []
++            if changes:
++                await self.send_list(elements)
++                self.trace.append(
++                    {"t": round(self.s.clock.now(), 3), "waited_for": "change", "s": round(time.perf_counter() - t0, 2)}
++                )
++                return None, "\n".join(changes)
++            remaining = deadline - time.perf_counter()
++            if remaining <= 0:
++                break
++            if not told:
++                told = True
++                await self.s.emit("say", text=WAITING_CHANGE)
++            await r._wait_for_retry(None, previous, min(WAIT_FOR_POLL_S, remaining), seq)
++        self.trace.append({"t": round(self.s.clock.now(), 3), "wait_timed_out": "change", "s": w.seconds})
++        return f"nothing on screen changed in {w.seconds:g} s; nothing after the wait ran", ""
++
+     async def tool_draw(self, lines: list[str] | str = ()) -> dict:
+         """Draw lines only (draw.py), through the same path as act: the brain's
+         draw limits, the client's checks. @"target" becomes its centre. A
+diff --git a/src/freefall/live/resolve.py b/src/freefall/live/resolve.py
+index 9be542b..d3b2c5e 100644
+--- a/src/freefall/live/resolve.py
++++ b/src/freefall/live/resolve.py
+@@ -473,6 +473,13 @@ LIST_EMPTY = "(nothing listed)"
+ LIST_MAX_LINES = 150
+ LIST_MAX_CHARS = 6000
+ LIST_NAME_CHARS = PROMPT_VALUE_CHARS  # 60
++# What a line of text says, and what a field holds, is read from the list
++# alone while the picture stays with the client (LIVE_FRAMES_WITH_LIST off):
++# cut at 60, a note's third sentence was never seen (10 of 10 tries). Longer
++# for text and values, and a cut there is marked so the model knows there is
++# more. The name of a control is cut as before.
++LIST_TEXT_CHARS = 240
++LIST_CUT_MARK = "\u2026"
+ LIST_KEEP = 5  # lists sent that a number is still looked up in
+ # Off until it is measured against a real Live model: every accuracy and speed
+ # figure we have was taken with whole lists, and a model that has to apply
+@@ -675,6 +682,11 @@ def in_page(c: dict, pages: list[tuple[int, int, int, int]]) -> bool:
+     return any(px <= x < px + pw and py <= y < py + ph for px, py, pw, ph in pages)
+ 
+ 
++def _cut(text: str, limit: int) -> str:
++    """`text` at most `limit` characters long, marked where it was cut."""
++    return text if len(text) <= limit else text[:limit].rstrip() + LIST_CUT_MARK
++
++
+ def list_line(n: int, c: dict, side: str = "", page: bool = False) -> str:
+     """`#12 button "Send"`, with value, (disabled) and (in open menu) as
+     ElementTable.lines writes them, and no coordinates. `side`: listed out
+@@ -684,13 +696,14 @@ def list_line(n: int, c: dict, side: str = "", page: bool = False) -> str:
+ 
+     raw_name = element_name(c)
+     name = sanitize_screen_text(raw_name)
+-    line = f"#{n} {element_role(c)}"
++    role = element_role(c)
++    line = f"#{n} {role}"
+     if name:
+-        line += " " + quote(name[:LIST_NAME_CHARS])
++        line += " " + quote(_cut(name, LIST_TEXT_CHARS) if role in ("text", "document") else name[:LIST_NAME_CHARS])
+     raw_value = c.get("value")
+     value = sanitize_screen_text(raw_value) if isinstance(raw_value, str) else ""
+     if value and value != name and (LIST_ADDRESS_VALUE or not address_bar(c)):
+-        line += " = " + quote(value[:LIST_NAME_CHARS])
++        line += " = " + quote(_cut(value, LIST_TEXT_CHARS))
+     if c.get("enabled") is False:
+         line += " (disabled)"
+     if c.get("layer"):
+@@ -787,6 +800,24 @@ class ScreenList:
+                     out[int(head)] = line
+         return out
+ 
++    @staticmethod
++    def changed_lines(before: dict[int, str], now: dict[int, str]) -> list[str]:
++        """What differs between two lists, by number: `+` a new line, `~` a
++        line that reads differently, `- #n` one that is gone."""
++        changes: list[str] = []
++        for n, line in now.items():
++            prev = before.get(n)
++            if prev is None:
++                changes.append("+ " + line)
++            elif prev != line:
++                changes.append("~ " + line)
++        changes.extend(f"- #{n}" for n in before if n not in now)
++        return changes
++
++    def lines_of(self, text: str) -> dict[int, str]:
++        """The numbered lines of a list text, by number."""
++        return self._parse_lines(text)
++
+     def build(self, elements: list[dict], *, not_answering: bool = False) -> tuple[str, dict[int, ListEntry]]:
+         """The list text for these elements, and its entries by number.
+         Numbers are reused for an element seen before (same role, name and
+@@ -861,17 +892,7 @@ class ScreenList:
+             or self._diffs_since_full >= DIFF_MAX_STREAK
+         ):
+             return full_text
+-        now_lines = self._parse_lines(full_text)
+-        changes: list[str] = []
+-        for n, line in now_lines.items():
+-            prev = self._last_lines.get(n)
+-            if prev is None:
+-                changes.append("+ " + line)
+-            elif prev != line:
+-                changes.append("~ " + line)
+-        for n in self._last_lines:
+-            if n not in now_lines:
+-                changes.append(f"- #{n}")
++        changes = self.changed_lines(self._last_lines, self._parse_lines(full_text))
+         # The app in front stopped or started answering: the whole list, so
+         # the line that says so goes out or is gone with it.
+         busy = FRONT_NOT_ANSWERING in full_text.splitlines()
+@@ -1121,15 +1142,16 @@ class Resolver:
+             return None
+         return usable[options.index(a.choice)] if a.choice in options else None
+ 
+-    async def _matching_table(self, target: str, previous: ElementTable | None) -> None:
++    async def _matching_table(self, target: str | None, previous: ElementTable | None) -> None:
+         while True:
+             previous = await self.elements.next_table(previous)
+-            if match_ax(target, list(previous.elements.values())):
++            if target is None or match_ax(target, list(previous.elements.values())):
+                 return
+ 
+-    async def _wait_for_retry(self, target: str, previous: ElementTable | None, delay: float, seq: int) -> None:
++    async def _wait_for_retry(self, target: str | None, previous: ElementTable | None, delay: float, seq: int) -> None:
+         """Wait up to `delay` for a reason to query AX again: a pushed table
+-        that matches (never act on its coordinates) or a changed screen frame
++        that matches (any new table when `target` is None; never act on its
++        coordinates) or a changed screen frame
+         after `seq` (public #71: the control usually appears with the frame,
+         so the retry runs then instead of at the end of a fixed delay)."""
+         waits = []
+@@ -1149,12 +1171,18 @@ class Resolver:
+                 t.cancel()
+             await asyncio.gather(*tasks, return_exceptions=True)
+ 
+-    async def find(self, target: str, *, wait_s: float = 1.5, virtual: VirtualLookup | None = None) -> Found | None:
++    async def find(
++        self, target: str, *, wait_s: float = 1.5, virtual: VirtualLookup | None = None, fresh: bool = False
++    ) -> Found | None:
+         """AX first (retrying briefly: the element may be about to appear),
+         then the grounder. A client that cannot give elements (None), or not
+         those of the window in front (`final`: a game, an excluded app), is
+         not asked again: the grounder looks at once.
+ 
++        `fresh`: the screen may have changed since the list was sent (earlier
++        lines of the same act ran), so the client is asked before anything
++        known is matched.
++
+         `virtual` (a click with LIST_OUT_OF_VIEW on): once the target is
+         certainly not on screen nor listed out of view (the AX retries are
+         over), or matched only a list row that lacks some of its words, it
+@@ -1166,7 +1194,7 @@ class Resolver:
+         # A list row that matched only in part, with `virtual`: kept for
+         # when the lists do not have the row meant either.
+         weak: tuple[dict, float, str] | None = None
+-        if self.screen.sent:
++        if self.screen.sent and not (fresh and self.ax_query is not None):
+             # A list was sent, so the elements on screen are known: match
+             # them first, without a round trip to the client.
+             known = self.known()
+diff --git a/tests/test_live.py b/tests/test_live.py
+index 259bb08..e68dfd3 100644
+--- a/tests/test_live.py
++++ b/tests/test_live.py
+@@ -1168,7 +1168,9 @@ def test_a_denied_live_act_drops_the_acts_and_draws_queued_behind_it(monkeypatch
+                 assert all(k != "computer.commands" for k, _ in list(sent._queue))
+                 assert not s.acting
+                 s.idle()
+-                # An act the model sends after the deny is asked about as usual.
++                # An act the model sends after the deny, in its next turn, is
++                # asked about as usual.
++                await s.live._on_event(LiveEvent("turn_complete"))
+                 await s.live._on_event(
+                     LiveEvent("tool_call", call_id="a3", name="act", args={"lines": ["press return"]})
+                 )
+@@ -1520,6 +1522,42 @@ def test_an_oversized_live_act_drops_the_return_queued_behind_it():
+     assert after["ok"] and ran == ["press return"]
+ 
+ 
++def test_an_act_written_in_the_same_turn_as_a_refused_one_is_dropped_though_it_arrives_later():
++    """gemini-live-1 sent a nine-part form as two acts 50 ms apart. The first
++    was over the line limit and was answered before the second arrived; the
++    second ran and saved the form with seven fields empty."""
++
++    async def run():
++        s, _ = local_session()
++        await s.live_start()
++        ran = []
++
++        async def live_act(lines):
++            ran.extend(lines)
++            return [f"{line} (ok)" for line in lines]
++
++        s.live_act = live_act
++        too_many = [f'type "{i}"' for i in range(ACT_LINE_LIMIT + 1)]
++        try:
++            async with asyncio.timeout(5):
++                first = await _queued_calls(s, [("a1", "act", too_many)])
++                s.live.backend.results.clear()
++                # The same turn's second call, after the first was answered.
++                second = await _queued_calls(s, [("a2", "act", ["press return"])])
++                # The turn ends; the model has read both answers and tries again.
++                await s.live._on_event(LiveEvent("turn_complete"))
++                s.live.backend.results.clear()
++                third = await _queued_calls(s, [("a3", "act", ["press return"])])
++        finally:
++            await s.close()
++        return first, second, third, ran
++
++    first, second, third, ran = asyncio.run(run())
++    assert "No lines ran" in first["act1"]["error"]
++    assert second["act2"] == {"ok": False, "done": [], "error": QUEUED_AFTER_DENY}
++    assert third["act3"]["ok"] and ran == ["press return"]
++
++
+ def test_a_draw_whose_target_lookup_overlaps_a_denial_is_dropped():
+     async def run():
+         s, _ = local_session()
+diff --git a/tests/test_live_screen_list.py b/tests/test_live_screen_list.py
+index 5ca0a8c..f9cd84c 100644
+--- a/tests/test_live_screen_list.py
++++ b/tests/test_live_screen_list.py
+@@ -77,6 +77,24 @@ def number(a, title):
+ # ------------------------------------------------------------------ the list
+ 
+ 
++def test_text_and_values_are_listed_long_enough_to_read_and_a_cut_is_marked():
++    # The model reads the screen from the list alone while the picture stays
++    # with the client: a note cut at 60 characters lost its third sentence.
++    note = "Note: Lisbon Q2 should be 4200. Porto Q3 should be 3150. Faro Q1 should be 980."
++    text, _entries = ScreenList().build(
++        [
++            el("text", note, 10, 10),
++            el("field", "Body", 10, 60, value="y" * 300),
++            el("button", "b" * 90, 10, 110),
++        ]
++    )
++    assert text.splitlines()[1:] == [
++        f'#1 text "{note}"',
++        '#2 field "Body" = "' + "y" * 240 + '\u2026"',
++        '#3 button "' + "b" * 60 + '"',  # the name of a control is cut as before
++    ]
++
++
+ def test_the_list_is_numbered_plain_and_has_no_coordinates():
+     text, entries = ScreenList().build(
+         [
+diff --git a/tests/test_live_wait_change.py b/tests/test_live_wait_change.py
+new file mode 100644
+index 0000000..e26d853
+--- /dev/null
++++ b/tests/test_live_wait_change.py
+@@ -0,0 +1,320 @@
++"""`wait change 30` in a Live act: the act waits until the screen list differs
++from the one the model last read, then returns the lines that changed, and the
++model decides what to do with them.
++
++Asked to "click whatever new button shows up next", gemini-live-1 never
++clicked in 10 of 10 tries: `wait @"OK"` needs a name, and the model only gets a
++turn when the user speaks. With this line it clicked in 10 of 10, a median of
++0.31 s after the button appeared (the reaction cells of the Live scorecard).
++
++The wait reads the accessibility elements only, is never sent to the client,
++and stops at once when the user talks over it, as `wait @"target"` does."""
++
++import asyncio
++import time
++
++from unittest.mock import AsyncMock
++
++import pytest
++
++from freefall.live import agent as live_agent
++from freefall.live import resolve
++from freefall.live.agent import (
++    ACT_CHANGED,
++    ACT_REPEATED_WATCH,
++    ACT_WATCH_ON,
++    BARGED_IN,
++    NUDGE_CHANGE,
++    WAIT_FOR_LINE,
++    WaitFor,
++    live_prompt,
++    wait_for_line,
++)
++from freefall.live.base import LiveEvent
++from freefall.types import Frame
++from test_live_wait_for import CANCEL, NAME, OK, _barge_agent, _jpeg, agent, el, sent
++
++
++@pytest.fixture(autouse=True)
++def quick_polls(monkeypatch):
++    monkeypatch.setattr(live_agent, "WAIT_FOR_POLL_S", 0.02)
++
++
++RETRY = el("button", "Retry", 300, 400)  # centre 340 412
++
++
++def listed(a):
++    """The agent has sent its first screen list, as it has before any act."""
++    asyncio.run(a.refresh_list(force=True))
++    return a
++
++
++# --------------------------------------------------------------- the line
++
++
++def test_the_line_is_read():
++    assert wait_for_line("wait change 30") == WaitFor(None, None, 30.0, change=True)
++    assert wait_for_line("wait change") == WaitFor(None, None, live_agent.WAIT_FOR_DEFAULT_S, change=True)
++    assert wait_for_line("Wait for a change 5s") == WaitFor(None, None, 5.0, change=True)
++    assert wait_for_line("wait changes 900").seconds == live_agent.WAIT_FOR_MAX_S
++    assert "bad line" in wait_for_line("wait change soon")
++    # A target named Change is still a target, and a set time is still a set time.
++    assert wait_for_line('wait @"Change" 30') == WaitFor("Change", None, 30.0)
++    assert wait_for_line("wait 300") is None
++
++
++# --------------------------------------------------------------- the wait
++
++
++def test_a_new_element_ends_the_wait_and_the_result_names_it_by_number():
++    a, _calls, act = agent([NAME, CANCEL], appear_after=6, appear=[RETRY])
++    listed(a)
++    out = asyncio.run(a.tool_act(["wait change 5"]))
++    assert out["ok"] is True, out
++    assert out["screen_changes"] == '+ #3 button "Retry"'
++    assert out["note"] == ACT_CHANGED
++    assert out["done"][0].startswith("wait change 5 (ok: changed after ")
++    assert act.await_count == 0  # the wait line never goes to the client
++    # The number it was given can be clicked at once.
++    asyncio.run(a.tool_act(["click #3"]))
++    assert sent(act) == ["click 340 412"]
++
++
++def test_a_value_that_changes_ends_the_wait():
++    status = el("text", "Status", 40, 100, value="Copying files...")
++    elements = [status, OK]
++    a, _calls, _act = agent(elements)
++    listed(a)
++
++    async def run():
++        task = asyncio.create_task(a.tool_act(["wait change 5"]))
++        await asyncio.sleep(0.05)
++        status["value"] = "Ready"
++        return await task
++
++    out = asyncio.run(run())
++    assert out["ok"] is True and out["screen_changes"].startswith("~ #1 ") and "Ready" in out["screen_changes"]
++
++
++def test_an_element_that_goes_away_ends_the_wait():
++    elements = [NAME, OK]
++    a, _calls, _act = agent(elements)
++    listed(a)
++
++    async def run():
++        task = asyncio.create_task(a.tool_act(["wait change 5"]))
++        await asyncio.sleep(0.05)
++        elements.remove(OK)
++        return await task
++
++    assert asyncio.run(run())["screen_changes"] == "- #2"
++
++
++def test_a_change_since_the_list_the_model_last_read_returns_at_once():
++    elements = [NAME]
++    a, _calls, _act = agent(elements)
++    listed(a)
++    elements.append(OK)  # after the list went out, before the wait begins
++    t0 = time.perf_counter()
++    out = asyncio.run(a.tool_act(["wait change 30"]))
++    assert out["screen_changes"] == '+ #2 button "OK"' and time.perf_counter() - t0 < 0.5
++
++
++def test_the_wait_wakes_on_a_new_frame_before_the_poll_is_due(monkeypatch):
++    monkeypatch.setattr(live_agent, "WAIT_FOR_POLL_S", 5.0)
++    elements = [NAME]
++    a, _calls, _act = agent(elements)
++    listed(a)
++
++    async def run():
++        task = asyncio.create_task(a.tool_act(["wait change 10"]))
++        await asyncio.sleep(0.05)
++        elements.append(OK)
++        a.s.ring.push(Frame(_jpeg(1280, 831)[:-4] + b"\x00\x00\xff\xd9", 1280, 831, a.s.clock.now(), changed=True))
++        t0 = time.perf_counter()
++        out = await task
++        return out, time.perf_counter() - t0
++
++    out, took = asyncio.run(run())
++    assert out["ok"] is True and took < 1.0
++
++
++def test_nothing_changing_stops_the_act_and_nothing_after_it_runs():
++    a, _calls, act = agent([NAME, OK])
++    listed(a)
++    out = asyncio.run(a.tool_act(["wait change 0.2", 'click @"OK"']))
++    assert out["ok"] is False
++    assert out["error"] == "nothing on screen changed in 0.2 s; nothing after the wait ran"
++    assert act.await_count == 0
++
++
++def test_after_a_click_the_wait_starts_from_the_screen_the_click_left():
++    # `click #2`, `wait change`: what the click itself did (the button is
++    # gone) is not the change waited for; the next button is.
++    elements = [NAME, OK]
++    a, _calls, act = agent(elements)
++    listed(a)
++
++    def clicked(lines):
++        if OK in elements:
++            elements.remove(OK)
++        return [f"{lines[0]} (ok)"]
++
++    act.side_effect = clicked
++
++    async def run():
++        task = asyncio.create_task(a.tool_act(["click #2", "wait change 5"]))
++        await asyncio.sleep(0.5)
++        assert not task.done(), "the click's own effect ended the wait"
++        elements.append(RETRY)
++        return await task
++
++    out = asyncio.run(run())
++    assert out["ok"] is True and '+ #3 button "Retry"' in out["screen_changes"]
++
++
++def test_talking_over_the_wait_ends_the_act_at_once():
++    a, _, act = _barge_agent()
++
++    async def run():
++        await a._on_event(LiveEvent("tool_call", call_id="c1", name="act", args={"lines": ["wait change 30"]}))
++        await asyncio.sleep(0.1)
++        assert a.tasks, "still waiting"
++        await a._on_event(LiveEvent("activity", active=True))
++        while a.tasks:
++            await asyncio.sleep(0.005)
++
++    asyncio.run(run())
++    assert a._reply.await_args.args[1] == {"ok": False, "error": BARGED_IN}
++    assert act.await_count == 0
++
++
++# --------------------------------------------------------------- repeats and watching on
++
++
++def test_the_same_click_after_each_change_is_a_new_click():
++    # "Click each new button": the same number comes back when a button of
++    # the same name does, and the act that clicks it reads the same each time.
++    elements = [NAME]
++    a, _calls, act = agent(elements)
++    listed(a)
++
++    def clicked(lines):
++        if RETRY in elements:
++            elements.remove(RETRY)
++        return [f"{lines[0]} (ok)"]
++
++    act.side_effect = clicked
++
++    async def run():
++        elements.append(RETRY)
++        first = await a.tool_act(["wait change 5"])
++        task = asyncio.create_task(a.tool_act(["click #2", "wait change 5"]))
++        await asyncio.sleep(0.5)
++        elements.append(RETRY)
++        second = await task
++        task = asyncio.create_task(a.tool_act(["click #2", "wait change 5"]))
++        await asyncio.sleep(0.5)
++        elements.append(RETRY)
++        return first, second, await task
++
++    first, second, third = asyncio.run(run())
++    assert first["ok"] and second["ok"] and third["ok"] and "repeated" not in third
++    assert sent(act) == ["click 340 412", "click 340 412"]
++
++
++def test_a_click_sent_again_with_a_wait_after_it_is_not_run_twice():
++    # Seen on the real service: after `click #4` ran, the model sent
++    # `click #4`, `wait change 30` and the button was clicked twice.
++    elements = [NAME]
++    a, _calls, act = agent(elements)
++    listed(a)
++
++    async def run():
++        elements.append(RETRY)
++        await a.tool_act(["wait change 5"])
++        first = await a.tool_act(["click #2"])
++        return first, await a.tool_act(["click #2", "wait change 5"])
++
++    first, second = asyncio.run(run())
++    assert first["ok"] is True and second.get("repeated") is True
++    assert second["note"].endswith(ACT_REPEATED_WATCH)
++    assert sent(act) == ["click 340 412"]
++
++
++def test_an_act_that_answers_a_change_without_watching_on_is_told_how_to():
++    elements = [NAME]
++    a, _calls, _act = agent(elements)
++    listed(a)
++
++    async def run():
++        plain = await a.tool_act(['click @"Name"'])
++        await a._on_event(LiveEvent("transcript_in", text="click each new button", final=True))
++        elements.append(RETRY)
++        await a.tool_act(["wait change 5"])
++        answered = await a.tool_act(["click #2"])
++        await a._on_event(LiveEvent("transcript_in", text="thanks, now the name field", final=True))
++        return plain, answered, await a.tool_act(['click @"Name"'])
++
++    plain, answered, later = asyncio.run(run())
++    assert not plain["note"].endswith(ACT_WATCH_ON)
++    assert answered["note"].endswith(ACT_WATCH_ON)
++    assert not later["note"].endswith(ACT_WATCH_ON)  # a new request: nothing is being watched
++
++
++def test_words_about_a_change_with_no_call_get_one_note():
++    elements = [NAME]
++    a, _calls, _act = agent(elements)
++    listed(a)
++    a.backend.send_text = AsyncMock()
++
++    async def run():
++        elements.append(RETRY)
++        await a._on_event(LiveEvent("tool_call", call_id="c1", name="act", args={"lines": ["wait change 5"]}))
++        while a.tasks:
++            await asyncio.sleep(0.005)
++        # The service ends the turn of the tool call, and the model's words
++        # come as a turn of their own.
++        await a._on_event(LiveEvent("turn_complete"))
++        silent = a.backend.send_text.await_count
++        await a._on_event(LiveEvent("transcript_out", text="A Retry button just popped up."))
++        await a._on_event(LiveEvent("turn_complete"))
++        first = a.backend.send_text.await_count
++        await a._on_event(LiveEvent("transcript_out", text="Still there."))
++        await a._on_event(LiveEvent("turn_complete"))
++        return silent, first, a.backend.send_text.await_count
++
++    assert asyncio.run(run()) == (0, 1, 1)
++    a.backend.send_text.assert_awaited_once_with(NUDGE_CHANGE)
++
++
++def test_a_call_after_the_change_means_no_note():
++    elements = [NAME]
++    a, _calls, _act = agent(elements)
++    listed(a)
++    a.backend.send_text = AsyncMock()
++
++    async def run():
++        elements.append(RETRY)
++        await a._on_event(LiveEvent("tool_call", call_id="c1", name="act", args={"lines": ["wait change 5"]}))
++        while a.tasks:
++            await asyncio.sleep(0.005)
++        await a._on_event(LiveEvent("tool_call", call_id="c2", name="act", args={"lines": ["click #2"]}))
++        while a.tasks:
++            await asyncio.sleep(0.005)
++        await a._on_event(LiveEvent("turn_complete"))
++        await a._on_event(LiveEvent("transcript_out", text="Clicked Retry."))
++        await a._on_event(LiveEvent("turn_complete"))
++
++    asyncio.run(run())
++    assert a.backend.send_text.await_count == 0
++
++
++# --------------------------------------------------------------- the prompt
++
++
++def test_the_prompt_says_how_to_wait_for_a_change_only_with_the_wait_lines(monkeypatch):
++    monkeypatch.setattr(resolve, "LIVE_WAIT_FOR", True)
++    for platform in ("windows", "macos"):
++        assert "wait change 30" in live_prompt(platform) and "wait change 30" in WAIT_FOR_LINE
++        assert "wait change" not in live_prompt(platform, wait_for=False)
+diff --git a/tests/test_live_same_place.py b/tests/test_live_same_place.py
+new file mode 100644
+index 0000000..51197bd
+--- /dev/null
++++ b/tests/test_live_same_place.py
+@@ -0,0 +1,45 @@
++"""A click where an earlier click landed is a repeat only while the same
++control is there. Settings, System and Display are rows at one place on three
++pages: after `click #1` opened System, `click #8` on Display (same place, new
++page) was refused as a repeat every time the model sent it (the long-task runs
++of the Live scorecard, 6 of 10 tries lost to it)."""
++
++import asyncio
++
++from test_live_wait_for import agent, el, sent
++
++SYSTEM = el("row", "System", 60, 120, 500, 40)  # centre 310 140
++DISPLAY = el("row", "Display", 60, 120, 500, 40)  # the same place, on the next page
++BACK = el("button", "Back", 60, 70, 80, 30)
++
++
++def test_another_control_at_a_place_already_clicked_is_clicked():
++    elements = [SYSTEM]
++    a, _calls, act = agent(elements)
++
++    def opened(lines):
++        if SYSTEM in elements:
++            elements[:] = [BACK, DISPLAY]
++        return [f"{lines[0]} (ok)"]
++
++    act.side_effect = opened
++
++    async def run():
++        first = await a.tool_act(['click @"System"'])
++        return first, await a.tool_act(['click @"Display"'])
++
++    first, second = asyncio.run(run())
++    assert first["ok"] is True and second["ok"] is True and "repeated" not in second
++    assert sent(act) == ["click 310 140", "click 310 140"]
++
++
++def test_the_same_control_at_that_place_is_still_not_clicked_twice():
++    a, _calls, act = agent([SYSTEM, BACK])
++
++    async def run():
++        await a.tool_act(['click @"System"'])
++        await a.tool_act(['click @"Back"'])
++        return await a.tool_act(['click @"System row"'])
++
++    assert asyncio.run(run()).get("repeated") is True
++    assert sent(act) == ["click 310 140", "click 100 85"]
+diff --git a/tests/test_live_not_shown.py b/tests/test_live_not_shown.py
+new file mode 100644
+index 0000000..9dd8b4b
+--- /dev/null
++++ b/tests/test_live_not_shown.py
+@@ -0,0 +1,105 @@
++"""Text typed into a listed field that the field does not show afterwards,
++while something new came on screen during the act, is reported in the act's
++result. A "Connection lost" dialog that came up after the third step of a
++form fill swallowed the rest; every line came back "(ok)", and the model
++saved the form with four empty fields and said it was all filled in (6 of 10
++tries lost in the long-task runs of the Live scorecard).
++
++Both signs are needed. Many apps do not say what a field holds, and a wrong
++"did not land" would have the text typed twice."""
++
++import asyncio
++
++from freefall.live.agent import ACT_DONE, ACT_NOT_SHOWN
++from test_live_wait_for import agent, el, sent
++
++RETRY = el("button", "Retry", 380, 350)
++SAVE = el("button", "Save", 40, 300)
++
++
++def form():
++    name = el("field", "Name", 40, 60, value="")  # centre 80 72
++    company = el("field", "Company", 40, 100, value="")  # centre 80 112
++    return name, company, [name, company, SAVE]
++
++
++def typing(elements, fields, *, dialog_after=None, readable=True):
++    """What the app does with each line: text goes into the field clicked
++    last, unless the dialog is up. The dialog comes after `dialog_after` lines."""
++    state = {"n": 0, "focus": None, "dialog": False}
++
++    def run(lines):
++        line = lines[0]
++        state["n"] += 1
++        if line.startswith("click"):
++            x, y = (int(v) for v in line.split()[1:3])
++            state["focus"] = next(
++                (f for f in fields if f["x"] <= x <= f["x"] + f["w"] and f["y"] <= y <= f["y"] + f["h"]), None
++            )
++            if state["dialog"] and x == 420:
++                state["dialog"] = False
++                elements.remove(RETRY)
++        elif line.startswith("type") and state["focus"] is not None and not state["dialog"] and readable:
++            state["focus"]["value"] += line.split('"')[1]
++        if dialog_after == state["n"]:
++            state["dialog"] = True
++            elements.insert(0, RETRY)
++        return [f"{line} (ok)"]
++
++    return run
++
++
++LINES = ['click @"Name"', 'type "Priya Nair"', 'click @"Company"', 'type "Lisbon Folders"']
++
++
++def test_text_swallowed_by_a_dialog_is_reported_and_can_be_sent_again():
++    name, company, elements = form()
++    a, _calls, act = agent(elements)
++    act.side_effect = typing(elements, [name, company], dialog_after=2)
++
++    async def run():
++        first = await a.tool_act(LINES)
++        await a.tool_act(['click @"Retry"'])
++        return first, await a.tool_act(LINES[2:])
++
++    first, again = asyncio.run(run())
++    assert first["ok"] is True and first["note"] == ACT_NOT_SHOWN
++    assert first["not_shown"] == ['click @"Company", type "Lisbon Folders"']
++    assert 'button "Retry"' in first["screen_changes"]
++    # The same two lines again are not a repeat: they never landed.
++    assert again["ok"] is True and "repeated" not in again and again["note"] == ACT_DONE
++    assert name["value"] == "Priya Nair" and company["value"] == "Lisbon Folders"
++
++
++def test_text_that_landed_is_done_as_before():
++    name, company, elements = form()
++    a, _calls, act = agent(elements)
++    act.side_effect = typing(elements, [name, company])
++    out = asyncio.run(a.tool_act(LINES))
++    assert out["note"] == ACT_DONE and "not_shown" not in out
++
++
++def test_a_field_the_app_does_not_read_out_is_not_reported_when_nothing_new_came_up():
++    # No value before, none after, and no new element: nothing says it failed.
++    name, company, elements = form()
++    a, _calls, act = agent(elements)
++    act.side_effect = typing(elements, [name, company], readable=False)
++    out = asyncio.run(a.tool_act(LINES))
++    assert out["note"] == ACT_DONE and "not_shown" not in out
++
++
++def test_text_sent_with_enter_is_not_checked():
++    # A chat box is empty again once its text is sent, and a reply appears.
++    name, company, elements = form()
++    a, _calls, act = agent(elements)
++    reply = el("text", "Thanks!", 40, 200)
++
++    def run(lines):
++        if lines[0].startswith("press"):
++            elements.append(reply)
++        return [f"{lines[0]} (ok)"]
++
++    act.side_effect = run
++    out = asyncio.run(a.tool_act(['click @"Name"', 'type "hello"', "press enter"]))
++    assert out["note"] == ACT_DONE and "not_shown" not in out
++    assert sent(act) == ["click 80 72", 'type "hello"', "press enter"]
+diff --git a/tests/test_live_fresh_name.py b/tests/test_live_fresh_name.py
+new file mode 100644
+index 0000000..6ecb2b7
+--- /dev/null
++++ b/tests/test_live_fresh_name.py
+@@ -0,0 +1,52 @@
++"""A name in an act is looked up on the screen as it is once earlier lines of
++the same act have run. `click #17` opened the Country menu and the next line,
++`click "Portugal"`, was matched against the list from before the menu: it
++clicked the text "Country: Portugal" beside the form, and the form was saved
++with no country (the long-task runs of the Live scorecard, 3 of 20 forms)."""
++
++import asyncio
++
++from test_live_wait_for import agent, el, sent
++
++RECORD = el("text", "Country: Portugal", 40, 290, 460, 24)  # centre 270 302
++COUNTRY = el("combobox", "Country", 600, 393, 220, 24)  # centre 710 405
++PORTUGAL = el("menuitem", "Portugal", 860, 460, 220, 24)  # centre 970 472
++
++
++def form():
++    elements = [RECORD, COUNTRY]
++    a, calls, act = agent(elements)
++
++    def ran(lines):
++        if lines[0] == "click 710 405" and PORTUGAL not in elements:
++            elements.append(PORTUGAL)  # the menu opens
++        return [f"{lines[0]} (ok)"]
++
++    act.side_effect = ran
++    return a, calls, act
++
++
++def test_a_name_after_a_click_is_matched_on_the_screen_that_click_left():
++    a, _calls, act = form()
++
++    async def run():
++        await a.refresh_list(force=True)  # the model has read the list: the menu is not on it
++        return await a.tool_act(['click @"Country combobox"', 'click "Portugal"'])
++
++    out = asyncio.run(run())
++    assert out["ok"] is True, out
++    assert sent(act) == ["click 710 405", "click 970 472"]
++
++
++def test_the_first_line_of_an_act_still_matches_the_list_without_asking_the_client():
++    a, calls, act = form()
++
++    async def run():
++        await a.refresh_list(force=True)
++        asked = len(calls)
++        out = await a.tool_act(['click @"Country combobox"'])
++        return out, len(calls) - asked
++
++    out, asked = asyncio.run(run())
++    assert out["ok"] is True and sent(act) == ["click 710 405"]
++    assert asked == 0
