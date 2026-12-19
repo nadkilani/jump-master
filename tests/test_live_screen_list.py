@@ -77,6 +77,24 @@ def number(a, title):
 # ------------------------------------------------------------------ the list
 
 
+def test_text_and_values_are_listed_long_enough_to_read_and_a_cut_is_marked():
+    # The model reads the screen from the list alone while the picture stays
+    # with the client: a note cut at 60 characters lost its third sentence.
+    note = "Note: Lisbon Q2 should be 4200. Porto Q3 should be 3150. Faro Q1 should be 980."
+    text, _entries = ScreenList().build(
+        [
+            el("text", note, 10, 10),
+            el("field", "Body", 10, 60, value="y" * 300),
+            el("button", "b" * 90, 10, 110),
+        ]
+    )
+    assert text.splitlines()[1:] == [
+        f'#1 text "{note}"',
+        '#2 field "Body" = "' + "y" * 240 + '\u2026"',
+        '#3 button "' + "b" * 60 + '"',  # the name of a control is cut as before
+    ]
+
+
 def test_the_list_is_numbered_plain_and_has_no_coordinates():
     text, entries = ScreenList().build(
         [
