@@ -111,15 +111,6 @@ static class DisplayLayout {
         return 1-Math.Pow(1-t,3);
     }
 
-    // While Live or Drive acts, the companion keeps out of the way: the
-    // bottom-right corner of the work area (above the taskbar), clear of the
-    // title bars, tab strips and address bars at the top of the screen.
-    public static ScreenArea Corner(ScreenArea work,double width,double height){
-        if(work==null || !work.Valid || !(width>0) || !(height>0))return null;
-        double w=Math.Min(width,work.W), h=Math.Min(height,work.H);
-        return new ScreenArea(Math.Max(work.X,work.Right-w-DockGap),Math.Max(work.Y,work.Bottom-h-DockGap),w,h);
-    }
-
     // Screen pixels as this process sees them to device independent pixels:
     // the app is system DPI aware, so one scale holds for every display.
     public static ScreenArea ToDip(ScreenArea px,double systemScale){
