@@ -90,7 +90,7 @@ h3 { font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -.015e
 .hero { padding: 72px 0 0; overflow: hidden }
 .hero .product { font-size: clamp(21px, 2.6vw, 28px); font-weight: 600; letter-spacing: -.02em; margin-bottom: 6px }
 .hero .lede { margin-top: 18px }
-.stage { margin: 64px auto 0; width: min(720px, 100% - 44px) }
+.stage { margin: 64px auto 0; width: min(980px, 100% - 44px) }
 .stage img, .shot {
   border-radius: 14px; border: 1px solid rgba(0, 0, 0, .08);
   box-shadow: 0 2px 6px rgba(0, 0, 0, .04), 0 28px 70px rgba(0, 0, 0, .13);
@@ -116,6 +116,12 @@ h3 { font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -.015e
 .figures span { display: block; margin-top: 10px; color: var(--ink-2); font-size: 17px; line-height: 1.35; max-width: 15em; margin-inline: auto }
 
 /* A picture under a centred headline */
+.count { margin-bottom: 28px }
+.count strong { display: block; font-size: clamp(120px, 30vw, 280px); line-height: .9; font-weight: 600; letter-spacing: -.05em; color: var(--night-ink) }
+.count span { display: block; margin-top: 10px; font-size: clamp(21px, 2.6vw, 28px); font-weight: 600; letter-spacing: -.02em; color: var(--night-ink-2) }
+.stage .clip { width: 100%; border-radius: 18px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08) }
+.stage .meta { text-align: center; margin-top: 14px }
+
 .figure { margin: 64px auto 0; display: flex; justify-content: center }
 .figure img { width: auto }
 

@@ -4,13 +4,13 @@
 
 Jump Master is a free, MIT open-source desktop assistant for **Windows 11 x64**. Speak naturally to control any desktop app in under a second, steer from a 58 px floating companion bar, or spin up parallel browser **Desks** that research the web and export straight to Excel and PowerPoint—while your screen stays yours.
 
-[**Download for Windows (MSI)**](https://github.com/nadkilani/jump-master/releases/download/v0.5.13/JumpMaster-Setup-x64.msi) · [**Portable ZIP**](https://github.com/nadkilani/jump-master/releases/download/v0.5.13/JumpMaster-Portable-x64.zip) · [**Website**](https://nadkilani.github.io/jump-master/) · [Release v0.5.13](https://github.com/nadkilani/jump-master/releases/tag/v0.5.13) · [SHA-256 Checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.13/SHA256SUMS.txt)
+[**Download for Windows (MSI)**](https://github.com/nadkilani/jump-master/releases/download/v0.5.15/JumpMaster-Setup-x64.msi) · [**Portable ZIP**](https://github.com/nadkilani/jump-master/releases/download/v0.5.15/JumpMaster-Portable-x64.zip) · [**Website**](https://nadkilani.github.io/jump-master/) · [Release v0.5.15](https://github.com/nadkilani/jump-master/releases/tag/v0.5.15) · [SHA-256 Checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.15/SHA256SUMS.txt)
 
 ![Jump Master Flight Deck UI during a Live voice session showing user speech, reply, executed steps, End and Mute controls](pc/screenshots/home-live.png)
 
-| **0.9 s** | **19–31 ms** | **297 / 300** | **$0** |
+| **0.7 s** | **19–31 ms** | **296 / 300** | **$0** |
 |---|---|---|---|
-| Voice to first action (Gemini Live & OpenAI Realtime) | Native click dispatch in Chrome, Edge, Firefox & Explorer | Spoken requests nailed on real Gemini Live ([benchmarks](docs/benchmarks.md)) | App cost — bring your own key, local model, or zero-cloud commands |
+| Voice to first action on Gemini Live (1.0 s on OpenAI Realtime) | Native click dispatch in Chrome, Edge, Firefox & Explorer | Spoken requests nailed on real Gemini Live ([benchmarks](docs/benchmarks.md)) | App cost — bring your own key, local model, or zero-cloud commands |
 
 [Quickstart](#quickstart-in-60-seconds) · [What it does](#what-jump-master-does) · [Modes & Models](#five-precision-modes) · [vs OpenAI Skydive](#jump-master-vs-openai-skydive) · [Privacy & Safety](#privacy-and-safety) · [Full Guide](pc/README.md) · [MIT License](LICENSE)
 
@@ -69,7 +69,7 @@ Open **Desks** to run up to **5 isolated headless browsers simultaneously** whil
 
 **Requirements:** Windows 11 (64-bit) and a microphone (optional if typing).
 
-1. **Install or unzip** — Download [`JumpMaster-Setup-x64.msi`](https://github.com/nadkilani/jump-master/releases/download/v0.5.13/JumpMaster-Setup-x64.msi) and run it, or extract [`JumpMaster-Portable-x64.zip`](https://github.com/nadkilani/jump-master/releases/download/v0.5.13/JumpMaster-Portable-x64.zip) and launch `JumpMaster.exe`.
+1. **Install or unzip** — Download [`JumpMaster-Setup-x64.msi`](https://github.com/nadkilani/jump-master/releases/download/v0.5.15/JumpMaster-Setup-x64.msi) and run it, or extract [`JumpMaster-Portable-x64.zip`](https://github.com/nadkilani/jump-master/releases/download/v0.5.15/JumpMaster-Portable-x64.zip) and launch `JumpMaster.exe`.
    - *SmartScreen note:* Open-source releases are currently unsigned ([#35](https://github.com/nadkilani/jump-master/issues/35)). Click **More info → Run anyway** after verifying the checksum below. (PCs with Windows Smart App Control enabled block unsigned binaries.)
 2. **Add a free Gemini key (or go local)** — Click **Get a free key** to open Google AI Studio, copy your key, and switch back. Jump Master reads it, validates it, and saves it encrypted with Windows DPAPI. Prefer zero setup? Click **Run the demo** or **Use another service** for OpenAI, Ollama, or Local commands.
 3. **Click Start Live and talk** — Say *"Open Notepad and type hello."* Press **Esc twice** at any time to stop everything.
@@ -77,7 +77,7 @@ Open **Desks** to run up to **5 isolated headless browsers simultaneously** whil
 <details>
 <summary>Verify SHA-256 checksum before running</summary>
 
-Download `SHA256SUMS.txt` from the [v0.5.13 release](https://github.com/nadkilani/jump-master/releases/tag/v0.5.13) into the same folder and run in PowerShell:
+Download `SHA256SUMS.txt` from the [v0.5.15 release](https://github.com/nadkilani/jump-master/releases/tag/v0.5.15) into the same folder and run in PowerShell:
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\JumpMaster-Setup-x64.msi
@@ -94,9 +94,9 @@ Measured on recorded speech played against the live services. See [docs/benchmar
 
 | Benchmark | Result |
 |---|---|
-| Voice end to first action (Gemini Live) | **0.9 – 1.0 s** |
+| Voice end to first action (Gemini Live) | **0.7 s** |
 | Voice end to first action (OpenAI Realtime) | **1.0 s** |
-| Spoken task accuracy — Gemini Live (30 tasks × 10) | **297 / 300** (v0.5.13) |
+| Spoken task accuracy — Gemini Live (30 tasks × 10) | **296 / 300** (v0.5.15) |
 | Spoken task accuracy — OpenAI Realtime (30 tasks × 2) | **58 / 60** (v0.5.12) |
 | Native click dispatch (Chrome, Edge, Firefox, Explorer, Paint) | **19 – 31 ms** |
 | Click Start Live to listening | **0.4 s** |
@@ -105,12 +105,12 @@ Measured on recorded speech played against the live services. See [docs/benchmar
 
 ## Jump Master vs OpenAI Skydive
 
-OpenAI [Skydive](https://openai.com/index/meet-skydive/) is locked to macOS 26 and ChatGPT Pro / Business Premium plans. Jump Master brings native voice desktop control, model freedom, and parallel browser Desks to Windows 11 today.
+OpenAI [Skydive](https://openai.com/index/meet-skydive/) runs on Mac and Windows inside the ChatGPT app, on a ChatGPT Pro plan or a Business Premium seat. Jump Master is a free, open-source app for Windows 11 that runs on your own key, with a choice of models and parallel browser Desks.
 
-| | OpenAI Skydive | Jump Master v0.5.13 |
+| | OpenAI Skydive | Jump Master v0.5.15 |
 |---|---|---|
-| **Platform** | macOS 26+ only (Windows "soon") | **Windows 11 x64 today** |
-| **Price** | ChatGPT Pro or Business Premium | **$0 app** (free Gemini tier, BYO key, or free local models) |
+| **Platform** | macOS 26+ and Windows, in the ChatGPT app | **Windows 11 x64** |
+| **Price** | ChatGPT Pro or Business Premium (Plus has a trial of 60 minutes a week until 2 January 2027) | **$0 app** (free Gemini tier, BYO key, or free local models) |
 | **Availability** | Excludes EEA, UK, Switzerland | **Worldwide** |
 | **Usage limits** | Weekly hour caps (~5 h Pro 100 / ~25 h Pro 500) | **No app caps**, no session time limit |
 | **Models** | OpenAI GPT-6 only | **Gemini Live, OpenAI Realtime, Anthropic, DeepSeek, Ollama, LM Studio, or zero-cloud** |
