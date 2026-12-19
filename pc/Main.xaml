@@ -78,6 +78,33 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <!-- A heading that opens a block: the words in Ink, a plain chevron, no circle. -->
+  <Style TargetType="Expander">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
+    <DockPanel>
+     <ToggleButton x:Name="head" DockPanel.Dock="Top" HorizontalAlignment="Left" MinHeight="{DynamicResource ControlHeight}" Cursor="Hand"
+      Foreground="{TemplateBinding Foreground}" FocusVisualStyle="{DynamicResource Focus}"
+      Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+      IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+      <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+       <StackPanel Orientation="Horizontal" Background="Transparent">
+        <TextBlock x:Name="chevron" Text="&#xE76C;" FontFamily="{DynamicResource FontGlyphs}" FontSize="{DynamicResource SizeTick}" Foreground="{DynamicResource InkSoft}" Margin="{DynamicResource After}" VerticalAlignment="Center"/>
+        <ContentPresenter VerticalAlignment="Center"/>
+       </StackPanel>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="chevron" Property="Text" Value="&#xE70D;"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate></ToggleButton.Template>
+     </ToggleButton>
+     <ContentPresenter x:Name="body" Visibility="Collapsed" Margin="{DynamicResource NoteGap}"/>
+    </DockPanel>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsExpanded" Value="True"><Setter TargetName="body" Property="Visibility" Value="Visible"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="head" Property="Foreground" Value="{DynamicResource InkFaint}"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="ComboBoxItem">
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Padding" Value="{DynamicResource MenuItemPad}"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
