@@ -353,7 +353,9 @@ partial class Desktop {
         TaskField.Visibility=Show(!liveNow && !keyFirst);
         KeyBlock.Visibility=Show(keyFirst);
         // The first screen is one action: no footer facts, no examples, one quiet link.
-        Foot.Visibility=Show(!keyFirst);
+        // The footer stays while the test log is on, because its "Test log on" line must
+        // never be out of sight (features/TestLog.cs).
+        Foot.Visibility=Show(!keyFirst || cfg.TestLog);
         bool fresh=!activity && !task && !liveNow;
         TryBlock.Visibility=Show(fresh);
         Scroll.Visibility=Show(!fresh);
