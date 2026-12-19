@@ -246,7 +246,7 @@ partial class Desktop {
             if(SaidYou.Text!="\u201COpen Notepad and write a shopping list\u201D" || SaidReply.Text!="Opening Notepad." || !Said.IsVisible)throw new Exception("Live: what was heard and said is not on the home screen");
             if(!SaidYou.IsVisible || SaidReply.IsVisible || Hotkey.Text!="")throw new Exception("Live: the home screen says more than the last thing heard");
             LiveOneEdge();
-            if(TaskField.IsVisible || TryBlock.IsVisible || !MuteLive.IsVisible || GoText.Text!="End")throw new Exception("Live: the home screen is not in its Live state");
+            if(TaskField.IsVisible || TryBlock.IsVisible || !MuteLive.IsVisible || GoText.Text!="Stop" || (string)Go.ToolTip!="Stop" || System.Windows.Automation.AutomationProperties.GetName(Go)!="Stop")throw new Exception("Live: the home screen is not in its Live state");
             Look("home-live",win,0,false,new FrameworkElement[]{Status,Dot,Go,LiveMeter});
             SameHeight("home-live");
             cfg.LiveSpeak=false;ShowHome();
@@ -260,8 +260,9 @@ partial class Desktop {
             if(!workBar.IsVisible || barBody.IsVisible || workState.Text!="Listening")throw new Exception("Live: the companion does not show the pill");
             if(!workApp.IsVisible || workApp.Text!=SharedName() || workApp.Text=="")throw new Exception("Live: the pill does not name what is shared: "+workApp.Text);
             if(!workLine.Text.Contains("shopping list"))throw new Exception("Live: the pill does not show what was heard: "+workLine.Text);
-            if(!workMute.IsVisible || !workEnd.IsVisible || (string)workEnd.Content!="End" || workResume.IsVisible)
-                throw new Exception("Live: the pill's controls are not the microphone and end");
+            if(!workMute.IsVisible || !workEnd.IsVisible || (string)workEnd.Content!="Stop" || (string)workEnd.ToolTip!="Stop live voice" ||
+               System.Windows.Automation.AutomationProperties.GetName(workEnd)!="Stop live voice" || workResume.IsVisible)
+                throw new Exception("Live: the pill's controls are not the microphone and Stop");
             LookPill("companion-live",true);
             CheckPillPlace(false);
             // Mute with the pointer on the pill: nothing moves under it.

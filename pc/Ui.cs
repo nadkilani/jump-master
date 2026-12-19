@@ -59,7 +59,7 @@ static class Ui {
     public static Button Glyph(string glyph,string name,Action click){
         return AsGlyph(Plain(glyph,name,click),name);
     }
-    // A large button (the home screen's Start Live, End, Stop, Mute and Pause): 54 high, 17 semibold, radius 8.
+    // A large button (the home screen's Start Live, Stop, Mute and Pause): 54 high, 17 semibold, radius 8.
     public static Button Large(Button b){
         b.Height=Theme.LargeHeight;b.FontSize=Theme.SizeLarge;b.Padding=Theme.LargeTextPad;
         b.Resources["RadiusControl"]=Theme.RadiusSurface;   // the shared button template reads this

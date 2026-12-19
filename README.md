@@ -6,7 +6,7 @@ Jump Master is a free, MIT open-source desktop assistant for **Windows 11 x64**.
 
 [**Download for Windows (MSI)**](https://github.com/nadkilani/jump-master/releases/download/v0.5.15/JumpMaster-Setup-x64.msi) · [**Portable ZIP**](https://github.com/nadkilani/jump-master/releases/download/v0.5.15/JumpMaster-Portable-x64.zip) · [**Website**](https://nadkilani.github.io/jump-master/) · [Release v0.5.15](https://github.com/nadkilani/jump-master/releases/tag/v0.5.15) · [SHA-256 Checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.15/SHA256SUMS.txt)
 
-![Jump Master Flight Deck UI during a Live voice session showing user speech, reply, executed steps, End and Mute controls](pc/screenshots/home-live.png)
+![Jump Master Flight Deck UI during a Live voice session showing user speech, reply, executed steps, Stop and Mute controls](pc/screenshots/home-live.png)
 
 | **0.7 s** | **19–31 ms** | **296 / 300** | **$0** |
 |---|---|---|---|

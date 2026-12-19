@@ -35,7 +35,7 @@ partial class Desktop {
 
     // While Live or Drive works the companion is the pill instead: a capsule centred above the
     // taskbar with the meter or the state dot, "Listening · Notepad" over the words heard (or the
-    // step being done), and Mute and End, or one Stop. No other buttons (DESIGN.md section 6).
+    // step being done), and Mute and Stop, or one Stop. No other buttons (DESIGN.md section 6).
     DockPanel workBar;
     StackPanel workMeter, barBody;
     Ellipse workDot;
@@ -181,8 +181,8 @@ partial class Desktop {
         workMark=Ui.Text("",Theme.Body,Token.Ink);workMark.FontFamily=Theme.Glyphs;
         foreach(var e in new UIElement[]{workMeter,workDot,workMark})lead.Children.Add(e);
         DockPanel.SetDock(lead,Dock.Left);workBar.Children.Add(lead);
-        // End or Stop: a quiet outlined button, 32 high. The signal colour stays on the meter and the dot.
-        workEnd=Ui.Secondary("End","End live voice",delegate{if(liveOn || livePending)StartOrEndLive();else Stop();});
+        // Stop: a quiet outlined button, 32 high. The signal colour stays on the meter and the dot.
+        workEnd=Ui.Secondary("Stop","Stop live voice",delegate{if(liveOn || livePending)StartOrEndLive();else Stop();});
         workMute=Ui.Glyph("\uE720","Mute microphone",delegate{ToggleLiveMute();});
         workResume=Ui.Secondary("Resume","Resume task",PauseOrResume);
         foreach(var b in new[]{workEnd,workMute,workResume}){
@@ -209,13 +209,13 @@ partial class Desktop {
         workWords.Content=words;workWords.Padding=Theme.NoBorder;workWords.MinWidth=workWords.MinHeight=0;
         workWords.HorizontalContentAlignment=HorizontalAlignment.Left;workWords.VerticalAlignment=VerticalAlignment.Center;
         workBar.Children.Add(workWords);
-        // The width waits while the pointer is on the pill, so Mute and End stay under it.
+        // The width waits while the pointer is on the pill, so Mute and Stop stay under it.
         card.MouseEnter+=delegate{pillHeld=true;};
         card.MouseLeave+=delegate{pillHeld=false;if(workBar.IsVisible)ShowWorkBar();};
         pillLinger.Tick+=delegate{PillLingerEnd();};
         return workBar;
     }
-    // The pill for the state now: listening (meter, Listening · app, what was heard, Mute, End),
+    // The pill for the state now: listening (meter, Listening · app, what was heard, Mute, Stop),
     // muted, working in Drive (dot, Working · app, the step, Stop), paused, or done (the result).
     // Its height never changes between them; its width follows the words, eased.
     void ShowWorkBar(){
@@ -253,15 +253,15 @@ partial class Desktop {
         line=(line??"").Trim();
         workLine.ToolTip=line.Length>0?line:null;
         workLine.Visibility=Show(line.Length>0);
-        // The controls: Mute and End while listening, one Stop while working, Resume when paused.
+        // The controls: Mute and Stop while listening, one Stop while working, Resume when paused.
         workMute.Visibility=Show(voice && liveOn);
         if(liveMuted)Ui.Paint(workMute,Control.BackgroundProperty,Token.Line);else workMute.Background=Brushes.Transparent;
         NameMicButton(workMute);
         workResume.Visibility=Show(!voice && paused && !done);
         workResume.IsEnabled=PauseTask.IsEnabled;
         workEnd.Visibility=Show(!done);
-        workEnd.Content=voice?"End":"Stop";
-        workEnd.ToolTip=voice?"End live voice":"Stop task";
+        workEnd.Content="Stop";
+        workEnd.ToolTip=voice?"Stop live voice":"Stop task";
         System.Windows.Automation.AutomationProperties.SetName(workEnd,(string)workEnd.ToolTip);
         string action=done?"Open the full activity":voice?"Type instead":"Change the task";
         workWords.ToolTip=action;System.Windows.Automation.AutomationProperties.SetName(workWords,action);

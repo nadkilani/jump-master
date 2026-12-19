@@ -38,11 +38,11 @@ using System.Windows.Shapes;
 // and heard first. Only when the first-time dialog about what is shared will
 // ask does the microphone wait for it. A worker is started ahead when a Live
 // key is saved (WarmWorker.cs), and again after every run.
-// End: End, Stop, Esc twice or the worker ending. A press of End (or Esc
-// twice, or Stop) while the session still starts ends the start: what was
+// End: Stop, Esc twice or the worker ending. A press of Stop (or Esc
+// twice) while the session still starts ends the start: what was
 // heard goes, the worker stops. Esc twice is watched here until the native
 // client is up, then the client does it. No time limit and no dialog per
-// session: what is shared is shown once (App.cs). No Pause: Mute and End are
+// session: what is shared is shown once (App.cs). No Pause: Mute and Stop are
 // the Live controls (Session.cs).
 //
 // Out of the way: the main window goes and the companion shows the Live state
@@ -230,7 +230,7 @@ partial class Desktop {
 
         // Start Live on the home screen is Go (App.cs ShowHome); Mute beside it during Live.
         liveHome=Go;
-        Go.ToolTip="Start or end live voice";
+        Go.ToolTip="Start or stop live voice";
         MuteLive.MinWidth=Theme.VoiceToggleWidth;
         MuteLive.Click+=delegate{ToggleLiveMute();};
         LiveMeterBars(LiveMeter,liveLevels.Length,Theme.MeterHeight);
@@ -242,7 +242,7 @@ partial class Desktop {
     }
     // The companion bar's Live and Mute buttons (Companion.cs CreateCompanion places them).
     void LiveBarSetup(){
-        liveBar=Ui.Plain("Live","Start or end live voice",delegate{StartOrEndLive();});
+        liveBar=Ui.Plain("Live","Start or stop live voice",delegate{StartOrEndLive();});
         liveMuteBar=Ui.Plain("Mute","Mute or unmute the microphone",ToggleLiveMute);
         // Aside, it stays anchored to its edge as it grows and shrinks.
         bubble.SizeChanged+=delegate{if(barAside && bubble.IsVisible)PositionBar();};
@@ -462,7 +462,7 @@ partial class Desktop {
         liveStages[stage]=liveStart.Elapsed.TotalMilliseconds;
         string summary=LiveRules.StartSummary(liveStages);
         if(summary==null)return;
-        string tip="Start or end live voice. "+summary;
+        string tip="Start or stop live voice. "+summary;
         if(liveHome!=null)liveHome.ToolTip=tip;
         if(liveBar!=null)liveBar.ToolTip=tip;
     }
@@ -598,7 +598,7 @@ partial class Desktop {
 
     void LiveBarShow(){
         if(liveBar==null)return;
-        liveBar.Content=liveOn?"End":"Live";
+        liveBar.Content=liveOn?"Stop":"Live";
         // The idle bar's one voice button: Live with a Live key, else the microphone (UpdateFloat).
         liveBar.Visibility=Show(liveOn || (LiveReady && !Busy && !paused && speech==null));
         liveMuteBar.Visibility=Show(liveOn);
@@ -917,7 +917,7 @@ partial class Desktop {
                         "a long request shows its newest words: "+workLine.Text+" in "+pillWidth);
                     expect(workMute.Visibility==Visibility.Visible && workEnd.Visibility==Visibility.Visible && workResume.Visibility!=Visibility.Visible &&
                         !Ui.Filled(workEnd) && System.Windows.Automation.AutomationProperties.GetName(workMute)=="Mute microphone",
-                        "listening, the pill has a named microphone icon and an end control, neither filled");
+                        "listening, the pill has a named microphone icon and a Stop control, neither filled");
                 }finally{barAside=savedAside0;liveConnected=savedConn0;cfg.LiveSpeak=savedSpeak0;ShowWorkBar();}
             }
             // Typed text goes to Live, never down the task-change path; a step not done is one row.

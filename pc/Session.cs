@@ -9,7 +9,7 @@ partial class Desktop {
     void Init_Session(){
         Ui.Role(PauseTask,Ui.RoleSecondary);
         On("completed",e=>{completed=(e.Text+"\n"+completed);completed=completed.Substring(0,Math.Min(750,completed.Length));});
-        On("paused",e=>{if(liveOn)return;paused=true;StopWorker();});   // Live goes on; Mute and End are its controls
+        On("paused",e=>{if(liveOn)return;paused=true;StopWorker();});   // Live goes on; Mute and Stop are its controls
         On("review",e=>ReviewAction(runScope,e.Text,(string)e.Data["id"],(System.Collections.IList)e.Data["region"],ReviewDestination(e.Data)));
         On("dismiss",e=>{if(challenge==(string)e.Data["id"])DismissReview();});
         PauseTask.Click+=delegate{PauseOrResume();};

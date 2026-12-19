@@ -325,7 +325,7 @@ partial class Desktop {
         taskLive=on;ShowHome();
     }
     // The home screen for its state (Main.xaml): before you start, a typed task (running,
-    // paused or done) or Live. One filled button: Start Live, or End and Stop in the signal colour.
+    // paused or done) or Live. One filled button: Start Live, or Stop in the signal colour.
     void ShowHome(){
         if(PlaybookButton!=null)PlaybookButton.Visibility=Show(cfg.Vendor==7 || teaching || replaying);
         if(deskButton!=null)deskButton.Visibility=Show(!OfflineStart);   // features/Desks.cs
@@ -368,7 +368,7 @@ partial class Desktop {
         // Before you start the buttons sit under the heading; during Live, under the activity.
         Grid.SetRow(StartRow,liveNow?6:2);
         StartRow.Margin=liveNow?Theme.LiveStartGap:Theme.StartGap;
-        GoText.Text=liveNow?"End":task?"Stop":demoDone?"Done":keyChecking?"Stop check":OfflineStart?"Get a free key":LiveReady?"Start Live":"Set up Live";
+        GoText.Text=stop?"Stop":demoDone?"Done":keyChecking?"Stop check":OfflineStart?"Get a free key":LiveReady?"Start Live":"Set up Live";
         Go.ToolTip=demoDone?"Clear the demo and go back to adding a key":OfflineStart && !stop && !keyChecking?"Open Google AI Studio in your browser":GoText.Text;
         GoGlyph.Visibility=Show(!stop && !OfflineStart);
         Go.Padding=stop?Theme.LargeTextPad:Theme.LargePad;

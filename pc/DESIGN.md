@@ -68,7 +68,7 @@ Neutrals plus one signal. Two palettes with the same token names.
 
 - The filled button is `Ink` on `Ground` reversed (ink fill, ground text). It is not
   coloured. While a task is live the main window's one filled button is Stop, in `Signal`.
-  The pill has no filled button: its End and Stop are quiet outlined buttons.
+  The pill has no filled button: its Stop is a quiet outlined button.
 - An error is said in words on a ruled row with a plain "Problem" label. It is not red.
 - Text contrast is at least 4.5 to 1 against its background in both palettes, checked
   by a test, not by eye.
@@ -79,7 +79,7 @@ Neutrals plus one signal. Two palettes with the same token names.
 |---|---|---|---|
 | `Heading` | Segoe UI Variable Display, Segoe UI, semibold | 34 | The home screen's heading, and the Live state |
 | `SayLarge` | Segoe UI Variable Display, Segoe UI, semibold | 22 | Page headings: Settings, Workspace, the review |
-| `Large` | Segoe UI Variable Text, Segoe UI | 17 | Start Live, End, Mute; what was heard and said during Live |
+| `Large` | Segoe UI Variable Text, Segoe UI | 17 | Start Live, Stop, Mute; what was heard and said during Live |
 | `Say` | Segoe UI Variable Text, Segoe UI | 16 | What Jump Master tells you: answers, the plan in words |
 | `Body` | Segoe UI Variable Text, Segoe UI | 14 | Controls, rows, settings |
 | `Small` | Segoe UI Variable Text, Segoe UI | 12 | Labels, the status line |
@@ -179,7 +179,7 @@ These are rules, not style.
   the talk shortcut beside it, a one-line task field, two example requests under Try, and a
   footer with the Live or model service, the mode and the scope as words, and what is shared.
   During Live the heading is the state beside a level meter, then what was heard and said,
-  the steps, End (signal) and Mute. During Live everything starts at the heading's left edge:
+  the steps, Stop (signal) and Mute. During Live everything starts at the heading's left edge:
   what you said in quotation marks in `InkSoft`, the reply, then the steps as plain lines, with
   no label column and no rule between them (the labels stay as accessible names). No hero art.
 - **Companion.** Idle, a single 58 px line docked at the top edge: the live dot, the field,
@@ -194,8 +194,8 @@ These are rules, not style.
   target falls under it, it slides to the top centre of the same work area, and back when
   the bottom is clear; it never jumps. It says:
   - Listening: the level meter, "Listening · Notepad", and the words heard so far on one
-    line (newest words kept, the start cut). Mute (an icon with a name) and End.
-  - Muted: "Muted · Notepad still shared". Mute and End.
+    line (newest words kept, the start cut). Mute (an icon with a name) and Stop.
+  - Muted: "Muted · Notepad still shared". Mute and Stop.
   - Working: the state dot, "Working · Notepad", and the step in plain words ("Typing"),
     never coordinates. One Stop.
   - Done: a check, "Done", and the result line for a few seconds, then the idle bar.
@@ -246,6 +246,12 @@ image. Adjust line spacing while keeping the 12-point type size fixed.
 The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
+
+**19 December 2026. One word for stop.** The button that ends Live said "End" on the pill and
+the main window, while the running screen said "Stop" and the hint said "Esc twice stops
+everything". Picked: "Stop" everywhere a session or a task ends, with "Stop live voice" as the
+pill's name and tooltip during Live. Kept: "Stop task" in the review dialog, where it differs
+from "Decline", and "Mute". Hands-free keeps its own "End".
 
 **19 December 2026. The pill.** Nad asked for Apple-level polish: "we want to get the job
 done and be out of the way". The working bar was 480 wide in the bottom-right corner, where
