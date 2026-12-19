@@ -179,7 +179,9 @@ These are rules, not style.
   the talk shortcut beside it, a one-line task field, two example requests under Try, and a
   footer with the Live or model service, the mode and the scope as words, and what is shared.
   During Live the heading is the state beside a level meter, then what was heard and said,
-  the steps, End (signal) and Mute. No hero art.
+  the steps, End (signal) and Mute. During Live everything starts at the heading's left edge:
+  what you said in quotation marks in `InkSoft`, the reply, then the steps as plain lines, with
+  no label column and no rule between them (the labels stay as accessible names). No hero art.
 - **Companion.** Idle, a single 58 px line docked at the top edge: the live dot, the field,
   one voice button (Live when a Live key is saved, else the microphone for dictation), send,
   the reply chevron and close. A second line of facts shows only when it says more than

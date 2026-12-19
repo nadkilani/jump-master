@@ -231,26 +231,22 @@
     <TextBlock Name="Headline" Text="What do you want done?" FontFamily="{DynamicResource FontDisplay}" FontSize="{DynamicResource SizeHeading}" FontWeight="SemiBold"
      LineStackingStrategy="BlockLineHeight" LineHeight="{DynamicResource HeadingLine}" VerticalAlignment="Center"/>
    </StackPanel>
-   <!-- During Live: the last thing heard, separated from the step log by a hairline rule. The last
-        reply shows only when replies are not spoken (App.cs ShowHome). -->
-   <Border Grid.Row="1" Name="Said" Margin="{DynamicResource SaidGap}" Padding="{DynamicResource SaidBorderPad}" BorderThickness="{DynamicResource Rule}" BorderBrush="{DynamicResource Line}" Visibility="Collapsed">
-    <Grid>
-     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <TextBlock Name="SaidYouLabel" Text="You" Margin="{DynamicResource TranscriptLabel}" FontWeight="SemiBold" Width="{DynamicResource SaidLabel}" FontSize="{DynamicResource SizeFoot}" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Top"/>
-     <TextBlock Grid.Column="1" Name="SaidYou" FontSize="{DynamicResource SizeLarge}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top" TextWrapping="Wrap" MaxHeight="{DynamicResource TranscriptMax}" Margin="{DynamicResource TranscriptGap}">
-      <TextBlock.ToolTip>
-       <ToolTip><TextBlock MaxWidth="{DynamicResource ReviewWidth}" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text,RelativeSource={RelativeSource AncestorType=ToolTip}}"/></ToolTip>
-      </TextBlock.ToolTip>
-     </TextBlock>
-     <TextBlock Grid.Row="1" Name="SaidReplyLabel" Text="Jump Master" Margin="{DynamicResource TranscriptLabel}" FontWeight="SemiBold" Width="{DynamicResource SaidLabel}" FontSize="{DynamicResource SizeFoot}" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Top"/>
-     <TextBlock Grid.Row="1" Grid.Column="1" Name="SaidReply" FontSize="{DynamicResource SizeLarge}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top" TextWrapping="Wrap" MaxHeight="{DynamicResource TranscriptMax}">
-      <TextBlock.ToolTip>
-       <ToolTip><TextBlock MaxWidth="{DynamicResource ReviewWidth}" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text,RelativeSource={RelativeSource AncestorType=ToolTip}}"/></ToolTip>
-      </TextBlock.ToolTip>
-     </TextBlock>
-    </Grid>
-   </Border>
+   <!-- During Live: the last thing heard, in quotation marks and the muted colour, then the last
+        reply. No label column and no rule: everything starts at the heading's left edge, and the
+        names "You" and "Jump Master" are the accessible names (App.cs ShowHome). The last reply
+        shows only when replies are not spoken. -->
+   <StackPanel Grid.Row="1" Name="Said" Margin="{DynamicResource SaidGap}" Visibility="Collapsed">
+    <TextBlock Name="SaidYou" FontSize="{DynamicResource SizeLarge}" Foreground="{DynamicResource InkSoft}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" MaxHeight="{DynamicResource TranscriptMax}" Margin="{DynamicResource TranscriptGap}">
+     <TextBlock.ToolTip>
+      <ToolTip><TextBlock MaxWidth="{DynamicResource ReviewWidth}" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text,RelativeSource={RelativeSource AncestorType=ToolTip}}"/></ToolTip>
+     </TextBlock.ToolTip>
+    </TextBlock>
+    <TextBlock Name="SaidReply" FontSize="{DynamicResource SizeLarge}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" MaxHeight="{DynamicResource TranscriptMax}">
+     <TextBlock.ToolTip>
+      <ToolTip><TextBlock MaxWidth="{DynamicResource ReviewWidth}" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text,RelativeSource={RelativeSource AncestorType=ToolTip}}"/></ToolTip>
+     </TextBlock.ToolTip>
+    </TextBlock>
+   </StackPanel>
    <!-- The one filled button: Start Live, or End (Live) and Stop (a task) in the signal colour. -->
    <DockPanel Grid.Row="2" Name="StartRow" Margin="{DynamicResource StartGap}" LastChildFill="False">
     <Button Name="Go" AutomationProperties.Name="Start Live">

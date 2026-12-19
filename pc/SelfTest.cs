@@ -243,8 +243,9 @@ partial class Desktop {
             cfg.LiveTried=true;liveFirstSession=false;
             ShowHome();
             await Settle();
-            if(SaidYou.Text!="Open Notepad and write a shopping list" || SaidReply.Text!="Opening Notepad." || !Said.IsVisible)throw new Exception("Live: what was heard and said is not on the home screen");
+            if(SaidYou.Text!="\u201COpen Notepad and write a shopping list\u201D" || SaidReply.Text!="Opening Notepad." || !Said.IsVisible)throw new Exception("Live: what was heard and said is not on the home screen");
             if(!SaidYou.IsVisible || SaidReply.IsVisible || Hotkey.Text!="")throw new Exception("Live: the home screen says more than the last thing heard");
+            LiveOneEdge();
             if(TaskField.IsVisible || TryBlock.IsVisible || !MuteLive.IsVisible || GoText.Text!="End")throw new Exception("Live: the home screen is not in its Live state");
             Look("home-live",win,0,false,new FrameworkElement[]{Status,Dot,Go,LiveMeter});
             SameHeight("home-live");
@@ -287,6 +288,30 @@ partial class Desktop {
             Back();
         }
         if(liveOn || LiveMeter.IsVisible || Said.IsVisible || !TryBlock.IsVisible)throw new Exception("Live: the home screen did not go back to its first state");
+    }
+
+    // During Live the home screen has one left edge: what you said (quoted, muted) and every
+    // step start where the heading starts, with no label column and no rule between them.
+    // The labels stay as accessible names.
+    void LiveOneEdge(){
+        var heading=(FrameworkElement)VisualTreeHelper.GetParent(Headline);
+        double edge=heading.TranslatePoint(new Point(),win).X;
+        var lines=new List<FrameworkElement>{SaidYou};
+        foreach(var row in Feed.Children.OfType<Border>()){
+            if(row.BorderThickness!=Theme.NoBorder)throw new Exception("Live: an activity row still has a rule");
+            var g=(Grid)row.Child;
+            if(g.Children[0].IsVisible)throw new Exception("Live: an activity row still shows its label");
+            lines.Add((FrameworkElement)g.Children[1]);
+        }
+        foreach(var line in lines){
+            double x=line.TranslatePoint(new Point(),win).X;
+            if(Math.Abs(x-edge)>1)throw new Exception("Live: \""+((TextBlock)line).Text+"\" starts at "+x+", the heading at "+edge);
+        }
+        if(lines.Count<3 || !System.Windows.Automation.AutomationProperties.GetName(lines[1]).StartsWith("Step: "))
+            throw new Exception("Live: a step line lost its label as its accessible name");
+        if(System.Windows.Automation.AutomationProperties.GetName(SaidYou)!="You: "+SaidYou.Text ||
+           ((SolidColorBrush)SaidYou.Foreground).Color!=Theme.Current.InkSoft.Color)
+            throw new Exception("Live: what you said is not muted or not named as yours");
     }
 
     // Working and done on the pill. A demo task stands in for Drive: SetBarAside gives it the

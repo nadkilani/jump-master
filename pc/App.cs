@@ -344,9 +344,14 @@ partial class Desktop {
         Hint.Text=Demo?"Typed tasks use a fixed example":cfg.Vendor==7?"Ctrl + L to list controls":"Or type it here";
         // During Live: the last thing heard. The reply too only when it is not spoken aloud.
         bool heard=SaidYou.Text.Length>0, replied=!cfg.LiveSpeak && SaidReply.Text.Length>0;
-        SaidYouLabel.Visibility=SaidYou.Visibility=Show(heard);
-        SaidReplyLabel.Visibility=SaidReply.Visibility=Show(replied);
+        SaidYou.Visibility=Show(heard);
+        SaidReply.Visibility=Show(replied);
         Said.Visibility=Show(liveNow && (heard || replied));
+        // No label column on screen: who said it is the line's accessible name.
+        System.Windows.Automation.AutomationProperties.SetName(SaidYou,"You: "+SaidYou.Text);
+        System.Windows.Automation.AutomationProperties.SetName(SaidReply,"Jump Master: "+SaidReply.Text);
+        // During Live the activity is plain lines at the heading's edge, with no rules (Ui.Plain).
+        Ui.Plain(Feed,liveNow);
         // With no key saved the key field takes the task field's place (features/FirstKey.cs),
         // except while the demo runs and after it, when its result replaces the key screen.
         bool keyFirst=OfflineStart && !task && !demoDone;

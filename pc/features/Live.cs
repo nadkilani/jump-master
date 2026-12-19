@@ -491,7 +491,7 @@ partial class Desktop {
         if(Flag(data,"final"))Add(user?"You":"Jump Master",words);
         else{response=words;UpdateFloat();}
     }
-    void SetHeard(string words){liveHeard=words;liveShowReply=false;SaidYou.Text=words;}
+    void SetHeard(string words){liveHeard=words;liveShowReply=false;SaidYou.Text=Quoted(words);}
     // Match Python's len(text) in the Live worker. A UTF-16 surrogate pair
     // represents one code point, including emoji outside the basic plane.
     static bool LiveRequestTooLong(string text){

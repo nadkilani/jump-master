@@ -241,7 +241,7 @@ static class Theme {
         ButtonPad=new Thickness(S4,S1,S4,S1), GlyphPad=new Thickness(S2,S1,S2,S1),
         FieldPad=new Thickness(S2,S1,S2,S1), MenuPad=new Thickness(S1), MenuItemPad=new Thickness(S3,S2,S3,S2),
         SurfacePad=new Thickness(S3,S2,S3,S2), TipPad=new Thickness(S2,S1,S2,S1),
-        RowPad=new Thickness(0,S3/2,0,S3/2), FieldRowPad=new Thickness(0,0,0,S4), RuleAbove=new Thickness(0,1,0,0), RowLabelNudge=new Thickness(0,S1/2,S3,0), TranscriptLabel=new Thickness(0,S1,S3,0), TranscriptGap=new Thickness(0,0,0,S2), FigureGap=new Thickness(S3,S1/2,0,0),
+        RowPad=new Thickness(0,S3/2,0,S3/2), LinePad=new Thickness(0,S1,0,S1), FieldRowPad=new Thickness(0,0,0,S4), RuleAbove=new Thickness(0,1,0,0), RowLabelNudge=new Thickness(0,S1/2,S3,0), TranscriptGap=new Thickness(0,0,0,S2), FigureGap=new Thickness(S3,S1/2,0,0),
         LabelGap=new Thickness(0,0,0,S2), NoteGap=new Thickness(0,S2,0,0),
         After=new Thickness(0,0,S2,0), Before=new Thickness(S2,0,0,0), Between=new Thickness(S2,0,S2,0), CaretNudge=new Thickness(S1/2,0,0,0),
         Above=new Thickness(0,S4,0,0), Below=new Thickness(0,0,0,S4), BelowLarge=new Thickness(0,0,0,S6),
@@ -250,8 +250,8 @@ static class Theme {
         // A text-only button whose words line up with the edge of the column it sits in
         // (Clear activity, Save report, the Workspace's note list): no side padding.
         LinkPad=new Thickness(0,S1,0,S1),
-        // Architectural chrome dividers (Flight Deck): top header, Live dialogue rule, Settings & Approval footers, Companion telemetry strip.
-        HeaderPad=new Thickness(0,0,0,S3), SaidBorderPad=new Thickness(0,0,0,S3),
+        // Architectural chrome dividers (Flight Deck): top header, Settings & Approval footers, Companion telemetry strip.
+        HeaderPad=new Thickness(0,0,0,S3),
         SettingsHeadPad=new Thickness(0,0,0,S3), SettingsFootPad=new Thickness(0,S3,0,0),
         CompanionFootPad=new Thickness(0,S2,0,0), ApprovalFootPad=new Thickness(0,S4,0,0),
         // The home screen: heading, Start Live, the task field, Try, the footer.
@@ -277,7 +277,7 @@ static class Theme {
         ReviewWidth=398, ReviewMax=210,
         StepBadge=20, MarkEdge=1, MarkOutset=4, MarkPad=32, CardWidth=320, CardMaxHeight=280, PracticeWidth=560, PracticeHeight=320,
         // The home screen and the Live meter.
-        HeadingLine=39, LargeHeight=54, FieldHeight=48, SendSize=32, SaidLabel=RowLabelWidth-S3, TranscriptMax=48, ActivityLine=20, ReplyLine=23, FootHeight=28,
+        HeadingLine=39, LargeHeight=54, FieldHeight=48, SendSize=32, TranscriptMax=48, ActivityLine=20, ReplyLine=23, FootHeight=28,
         VoiceToggleWidth=108,
         MeterHeight=34, BarMeterHeight=26, MeterBar=5, MeterMin=6, CompanionBarHeight=58,
         // The pill: a capsule 48 high, as wide as its words need between 240 and 420, its buttons 32 high.
