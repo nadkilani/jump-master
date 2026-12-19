@@ -379,10 +379,10 @@ partial class Desktop {
         Ui.Paint(TrySecond,Control.ForegroundProperty,OfflineStart?Token.InkSoft:Token.Ink);
         TrySecond.FontSize=OfflineStart?Theme.SizeBody:Theme.SizeField;
         TrySecond.ToolTip=OfflineStart?"Choose OpenAI, Anthropic, a local model or another service in Settings":"Put this in the task field";
-        // The footer: the Live or model service, the mode, the scope. The demo has no mode or scope to choose.
-        Provider.Content=liveNow || LiveReady?LiveName:Current;
-        Provider.ToolTip=LiveReady?Ui.Facts("Live voice: "+LiveName,"Typed tasks: "+Current,"Change them in Settings"):"Change the model in Settings";
-        SepMode.Visibility=ModeMenu.Visibility=SepScope.Visibility=AppMenu.Visibility=Show(!Demo);
+        // The footer is one short line: the app in words (it opens the app list), then what is
+        // shared. While a task runs or Live is on the status line names the app instead. The
+        // service and the mode are not repeated here (Settings, the companion, the first-time dialog).
+        AppMenu.Visibility=Show(!liveNow && !Busy && !taskLive);
         Dot.Visibility=Show(hot);
         Ui.Paint(Dot,Shape.FillProperty,hot?Token.Signal:Token.InkFaint);
         Ui.Paint(Status,TextBlock.ForegroundProperty,hot?Token.Signal:Token.InkSoft);
@@ -426,9 +426,9 @@ partial class Desktop {
     }
     void ShowScope(){
         ShowExamplesTitle();
-        var item=Scope.SelectedItem==null?"Choose app":Scope.SelectedItem.ToString().Replace("   ·   "," · ");
+        var item=Scope.SelectedItem==null?"Choose app":AppTitle(Scope.SelectedIndex);
         AppMenu.Content=item;
-        AppMenu.ToolTip=item+Environment.NewLine+"Choose the app to share or press Ctrl + K to find one";
+        AppMenu.ToolTip="Choose the app to share or press Ctrl + K to find one";
         System.Windows.Automation.AutomationProperties.SetName(AppMenu,item);
     }
     // The scope list: the whole desktop first, then each display (with more than one), then
@@ -795,8 +795,8 @@ partial class Desktop {
         Clear.IsEnabled=Settings.IsEnabled=Provider.IsEnabled=Options.IsEnabled=Prompt.IsEnabled=Mic.IsEnabled=SendTask.IsEnabled=false;
         SetLive(true);
         plan.Task=task; Raise(TaskStarting,plan);
-        Status.Text=liveRun?LiveSharing(index,name):
-            Ui.Facts(vendor==0?"Running offline demo":vendor==7?"Reading "+name+" on this PC":"Sharing "+(ScreenAt(index)?ShareWords(index,3):name)+" with "+service,"Esc twice to stop");
+        Status.Text=liveRun?LiveSharing(index,AppTitle(index)):
+            Ui.Facts(vendor==0?"Running offline demo":vendor==7?"Reading "+AppTitle(index)+" on this PC":"Sharing "+(ScreenAt(index)?ShareWords(index,3):AppTitle(index))+" with "+service,"Esc twice to stop");
         if(liveRun)Add("Live",LiveName);else Add("Request",task);
         if(routedLocal && localLookup)Add("Guide","Looking for a control on this PC. No model call.");
         try{

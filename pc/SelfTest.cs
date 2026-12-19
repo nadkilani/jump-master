@@ -176,6 +176,24 @@ partial class Desktop {
         }
     }
 
+    // The footer under a typed task is one short line: the app in words, no process number,
+    // no mode or service words.
+    async Task Check_HomeFooter(){
+        int savedVendor=cfg.Vendor;string savedScope=cfg.ScopeIdentity;
+        try{
+            cfg.Vendor=1;
+            Restore();Back();
+            Scope.Items.Add("notepad   ·   4312 · administrator");identities.Add("4312-1");
+            Scope.SelectedIndex=Scope.Items.Count-1;
+            await Settle();
+            var words=FindAll<TextBlock>(Foot).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
+            if((AppMenu.Content as string)!="notepad" || !AppMenu.IsVisible || ModeMenu.IsVisible || Provider.IsVisible)
+                throw new Exception("Home footer: the app is not named in words alone: "+String.Join(" | ",words));
+            if(words.Any(t=>t.Any(Char.IsDigit) || t.Contains(ModeNames[mode]) || t.Contains(Names[1])))
+                throw new Exception("Home footer: a process number, the mode or the service is shown: "+String.Join(" | ",words));
+        }finally{cfg.Vendor=savedVendor;cfg.ScopeIdentity=savedScope;Back();}
+    }
+
     // A finished demo replaces the key screen: its heading, button and field are gone.
     void DemoResultShown(){
         if(KeyBlock.IsVisible || Headline.Text!="Demo finished" || GoText.Text!="Done" || !Scroll.IsVisible || Clear.IsVisible)

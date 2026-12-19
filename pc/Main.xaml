@@ -286,17 +286,18 @@
    <DockPanel Grid.Row="6" Name="DoneLinks" Visibility="Collapsed">
     <Button Name="Clear" DockPanel.Dock="Right" Content="Clear activity" Visibility="Collapsed"/>
    </DockPanel>
-   <!-- The current choices as plain words (each opens its picker), and what is shared.
-        Not on the first screen with no key saved (App.cs ShowHome). -->
+   <!-- One short line: the shared app in words (it opens the app list), and what is shared.
+        Not on the first screen with no key saved (App.cs ShowHome). The service and mode
+        buttons stay declared for the code that enables them, and are not shown. -->
    <Border Grid.Row="7" Name="Foot" Margin="{DynamicResource FootGap}" Padding="{DynamicResource FootPad}" BorderThickness="{DynamicResource RuleAbove}" BorderBrush="{DynamicResource Line}" TextElement.FontSize="{DynamicResource SizeFoot}">
     <WrapPanel>
      <Grid Name="Options" Margin="{DynamicResource After}">
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel Orientation="Horizontal">
-       <Button Name="Provider" Padding="{DynamicResource NoBorder}"/>
-       <TextBlock Name="SepMode" Text="·" Margin="{DynamicResource Beside}" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}"/>
-       <Button Name="ModeMenu" Padding="{DynamicResource NoBorder}"/>
-       <TextBlock Name="SepScope" Text="·" Margin="{DynamicResource Beside}" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}"/>
+       <Button Name="Provider" Padding="{DynamicResource NoBorder}" Visibility="Collapsed"/>
+       <TextBlock Name="SepMode" Text="·" Margin="{DynamicResource Beside}" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Visibility="Collapsed"/>
+       <Button Name="ModeMenu" Padding="{DynamicResource NoBorder}" Visibility="Collapsed"/>
+       <TextBlock Name="SepScope" Text="·" Margin="{DynamicResource Beside}" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Visibility="Collapsed"/>
       </StackPanel>
       <Button Grid.Column="1" Name="AppMenu" HorizontalAlignment="Left" Padding="{DynamicResource NoBorder}">
        <Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></Button.ContentTemplate>
