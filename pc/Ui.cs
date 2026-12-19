@@ -59,7 +59,7 @@ static class Ui {
     public static Button Glyph(string glyph,string name,Action click){
         return AsGlyph(Plain(glyph,name,click),name);
     }
-    // A large button (the home screen's Start Live, End, Stop, Mute and Pause): 54 high, 17 semibold, radius 8.
+    // A large button (the home screen's Start Live, Stop, Mute and Pause): 54 high, 17 semibold, radius 8.
     public static Button Large(Button b){
         b.Height=Theme.LargeHeight;b.FontSize=Theme.SizeLarge;b.Padding=Theme.LargeTextPad;
         b.Resources["RadiusControl"]=Theme.RadiusSurface;   // the shared button template reads this
@@ -230,6 +230,25 @@ static class Ui {
             var f=Text(figure,Theme.Figure,Token.InkSoft);f.VerticalAlignment=VerticalAlignment.Top;f.Margin=Theme.FigureGap;
             Grid.SetColumn(f,2);g.Children.Add(f);
         }
-        return Ruled(g);
+        var row=Ruled(g);row.Tag=stepRow;
+        return row;
+    }
+    static readonly object stepRow=new object();
+    // The rows of a panel as plain lines (the main window during Live, DESIGN.md section 6) or
+    // as ruled rows again. A plain line has no label column and no rule, so its words start at
+    // the panel's left edge; the label it hides becomes the start of its accessible name.
+    public static void Plain(Panel rows,bool plain){
+        foreach(var child in rows.Children){
+            var row=child as Border;
+            if(row==null || row.Tag!=stepRow)continue;
+            var g=(Grid)row.Child;
+            var label=(TextBlock)g.Children[0];var body=(TextBlock)g.Children[1];
+            row.BorderThickness=plain?Theme.NoBorder:Theme.Rule;
+            row.Padding=plain?Theme.LinePad:Theme.RowPad;
+            label.Visibility=plain?Visibility.Collapsed:Visibility.Visible;
+            g.ColumnDefinitions[0].Width=plain?GridLength.Auto:new GridLength(Theme.RowLabelWidth);
+            if(plain)AutomationProperties.SetName(body,label.Text+": "+body.Text);
+            else body.ClearValue(AutomationProperties.NameProperty);
+        }
     }
 }

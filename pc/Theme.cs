@@ -17,7 +17,7 @@ using System.Windows.Media;
 // ({DynamicResource Ink}, or Ui.Paint in code), so a palette change reaches
 // every window at once. See pc/ARCHITECTURE.md, "Looks and words".
 
-// The eight colour tokens. Every palette fills every one.
+// The nine colour tokens. Every palette fills every one.
 sealed class Palette {
     public readonly string Name;
     public readonly bool Dark;
@@ -26,7 +26,8 @@ sealed class Palette {
 #pragma warning disable 0649 // set by name in Theme.Fill
     public SolidColorBrush Ground,   // window background
         Raised,                      // the task field, menus, the companion
-        Line,                        // hairlines, field borders, row rules
+        Line,                        // hairlines and row rules (decoration)
+        Edge,                        // the border of a field or menu you type in or pick from
         Ink,                         // text, icons, the filled button
         InkSoft,                     // secondary text, labels, planned steps
         InkFaint,                    // placeholder, disabled
@@ -51,7 +52,7 @@ sealed class Palette {
 // Token names, for Ui.Paint and SetResourceReference.
 static class Token {
     public const string Ground="Ground", Raised="Raised", Line="Line", Ink="Ink", InkSoft="InkSoft",
-        InkFaint="InkFaint", Signal="Signal", OnSignal="OnSignal";
+        InkFaint="InkFaint", Signal="Signal", OnSignal="OnSignal", Edge="Edge";
 }
 
 sealed class TextStyle {
@@ -95,6 +96,7 @@ static class Theme {
         {"Ground",   "#0D0F12", "#F5F5F0"},
         {"Raised",   "#16191F", "#FFFFFF"},
         {"Line",     "#262C35", "#DADAD0"},
+        {"Edge",     "#646C78", "#84877F"},
         {"Ink",      "#F1F3F6", "#121417"},
         {"InkSoft",  "#9AA3B0", "#525962"},
         {"InkFaint", "#858F9D", "#606873"},
@@ -106,6 +108,7 @@ static class Theme {
         {"Ground",   "#1A1712", "#F6F1E6"},
         {"Raised",   "#221E18", "#FFFCF5"},
         {"Line",     "#3A342B", "#E2D9C6"},
+        {"Edge",     "#7A705E", "#8A7F6B"},
         {"Ink",      "#F1EADC", "#2A2318"},
         {"InkSoft",  "#B9AF9E", "#5F5646"},
         {"InkFaint", "#968C7B", "#716856"},
@@ -118,6 +121,7 @@ static class Theme {
         {"Ground",   "#202020", "#F3F3F3"},
         {"Raised",   "#2B2B2B", "#FFFFFF"},
         {"Line",     "#3D3D3D", "#E0E0E0"},
+        {"Edge",     "#7A7A7A", "#858585"},
         {"Ink",      "#FFFFFF", "#1A1A1A"},
         {"InkSoft",  "#C8C8C8", "#5C5C5C"},
         {"InkFaint", "#A0A0A0", "#6E6E6E"},
@@ -132,6 +136,10 @@ static class Theme {
         {"OnSignal","Signal"},{"Ground","Ink"},{"Ink","Line"},
     };
     public const double MinContrast=4.5;
+    // The edge of a field or menu against the page and its own fill: at least 3 to 1
+    // (WCAG 1.4.11, non-text contrast). Line stays weak, for decoration only.
+    public static readonly string[,] EdgeOn={{"Edge","Ground"},{"Edge","Raised"}};
+    public const double MinEdgeContrast=3;
 
     static string ReadLook(){
         var v=(Environment.GetEnvironmentVariable("FREEFALL_PC_LOOK")??"").Trim().ToUpperInvariant();
@@ -199,7 +207,7 @@ static class Theme {
     public static readonly FontFamily Display=new FontFamily("Segoe UI Variable Display, Segoe UI");
     public static readonly FontFamily Glyphs=new FontFamily("Segoe MDL2 Assets");
     public const double SizeHeading=34, SizeSayLarge=22, SizeLarge=17, SizeSay=16, SizeField=15, SizeBody=14, SizeFoot=13, SizeSmall=12,
-        SizeGlyph=14, SizeWorkGlyph=16, SizeGoGlyph=18, SizeTick=10;
+        SizeGlyph=14, SizeGoGlyph=18, SizeTick=10;
     public static readonly TextStyle Heading=new TextStyle(Display,SizeHeading,FontWeights.SemiBold);
     public static readonly TextStyle SayLarge=new TextStyle(Display,SizeSayLarge,FontWeights.SemiBold);
     public static readonly TextStyle Say=new TextStyle(Sans,SizeSay,FontWeights.Normal);
@@ -214,13 +222,19 @@ static class Theme {
 
     // ---- spacing scale, shape, motion
     public const double S1=4, S2=8, S3=12, S4=16, S6=24, S8=32;
-    // RadiusBar: the companion bar while it works. RadiusSurface also rounds the large buttons and the task field.
-    public static readonly CornerRadius RadiusControl=new CornerRadius(6), RadiusSurface=new CornerRadius(10), RadiusBar=new CornerRadius(14);
+    // RadiusSurface also rounds the large buttons and the task field. RadiusPill: the pill
+    // (the companion while Live or Drive works) is a capsule, half its height; its buttons too.
+    public static readonly CornerRadius RadiusControl=new CornerRadius(6), RadiusSurface=new CornerRadius(10),
+        RadiusPill=new CornerRadius(24), RadiusPillButton=new CornerRadius(16);
     // A tick box is 16 across, so the control radius would round it into a circle, which reads as a choice of one.
     public static readonly CornerRadius RadiusCheck=new CornerRadius(4);
     public static readonly Thickness Hairline=new Thickness(1), NoBorder=new Thickness(0), Rule=new Thickness(0,0,0,1),
         FocusLine=new Thickness(2), FocusGap=new Thickness(-3);
-    public static readonly TimeSpan Motion=TimeSpan.FromMilliseconds(120);
+    // Motion is for a change of state or place only, never decoration, and none when Windows
+    // animations are off: Motion cross-fades words, Slide moves and resizes the pill (ease-out,
+    // no bounce). PillLinger: how long the pill shows a result before the idle bar returns.
+    public static readonly TimeSpan Motion=TimeSpan.FromMilliseconds(120), Slide=TimeSpan.FromMilliseconds(200),
+        PillLinger=TimeSpan.FromSeconds(3);
     // The Live level meter redraws this often (about 15 times a second); a step or pointer
     // move this recent makes the Live state "Working".
     public static readonly TimeSpan MeterTick=TimeSpan.FromMilliseconds(66), WorkingFor=TimeSpan.FromSeconds(2);
@@ -235,7 +249,7 @@ static class Theme {
         ButtonPad=new Thickness(S4,S1,S4,S1), GlyphPad=new Thickness(S2,S1,S2,S1),
         FieldPad=new Thickness(S2,S1,S2,S1), MenuPad=new Thickness(S1), MenuItemPad=new Thickness(S3,S2,S3,S2),
         SurfacePad=new Thickness(S3,S2,S3,S2), TipPad=new Thickness(S2,S1,S2,S1),
-        RowPad=new Thickness(0,S3/2,0,S3/2), FieldRowPad=new Thickness(0,0,0,S4), RuleAbove=new Thickness(0,1,0,0), RowLabelNudge=new Thickness(0,S1/2,S3,0), TranscriptLabel=new Thickness(0,S1,S3,0), TranscriptGap=new Thickness(0,0,0,S2), FigureGap=new Thickness(S3,S1/2,0,0),
+        RowPad=new Thickness(0,S3/2,0,S3/2), LinePad=new Thickness(0,S1,0,S1), FieldRowPad=new Thickness(0,0,0,S4), RuleAbove=new Thickness(0,1,0,0), RowLabelNudge=new Thickness(0,S1/2,S3,0), TranscriptGap=new Thickness(0,0,0,S2), FigureGap=new Thickness(S3,S1/2,0,0),
         LabelGap=new Thickness(0,0,0,S2), NoteGap=new Thickness(0,S2,0,0),
         After=new Thickness(0,0,S2,0), Before=new Thickness(S2,0,0,0), Between=new Thickness(S2,0,S2,0), CaretNudge=new Thickness(S1/2,0,0,0),
         Above=new Thickness(0,S4,0,0), Below=new Thickness(0,0,0,S4), BelowLarge=new Thickness(0,0,0,S6),
@@ -244,8 +258,8 @@ static class Theme {
         // A text-only button whose words line up with the edge of the column it sits in
         // (Clear activity, Save report, the Workspace's note list): no side padding.
         LinkPad=new Thickness(0,S1,0,S1),
-        // Architectural chrome dividers (Flight Deck): top header, Live dialogue rule, Settings & Approval footers, Companion telemetry strip.
-        HeaderPad=new Thickness(0,0,0,S3), SaidBorderPad=new Thickness(0,0,0,S3),
+        // Architectural chrome dividers (Flight Deck): top header, Settings & Approval footers, Companion telemetry strip.
+        HeaderPad=new Thickness(0,0,0,S3),
         SettingsHeadPad=new Thickness(0,0,0,S3), SettingsFootPad=new Thickness(0,S3,0,0),
         CompanionFootPad=new Thickness(0,S2,0,0), ApprovalFootPad=new Thickness(0,S4,0,0),
         // The home screen: heading, Start Live, the task field, Try, the footer.
@@ -256,22 +270,26 @@ static class Theme {
         Beside=new Thickness(S1,0,S1,0), BeforeWide=new Thickness(S4,0,0,0), GlyphGap=new Thickness(0,0,S3,0),
         LargePad=new Thickness(S4+S1,0,S6,0), LargeTextPad=new Thickness(S6,0,S6,0),
         MeterGap=new Thickness(0,0,S4,0), MeterBarGap=new Thickness(0,0,S1,0),
-        // The companion bar while it works, and room around it for its one shadow.
-        WorkPad=new Thickness(S4,0,S2+S1/2,0), WorkGap=new Thickness(0,0,S3,0), ShadowRoom=new Thickness(S4),
+        // The pill, and room around the companion for its one shadow (also the pill's gap to the taskbar).
+        WorkPad=new Thickness(S4,0,S2,0), WorkGap=new Thickness(0,0,S3,0), ShadowRoom=new Thickness(S4),
         // The pointer's label: beside and below the ring.
         PillPad=new Thickness(S2,S1,S2,S1), PillAt=new Thickness(S1,S4,0,0),
         // Settings: the gap above a section heading. The row above it ends with FieldRowPad's
         // 16, or with a check box row's 6 and CheckTail's 10, so every gap is 32.
         SectionTail=new Thickness(0,0,0,S4-S3/2);
+    // The tool windows: 12 above a field, or a button, that follows other text (DESIGN.md: 12 between rows).
+    public static readonly Thickness RowGap=new Thickness(0,S3,0,0);
     public const double ControlHeight=36, PromptHeight=72, AreaHeight=72, MenuMax=270, CheckSize=16, ScrollWidth=S2,
         DotSize=8, RowLabelWidth=100, FeedMinHeight=148, PageWidth=630, CompanionWidth=480, ReplyMax=104, DraftMax=104, TaskMax=96,
         SettingsNavWidth=208, DialogWidth=460, MarkRing=28, MarkStroke=1.5, MarkLabelMax=220, MarkWidth=340, MarkHeight=96,
         ReviewWidth=398, ReviewMax=210,
         StepBadge=20, MarkEdge=1, MarkOutset=4, MarkPad=32, CardWidth=320, CardMaxHeight=280, PracticeWidth=560, PracticeHeight=320,
         // The home screen and the Live meter.
-        HeadingLine=39, LargeHeight=54, FieldHeight=48, SendSize=32, SaidLabel=RowLabelWidth-S3, TranscriptMax=48, ActivityLine=20, ReplyLine=23, FootHeight=28,
-        WorkToggleWidth=88, VoiceToggleWidth=108,
-        MeterHeight=34, BarMeterHeight=26, MeterBar=5, MeterMin=6, CompanionBarHeight=58, WorkWhatMin=150,
+        HeadingLine=39, LargeHeight=54, FieldHeight=48, SendSize=32, TranscriptMax=48, ActivityLine=20, ReplyLine=23, FootHeight=28,
+        VoiceToggleWidth=108,
+        MeterHeight=34, BarMeterHeight=26, MeterBar=5, MeterMin=6, CompanionBarHeight=58,
+        // The pill: a capsule 48 high, as wide as its words need between 240 and 420, its buttons 32 high.
+        PillHeight=48, PillMinWidth=240, PillMaxWidth=420, PillButton=S8,
         // Desks (features/Desks.cs): the window, a desk's tile (three fit the window) with its
         // live picture (a desk's page is 1280 x 800, so 272 x 170), and the window that shows
         // one desk at full size.

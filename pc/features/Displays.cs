@@ -17,8 +17,9 @@ using Forms = System.Windows.Forms;
 // display: drag it there. Until it is dragged, it docks on the display of
 // the shared app. It moves to the primary display when its display is
 // unplugged, and docks again when the layout or scaling changes. During
-// Live and Drive it sits in the bottom-right corner of that display, above
-// the taskbar (DisplayLayout.Corner), out of the way of the app being used.
+// Live and Drive it is the pill, centred at the bottom of that display's work
+// area above the taskbar, or at the top while a planned click or typing target
+// is under its bottom place (DisplayLayout.Pill, Companion.cs MoveBarClear).
 partial class Desktop {
     string dockScreen;   // the display the companion was dragged to, by device name; null: follow the app
 
@@ -69,8 +70,8 @@ partial class Desktop {
         var screens=Forms.Screen.AllScreens;
         int i=DisplayLayout.DockScreen(screens.Select(s=>s.DeviceName).ToArray(),dockScreen,TargetScreen(screens),Primary(screens));
         var work=DisplayLayout.ToDip(Areas(screens,true)[i],SystemScale());
-        // While Live or Drive acts: the bottom-right corner, clear of title bars and tab strips (features/Live.cs).
-        var at=barAside?DisplayLayout.Corner(work,width,Math.Max(1,height)):DisplayLayout.Dock(work,width,Math.Max(1,height),dock);
+        // While Live or Drive acts: the pill's place, bottom centre or top centre (Companion.cs).
+        var at=barAside?DisplayLayout.Pill(work,width,Math.Max(1,height),pillTop):DisplayLayout.Dock(work,width,Math.Max(1,height),dock);
         if(at==null){var area=SystemParameters.WorkArea;return new Point(area.Left+(area.Width-width)*dock/2,area.Top+DisplayLayout.DockGap);}
         return new Point(at.X,at.Y);
     }
@@ -98,6 +99,31 @@ partial class Desktop {
                 throw new Exception("An unplugged display did not fall back to the primary display");
         }finally{dockScreen=saved;}
         if(DisplayLayout.Title("a   \u00B7   1   \u00B7   b").Contains("   \u00B7   "))throw new Exception("A title can forge the app list");
+        // The companion's moves ease, and a new target takes over mid-way from where it is,
+        // without first finishing the old move (Companion.cs Glide). With Windows animations
+        // off every move is instant, so there is nothing to check.
+        if(SystemParameters.ClientAreaAnimation){
+            bool shown=Floating;
+            if(!shown)Compact();
+            await Settle();
+            try{
+                GlideFinish();
+                double x0=bubble.Left,y0=bubble.Top,w0=card.ActualWidth;
+                Glide(x0+200,y0,w0,1,null);
+                await Task.Delay(16);
+                if(Gliding){
+                    double mid=bubble.Left;
+                    if(mid<x0-0.5 || mid>x0+199.5)throw new Exception("A move jumped instead of sliding: "+mid);
+                    Glide(x0-100,y0,w0,1,null);
+                    if(Math.Abs(bubble.Left-mid)>0.5)throw new Exception("A new target made the companion snap");
+                    for(int i=0;i<60 && Gliding;i++)await Task.Delay(16);
+                    if(Gliding || Math.Abs(bubble.Left-(x0-100))>0.5)throw new Exception("A redirected move did not end at its new target: "+bubble.Left);
+                }
+            }finally{
+                PositionBar();GlideFinish();
+                if(!shown)Restore();
+            }
+        }
         await Task.Yield();
     }
 }

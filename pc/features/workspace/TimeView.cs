@@ -29,12 +29,15 @@ sealed class TimeView : StackPanel {
         earlier.Margin=later.Margin=Theme.After;
         Children.Add(new WrapPanel{Margin=Theme.Above,Children={earlier,later,best}});
         first.TextWrapping=second.TextWrapping=TextWrapping.Wrap;
-        Children.Add(Ui.Field(plan.Left,first));Children.Add(Ui.Field(plan.Right,second));
+        var near=Ui.Field(plan.Left,first);var far=Ui.Field(plan.Right,second);
+        near.Margin=far.Margin=Theme.RowGap;
+        Children.Add(near);Children.Add(far);
         Children.Add(band);
         AutomationProperties.SetName(strip,"Meeting start in steps of fifteen minutes");
         Children.Add(strip);Children.Add(overlap);
         Children.Add(Ui.Note("The dark strip marks starts that fit between 09:00 and 17:00 in both places. Weekends are included."));
-        Children.Add(Ui.Primary("Save calendar draft","Save a tentative meeting as a new calendar file",Save));
+        var save=Ui.Primary("Save calendar draft","Save a tentative meeting as a new calendar file",Save);save.Margin=Theme.RowGap;
+        Children.Add(save);
         Children.Add(Ui.Note("The unencrypted file contains the meeting time and a generic title. No invitations are sent."));
         Children.Add(status);
         strip.ValueChanged+=delegate{if(!updating)Refresh();};
@@ -99,7 +102,14 @@ partial class Desktop {
             var plan=new TimeQuestion("find a time for new york and berlin");
             plan.Choose(new DateTime(2026,3,16));
             window.Content=new TimeView(plan);
-            window.Show();Snapshot("question-time",window);
+            window.Show();window.UpdateLayout();
+            // Each label, time and button sits 12 below what is above it.
+            var near=(FrameworkElement)TextIn(window,t=>t==plan.Left).Parent;
+            var far=(FrameworkElement)TextIn(window,t=>t==plan.Right).Parent;
+            ExpectRowGap(ButtonIn(window,"First overlap"),near,plan.Left);
+            ExpectRowGap(near,far,plan.Right);
+            ExpectRowGap(TextIn(window,t=>t.StartsWith("The dark strip")),ButtonIn(window,"Save calendar draft"),"Save calendar draft");
+            Snapshot("question-time",window);
         }finally{window.Close();}
         return Task.FromResult(0);
     }

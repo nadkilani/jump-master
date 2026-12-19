@@ -32,7 +32,7 @@
   </Style>
   <Style TargetType="TextBox">
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Raised}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="{DynamicResource Hairline}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/><Setter Property="BorderThickness" Value="{DynamicResource Hairline}"/>
    <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/><Setter Property="SelectionBrush" Value="{DynamicResource InkSoft}"/>
    <Setter Property="Padding" Value="{DynamicResource FieldPad}"/><Setter Property="MinHeight" Value="{DynamicResource ControlHeight}"/>
    <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -48,7 +48,7 @@
   </Style>
   <Style TargetType="PasswordBox">
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Raised}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="{DynamicResource Hairline}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/><Setter Property="BorderThickness" Value="{DynamicResource Hairline}"/>
    <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/><Setter Property="SelectionBrush" Value="{DynamicResource InkSoft}"/>
    <Setter Property="Padding" Value="{DynamicResource FieldPad}"/><Setter Property="MinHeight" Value="{DynamicResource ControlHeight}"/>
    <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -78,6 +78,33 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <!-- A heading that opens a block: the words in Ink, a plain chevron, no circle. -->
+  <Style TargetType="Expander">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
+    <DockPanel>
+     <ToggleButton x:Name="head" DockPanel.Dock="Top" HorizontalAlignment="Left" MinHeight="{DynamicResource ControlHeight}" Cursor="Hand"
+      Foreground="{TemplateBinding Foreground}" FocusVisualStyle="{DynamicResource Focus}"
+      Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+      IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+      <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+       <StackPanel Orientation="Horizontal" Background="Transparent">
+        <TextBlock x:Name="chevron" Text="&#xE76C;" FontFamily="{DynamicResource FontGlyphs}" FontSize="{DynamicResource SizeTick}" Foreground="{DynamicResource InkSoft}" Margin="{DynamicResource After}" VerticalAlignment="Center"/>
+        <ContentPresenter VerticalAlignment="Center"/>
+       </StackPanel>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="chevron" Property="Text" Value="&#xE70D;"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate></ToggleButton.Template>
+     </ToggleButton>
+     <ContentPresenter x:Name="body" Visibility="Collapsed" Margin="{DynamicResource NoteGap}"/>
+    </DockPanel>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsExpanded" Value="True"><Setter TargetName="body" Property="Visibility" Value="Visible"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="head" Property="Foreground" Value="{DynamicResource InkFaint}"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="ComboBoxItem">
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Padding" Value="{DynamicResource MenuItemPad}"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
@@ -93,7 +120,7 @@
    <Setter Property="Height" Value="{DynamicResource ControlHeight}"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
     <Grid>
-     <Border x:Name="frame" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="{DynamicResource Hairline}" CornerRadius="{DynamicResource RadiusControl}"/>
+     <Border x:Name="frame" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Edge}" BorderThickness="{DynamicResource Hairline}" CornerRadius="{DynamicResource RadiusControl}"/>
      <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
       <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"><TextBlock Text="&#xE70D;" FontFamily="{DynamicResource FontGlyphs}" FontSize="{DynamicResource SizeTick}" Margin="{DynamicResource MenuItemPad}" Foreground="{DynamicResource InkSoft}" HorizontalAlignment="Right" VerticalAlignment="Center"/></Border></ControlTemplate></ToggleButton.Template>
      </ToggleButton>
@@ -199,30 +226,28 @@
     <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
     <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
    </Grid.RowDefinitions>
-   <StackPanel Orientation="Horizontal" Margin="{DynamicResource HeadingGap}">
+   <!-- One line: a finished task's outcome is cut at the window's edge, with its full words in the tooltip. -->
+   <DockPanel Margin="{DynamicResource HeadingGap}">
     <StackPanel Name="LiveMeter" Orientation="Horizontal" Height="{DynamicResource MeterHeight}" Margin="{DynamicResource MeterGap}" VerticalAlignment="Center" Visibility="Collapsed"/>
     <TextBlock Name="Headline" Text="What do you want done?" FontFamily="{DynamicResource FontDisplay}" FontSize="{DynamicResource SizeHeading}" FontWeight="SemiBold"
-     LineStackingStrategy="BlockLineHeight" LineHeight="{DynamicResource HeadingLine}" VerticalAlignment="Center"/>
+     LineStackingStrategy="BlockLineHeight" LineHeight="{DynamicResource HeadingLine}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+   <!-- During Live: the last thing heard, in quotation marks and the muted colour, then the last
+        reply. No label column and no rule: everything starts at the heading's left edge, and the
+        names "You" and "Jump Master" are the accessible names (App.cs ShowHome). The last reply
+        shows only when replies are not spoken. -->
+   <StackPanel Grid.Row="1" Name="Said" Margin="{DynamicResource SaidGap}" Visibility="Collapsed">
+    <TextBlock Name="SaidYou" FontSize="{DynamicResource SizeLarge}" Foreground="{DynamicResource InkSoft}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" MaxHeight="{DynamicResource TranscriptMax}" Margin="{DynamicResource TranscriptGap}">
+     <TextBlock.ToolTip>
+      <ToolTip><TextBlock MaxWidth="{DynamicResource ReviewWidth}" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text,RelativeSource={RelativeSource AncestorType=ToolTip}}"/></ToolTip>
+     </TextBlock.ToolTip>
+    </TextBlock>
+    <TextBlock Name="SaidReply" FontSize="{DynamicResource SizeLarge}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" MaxHeight="{DynamicResource TranscriptMax}">
+     <TextBlock.ToolTip>
+      <ToolTip><TextBlock MaxWidth="{DynamicResource ReviewWidth}" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text,RelativeSource={RelativeSource AncestorType=ToolTip}}"/></ToolTip>
+     </TextBlock.ToolTip>
+    </TextBlock>
    </StackPanel>
-   <!-- During Live: the last thing heard and the last reply, separated from the step log by a hairline rule. -->
-   <Border Grid.Row="1" Name="Said" Margin="{DynamicResource SaidGap}" Padding="{DynamicResource SaidBorderPad}" BorderThickness="{DynamicResource Rule}" BorderBrush="{DynamicResource Line}" Visibility="Collapsed">
-    <Grid>
-     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <TextBlock Text="You" Margin="{DynamicResource TranscriptLabel}" FontWeight="SemiBold" Width="{DynamicResource SaidLabel}" FontSize="{DynamicResource SizeFoot}" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Top"/>
-     <TextBlock Grid.Column="1" Name="SaidYou" FontSize="{DynamicResource SizeLarge}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top" TextWrapping="Wrap" MaxHeight="{DynamicResource TranscriptMax}" Margin="{DynamicResource TranscriptGap}">
-      <TextBlock.ToolTip>
-       <ToolTip><TextBlock MaxWidth="{DynamicResource ReviewWidth}" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text,RelativeSource={RelativeSource AncestorType=ToolTip}}"/></ToolTip>
-      </TextBlock.ToolTip>
-     </TextBlock>
-     <TextBlock Grid.Row="1" Text="Jump Master" Margin="{DynamicResource TranscriptLabel}" FontWeight="SemiBold" Width="{DynamicResource SaidLabel}" FontSize="{DynamicResource SizeFoot}" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Top"/>
-     <TextBlock Grid.Row="1" Grid.Column="1" Name="SaidReply" FontSize="{DynamicResource SizeLarge}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top" TextWrapping="Wrap" MaxHeight="{DynamicResource TranscriptMax}">
-      <TextBlock.ToolTip>
-       <ToolTip><TextBlock MaxWidth="{DynamicResource ReviewWidth}" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text,RelativeSource={RelativeSource AncestorType=ToolTip}}"/></ToolTip>
-      </TextBlock.ToolTip>
-     </TextBlock>
-    </Grid>
-   </Border>
    <!-- The one filled button: Start Live, or End (Live) and Stop (a task) in the signal colour. -->
    <DockPanel Grid.Row="2" Name="StartRow" Margin="{DynamicResource StartGap}" LastChildFill="False">
     <Button Name="Go" AutomationProperties.Name="Start Live">
@@ -238,7 +263,7 @@
    <!-- Or type it: one line, Enter or the arrow runs it. -->
    <Border Grid.Row="3" Name="TaskField" Height="{DynamicResource FieldHeight}" Margin="{DynamicResource FieldGap}" Background="{DynamicResource Raised}"
     BorderThickness="{DynamicResource Hairline}" CornerRadius="{DynamicResource RadiusSurface}" Padding="{DynamicResource FieldInset}">
-    <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
      <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger></Style.Triggers>
     </Style></Border.Style>
     <DockPanel>
@@ -255,7 +280,7 @@
    <StackPanel Grid.Row="3" Name="KeyBlock" Margin="{DynamicResource FieldGap}" Visibility="Collapsed">
     <Border Height="{DynamicResource FieldHeight}" Background="{DynamicResource Raised}"
      BorderThickness="{DynamicResource Hairline}" CornerRadius="{DynamicResource RadiusSurface}" Padding="{DynamicResource FieldInset}">
-     <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+     <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
       <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger></Style.Triggers>
      </Style></Border.Style>
      <DockPanel>
@@ -271,10 +296,10 @@
    </StackPanel>
    <!-- Feature blocks (AddDashboardCard). Collapsed while empty. -->
    <StackPanel Grid.Row="4" Name="Dashboard" Visibility="Collapsed" Margin="{DynamicResource FeedGap}"/>
-   <!-- Before anything happened: two example requests. After: the activity. -->
+   <!-- Before anything happened: two example requests. After: the activity.
+        On the first screen with no key saved: only the quiet "Use another service". -->
    <StackPanel Grid.Row="5" Name="TryBlock" Margin="{DynamicResource TryGap}">
-    <TextBlock Name="ExamplesTitle" Text="More options" FontSize="{DynamicResource SizeSmall}" FontWeight="Medium" Foreground="{DynamicResource InkSoft}" Margin="{DynamicResource TryLabelGap}"/>
-    <!-- Stacked for example requests; side by side on the first screen with no key, where the key field takes the height. -->
+    <TextBlock Name="ExamplesTitle" Text="Try a task" FontSize="{DynamicResource SizeSmall}" FontWeight="Medium" Foreground="{DynamicResource InkSoft}" Margin="{DynamicResource TryLabelGap}"/>
     <StackPanel Name="TryRow">
      <Button Name="TryFirst" HorizontalAlignment="Left"/>
      <Button Name="TrySecond" HorizontalAlignment="Left"/>
@@ -285,16 +310,18 @@
    <DockPanel Grid.Row="6" Name="DoneLinks" Visibility="Collapsed">
     <Button Name="Clear" DockPanel.Dock="Right" Content="Clear activity" Visibility="Collapsed"/>
    </DockPanel>
-   <!-- The current choices as plain words (each opens its picker), and what is shared. -->
-   <Border Grid.Row="7" Margin="{DynamicResource FootGap}" Padding="{DynamicResource FootPad}" BorderThickness="{DynamicResource RuleAbove}" BorderBrush="{DynamicResource Line}" TextElement.FontSize="{DynamicResource SizeFoot}">
+   <!-- One short line: the shared app in words (it opens the app list), and what is shared.
+        Not on the first screen with no key saved (App.cs ShowHome). The service and mode
+        buttons stay declared for the code that enables them, and are not shown. -->
+   <Border Grid.Row="7" Name="Foot" Margin="{DynamicResource FootGap}" Padding="{DynamicResource FootPad}" BorderThickness="{DynamicResource RuleAbove}" BorderBrush="{DynamicResource Line}" TextElement.FontSize="{DynamicResource SizeFoot}">
     <WrapPanel>
      <Grid Name="Options" Margin="{DynamicResource After}">
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel Orientation="Horizontal">
-       <Button Name="Provider" Padding="{DynamicResource NoBorder}"/>
-       <TextBlock Name="SepMode" Text="·" Margin="{DynamicResource Beside}" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}"/>
-       <Button Name="ModeMenu" Padding="{DynamicResource NoBorder}"/>
-       <TextBlock Name="SepScope" Text="·" Margin="{DynamicResource Beside}" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}"/>
+       <Button Name="Provider" Padding="{DynamicResource NoBorder}" Visibility="Collapsed"/>
+       <TextBlock Name="SepMode" Text="·" Margin="{DynamicResource Beside}" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Visibility="Collapsed"/>
+       <Button Name="ModeMenu" Padding="{DynamicResource NoBorder}" Visibility="Collapsed"/>
+       <TextBlock Name="SepScope" Text="·" Margin="{DynamicResource Beside}" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Visibility="Collapsed"/>
       </StackPanel>
       <Button Grid.Column="1" Name="AppMenu" HorizontalAlignment="Left" Padding="{DynamicResource NoBorder}">
        <Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></Button.ContentTemplate>

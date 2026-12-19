@@ -5,6 +5,8 @@ native side is tested in clients/core (session.rs) and on Windows by
 pc/review_test.py (verify.ps1 -Fixture)."""
 import asyncio
 import json
+import re
+from pathlib import Path
 
 import pytest
 
@@ -667,3 +669,11 @@ def test_withdrawn_command_releases_the_correction_wait(route, emitted, monkeypa
         assert state["not_started"] == ["click 7 8"] and not state["uncertain"]
 
     asyncio.run(run())
+
+
+def test_the_review_window_says_the_same_expiry_the_worker_keeps():
+    """No answer is a decline after ANSWER_S; the window says so with the same number."""
+    session = (Path(__file__).resolve().parents[1] / "Session.cs").read_text(encoding="utf-8")
+    assert int(re.search(r"const int ReviewSeconds=(\d+);", session).group(1)) == review.ANSWER_S
+    assert 'If you do nothing, this is declined in "+ReviewSeconds+" seconds."' in session
+    assert "expires" not in session

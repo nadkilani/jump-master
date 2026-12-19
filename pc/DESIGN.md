@@ -21,7 +21,8 @@ What that means on screen:
   Ruled rows, no cards.
 - Colour is off until Jump Master is live. When an app is shared or an action is running,
   the signal colour appears on the status line, the edge of the shared window and the
-  Stop button. When nothing is shared there is no colour on screen at all.
+  main window's Stop button; on the pill it is only the level meter or the state dot. When
+  nothing is shared there is no colour on screen at all.
 - One typeface, Segoe UI Variable: Display for headings, Text for everything else.
   Tabular figures for times, counts and coordinates.
 - It follows Windows: light or dark from the system setting.
@@ -58,7 +59,8 @@ Neutrals plus one signal. Two palettes with the same token names.
 |---|---|---|---|
 | `Ground` | `#0D0F12` | `#F5F5F0` | Window background |
 | `Raised` | `#16191F` | `#FFFFFF` | The task field, secondary keys, menus, the companion |
-| `Line` | `#262C35` | `#DADAD0` | Hairlines, field borders, row rules |
+| `Line` | `#262C35` | `#DADAD0` | Hairlines and rules (decoration) |
+| `Edge` | `#646C78` | `#84877F` | The border of a field or menu: at least 3 to 1 on `Ground` and `Raised` |
 | `Ink` | `#F1F3F6` | `#121417` | Text, icons, the filled button |
 | `InkSoft` | `#9AA3B0` | `#525962` | Secondary text, labels, quiet nav |
 | `InkFaint` | `#858F9D` | `#606873` | Placeholder, disabled |
@@ -66,7 +68,8 @@ Neutrals plus one signal. Two palettes with the same token names.
 | `OnSignal` | `#0D0F12` | `#FFFFFF` | Text on a signal fill |
 
 - The filled button is `Ink` on `Ground` reversed (ink fill, ground text). It is not
-  coloured. While a task is live the one filled button is Stop, in `Signal`.
+  coloured. While a task is live the main window's one filled button is Stop, in `Signal`.
+  The pill has no filled button: its Stop is a quiet outlined button.
 - An error is said in words on a ruled row with a plain "Problem" label. It is not red.
 - Text contrast is at least 4.5 to 1 against its background in both palettes, checked
   by a test, not by eye.
@@ -77,7 +80,7 @@ Neutrals plus one signal. Two palettes with the same token names.
 |---|---|---|---|
 | `Heading` | Segoe UI Variable Display, Segoe UI, semibold | 34 | The home screen's heading, and the Live state |
 | `SayLarge` | Segoe UI Variable Display, Segoe UI, semibold | 22 | Page headings: Settings, Workspace, the review |
-| `Large` | Segoe UI Variable Text, Segoe UI | 17 | Start Live, End, Mute; what was heard and said during Live |
+| `Large` | Segoe UI Variable Text, Segoe UI | 17 | Start Live, Stop, Mute; what was heard and said during Live |
 | `Say` | Segoe UI Variable Text, Segoe UI | 16 | What Jump Master tells you: answers, the plan in words |
 | `Body` | Segoe UI Variable Text, Segoe UI | 14 | Controls, rows, settings |
 | `Small` | Segoe UI Variable Text, Segoe UI | 12 | Labels, the status line |
@@ -89,11 +92,15 @@ Two weights: regular and semibold. No italics, no all caps, no letter spacing tr
 
 - Spacing: 4, 8, 12, 16, 24, 32. Label to field 8. Row to row 12. Section to section 32.
 - Radius: 6 on controls, 10 on the window-level surfaces (the task field, large buttons,
-  the companion, menus), 14 on the floating Live/Drive working bar. Nothing with a radius
-  sits inside something with a radius.
-- Borders: 1 px `Line`. One shadow: the soft one under the companion bar (`Theme.BarShadow`).
-- Motion: 120 ms for state changes, none for decoration. Nothing loops except the live
-  indicator, which is a steady dot, not a pulse. Windows "show animations" off means none.
+  the companion, menus). The pill is a capsule: its radius is half its height, and its
+  buttons are capsules too, concentric with it. Nothing with a radius sits inside
+  something with a radius.
+- Borders: 1 px `Line`; a field or menu you type in or pick from has a 1 px `Edge`. One shadow: the soft one under the companion bar (`Theme.BarShadow`).
+- Motion is allowed only for a change of state or place: at most 200 ms, eased out, no
+  bounce, no overshoot, and a new change takes over from where things are. Words
+  cross-fade in 120 ms (`Theme.Motion`); the pill moves and changes width in 200 ms
+  (`Theme.Slide`). Never decoration, never a loop or a pulse: the live indicator is a steady
+  dot. Windows "Animation effects" off means every change is instant.
 - Controls keep their size and place between screens.
 
 ### Components
@@ -173,10 +180,33 @@ These are rules, not style.
   the talk shortcut beside it, a one-line task field, two example requests under Try, and a
   footer with the Live or model service, the mode and the scope as words, and what is shared.
   During Live the heading is the state beside a level meter, then what was heard and said,
-  the steps, End (signal) and Mute. No hero art.
-- **Companion.** A single bar at the screen edge: the live dot, the field, send. No orb.
-  While Live or Drive works it is one 58 px line in the bottom-right corner: the level meter,
-  the state over the request, Mute and End. Light or dark with the system.
+  the steps, Stop (signal) and Mute. During Live everything starts at the heading's left edge:
+  what you said in quotation marks in `InkSoft`, the reply, then the steps as plain lines, with
+  no label column and no rule between them (the labels stay as accessible names). No hero art.
+  After a task the heading is its outcome in one line: the first line of the answer, or
+  "Done", "Stopped" or the problem in words ("Demo finished" for the demo). The sentence under
+  the field shows only when the heading may have cut it. While a task runs, and after the demo,
+  the task field is hidden and the activity has its room: running it shows the newest whole
+  rows, finished it reads from the first whole row and scrolls.
+- **Companion.** Idle, a single 58 px line docked at the top edge: the live dot, the field,
+  one voice button (Live when a Live key is saved, else the microphone for dictation), send,
+  the reply chevron and close. A second line of facts shows only when it says more than
+  "Ready" (a problem, a pause). No taskbar button: the tray icon is the app's place there.
+  No orb. Light or dark with the system.
+- **The pill.** While Live listens or Live or Drive works, the companion is the only surface:
+  a capsule 48 high, as wide as its words need between 240 and 420, centred at the bottom of
+  the work area of the display being worked on, its shadow room above the taskbar. It never
+  covers the bottom-right corner, where apps put OK and Save. When a planned click or typing
+  target falls under it, it slides to the top centre of the same work area, and back when
+  the bottom is clear; it never jumps. It says:
+  - Listening: the level meter, "Listening · Notepad", and the words heard so far on one
+    line (newest words kept, the start cut). Mute (an icon with a name) and Stop.
+  - Muted: "Muted · Notepad still shared". Mute and Stop.
+  - Working: the state dot, "Working · Notepad", and the step in plain words ("Typing"),
+    never coordinates. One Stop.
+  - Done: a check, "Done", and the result line for a few seconds, then the idle bar.
+  The app is named by its own name, never a process name or number. Its height never
+  changes between these states; a click on its words opens the field to type.
 - **On-screen marks** (pointer, labels, boxes). The signature mark: one thin `Signal`
   ring and a small label in `Raised`. Used only for what Jump Master is pointing at.
 - **Settings.** Sections with ruled rows. Every row is a label, a control and at most
@@ -194,7 +224,8 @@ These are rules, not style.
 | Contrast of every text token pair in both palettes | `pc/tests/test_tokens.py` |
 | No banned word, exclamation mark, em dash or title case in interface strings | `pc/tests/test_words.py` |
 | First screen word budgets | `--check` self-test, written to `check.log` |
-| One filled button in each snapshot state | `--check` self-test |
+| One filled button in each snapshot state, none on the pill | `--check` self-test |
+| The pill's shape (48 high, 240 to 420 wide, centred), its place and its clearing move | `--check` self-test, `pc/tests/test_display_layout.py` |
 | Every screen rendered on a real Windows runner, light and dark | `windows` workflow, `shots/` in the build artifact |
 
 A passing check is not a look. Every change to a screen ends with someone opening the
@@ -221,6 +252,35 @@ image. Adjust line spacing while keeping the 12-point type size fixed.
 The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
+
+**19 December 2026. Fields get an edge.** Fields and menus were drawn with `Line`, the rule
+colour: in dark look B the paste box was `#221E18` on `#1A1712` with a 1.45 to 1 border, a hole
+in the page. Picked: a new token, `Edge`, for the border of the text boxes, the paste box, the
+search box, the task field and the dropdowns, at least 3 to 1 against `Ground` and `Raised`
+(WCAG 1.4.11) in every look: A `#646C78` / `#84877F` (3.62 and 3.32 / 3.34 and 3.65), B
+`#7A705E` / `#8A7F6B` (3.66 and 3.40 / 3.50 and 3.85), C `#7A7A7A` / `#858585` (3.80 and 3.30 /
+3.33 and 3.69), dark / light, each on `Ground` then `Raised`. Rules keep `Line`. No shadow or
+glow; the focused field still turns `Ink`.
+
+**19 December 2026. One word for stop.** The button that ends Live said "End" on the pill and
+the main window, while the running screen said "Stop" and the hint said "Esc twice stops
+everything". Picked: "Stop" everywhere a session or a task ends, with "Stop live voice" as the
+pill's name and tooltip during Live. Kept: "Stop task" in the review dialog, where it differs
+from "Decline", and "Mute". Hands-free keeps its own "End".
+
+**19 December 2026. The pill.** Nad asked for Apple-level polish: "we want to get the job
+done and be out of the way". The working bar was 480 wide in the bottom-right corner, where
+apps put OK and Save; it teleported when a click fell under it; its filled orange End was
+the loudest thing on screen; it did not name the shared app; the idle bar had two voice
+buttons and a second line that said "Ready". Picked: while Live or Drive works the companion
+is a capsule fitted to its words, centred above the taskbar, that slides to the top centre
+and back instead of jumping. End and Stop became quiet outlined buttons; the signal colour
+stays on the meter and the dot. The idle bar lost its fact line (unless it says more than
+Ready), its unlabelled New task and Open icons, and one of its two voice buttons; the
+companion lost its taskbar button. The old rule "Motion: 120 ms for state changes" became
+the motion rule in section 3. Rejected: an orb, and an edge glow (it cannot name an app and
+has no Stop to click). Given up: the pill's Type instead, Undo and Pause buttons. Typing is
+a click on the pill's words; Pause stays on the main window; Undo has no button now.
 
 **18 December 2026. Flight Deck identity.** Rebuilt Look A from a plain checklist form into
 an independent desktop-instrument identity informed by five UI benchmarks (Teenage Engineering,

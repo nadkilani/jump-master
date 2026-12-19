@@ -64,6 +64,18 @@ static class DeskRules {
         return null;
     }
 
+    // The line above Start desks: how many, how many at a time and how long it can take, from
+    // the boxes as they are. Rounds of desks at once, each up to its minutes.
+    public static string Total(int lines,int atOnce,int minutes){
+        if(lines<=1)return "1 desk, up to "+minutes+" minutes.";
+        int together=Math.Max(1,Math.Min(atOnce,lines)), rounds=(lines+together-1)/together;
+        return lines+" lines, "+together+" at a time, up to "+minutes+" minutes each. This can take up to "+rounds*minutes+" minutes.";
+    }
+    // A desk the person holds, and a desk whose browser went away: what to do next, by its name.
+    public static string YourTurn(string desk){return "Your turn. Click and type in "+desk+".";}
+    public const string ClosedWords="The desk's browser closed.";   // what the link says when the browser goes
+    public static string BrowserClosed(string name){return name+"'s browser closed. Run it again from its tile.";}
+
     // The browser's command line. Headless: a real window takes the foreground and stops
     // painting when it is minimised or off screen (measured on a Windows runner, pc/DESKS.md).
     // Port 0 lets the browser pick a free one; it listens on 127.0.0.1 only.
@@ -370,7 +382,7 @@ class DeskLink {
         catch(InvalidOperationException){}
         bool told=closed;
         closed=true;
-        foreach(var w in waiting.Values.ToArray())w.Done.TrySetException(new InvalidOperationException("The desk's browser closed."));
+        foreach(var w in waiting.Values.ToArray())w.Done.TrySetException(new InvalidOperationException(DeskRules.ClosedWords));
         waiting.Clear();
         if(!told && Closed!=null)Closed();
     }
@@ -490,7 +502,7 @@ class DeskLink {
     // One call to the browser, or to the followed page. Throws InvalidOperationException
     // when the browser refuses or is gone, TimeoutException when it does not answer.
     public async Task<Dictionary<string,object>> Call(string method,Dictionary<string,object> args,bool onPage){
-        if(!Open)throw new InvalidOperationException("The desk's browser closed.");
+        if(!Open)throw new InvalidOperationException(DeskRules.ClosedWords);
         string to=session;
         if(onPage && to==null)throw new InvalidOperationException("The desk has no page open.");
         int id=++next;
@@ -506,7 +518,7 @@ class DeskLink {
         }catch(Exception e){
             waiting.Remove(id);
             if(e is WebSocketException || e is OperationCanceledException || e is ObjectDisposedException || e is IOException)
-                throw new InvalidOperationException("The desk's browser closed.");
+                throw new InvalidOperationException(DeskRules.ClosedWords);
             throw;
         }finally{sending.Release();}
         if(await Task.WhenAny(done.Task,Task.Delay(AnswerMs))!=done.Task){

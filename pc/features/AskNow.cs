@@ -1,8 +1,10 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Win32;
 
 partial class Desktop {
@@ -181,11 +183,23 @@ partial class Desktop {
         }
     }
 
-    Task Check_AskNow(){
+    async Task Check_AskNow(){
         var page=new Window{Width=Theme.PageWidth,Height=Theme.PageWidth+Theme.S8,ShowInTaskbar=false,ShowActivated=false};
+        string palette=Theme.Current.Name;
         try{
             page.Content=QuestionPanel(page);
             page.Show();Snapshot("ask-on-this-pc",page);
+            // An expander's heading is drawn in the text colour in both palettes, not the Windows default.
+            foreach(var name in new[]{"dark","light"}){
+                Theme.Use(name);await Settle();
+                foreach(var expander in FindAll<Expander>(page)){
+                    var head=FindAll<TextBlock>(expander).FirstOrDefault(t=>t.Text==Convert.ToString(expander.Header));
+                    var ink=head==null?null:head.Foreground as SolidColorBrush;
+                    if(ink==null || ink.Color!=Theme.Current.Ink.Color)
+                        throw new Exception(name+": the heading of "+expander.Header+" is not in the text colour");
+                }
+                if(FindAll<Expander>(page).Count==0)throw new Exception("Ask on this PC has no expander to check");
+            }
             var data=CountTable.SampleCounts();
             int target,percent;ChartCommand.Intent intent;
             if(!ChartSource.Question(SampleQuestions[0]) ||
@@ -195,7 +209,6 @@ partial class Desktop {
                !new QuantityTool(QuantityTool.Sample).Parse(SampleQuestions[5]) || !QuestionWords.Decisions(SampleQuestions[6]) ||
                !ArrivalModel.Starts(SampleQuestions[7]))
                 throw new Exception("Missing question example");
-        }finally{page.Close();}
-        return Task.FromResult(0);
+        }finally{page.Close();Theme.Use(palette);}
     }
 }

@@ -24,7 +24,8 @@ partial class Desktop {
             Margin=Theme.WindowPad;
             Children.Add(Ui.Text("Fit on one page",Theme.SayLarge,Token.Ink));
             Children.Add(Ui.Note(origin+" · Plain text on letter paper at 12 points. Saving creates a new unencrypted image PDF without selectable text."));
-            Children.Add(Ui.Field("Line spacing",spacing));
+            var lineSpacing=Ui.Field("Line spacing",spacing);lineSpacing.Margin=Theme.RowGap;
+            Children.Add(lineSpacing);
             Children.Add(summary);
             save=Ui.Primary("Save one page","Save a new PDF",async delegate{
                 byte[] approved=frame;
@@ -40,6 +41,7 @@ partial class Desktop {
                 }catch(Exception){status.Text="Could not verify a new copy. Check the destination before trying again.";}
                 finally{IsEnabled=true;}
             });
+            save.Margin=Theme.RowGap;
             Children.Add(save);Children.Add(status);Children.Add(image);
             spacing.ValueChanged+=delegate{Refresh();};
             Refresh();
@@ -85,8 +87,10 @@ partial class Desktop {
                     using(var second=pages.GetPage(1)){
                         var at=pages.GetPagePosition(second) as TextPointer;
                         if(at!=null){
-                            string rest=new TextRange(at,page.ContentEnd).Text.TrimStart();
-                            if(rest.Length>0)summary.Text+=" Page 2 starts with “"+rest.Substring(0,Math.Min(rest.Length,60))+"”.";
+                            // Its first line only: the next line's start would wrap as a stray fragment.
+                            string rest=new TextRange(at,page.ContentEnd).Text.TrimStart().Split('\r','\n')[0].TrimEnd();
+                            if(rest.Length>60)rest=rest.Substring(0,60).TrimEnd()+"\u2026";
+                            if(rest.Length>0)summary.Text+=" Page 2 starts with “"+rest+"”.";
                         }
                     }
                 }
@@ -119,7 +123,13 @@ partial class Desktop {
         try{
             PaperPreview.Check(page);
             page.Content=new ScrollViewer{Content=new PaperPreview(PaperSample,"Sample",page,()=>Task.FromResult(false))};
-            page.Show();Snapshot("question-page",page);
+            page.Show();page.UpdateLayout();
+            // Line spacing and Save one page sit 12 below the text above them; page 2's first line is quoted alone.
+            var summary=TextIn(page,t=>t.Contains("Page 2 starts with"));
+            ExpectRowGap(TextIn(page,t=>t.StartsWith("Sample · ")),(FrameworkElement)TextIn(page,t=>t=="Line spacing").Parent,"Line spacing");
+            ExpectRowGap(summary,ButtonIn(page,"Save one page"),"Save one page");
+            if(summary.Text.IndexOfAny(new[]{'\r','\n'})>=0)throw new Exception("The page summary holds a second line: "+summary.Text);
+            Snapshot("question-page",page);
         }finally{page.Close();}
         return Task.FromResult(0);
     }

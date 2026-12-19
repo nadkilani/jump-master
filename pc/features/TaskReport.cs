@@ -16,7 +16,7 @@ using System.Windows.Controls;
 // steps in full. Screenshots are never in it. Nothing is uploaded.
 partial class Desktop {
     string reportText, reportDetailed;
-    bool reportLive;               // the report is a Live session's: offered after End too
+    bool reportLive;               // the report is a Live session's: offered after Stop too
     TextBlock reportFacts, resultLine;
     FrameworkElement reportCard;   // the Save report link
 
@@ -46,7 +46,13 @@ partial class Desktop {
                 Ui.Facts("Screen to model "+screen,"model to first step "+model,"app response "+app);
         });
         TaskStarting+=delegate{reportText=reportDetailed=null;reportLive=false;ShowResult(null);ShowReportCard(false);};
-        TaskEnded+=r=>{ShowResult(ResultSentence(r));ShowReportCard(OfferReport(r.Outcome));};
+        // The heading says the outcome (OutcomeHeading, App.cs ShowHome). The line under the field
+        // says it in full only when the heading had to shorten it, so no fact shows twice.
+        TaskEnded+=r=>{
+            string sentence=ResultSentence(r);
+            ShowResult(sentence,doneHeading==null || (r.Outcome!="stopped" && !HeadingSaysAll(doneHeading,sentence)));
+            ShowReportCard(OfferReport(r.Outcome));ShowHome();
+        };
         SettingsSaved+=delegate{ShowReportCard(false);};
         // The report belongs to the activity above it: when that is cleared, so is the offer.
         ConversationCleared+=delegate{reportText=reportDetailed=null;reportLive=false;ShowResult(null);ShowReportCard(false);};
@@ -65,11 +71,26 @@ partial class Desktop {
         said=Char.ToUpperInvariant(said[0])+said.Substring(1);
         return ".?".IndexOf(said[said.Length-1])>=0?said:said+".";
     }
+    // A finished task's heading: the first line of its answer or problem (the heading cuts it
+    // at the window's edge); else "Done", "Stopped" or "The task did not finish".
+    static string OutcomeHeading(TaskResult r,string problem){
+        if(r.Outcome=="stopped")return "Stopped";
+        string said=r.Outcome=="done"?r.Answer:problem;
+        if(String.IsNullOrWhiteSpace(said))return r.Outcome=="done"?"Done":"The task did not finish";
+        said=said.Trim().Split('\n')[0].Trim();
+        return Char.ToUpperInvariant(said[0])+said.Substring(1);
+    }
+    // Longer than this, a heading may be cut at the window's edge (34 px semibold in about 670 px).
+    const int HeadingChars=36;
+    // Does the heading say all of the result sentence, so the line under the field would repeat it?
+    static bool HeadingSaysAll(string heading,string sentence){
+        return heading!=null && heading.Length<=HeadingChars && SameWords(heading,sentence);
+    }
     // The last activity row, left out while the result sentence above says the same.
     FrameworkElement sameAsResult;
-    void ShowResult(string sentence){
+    void ShowResult(string sentence,bool line=true){
         resultLine.Text=sentence??"";
-        resultLine.Visibility=Show(sentence!=null);
+        resultLine.Visibility=Show(sentence!=null && line);
         if(sameAsResult!=null){sameAsResult.Visibility=Visibility.Visible;sameAsResult=null;}
         var last=Feed.Children.Count==0?null:Feed.Children[Feed.Children.Count-1] as FrameworkElement;
         if(sentence!=null && last!=null && RowTexts(last).Any(t=>SameWords(t,sentence))){
@@ -178,11 +199,17 @@ partial class Desktop {
         if(reportText==null || reportCard.Visibility!=Visibility.Visible)throw new Exception("No report after a finished task");
         // The demo measures no app response, so the timings are left out rather than shown as not known.
         if(reportFacts.Text.Length>0 || reportFacts.Visibility==Visibility.Visible)throw new Exception("Timings shown with one not known: "+reportFacts.Text);
-        if(resultLine.Visibility!=Visibility.Visible || resultLine.Text.Length==0)throw new Exception("No result sentence after a finished task");
+        // The outcome leads: the demo's own heading on the first screen, else the outcome in one
+        // line. The sentence under the field shows only when the heading shortened it.
+        string want=demoRan?"Demo finished":OutcomeHeading(new TaskResult{Outcome="done",Answer=answer},"");
+        if(Headline.Text!=want || (!demoRan && doneHeading!=want))throw new Exception("After a finished task the heading is "+Headline.Text+", want "+want);
+        if(resultLine.Text.Length==0 || (resultLine.Visibility==Visibility.Visible)==(!demoRan && HeadingSaysAll(Headline.Text,resultLine.Text)))
+            throw new Exception("The result sentence is missing or repeats the heading: "+Headline.Text+" / "+resultLine.Text);
         // The activity does not end with the same words again.
         var shownRows=Feed.Children.OfType<FrameworkElement>().Where(r=>r.Visibility==Visibility.Visible).ToList();
         if(shownRows.Count>0 && RowTexts(shownRows[shownRows.Count-1]).Any(t=>SameWords(t,resultLine.Text)))
             throw new Exception("The last activity row repeats the result: "+resultLine.Text);
+        OutcomeHeadings();
         string plain=ReportPreview(false), full=ReportPreview(true);
         // "hello from " starts the line the demo model types (src/freefall/providers/fake.py).
         if(plain.Contains(sentinel) || plain.Contains("hello from "))throw new Exception("The default report holds typed text");
@@ -199,6 +226,7 @@ partial class Desktop {
         if(reportCard.Visibility==Visibility.Visible)throw new Exception("The old report is still offered during a new task");
         Stop();await pending;
         if(reportCard.Visibility==Visibility.Visible)throw new Exception("A stopped task offers a report");
+        if(Headline.Text!=(demoRan?"Demo stopped":"Stopped"))throw new Exception("After Stop the heading is "+Headline.Text);
         await Run();
         if(reportCard.Visibility!=Visibility.Visible)throw new Exception("No report after the second finished task");
         // A Live session finishes with End, which is a stop: its report is still offered.
@@ -210,5 +238,20 @@ partial class Desktop {
         if(reportLive || OfferReport("stopped"))throw new Exception("A task report was taken for a Live one");
         Back();
         if(reportCard.Visibility==Visibility.Visible || reportText!=null)throw new Exception("The report outlived the cleared activity");
+        if(doneHeading!=null || Headline.Text=="Demo finished" || Headline.Text=="Stopped")throw new Exception("The outcome heading outlived the cleared activity: "+Headline.Text);
+    }
+    // OutcomeHeading on its own: one short line from the answer or problem, or a plain word.
+    static void OutcomeHeadings(){
+        var cases=new[]{
+            Tuple.Create("done","Saved the shopping list in Notepad.\nIt has 4 items.","","Saved the shopping list in Notepad."),
+            Tuple.Create("done","","","Done"),
+            Tuple.Create("stopped","Half done","","Stopped"),
+            Tuple.Create("failed","","notepad closed before the list was saved","Notepad closed before the list was saved"),
+            Tuple.Create("failed","","","The task did not finish"),
+        };
+        foreach(var c in cases){
+            string got=OutcomeHeading(new TaskResult{Outcome=c.Item1,Answer=c.Item2},c.Item3);
+            if(got!=c.Item4)throw new Exception("OutcomeHeading("+c.Item1+") is \""+got+"\", want \""+c.Item4+"\"");
+        }
     }
 }

@@ -121,7 +121,8 @@ def contrast(a, b):
 
 def test_every_palette_fills_every_token():
     tokens = [row[0] for row in tables()["LookA"]]
-    assert tokens == ["Ground", "Raised", "Line", "Ink", "InkSoft", "InkFaint", "Signal", "OnSignal"]
+    # Edge (added 19 December 2026): the border of a field or menu, at 3 to 1 where Line is decoration.
+    assert tokens == ["Ground", "Raised", "Line", "Edge", "Ink", "InkSoft", "InkFaint", "Signal", "OnSignal"]
     for look, palette, p in palettes():
         assert set(p) == set(tokens), (look, palette)
         assert all(re.fullmatch(r"#[0-9A-Fa-f]{6}", v) for v in p.values()), (look, palette, p)
@@ -137,6 +138,32 @@ def test_text_contrast_is_at_least_4_5_to_1_in_every_palette_and_look():
             if ratio < 4.5:
                 low.append(f"{look} {palette}: {fg} on {bg} is {ratio:.2f} to 1")
     assert not low, low
+
+
+def test_field_edges_are_at_least_3_to_1_in_every_palette_and_look():
+    """WCAG 1.4.11: a field's or menu's border reads against the page and against its own fill."""
+    pairs = [(fg, bg) for fg, bg, _ in tables()["EdgeOn"]]
+    assert pairs == [("Edge", "Ground"), ("Edge", "Raised")]
+    low = []
+    for look, palette, p in palettes():
+        for fg, bg in pairs:
+            ratio = contrast(p[fg], p[bg])
+            if ratio < 3:
+                low.append(f"{look} {palette}: {fg} on {bg} is {ratio:.2f} to 1")
+    assert not low, low
+
+
+def test_fields_and_menus_use_the_edge_and_rules_stay_weak():
+    xaml = (PC / "Main.xaml").read_text(encoding="utf-8")
+    styles = {kind: re.search(rf'<Style TargetType="{kind}">(.*?)</Style>', xaml, re.S).group(1)
+              for kind in ("TextBox", "PasswordBox", "ComboBox")}
+    for kind, body in styles.items():
+        assert "{DynamicResource Edge}" in body and "BorderBrush\" Value=\"{DynamicResource Line}" not in body, kind
+    for name in ("TaskField", "KeyBlock"):
+        block = xaml[xaml.index(f'Name="{name}"'):]
+        block = block[:block.index("</Border.Style>")]
+        assert 'Property="BorderBrush" Value="{DynamicResource Edge}"' in block, name
+    assert 'BorderThickness="{DynamicResource RuleAbove}" BorderBrush="{DynamicResource Line}"' in xaml  # the footer rule
 
 
 def test_the_signal_is_the_only_colour():

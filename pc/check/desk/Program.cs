@@ -43,6 +43,13 @@ static class Program {
         Expect(DeskRules.Problem("Find it",Enumerable.Repeat("x",DeskRules.MostLines+1).ToArray())!=null,"too many lines");
         Expect(DeskRules.Problem("Find it",new[]{new string('x',DeskRules.LineChars+1)})!=null,"a long line");
         Expect(DeskRules.Problem(new string('x',DeskRules.TaskChars+1),new string[0])!=null,"a long task");
+        // The line above Start desks: rounds of desks at once, each up to its minutes.
+        Expect(DeskRules.Total(5,3,10)=="5 lines, 3 at a time, up to 10 minutes each. This can take up to 20 minutes.",DeskRules.Total(5,3,10));
+        Expect(DeskRules.Total(0,3,10)=="1 desk, up to 10 minutes." && DeskRules.Total(1,5,30)=="1 desk, up to 30 minutes.",DeskRules.Total(0,3,10));
+        Expect(DeskRules.Total(3,5,5)=="3 lines, 3 at a time, up to 5 minutes each. This can take up to 5 minutes.",DeskRules.Total(3,5,5));
+        Expect(DeskRules.Total(40,1,15).EndsWith("up to 600 minutes."),DeskRules.Total(40,1,15));
+        Expect(DeskRules.YourTurn("Desk 2")=="Your turn. Click and type in Desk 2." &&
+            DeskRules.BrowserClosed("Hooli")=="Hooli's browser closed. Run it again from its tile.","the next step in a desk's words");
         // A step that failed on the way to an answer is the model's to get past (seen with a real
         // model: a press refused as stale while the page loaded, then the answer). It ends a desk
         // only when no answer came.
