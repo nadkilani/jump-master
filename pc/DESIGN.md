@@ -185,7 +185,9 @@ These are rules, not style.
   no label column and no rule between them (the labels stay as accessible names). No hero art.
   After a task the heading is its outcome in one line: the first line of the answer, or
   "Done", "Stopped" or the problem in words ("Demo finished" for the demo). The sentence under
-  the field shows only when the heading may have cut it.
+  the field shows only when the heading may have cut it. While a task runs, and after the demo,
+  the task field is hidden and the activity has its room: running it shows the newest whole
+  rows, finished it reads from the first whole row and scrolls.
 - **Companion.** Idle, a single 58 px line docked at the top edge: the live dot, the field,
   one voice button (Live when a Live key is saved, else the microphone for dictation), send,
   the reply chevron and close. A second line of facts shows only when it says more than

@@ -162,6 +162,7 @@ partial class Desktop {
             var pending=Run();
             Look("home-running",win,0,false);
             SameHeight("home-running");
+            RunningHasNoField();
             if(KeyBlock.IsVisible)throw new Exception("home-running: the key screen stays above the running demo");
             Stop();await pending;
             if(!cancelled || Busy)throw new Exception("Stop failed");
@@ -176,6 +177,7 @@ partial class Desktop {
             var pending=Run();
             Look("home-running",win,0,false);
             SameHeight("home-running");
+            RunningHasNoField();
             await pending;
             if(!finished || failed)throw new Exception("Demo failed in the "+palette+" palette");
             await Settle();
@@ -203,10 +205,25 @@ partial class Desktop {
         }finally{cfg.Vendor=savedVendor;cfg.ScopeIdentity=savedScope;Back();}
     }
 
-    // A finished demo replaces the key screen: its heading, button and field are gone.
+    // A finished demo replaces the key screen: its heading, button and field are gone, the
+    // task field too (Done is the next step), and the activity reads from its first rows:
+    // at least the first two are whole inside the visible part of the list.
     void DemoResultShown(){
         if(KeyBlock.IsVisible || Headline.Text!="Demo finished" || GoText.Text!="Done" || !Scroll.IsVisible || Clear.IsVisible)
             throw new Exception("home-done: the key screen stays above the demo's result ("+Headline.Text+", "+GoText.Text+")");
+        if(TaskField.Visibility==Visibility.Visible)throw new Exception("home-done: the task field is shown under the demo's result");
+        win.UpdateLayout();
+        var rows=Feed.Children.OfType<FrameworkElement>().Where(r=>r.Visibility==Visibility.Visible).Take(2).ToList();
+        if(rows.Count<2)throw new Exception("home-done: the demo left fewer than two activity rows");
+        foreach(var row in rows){
+            double top=row.TranslatePoint(new Point(),Scroll).Y, bottom=top+row.ActualHeight;
+            if(top<-0.5 || bottom>Scroll.ViewportHeight+0.5)
+                throw new Exception("home-done: an activity row is cut off ("+top.ToString("0.#")+" to "+bottom.ToString("0.#")+" in a list "+Scroll.ViewportHeight.ToString("0.#")+" high)");
+        }
+    }
+    // While the demo runs nothing can be typed: the task field gives its room to the activity.
+    void RunningHasNoField(){
+        if(TaskField.Visibility==Visibility.Visible)throw new Exception("home-running: the disabled task field is shown while the demo runs");
     }
     // The main window keeps the height it had before anything ran (DESIGN.md: controls keep
     // their size and place between screens).

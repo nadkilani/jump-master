@@ -307,13 +307,17 @@ partial class Desktop {
     void SnapFeedLater(){
         win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(SnapFeed));
     }
-    // The activity shows whole rows only: its viewport is as high as the newest rows
-    // that fit, scrolled to the end, so no row is cut in half at the top or bottom.
+    // The activity shows whole rows only: its viewport is as high as the rows that fit, so no
+    // row is cut in half at the top or bottom. While a task runs or Live is on it shows the
+    // newest rows, scrolled to the end; a finished result reads from its first row, scrolled
+    // to the top, and the rest is a scroll away.
     void SnapFeed(){
         if(Scroll.Visibility!=Visibility.Visible){Scroll.ClearValue(FrameworkElement.HeightProperty);return;}
+        bool fromTop=!Busy && !liveOn && !taskLive;
         double room=FeedRoom(), sum=0;
-        for(int i=Feed.Children.Count-1;i>=0;i--){
-            var row=Feed.Children[i] as FrameworkElement;
+        int count=Feed.Children.Count;
+        for(int k=0;k<count;k++){
+            var row=Feed.Children[fromTop?k:count-1-k] as FrameworkElement;
             if(row==null || row.Visibility!=Visibility.Visible)continue;
             double h=row.ActualHeight+row.Margin.Top+row.Margin.Bottom;
             if(sum+h>room+0.5)break;
@@ -322,7 +326,7 @@ partial class Desktop {
         // Not even the newest row fits whole: it is shown from its start, cut at the bottom.
         if(sum<=0)Scroll.ClearValue(FrameworkElement.HeightProperty);
         else if(Double.IsNaN(Scroll.Height) || Math.Abs(Scroll.Height-sum)>0.5)Scroll.Height=sum;
-        Scroll.ScrollToEnd();
+        if(fromTop)Scroll.ScrollToHome();else Scroll.ScrollToEnd();
     }
     void SetLive(bool on){
         taskLive=on;ShowHome();
@@ -360,7 +364,11 @@ partial class Desktop {
         // With no key saved the key field takes the task field's place (features/FirstKey.cs),
         // except while the demo runs and after it, when its result replaces the key screen.
         bool keyFirst=OfflineStart && !task && !demoDone;
-        TaskField.Visibility=Show(!liveNow && !keyFirst);
+        // Nothing can be typed while a task runs (Prompt is disabled; changes go through the
+        // companion, a question has its own box), and after the demo Done is the next step: the
+        // field gives its room to the activity then. It stays while paused, where the draft waits.
+        bool running=task && !paused;
+        TaskField.Visibility=Show(!liveNow && !keyFirst && !running && !demoDone);
         KeyBlock.Visibility=Show(keyFirst);
         // The first screen is one action: no footer facts, no examples, one quiet link.
         // The footer stays while the test log is on, because its "Test log on" line must
