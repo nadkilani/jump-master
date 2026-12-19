@@ -40,7 +40,7 @@ partial class Desktop {
     StackPanel workMeter, barBody;
     Ellipse workDot;
     TextBlock workMark, workState, workSep, workApp, workLine;
-    Button workWords, workMute, workResume, workEnd;
+    Button workWords, workMute, workUndo, workResume, workEnd;
     Border optionsRule;
     bool workTyping;   // the person opened the field to type to Live or change the task
     bool pillTop;      // a planned click or typing target is under the pill's bottom place
@@ -184,13 +184,16 @@ partial class Desktop {
         // Stop: a quiet outlined button, 32 high. The signal colour stays on the meter and the dot.
         workEnd=Ui.Secondary("Stop","Stop live voice",delegate{if(liveOn || livePending)StartOrEndLive();else Stop();});
         workMute=Ui.Glyph("\uE720","Mute microphone",delegate{ToggleLiveMute();});
+        // Undo: an icon to the left of Mute, there only once Live has done a step it can take back.
+        workUndo=Ui.Glyph("\uE7A7","Undo the last step",delegate{UndoLiveStep();});
         workResume=Ui.Secondary("Resume","Resume task",PauseOrResume);
-        foreach(var b in new[]{workEnd,workMute,workResume}){
+        foreach(var b in new[]{workEnd,workMute,workUndo,workResume}){
             b.Height=b.MinHeight=Theme.PillButton;b.VerticalAlignment=VerticalAlignment.Center;b.Margin=Theme.Before;
             b.Resources["RadiusControl"]=Theme.RadiusPillButton;   // concentric with the pill
             DockPanel.SetDock(b,Dock.Right);workBar.Children.Add(b);
         }
         workMute.Width=workMute.MinWidth=Theme.PillButton;workMute.Padding=Theme.NoBorder;
+        workUndo.Width=workUndo.MinWidth=Theme.PillButton;workUndo.Padding=Theme.NoBorder;
         // The words: "Listening · Notepad" over what was heard (or the step). They are one
         // quiet button: a click opens the field to type to Live or change the task.
         workState=Ui.Text("Listening",Theme.Pill,Token.Ink);
@@ -257,6 +260,7 @@ partial class Desktop {
         workMute.Visibility=Show(voice && liveOn);
         if(liveMuted)Ui.Paint(workMute,Control.BackgroundProperty,Token.Line);else workMute.Background=Brushes.Transparent;
         NameMicButton(workMute);
+        workUndo.Visibility=Show(voice && liveOn && liveUndoCount>0);
         workResume.Visibility=Show(!voice && paused && !done);
         workResume.IsEnabled=PauseTask.IsEnabled;
         workEnd.Visibility=Show(!done);

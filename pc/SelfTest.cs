@@ -409,7 +409,7 @@ partial class Desktop {
             throw new Exception(name+": the pill is not a capsule "+Theme.PillHeight+" high: "+card.ActualHeight);
         double middle=card.TranslatePoint(new Point(card.ActualWidth/2,0),bubble).X;
         if(Math.Abs(middle-bubble.ActualWidth/2)>1)throw new Exception(name+": the pill is not centred in its window");
-        foreach(var b in new[]{workEnd,workMute,workResume})
+        foreach(var b in new[]{workEnd,workMute,workUndo,workResume})
             if(b.IsVisible && b.ActualHeight<Theme.PillButton-0.5)throw new Exception(name+": a pill button is under "+Theme.PillButton+" high");
         var signal=SignalUsers(bubble);
         var stray=signal.Where(e=>e!=workDot && !workMeter.IsAncestorOf(e) && e!=workMeter).ToList();

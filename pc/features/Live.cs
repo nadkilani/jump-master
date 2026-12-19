@@ -953,11 +953,19 @@ partial class Desktop {
                 expect(undoSent==0,"Undo does nothing when no undoable step has run");
                 Dispatch(new Dictionary<string,object>{{"kind","live_undo"},{"text",""},{"remaining",1}});
                 expect(liveUndoCount==1,"live_undo count updates liveUndoCount");
-                UndoLiveStep();
-                expect(undoSent==1,"Undo sends live_undo to the worker");
-                int rowsBeforeUndo=Feed.Children.Count;
-                Dispatch(new Dictionary<string,object>{{"kind","live_undo"},{"text","Pressed ctrl+z in the app."},{"ok",true},{"remaining",0}});
-                expect(liveUndoCount==0 && Feed.Children.Count==rowsBeforeUndo+1,"the result of an undo is a row of activity and the count goes to zero");
+                bool savedAside1=barAside;
+                try{
+                    barAside=true;ShowWorkBar();
+                    expect(workUndo.Visibility==Visibility.Visible && !Ui.Filled(workUndo) &&
+                        System.Windows.Automation.AutomationProperties.GetName(workUndo)=="Undo the last step",
+                        "the pill has no undo button once Live has done a step it can take back");
+                    workUndo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    expect(undoSent==1,"the pill's undo button sends live_undo to the worker");
+                    int rowsBeforeUndo=Feed.Children.Count;
+                    Dispatch(new Dictionary<string,object>{{"kind","live_undo"},{"text","Pressed ctrl+z in the app."},{"ok",true},{"remaining",0}});
+                    expect(liveUndoCount==0 && workUndo.Visibility==Visibility.Collapsed && Feed.Children.Count==rowsBeforeUndo+1,
+                        "the result of an undo is a row of activity, the count goes to zero and the pill's undo button goes");
+                }finally{barAside=savedAside1;ShowWorkBar();}
             }finally{sendLiveUndo=savedUndo;}
             await Task.Delay(100);
             CloseLive();
