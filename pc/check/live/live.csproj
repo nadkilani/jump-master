@@ -20,6 +20,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../features/LiveRuleChecks.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/MonitorMap.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/MarkGeometry.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/StepWords.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />
   </ItemGroup>
 </Project>

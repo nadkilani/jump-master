@@ -13,6 +13,7 @@ static class Program {
     }
     static int Main(string[] args){
         LiveRuleChecks.Run(Expect);
+        StepWordChecks.Run(Expect);
         if(args.Length>0){
             int chunks=0;long bytes=0;
             using(var mic=WavMicrophone.FromFile(args[0],false)){

@@ -431,7 +431,7 @@ partial class Desktop {
         d.Title.Text=String.IsNullOrEmpty(d.Line)?"Desk "+d.Number:Ui.Facts("Desk "+d.Number,d.Line);
         DeskFacts(d);
         bool ended=d.Ended;
-        string body=ended?d.Outcome:d.Step;
+        string body=ended?d.Outcome:StepWords.Plain(d.Step,"",false);   // a desk acts in its own page
         if(d.State==DeskFailed || (d.State==DeskStopped && d.Problem!=""))body=String.IsNullOrEmpty(body)?d.Problem:d.Problem+"\n\n"+body;
         d.Text.Text=body??"";
         Ui.Paint(d.Text,TextBlock.ForegroundProperty,ended?Token.Ink:Token.InkSoft);
@@ -1734,6 +1734,7 @@ partial class Desktop {
             DeskExpect(deskStart.Visibility!=Visibility.Visible && deskStopAll.IsVisible && deskHome.Visibility==Visibility.Visible,"working desks do not show Stop all desks and the line on the home screen");
             DeskExpect(working.Actions.Children.OfType<Button>().Select(b=>(string)b.Content).SequenceEqual(new[]{"Allow once","Decline","Take over","Stop"}),"a working desk that asks first does not offer its four buttons");
             DeskExpect(yours.Actions.Children.OfType<Button>().Select(b=>(string)b.Content).SequenceEqual(new[]{"Show page","Hand back","Close desk"}),"a desk the person holds does not offer its three buttons");
+            DeskExpect(working.Text.Text=="Clicked","a working desk shows its step as "+working.Text.Text+", not in words");
             DeskExpect(done.Text.Text.StartsWith("Price: 12 USD") && failed.Text.Text=="The desk's browser closed.","an ended desk does not show its result or its problem");
             var rows=DeskTable();
             DeskExpect(rows.Count==3 && rows[0].SequenceEqual(new[]{"Item","Price","Free plan","Source","Notes","Outcome"}) &&
