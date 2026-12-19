@@ -1,6 +1,6 @@
 # Jump Master · v0.5.16 · Windows 11 x64
 
-Complete user and developer guide for **Jump Master v0.5.16** — sub-second Live voice control, a 58 px floating companion bar, parallel browser Desks, and native Windows 11 UI Automation.
+Complete user and developer guide for **Jump Master v0.5.16** — sub-second Live voice control, a floating pill while it works, parallel browser Desks, and native Windows 11 UI Automation.
 
 Built on [Freefall](https://github.com/walidboulanouar/freefall) (`4ddb9ab`) and released under the MIT license. Community builds are currently unsigned (click **More info → Run anyway** on SmartScreen after verifying `SHA256SUMS.txt`; signed builds use `pc/release.ps1`, see [pc/RELEASING.md](RELEASING.md)).
 
