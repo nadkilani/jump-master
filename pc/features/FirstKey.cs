@@ -85,7 +85,12 @@ partial class Desktop {
     // Nothing under the field until there is something to say: the first screen stays one action.
     const string KeyIdle="";
     const int FirstRunWords=25, FirstRunControls=6;   // the whole window, header included
-    const string KeyComeBack="Sign in to Google, accept its terms and copy the key it shows. Jump Master reads a copied Gemini key when you come back.";
+    // Beside Get a free key: before the press, and from the press on (the browser opened). The
+    // last sentence is true because TakeCopiedKey reads a copied Gemini key when the window
+    // comes back to the front. Under the field after the press: only what the line beside it does not say.
+    const string KeyFree="Free from Google. Opens your browser.";
+    const string KeyOpened="Opened in your browser. Copy the key and come back. Jump Master finds it.";
+    const string KeyComeBack="Google may ask you to sign in and accept its terms first.";
     const string KeyNoBrowser="Could not open the browser. Go to aistudio.google.com/apikey, copy the key and paste it here.";
     const string FreeUse="With no billing set up on the key, Google may read and use what it receives to improve its products.";
 
@@ -154,8 +159,8 @@ partial class Desktop {
 
     // The first screen's one filled button: Google AI Studio's key page in the browser.
     void OpenKeyPage(){
-        keyAsked=true;
-        try{openLink(FirstKeyRules.KeyPage);SayKey(KeyComeBack,false);}
+        // Only an opened page is "opened": without one the key is pasted by hand (KeyNoBrowser).
+        try{openLink(FirstKeyRules.KeyPage);keyAsked=true;SayKey(KeyComeBack,false);}
         catch(Exception){SayKey(KeyNoBrowser,true);}
         ShowHome();
         KeyBox.Focus();
@@ -259,8 +264,8 @@ partial class Desktop {
             for(int i=0;i<cfg.Keys.Length;i++)cfg.Keys[i]="";
             Back();
             if(!OfflineStart || !KeyBlock.IsVisible || TaskField.IsVisible)throw new Exception("First key: the key field is not on the first screen");
-            if(GoText.Text!="Get a free key" || Headline.Text!="Add your Gemini key" || Go.Tag as string!=Ui.RolePrimary)
-                throw new Exception("First key: the first screen's button");
+            if(GoText.Text!="Get a free key" || Headline.Text!="Add your Gemini key" || Go.Tag as string!=Ui.RolePrimary || Hotkey.Text!=KeyFree)
+                throw new Exception("First key: the first screen's button or the note beside it ("+Hotkey.Text+")");
             // One action: no footer, no demo, one quiet link, a short screen.
             Restore();
             await Settle();
@@ -279,8 +284,14 @@ partial class Desktop {
             copiedText=delegate{return copied;};
             keyCheck=delegate(string key,System.Threading.CancellationToken token){asked.Add(key);return Task.FromResult(answers.Dequeue());};
 
+            // No browser: the note beside the button does not claim it opened.
+            openLink=delegate{throw new InvalidOperationException("no browser");};
             OpenKeyPage();
-            if(opened!=FirstKeyRules.KeyPage || !keyAsked || KeyStatus.Text!=KeyComeBack)throw new Exception("First key: the key page did not open");
+            if(keyAsked || Hotkey.Text!=KeyFree || KeyStatus.Text!=KeyNoBrowser)throw new Exception("First key: a page that did not open reads as opened: "+Hotkey.Text);
+            openLink=delegate(string url){opened=url;};
+            // The press changes the note beside the button at once, in the same click.
+            OpenKeyPage();
+            if(opened!=FirstKeyRules.KeyPage || !keyAsked || KeyStatus.Text!=KeyComeBack || Hotkey.Text!=KeyOpened)throw new Exception("First key: the key page did not open, or the note beside the button did not say so");
             // Something else is copied: it is neither shown nor checked.
             TakeCopiedKey();
             if(asked.Count!=0 || KeyBox.Password!="")throw new Exception("First key: clipboard text that is no key was used");
