@@ -158,6 +158,7 @@ partial class Desktop {
         Go.Click += delegate {
             if(liveOn || livePending)StartOrEndLive();
             else if(Busy || paused || taskLive || previewCancel!=null)Stop();
+            else if(DemoDone)NewChat();
             else if(keyChecking)CancelKeyCheck();
             else if(OfflineStart)OpenKeyPage();   // features/FirstKey.cs
             else StartOrEndLive();
@@ -266,6 +267,10 @@ partial class Desktop {
         Prompt.Select(Prompt.Text.Length,0);
     }
     bool OfflineStart{get{return Demo && !LiveReady && !liveOn && !livePending;}}
+    // A demo run from the first screen: while it runs and after it ends, its result takes
+    // the key screen's place until Done (NewChat) or Back.
+    bool demoRan;
+    bool DemoDone{get{return OfflineStart && demoRan && !Busy && !paused && !taskLive && previewCancel==null;}}
     async Task RunDemo(){
         if(PracticeBusy() || !OfflineStart)return;
         if(!String.IsNullOrWhiteSpace(Prompt.Text)){
@@ -280,28 +285,17 @@ partial class Desktop {
     // Live: the status line, its dot, the level meter and the End or Stop button take the signal
     // colour. Nothing else does. (`live` is the hands-free session, HandsFree.cs.)
     bool taskLive, activity;
-    // "Clear activity" is there only when there is activity and nothing runs.
-    void ShowClear(){Clear.Visibility=Show(activity && !taskLive && !liveOn && !livePending);ShowLinks();}
+    // "Clear activity" is there only when there is activity and nothing runs. After the demo
+    // Done does the same.
+    void ShowClear(){Clear.Visibility=Show(activity && !taskLive && !liveOn && !livePending && !DemoDone);ShowLinks();}
     // The row of links under the activity: there when one of its links is, never during Live.
     void ShowLinks(){
         DoneLinks.Visibility=Show(!liveOn && DoneLinks.Children.OfType<UIElement>().Any(c=>c.Visibility==Visibility.Visible));
     }
-    // After a task the activity has room for Theme.FeedMinHeight (four rows) without a
-    // scroll bar: the window grows to fit it, and goes back when the home screen starts again.
-    double feedGrown;
+    // The window keeps one height (Main.xaml) before, during and after a task and during
+    // Live, so nothing jumps between states: the activity scrolls and shows whole rows.
     void FitFeed(bool activityShown){
-        win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(delegate{
-            if(win.IsVisible && win.WindowState==WindowState.Normal){
-                if(!activityShown || Scroll.Visibility!=Visibility.Visible){
-                    if(feedGrown>0)win.Height=Math.Max(win.MinHeight,win.Height-feedGrown);
-                    feedGrown=0;
-                }else{
-                    double need=Theme.FeedMinHeight-FeedRoom();
-                    if(need>0.5){win.Height=win.ActualHeight+need;feedGrown+=need;}
-                }
-            }
-            SnapFeedLater();
-        }));
+        SnapFeedLater();
     }
     // The activity's own row of the home grid (Main.xaml row 5), less its margin.
     double FeedRoom(){
@@ -343,7 +337,9 @@ partial class Desktop {
         bool hot=taskLive || liveNow;
         LiveMeter.Visibility=Show(liveOn && !liveMuted);
         ShowPracticeButton();
+        bool demoDone=DemoDone;
         Headline.Text=liveNow?liveWord:Busy && cancelled?(paused?"Pausing":"Stopping"):paused?"Paused":task?(OfflineStart?"Running demo":"Working"):
+            demoDone?(cancelled?"Demo stopped":failed?"Demo did not finish":"Demo finished"):
             keyChecking?"Checking your key":OfflineStart?"Add your Gemini key":"What do you want done?";
         Hint.Text=Demo?"Typed tasks use a fixed example":cfg.Vendor==7?"Ctrl + L to list controls":"Or type it here";
         // During Live: the last thing heard. The reply too only when it is not spoken aloud.
@@ -351,8 +347,9 @@ partial class Desktop {
         SaidYouLabel.Visibility=SaidYou.Visibility=Show(heard);
         SaidReplyLabel.Visibility=SaidReply.Visibility=Show(replied);
         Said.Visibility=Show(liveNow && (heard || replied));
-        // With no key saved the key field takes the task field's place (features/FirstKey.cs), except while the demo runs.
-        bool keyFirst=OfflineStart && !task;
+        // With no key saved the key field takes the task field's place (features/FirstKey.cs),
+        // except while the demo runs and after it, when its result replaces the key screen.
+        bool keyFirst=OfflineStart && !task && !demoDone;
         TaskField.Visibility=Show(!liveNow && !keyFirst);
         KeyBlock.Visibility=Show(keyFirst);
         // The first screen is one action: no footer facts, no examples, one quiet link.
@@ -364,8 +361,8 @@ partial class Desktop {
         // Before you start the buttons sit under the heading; during Live, under the activity.
         Grid.SetRow(StartRow,liveNow?6:2);
         StartRow.Margin=liveNow?Theme.LiveStartGap:Theme.StartGap;
-        GoText.Text=liveNow?"End":task?"Stop":keyChecking?"Stop check":OfflineStart?"Get a free key":LiveReady?"Start Live":"Set up Live";
-        Go.ToolTip=OfflineStart && !stop && !keyChecking?"Open Google AI Studio in your browser":GoText.Text;
+        GoText.Text=liveNow?"End":task?"Stop":demoDone?"Done":keyChecking?"Stop check":OfflineStart?"Get a free key":LiveReady?"Start Live":"Set up Live";
+        Go.ToolTip=demoDone?"Clear the demo and go back to adding a key":OfflineStart && !stop && !keyChecking?"Open Google AI Studio in your browser":GoText.Text;
         GoGlyph.Visibility=Show(!stop && !OfflineStart);
         Go.Padding=stop?Theme.LargeTextPad:Theme.LargePad;
         Ui.Role(Go,stop?Ui.RoleLive:Ui.RolePrimary);
@@ -374,7 +371,7 @@ partial class Desktop {
         MuteLive.Content=liveMuted?"Unmute":"Mute";NameMicButton(MuteLive);
         // One hint beside the button: the talk shortcut, why Live cannot start yet, or how to stop.
         // How to stop is said during the first Live session only: the companion says it too.
-        Hotkey.Text=liveNow?(ConnectionStep!=""?ConnectionStep:LiveFirstSession?"Esc twice stops everything":""):task || keyChecking?"":OfflineStart?(keyAsked?"Copy the key, then come back":"Opens Google AI Studio"):LiveReady?talkKeys:"Needs a Gemini or OpenAI key";
+        Hotkey.Text=liveNow?(ConnectionStep!=""?ConnectionStep:LiveFirstSession?"Esc twice stops everything":""):task || keyChecking || demoDone?"":OfflineStart?(keyAsked?"Copy the key, then come back":"Opens Google AI Studio"):LiveReady?talkKeys:"Needs a Gemini or OpenAI key";
         ShowExamplesTitle();
         ExamplesTitle.Visibility=TryFirst.Visibility=Show(!OfflineStart);
         TryFirst.Content=Quoted(ExampleTask(true));
@@ -396,7 +393,7 @@ partial class Desktop {
         Provider.IsEnabled=true;
         ModeMenu.IsEnabled=AppMenu.IsEnabled=!Demo;
         Apps(); SetMode(Demo?0:cfg.Mode);
-        Forget(); Feed.Children.Clear(); activity=false; Raise(HomeReset);
+        Forget(); Feed.Children.Clear(); activity=false; demoRan=false; Raise(HomeReset);
         // No "Ready" row: the Try block says what a first task looks like.
         SetLive(false);
         Status.Text=IdleStatus;
@@ -533,7 +530,7 @@ partial class Desktop {
     }
     void NewChat(){
         if(Busy || paused)return;
-        Forget(); Prompt.Clear(); Feed.Children.Clear();activity=false;ShowHome();Silence();UpdateFloat();
+        Forget(); Prompt.Clear(); Feed.Children.Clear();activity=false;demoRan=false;ShowHome();Silence();UpdateFloat();
         Raise(ConversationCleared);
     }
     // The approval dialog: a heading, an optional fact line, what is shared, and two
@@ -790,6 +787,7 @@ partial class Desktop {
         runScope=scope;
         int runEpoch=epoch;
         currentTask=task;lastError=response=answer="";
+        demoRan=vendor==0 && !liveRun && OfflineStart;
         if(!fromPause)Prompt.Clear();
         if(prior=="" && !routedLocal){Feed.Children.Clear();activity=false;}
         ClearMark(); Silence();

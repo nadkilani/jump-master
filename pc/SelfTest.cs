@@ -31,6 +31,8 @@ partial class Desktop {
         CheckLog("look "+Theme.Look+", startup palette "+first);
         await Pass(first,true);
         await Pass(second,false);
+        // The checks start where they always have: the first screen, with the demo's activity under it.
+        demoRan=false;ShowHome();
         await RunChecks();
         CheckLog("passed");
     }
@@ -43,6 +45,7 @@ partial class Desktop {
         Restore();Back();
         await Settle();
         Look("home-idle",win,HomeWords,true);
+        homeHeight=win.ActualHeight;
 
         Edit();
         await Settle();
@@ -144,22 +147,45 @@ partial class Desktop {
             await Run();
             if(!finished || failed)throw new Exception("Demo failed");
             await Settle();
+            DemoResultShown();
             Look("home-done",win,0,true);
+            SameHeight("home-done");
             // Running: caught before the worker's first line, so it is the same every time.
             var pending=Run();
             Look("home-running",win,0,false);
+            SameHeight("home-running");
+            if(KeyBlock.IsVisible)throw new Exception("home-running: the key screen stays above the running demo");
             Stop();await pending;
             if(!cancelled || Busy)throw new Exception("Stop failed");
             await Run();
             if(!finished || failed)throw new Exception("Demo failed after a stop");
+            // Done goes back to the first screen.
+            Go.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Settle();
+            if(!KeyBlock.IsVisible || GoText.Text!="Get a free key" || activity)throw new Exception("Done after the demo did not go back to the first screen");
         }else{
             var pending=Run();
             Look("home-running",win,0,false);
+            SameHeight("home-running");
             await pending;
             if(!finished || failed)throw new Exception("Demo failed in the "+palette+" palette");
             await Settle();
+            DemoResultShown();
             Look("home-done",win,0,true);
+            SameHeight("home-done");
         }
+    }
+
+    // A finished demo replaces the key screen: its heading, button and field are gone.
+    void DemoResultShown(){
+        if(KeyBlock.IsVisible || Headline.Text!="Demo finished" || GoText.Text!="Done" || !Scroll.IsVisible || Clear.IsVisible)
+            throw new Exception("home-done: the key screen stays above the demo's result ("+Headline.Text+", "+GoText.Text+")");
+    }
+    // The main window keeps the height it had before anything ran (DESIGN.md: controls keep
+    // their size and place between screens).
+    double homeHeight;
+    void SameHeight(string state){
+        if(Math.Abs(win.ActualHeight-homeHeight)>1)throw new Exception(state+": the window is "+win.ActualHeight+" px tall, "+homeHeight+" before anything ran");
     }
 
     static async Task Settle(){await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);}
@@ -201,6 +227,7 @@ partial class Desktop {
             if(!SaidYou.IsVisible || SaidReply.IsVisible || Hotkey.Text!="")throw new Exception("Live: the home screen says more than the last thing heard");
             if(TaskField.IsVisible || TryBlock.IsVisible || !MuteLive.IsVisible || GoText.Text!="End")throw new Exception("Live: the home screen is not in its Live state");
             Look("home-live",win,0,false,new FrameworkElement[]{Status,Dot,Go,LiveMeter});
+            SameHeight("home-live");
             cfg.LiveSpeak=false;ShowHome();
             if(!SaidReply.IsVisible)throw new Exception("Live: a reply that is not spoken is not shown");
             cfg.LiveSpeak=true;ShowHome();
