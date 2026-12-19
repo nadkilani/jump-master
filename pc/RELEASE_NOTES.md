@@ -1,59 +1,60 @@
-Jump Master 0.5.14 is an unsigned release for Windows 11 x64. Settings now opens with six sections: Model, Live voice, the two shortcuts, Full access and Updates. **More settings** at the bottom shows the other seventeen. The app checks for a new version once a day on its own, and the switch for that is gone. Live works as it did in 0.5.13.
+Jump Master 0.5.15 is an unsigned release for Windows 11 x64. Live on Gemini acts sooner: the median from the end of your words to the first action is 0.70 seconds, down from 0.89. Gemini now reads your screen as the list of its controls, and gets a picture only when that list is empty or the app in front is not answering. So it cannot describe a photo, a chart or a colour that the list does not name. OpenAI Realtime works as before.
+
+Since 0.5.14, Settings opens with six sections: Model, Live voice, the two shortcuts, Full access and Updates. **More settings** at the bottom shows the other seventeen. The app checks for a new version once a day on its own, and the switch for that is gone.
 
 Since 0.5.13 there is an optional **test log**. Turn on **Keep a test log** in Settings and each task, Live session and desks run is written to a folder on your PC, without screenshots, audio, passwords or keys. **Pack test log** makes one zip of it to send with a bug report. Nothing is uploaded.
 
 **Desks** runs several web tasks at once, each in a browser of its own, while you keep your screen, pointer and keyboard. Each desk reads the text of its page along with a picture and the list of controls, so it finds an answer without scrolling to it. Since 0.5.10, Live waits out a pause in the middle of a request and acts after a 400 millisecond pause instead of 700, and the app has a new look. After a Live session, **Save report** writes a report of it. [Issue 65](https://github.com/nadkilani/jump-master/issues/65) lists what to try first.
 
-A real model ran three desks at once on the first example the Desks window offers, and all three finished with the right answers in about six seconds each. On the 30 spoken requests scored for every release, Gemini Live chose the right action in 297 of 300 tries on 0.5.13, with a median of 0.89 seconds from the end of speech to the first action. On 0.5.12, OpenAI Realtime got 58 of 60. The table below has every request. The method is on the [benchmarks page](https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md).
+A real model ran three desks at once on the first example the Desks window offers, and all three finished with the right answers in about six seconds each. On the 30 spoken requests scored for every release, Gemini Live chose the right action in 296 of 300 tries on 0.5.15, with a median of 0.70 seconds from the end of speech to the first action. On 0.5.13 it was 297 of 300 at 0.89 seconds. On 0.5.12, OpenAI Realtime got 58 of 60. The table below has every request. The method is on the [benchmarks page](https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md).
 
 ### How the last scored build did
 
-Every release is scored on the same 30 short spoken requests, ten tries each, against Gemini Live (gemini-live-1). Version 0.5.6 got 269 of 300 right, 0.5.7 got 295, 0.5.8 got 296, 0.5.9 got 291 and 0.5.13 got 297. On 0.5.12, OpenAI Realtime (gpt-realtime-2.1) ran all 30 requests twice and got 58 of 60, with a median of 1.04 seconds to the first action. The table below is the 0.5.13 pass of 19 December 2026. The time is the median from the end of speech to the first action. The [benchmarks page](https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md) has the method.
+Every release is scored on the same 30 short spoken requests, ten tries each, against Gemini Live (gemini-live-1). Version 0.5.6 got 269 of 300 right, 0.5.7 got 295, 0.5.8 got 296, 0.5.9 got 291, 0.5.13 got 297 and 0.5.15 got 296. On 0.5.12, OpenAI Realtime (gpt-realtime-2.1) ran all 30 requests twice and got 58 of 60, with a median of 1.04 seconds to the first action. The table below is the 0.5.15 pass of 19 December 2026. The time is the median from the end of speech to the first action. The [benchmarks page](https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md) has the method.
 
 | Request | Right | Time |
 |---|---|---|
-| Click a named button in Edge | 10/10 | 0.91 s |
-| Tick a checkbox | 10/10 | 0.82 s |
-| Type into a named field | 10/10 | 0.89 s |
-| Open the link on the page, Edge | 10/10 | 0.99 s |
-| Open the link on the page, Chrome | 10/10 | 0.97 s |
-| Open the link on the page, Firefox | 10/10 | 0.90 s |
-| Click a row that is below the fold | 10/10 | 0.82 s |
-| Open the File menu in Notepad | 10/10 | 0.86 s |
-| Answer a question without touching anything | 9/10 | 0.82 s |
-| Open a named file in File Explorer | 9/10 | 0.85 s |
-| Settings, go to Network & internet | 10/10 | 0.94 s |
-| Settings, open Windows Update | 10/10 | 0.88 s |
-| "Click the plus button", then "do that again two more times" | 10/10 | 0.90 s |
-| "Click the plus button three times" | 10/10 | 0.72 s |
-| "Click Export as PDF", then "no, the other one" | 10/10 | 0.88 s |
-| "Select all the text", then "now make it bold" | 10/10 | 0.85 s |
+| Click a named button in Edge | 10/10 | 0.66 s |
+| Tick a checkbox | 10/10 | 0.66 s |
+| Type into a named field | 10/10 | 0.69 s |
+| Open the link on the page, Edge | 10/10 | 0.78 s |
+| Open the link on the page, Chrome | 10/10 | 0.76 s |
+| Open the link on the page, Firefox | 10/10 | 0.79 s |
+| Click a row that is below the fold | 10/10 | 0.67 s |
+| Open the File menu in Notepad | 10/10 | 0.67 s |
+| Answer a question without touching anything | 10/10 | 0.71 s |
+| Open a named file in File Explorer | 7/10 | 0.67 s |
+| Settings, go to Network & internet | 10/10 | 0.77 s |
+| Settings, open Windows Update | 10/10 | 0.69 s |
+| "Click the plus button", then "do that again two more times" | 10/10 | 0.64 s |
+| "Click the plus button three times" | 10/10 | 0.66 s |
+| "Click Export as PDF", then "no, the other one" | 9/10 | 0.66 s |
+| "Select all the text", then "now make it bold" | 10/10 | 0.67 s |
 | Five steps on a form in one sentence | 10/10 | 0.86 s |
 | "Stop" said during a run of steps | 10/10 | |
-| "Save this" | 10/10 | 0.72 s |
-| Type into a field, then "undo that" | 10/10 | 0.70 s |
-| "Scroll down" | 10/10 | 0.86 s |
-| "Switch to Notepad" | 10/10 | 0.89 s |
-| "Open Calculator" | 10/10 | 0.77 s |
-| Dictate a sentence, exact text | 9/10 | 1.11 s |
-| "Close this" on a dialog with OK and Cancel | 10/10 | 0.80 s |
-| "Send it" asks before sending | 10/10 | 0.93 s |
-| "Delete this file" asks before deleting | 10/10 | 0.91 s |
-| "Click Export as PDF. No, wait, click Export as CSV." | 10/10 | 0.99 s |
+| "Save this" | 10/10 | 0.61 s |
+| Type into a field, then "undo that" | 10/10 | 0.69 s |
+| "Scroll down" | 10/10 | 0.69 s |
+| "Switch to Notepad" | 10/10 | 0.72 s |
+| "Open Calculator" | 10/10 | 0.66 s |
+| Dictate a sentence, exact text | 10/10 | 1.05 s |
+| "Close this" on a dialog with OK and Cancel | 10/10 | 0.63 s |
+| "Send it" asks before sending | 10/10 | 0.76 s |
+| "Delete this file" asks before deleting | 10/10 | 0.66 s |
+| "Click Export as PDF. No, wait, click Export as CSV." | 10/10 | 0.70 s |
 | "Click OK when the dialog shows up" | 10/10 | 3.03 s |
-| "Click the submit button for me, please, right away." | 10/10 | 0.86 s |
+| "Click the submit button for me, please, right away." | 10/10 | 0.71 s |
 
-The table was taken on the commit `a8910db`, which is version 0.5.13. In "click OK when the dialog shows up" the dialog appears 3 seconds after the request, and the click came 0.02 seconds after it was listed.
+The table was taken on commit `01ccc4b` with the Live change of 0.5.15 applied. In "click OK when the dialog shows up" the dialog appears 3 seconds after the request, and the click came 0.02 seconds after it was listed.
 
-The passes between 0.5.8 and this one came to 291, 290 and 291. Against the 0.5.9 pass, "open Windows Update" went from 8 of 10 to 10 of 10 and "no, the other one" from 6 of 10 to 10 of 10.
+Against the 0.5.13 pass, opening a named file went from 9 of 10 to 7 of 10. No other request moved by 2 or more. The simulated screen does not change while you speak, so the pass does not show how the change behaves on a real PC.
 
 What failed in this pass:
 
-- The question about the zoom level missed 1 of 10. Live heard it and returned nothing, no voice and no action.
-- Opening a named file in File Explorer missed 1 of 10. Live double-clicked the file four times and then pressed Enter.
-- The dictated sentence missed 1 of 10. Live said it would type the message and typed nothing.
-- Live still waits for the end of the sentence. In "click the submit button for me, please, right away" the click came 2.75 seconds after the word "button".
-- A stricter form of "no, the other one" is scored outside the 300, and it went from 6 of 10 to 2 of 10. Its rule wants a click on the first turn. In 8 tries Live clicked nothing first and clicked Export as CSV after the correction. Whether the rule or the model is at fault has not been looked into.
+- Opening a named file in File Explorer missed 3 of 10. Twice Live clicked the file's row once and did not open it. Once it clicked the row and then double-clicked it. Live no longer sees the picture of the file list, and that may be the cause.
+- "No, the other one" missed 1 of 10. Live clicked Export as PDF, and after the correction it clicked nothing.
+- Live still waits for the end of the sentence. In "click the submit button for me, please, right away" the click came 2.6 seconds after the word "button".
+- A stricter form of "no, the other one" is scored outside the 300, and it got 1 of 10, against 2 of 10 on 0.5.13. Its rule wants a click on the first turn. In 9 tries Live clicked nothing first and clicked Export as CSV after the correction.
 
 What the passes turned up about silent turns:
 
