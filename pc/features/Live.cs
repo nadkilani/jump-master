@@ -193,6 +193,7 @@ partial class Desktop {
         sendLiveUndo=delegate{return Send("live_undo");};
         TaskStarting+=delegate(RunPlan plan){
             if(plan.Live){livePending=false;liveRunActive=true;OpenLive();}
+            pillStep="";
             if(plan.Live || plan.Mode==3)SetBarAside(true);
         };
         TaskEnded+=delegate(TaskResult r){
@@ -201,12 +202,19 @@ partial class Desktop {
             CloseLive();
             HideCursorMark();
             if(wasLive || r.Mode==3)ReleaseStuckKeys();
-            if(!livePending)SetBarAside(false);
+            if(!livePending)EndPill(r);   // the pill shows the result, then the idle bar (Companion.cs)
         };
+        // The pill slides clear of the batch's points first; the answer goes once it has stopped.
         On("toolbar_check",e=>{
-            bool clear=false;
-            try{clear=MoveBarClear((System.Collections.IList)e.Data["points"]);}
-            finally{Send("toolbar_ready",new Dictionary<string,object>{{"id",e.Data["id"]},{"clear",clear}});}
+            object id=e.Data["id"];
+            bool answered=false;
+            Action<bool> reply=delegate(bool clear){
+                if(answered)return;
+                answered=true;
+                Send("toolbar_ready",new Dictionary<string,object>{{"id",id},{"clear",clear}});
+            };
+            try{MoveBarClear((System.Collections.IList)e.Data["points"],reply);}
+            catch(Exception){reply(false);throw;}
         });
         On("voice",e=>LiveVoiceIn(e.Data));
         On("live_activity",e=>{if(Flag(e.Data,"interrupted") && liveVoice!=null)liveVoice.Interrupt();});
@@ -218,7 +226,7 @@ partial class Desktop {
         // A step the gate, the person or the app did not let run, at the moment it happens.
         On("declined",e=>{if(e.Text.Trim()!="")Add("Not done",e.Text.Trim());});
         On("cursor",e=>{liveStepAt=DateTime.UtcNow;CursorMark(e.Data);});
-        On("step",e=>{liveStepAt=DateTime.UtcNow;CursorLabelForStep(e.Text);});
+        On("step",e=>{liveStepAt=DateTime.UtcNow;CursorLabelForStep(e.Text);PillStep(e.Text);});
 
         // Start Live on the home screen is Go (App.cs ShowHome); Mute beside it during Live.
         liveHome=Go;
@@ -236,7 +244,7 @@ partial class Desktop {
     void LiveBarSetup(){
         liveBar=Ui.Plain("Live","Start or end live voice",delegate{StartOrEndLive();});
         liveMuteBar=Ui.Plain("Mute","Mute or unmute the microphone",ToggleLiveMute);
-        // In the corner it stays anchored to the bottom as it grows and shrinks.
+        // Aside, it stays anchored to its edge as it grows and shrinks.
         bubble.SizeChanged+=delegate{if(barAside && bubble.IsVisible)PositionBar();};
         // Its buttons never take focus from the app being driven; its text box does, on a click.
         bubble.PreviewMouseLeftButtonDown+=(s,e)=>{
@@ -273,7 +281,7 @@ partial class Desktop {
             // The session is over, or it never started (the dialog was declined,
             // a check refused it): the microphone closes and what was kept goes.
             CloseLive();
-            if(!Busy){SetBarAside(false);if(Demo)SetMode(0);}   // the demo runs only dry runs
+            if(!Busy){if(!pillDone)SetBarAside(false);if(Demo)SetMode(0);}   // the demo runs only dry runs
             LiveShow();
         }
     }
@@ -591,7 +599,8 @@ partial class Desktop {
     void LiveBarShow(){
         if(liveBar==null)return;
         liveBar.Content=liveOn?"End":"Live";
-        liveBar.Visibility=Show(liveOn || (!Busy && !paused && speech==null));
+        // The idle bar's one voice button: Live with a Live key, else the microphone (UpdateFloat).
+        liveBar.Visibility=Show(liveOn || (LiveReady && !Busy && !paused && speech==null));
         liveMuteBar.Visibility=Show(liveOn);
         liveMuteBar.Content=liveMuted?"Unmute":"Mute";
         NameMicButton(liveMuteBar);
@@ -603,7 +612,7 @@ partial class Desktop {
     }
 
     // ---- out of the way of the app being driven
-    bool barAside;   // Live or Drive acts: the companion sits in the corner
+    bool barAside;   // Live or Drive acts: the companion is the pill (Companion.cs ShowWorkBar)
     bool barQuiet;   // ...and a click on its buttons does not activate it (WS_EX_NOACTIVATE)
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h,uint cmd);
     [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr h);
@@ -619,15 +628,21 @@ partial class Desktop {
         if(bubble==null)CreateCompanion();
         bool ours=OursInFront();
         SetBarAside(true);
-        if(!bubble.IsVisible){bubble.ShowActivated=false;bubble.Show();QuietBar(true);PositionBar();}
+        if(!bubble.IsVisible){
+            // In place before it shows, then it fades in (at once with Windows animations off).
+            PositionBar();bubble.Opacity=SystemParameters.ClientAreaAnimation?0:1;
+            bubble.ShowActivated=false;bubble.Show();QuietBar(true);PositionBar();
+        }
         SetWindowDisplayAffinity(new WindowInteropHelper(bubble).Handle,0x11);
         if(win.IsVisible)win.Hide();
         UpdateFloat();
         if(ours)GiveFocusBack();
     }
     void SetBarAside(bool on){
-        if(barAside==on)return;
-        barAside=on;workTyping=false;
+        bool lingered=pillDone;
+        pillLinger.Stop();pillDone=false;
+        if(barAside==on){if(lingered)UpdateFloat();return;}
+        barAside=on;workTyping=false;pillTop=false;
         QuietBar(on);
         UpdateFloat();   // the working bar (Companion.cs ShowWorkBar)
         if(bubble!=null && bubble.IsVisible)PositionBar();
@@ -714,6 +729,15 @@ partial class Desktop {
         if(verb!="type" && verb!="el_type" && verb!="press" && verb!="hold")return;
         CursorLabel(LiveRules.PointerLabel(verb,AppName(Overlay.GetForegroundWindow())));
     }
+    // The pill's second line in Drive: the step in plain words ("Typing"), never its coordinates
+    // or what is typed. A step that is not input keeps the line as it was.
+    void PillStep(string line){
+        if(String.IsNullOrWhiteSpace(line))return;
+        string words=LiveRules.PointerLabel(line.Trim().Split(' ')[0],"");
+        if(words==null || words==pillStep)return;
+        pillStep=words;
+        if(barAside)ShowWorkBar();
+    }
     // The app under a point (physical pixels), by its product name ("Notepad"), or "" for
     // this app, the desktop or one it cannot read. Names are kept per process.
     readonly Dictionary<int,string> appNames=new Dictionary<int,string>();
@@ -732,7 +756,7 @@ partial class Desktop {
             using(var p=Process.GetProcessById(pid)){
                 if(pid!=Process.GetCurrentProcess().Id && p.ProcessName!="explorer"){
                     try{name=(p.MainModule.FileVersionInfo.FileDescription??"").Trim();}catch(Exception){name="";}
-                    if(name.Length==0)name=p.ProcessName;
+                    if(name.Length==0)name=DisplayLayout.Title(p.MainWindowTitle);   // never the process name
                 }
             }
         }catch(Exception){name="";}
@@ -882,10 +906,18 @@ partial class Desktop {
                 bool savedAside0=barAside;bool savedConn0=liveConnected;bool savedSpeak0=cfg.LiveSpeak;
                 try{
                     barAside=true;liveConnected=true;cfg.LiveSpeak=false;ShowWorkBar();
-                    expect(workLine.Text=="Opening the file menu","companion bar shows the reply unquoted when replies are muted");
+                    expect(workLine.Text=="Opening the file menu","the pill shows the reply unquoted when replies are muted");
                     Dispatch(new Dictionary<string,object>{{"kind","live_text"},{"role","user"},{"text","Thanks"},{"final",true}});
                     ShowWorkBar();
-                    expect(!liveShowReply && workLine.Text.Contains("Thanks"),"user speech switches companion bar back to quoted request");
+                    expect(!liveShowReply && workLine.Text.Contains("Thanks"),"user speech switches the pill back to the quoted request");
+                    // A long request keeps its newest words and loses its start, inside the widest pill.
+                    Dispatch(new Dictionary<string,object>{{"kind","live_text"},{"role","user"},{"text","Open the quarterly sales workbook and add a chart of the totals by region"},{"final",true}});
+                    ShowWorkBar();
+                    expect(workLine.Text.StartsWith("\u201C\u2026") && workLine.Text.EndsWith("by region\u201D") && pillWidth<=Theme.PillMaxWidth,
+                        "a long request shows its newest words: "+workLine.Text+" in "+pillWidth);
+                    expect(workMute.Visibility==Visibility.Visible && workEnd.Visibility==Visibility.Visible && workResume.Visibility!=Visibility.Visible &&
+                        !Ui.Filled(workEnd) && System.Windows.Automation.AutomationProperties.GetName(workMute)=="Mute microphone",
+                        "listening, the pill has a named microphone icon and an end control, neither filled");
                 }finally{barAside=savedAside0;liveConnected=savedConn0;cfg.LiveSpeak=savedSpeak0;ShowWorkBar();}
             }
             // Typed text goes to Live, never down the task-change path; a step not done is one row.
@@ -921,19 +953,11 @@ partial class Desktop {
                 expect(undoSent==0,"Undo does nothing when no undoable step has run");
                 Dispatch(new Dictionary<string,object>{{"kind","live_undo"},{"text",""},{"remaining",1}});
                 expect(liveUndoCount==1,"live_undo count updates liveUndoCount");
-                if(workUndo!=null){
-                    bool savedAside1=barAside;
-                    try{
-                        barAside=true;ShowWorkBar();
-                        expect(workUndo.Visibility==Visibility.Visible,"Undo button shows once Live has acted");
-                        UndoLiveStep();
-                        expect(undoSent==1,"Undo sends live_undo to the worker");
-                        int rowsBeforeUndo=Feed.Children.Count;
-                        Dispatch(new Dictionary<string,object>{{"kind","live_undo"},{"text","Pressed ctrl+z in the app."},{"ok",true},{"remaining",0}});
-                        expect(liveUndoCount==0 && workUndo.Visibility==Visibility.Collapsed && Feed.Children.Count==rowsBeforeUndo+1,
-                            "Undo result updates activity and hides the button when remaining reaches zero");
-                    }finally{barAside=savedAside1;ShowWorkBar();}
-                }
+                UndoLiveStep();
+                expect(undoSent==1,"Undo sends live_undo to the worker");
+                int rowsBeforeUndo=Feed.Children.Count;
+                Dispatch(new Dictionary<string,object>{{"kind","live_undo"},{"text","Pressed ctrl+z in the app."},{"ok",true},{"remaining",0}});
+                expect(liveUndoCount==0 && Feed.Children.Count==rowsBeforeUndo+1,"the result of an undo is a row of activity and the count goes to zero");
             }finally{sendLiveUndo=savedUndo;}
             await Task.Delay(100);
             CloseLive();
@@ -1024,16 +1048,21 @@ partial class Desktop {
             expect(Feed.Children.Count==FeedRows,"the activity keeps "+FeedRows+" rows: "+Feed.Children.Count);
         }finally{Feed.Children.Clear();foreach(var r in keptRows)Feed.Children.Add(r);}
 
-        // While Live or Drive acts the companion sits in the bottom-right corner, never the top centre.
+        // While Live or Drive acts the pill is centred at the bottom of the work area, never in
+        // the bottom-right corner where OK and Save are; at the top when a target is under it.
         if(Scope.SelectedIndex<=0 && dockScreen==null){
-            bool savedAside=barAside;
+            bool savedAside=barAside, savedTop=pillTop;
             try{
-                barAside=true;
-                var at=DockAt(Theme.CompanionWidth,60);
+                barAside=true;pillTop=false;
                 var area=SystemParameters.WorkArea;
-                expect(Math.Abs(at.Y-(area.Bottom-60-DisplayLayout.DockGap))<2 && Math.Abs(at.X-(area.Right-Theme.CompanionWidth-DisplayLayout.DockGap))<2,
-                    "the companion goes to the bottom-right corner: "+at);
-            }finally{barAside=savedAside;}
+                var at=DockAt(Theme.CompanionWidth,80);
+                expect(Math.Abs(at.X+Theme.CompanionWidth/2-(area.Left+area.Width/2))<2 && Math.Abs(at.Y-(area.Bottom-80))<2,
+                    "the pill goes to the bottom centre: "+at);
+                pillTop=true;
+                at=DockAt(Theme.CompanionWidth,80);
+                expect(Math.Abs(at.X+Theme.CompanionWidth/2-(area.Left+area.Width/2))<2 && Math.Abs(at.Y-area.Top)<2,
+                    "with a target under it the pill goes to the top centre: "+at);
+            }finally{barAside=savedAside;pillTop=savedTop;}
         }
 
         // The pointer marker: one click-through window, moved to the point, never activated.

@@ -5,9 +5,10 @@ it with a small driver (C# 5, .NET SDK, offline) and checks it on a desk with
 a 100% primary display and a 150% display to its left at a negative origin:
 display numbers match the native client's (primary first, then left to
 right), the companion docks top-left, top-centre or top-right of any display
-and falls back when its display is unplugged, and window titles cannot forge
-the list's separator. The WPF and Win32 calls around it run on Windows
-(Check_Displays in pc/features/Displays.cs)."""
+and falls back when its display is unplugged, the pill sits centred at the
+bottom or top of a work area and eases without overshoot, and window titles
+cannot forge the list's separator. The WPF and Win32 calls around it run on
+Windows (Check_Displays in pc/features/Displays.cs)."""
 import os
 from pathlib import Path
 import shutil
@@ -63,7 +64,11 @@ static class Driver {
                 case "screen": r=DisplayLayout.DockScreen(p[1]==""?new string[0]:p[1].Split(';'),p[2],Int32.Parse(p[3]),Int32.Parse(p[4])).ToString(); break;
                 case "third": r=DisplayLayout.Third(A(p[1]),D(p[2])).ToString(); break;
                 case "dock": var d=DisplayLayout.Dock(A(p[1]),D(p[2]),D(p[3]),Int32.Parse(p[4])); r=d==null?"null":d.ToString(); break;
-                case "corner": var k=DisplayLayout.Corner(A(p[1]),D(p[2]),D(p[3])); r=k==null?"null":k.ToString(); break;
+                case "pill": var k=DisplayLayout.Pill(A(p[1]),D(p[2]),D(p[3]),p[4]=="top"); r=k==null?"null":k.ToString(); break;
+                case "fit": r=DisplayLayout.Fit(D(p[1]),D(p[2]),D(p[3])).ToString(CultureInfo.InvariantCulture); break;
+                case "middle": var m=DisplayLayout.Middle(A(p[1]),D(p[2]),D(p[3])); r=m==null?"null":m.ToString(); break;
+                case "ease": r=DisplayLayout.Ease(D(p[1])).ToString("0.####",CultureInfo.InvariantCulture); break;
+                case "contains": r=A(p[1]).Contains(D(p[2]),D(p[3]))?"yes":"no"; break;
                 case "dip": var x=DisplayLayout.ToDip(A(p[1]),D(p[2])); r=x==null?"null":x.ToString(); break;
                 case "title": r=Out(DisplayLayout.Title(Hex(p[1]))); break;
                 case "tag": r=Out(DisplayLayout.Tag(Hex(p[1]),Int32.Parse(p[2]),Int32.Parse(p[3]))); break;
@@ -144,10 +149,12 @@ def test_the_companion_docks_on_any_display_and_falls_back(layout):
                   ("dock", "null", 420, 60, 1)) == [
         "-2560 -194 420 60", "-1490 -194 420 60", "-420 -194 420 60",
         "1500 6 420 60", "0 6 300 60", "null"]
-    # While Live or Drive acts: the bottom-right corner above the taskbar, never the top centre.
-    assert layout(("corner", work, 420, 60), ("corner", PRIMARY, 420, 200), ("corner", "0 0 300 100", 420, 160),
-                  ("corner", "null", 420, 60), ("corner", work, 0, 60)) == [
-        "-426 1134 420 60", "1494 874 420 200", "0 0 300 100", "null", "null"]
+    # While Live or Drive acts: the pill, centred at the bottom of the work area,
+    # or at the top when a target is under it. Never the bottom-right corner.
+    assert layout(("pill", work, 452, 80, "bottom"), ("pill", work, 452, 80, "top"),
+                  ("pill", PRIMARY, 452, 80, "bottom"), ("pill", "0 0 300 60", 452, 80, "bottom"),
+                  ("pill", "null", 452, 80, "bottom"), ("pill", work, 0, 80, "top")) == [
+        "-1506 1120 452 80", "-1506 -200 452 80", "734 1000 452 80", "0 0 300 60", "null", "null"]
     # Where it was dropped picks the third; a drop off the display is clamped.
     assert layout(("third", work, -2400), ("third", work, -1280), ("third", work, -10), ("third", work, 99999),
                   ("third", work, "NaN")) == ["0", "1", "2", "2", "1"]
@@ -180,3 +187,25 @@ def test_titles_are_plain_and_cannot_forge_the_list(layout):
     assert len(out[3]) == 48 and out[3].endswith("\u2026")
     assert out[4] == ""
     assert out[5:] == ["Inbox - Mail \u00b7 display 2", "Inbox - Mail", "display 2", None]
+
+
+def test_the_pill_fits_its_content_and_hits_only_its_middle(layout):
+    # Between 240 and 420 wide, whatever the content asks for.
+    assert layout(("fit", 120, 240, 420), ("fit", 333.5, 240, 420), ("fit", 900, 240, 420),
+                  ("fit", "NaN", 240, 420)) == ["240", "333.5", "420", "240"]
+    # A 512 wide window (physical 768 at 150%) holding a 300 wide pill and its shadow:
+    # only the middle 300 of 512 is hit.
+    assert layout(("middle", "100 900 768 120", 512, 300), ("middle", "0 0 512 80", 512, 600),
+                  ("middle", "null", 512, 300)) == ["259 900 450 120", "0 0 512 80", "null"]
+    assert layout(("contains", "259 900 450 120", 330, 950), ("contains", "259 900 450 120", 200, 950),
+                  ("contains", "259 900 450 120", 709, 1020), ("contains", "0 0 0 0", 0, 0)) == ["yes", "no", "yes", "no"]
+
+
+def test_the_pill_eases_out_without_overshoot(layout):
+    steps = [i / 20 for i in range(-2, 23)]
+    out = [float(v) for v in layout(*[("ease", t) for t in steps])]
+    assert out[0] == 0 and out[-1] == 1
+    assert all(0 <= v <= 1 for v in out), "never past the target"
+    assert all(b >= a for a, b in zip(out, out[1:])), "never turns back"
+    # Ease-out: most of the way in the first half of the time.
+    assert layout(("ease", 0.5), ("ease", 0.25), ("ease", "NaN")) == ["0.875", "0.5781", "0"]

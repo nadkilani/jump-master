@@ -199,7 +199,7 @@ static class Theme {
     public static readonly FontFamily Display=new FontFamily("Segoe UI Variable Display, Segoe UI");
     public static readonly FontFamily Glyphs=new FontFamily("Segoe MDL2 Assets");
     public const double SizeHeading=34, SizeSayLarge=22, SizeLarge=17, SizeSay=16, SizeField=15, SizeBody=14, SizeFoot=13, SizeSmall=12,
-        SizeGlyph=14, SizeWorkGlyph=16, SizeGoGlyph=18, SizeTick=10;
+        SizeGlyph=14, SizeGoGlyph=18, SizeTick=10;
     public static readonly TextStyle Heading=new TextStyle(Display,SizeHeading,FontWeights.SemiBold);
     public static readonly TextStyle SayLarge=new TextStyle(Display,SizeSayLarge,FontWeights.SemiBold);
     public static readonly TextStyle Say=new TextStyle(Sans,SizeSay,FontWeights.Normal);
@@ -214,13 +214,19 @@ static class Theme {
 
     // ---- spacing scale, shape, motion
     public const double S1=4, S2=8, S3=12, S4=16, S6=24, S8=32;
-    // RadiusBar: the companion bar while it works. RadiusSurface also rounds the large buttons and the task field.
-    public static readonly CornerRadius RadiusControl=new CornerRadius(6), RadiusSurface=new CornerRadius(10), RadiusBar=new CornerRadius(14);
+    // RadiusSurface also rounds the large buttons and the task field. RadiusPill: the pill
+    // (the companion while Live or Drive works) is a capsule, half its height; its buttons too.
+    public static readonly CornerRadius RadiusControl=new CornerRadius(6), RadiusSurface=new CornerRadius(10),
+        RadiusPill=new CornerRadius(24), RadiusPillButton=new CornerRadius(16);
     // A tick box is 16 across, so the control radius would round it into a circle, which reads as a choice of one.
     public static readonly CornerRadius RadiusCheck=new CornerRadius(4);
     public static readonly Thickness Hairline=new Thickness(1), NoBorder=new Thickness(0), Rule=new Thickness(0,0,0,1),
         FocusLine=new Thickness(2), FocusGap=new Thickness(-3);
-    public static readonly TimeSpan Motion=TimeSpan.FromMilliseconds(120);
+    // Motion is for a change of state or place only, never decoration, and none when Windows
+    // animations are off: Motion cross-fades words, Slide moves and resizes the pill (ease-out,
+    // no bounce). PillLinger: how long the pill shows a result before the idle bar returns.
+    public static readonly TimeSpan Motion=TimeSpan.FromMilliseconds(120), Slide=TimeSpan.FromMilliseconds(200),
+        PillLinger=TimeSpan.FromSeconds(3);
     // The Live level meter redraws this often (about 15 times a second); a step or pointer
     // move this recent makes the Live state "Working".
     public static readonly TimeSpan MeterTick=TimeSpan.FromMilliseconds(66), WorkingFor=TimeSpan.FromSeconds(2);
@@ -256,8 +262,8 @@ static class Theme {
         Beside=new Thickness(S1,0,S1,0), BeforeWide=new Thickness(S4,0,0,0), GlyphGap=new Thickness(0,0,S3,0),
         LargePad=new Thickness(S4+S1,0,S6,0), LargeTextPad=new Thickness(S6,0,S6,0),
         MeterGap=new Thickness(0,0,S4,0), MeterBarGap=new Thickness(0,0,S1,0),
-        // The companion bar while it works, and room around it for its one shadow.
-        WorkPad=new Thickness(S4,0,S2+S1/2,0), WorkGap=new Thickness(0,0,S3,0), ShadowRoom=new Thickness(S4),
+        // The pill, and room around the companion for its one shadow (also the pill's gap to the taskbar).
+        WorkPad=new Thickness(S4,0,S2,0), WorkGap=new Thickness(0,0,S3,0), ShadowRoom=new Thickness(S4),
         // The pointer's label: beside and below the ring.
         PillPad=new Thickness(S2,S1,S2,S1), PillAt=new Thickness(S1,S4,0,0),
         // Settings: the gap above a section heading. The row above it ends with FieldRowPad's
@@ -272,8 +278,10 @@ static class Theme {
         StepBadge=20, MarkEdge=1, MarkOutset=4, MarkPad=32, CardWidth=320, CardMaxHeight=280, PracticeWidth=560, PracticeHeight=320,
         // The home screen and the Live meter.
         HeadingLine=39, LargeHeight=54, FieldHeight=48, SendSize=32, SaidLabel=RowLabelWidth-S3, TranscriptMax=48, ActivityLine=20, ReplyLine=23, FootHeight=28,
-        WorkToggleWidth=88, VoiceToggleWidth=108,
-        MeterHeight=34, BarMeterHeight=26, MeterBar=5, MeterMin=6, CompanionBarHeight=58, WorkWhatMin=150,
+        VoiceToggleWidth=108,
+        MeterHeight=34, BarMeterHeight=26, MeterBar=5, MeterMin=6, CompanionBarHeight=58,
+        // The pill: a capsule 48 high, as wide as its words need between 240 and 420, its buttons 32 high.
+        PillHeight=48, PillMinWidth=240, PillMaxWidth=420, PillButton=S8,
         // Desks (features/Desks.cs): the window, a desk's tile (three fit the window) with its
         // live picture (a desk's page is 1280 x 800, so 272 x 170), and the window that shows
         // one desk at full size.
