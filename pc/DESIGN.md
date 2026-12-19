@@ -183,6 +183,9 @@ These are rules, not style.
   the steps, Stop (signal) and Mute. During Live everything starts at the heading's left edge:
   what you said in quotation marks in `InkSoft`, the reply, then the steps as plain lines, with
   no label column and no rule between them (the labels stay as accessible names). No hero art.
+  After a task the heading is its outcome in one line: the first line of the answer, or
+  "Done", "Stopped" or the problem in words ("Demo finished" for the demo). The sentence under
+  the field shows only when the heading may have cut it.
 - **Companion.** Idle, a single 58 px line docked at the top edge: the live dot, the field,
   one voice button (Live when a Live key is saved, else the microphone for dictation), send,
   the reply chevron and close. A second line of facts shows only when it says more than

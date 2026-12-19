@@ -270,6 +270,9 @@ partial class Desktop {
     // A demo run from the first screen: while it runs and after it ends, its result takes
     // the key screen's place until Done (NewChat) or Back.
     bool demoRan;
+    // A task that is not the demo or Live ended: its outcome in one line is the heading
+    // (features/TaskReport.cs, OutcomeHeading) until the activity is cleared or a task starts.
+    string doneHeading;
     bool DemoDone{get{return OfflineStart && demoRan && !Busy && !paused && !taskLive && previewCancel==null;}}
     async Task RunDemo(){
         if(PracticeBusy() || !OfflineStart)return;
@@ -340,7 +343,9 @@ partial class Desktop {
         bool demoDone=DemoDone;
         Headline.Text=liveNow?liveWord:Busy && cancelled?(paused?"Pausing":"Stopping"):paused?"Paused":task?(OfflineStart?"Running demo":"Working"):
             demoDone?(cancelled?"Demo stopped":failed?"Demo did not finish":"Demo finished"):
+            doneHeading!=null && !keyChecking?doneHeading:
             keyChecking?"Checking your key":OfflineStart?"Add your Gemini key":"What do you want done?";
+        Headline.ToolTip=doneHeading!=null && Headline.Text==doneHeading?doneHeading:null;
         Hint.Text=Demo?"Typed tasks use a fixed example":cfg.Vendor==7?"Ctrl + L to list controls":"Or type it here";
         // During Live: the last thing heard. The reply too only when it is not spoken aloud.
         bool heard=SaidYou.Text.Length>0, replied=!cfg.LiveSpeak && SaidReply.Text.Length>0;
@@ -400,7 +405,7 @@ partial class Desktop {
         Provider.IsEnabled=true;
         ModeMenu.IsEnabled=AppMenu.IsEnabled=!Demo;
         Apps(); SetMode(Demo?0:cfg.Mode);
-        Forget(); Feed.Children.Clear(); activity=false; demoRan=false; Raise(HomeReset);
+        Forget(); Feed.Children.Clear(); activity=false; demoRan=false; doneHeading=null; Raise(HomeReset);
         // No "Ready" row: the Try block says what a first task looks like.
         SetLive(false);
         Status.Text=IdleStatus;
@@ -537,7 +542,7 @@ partial class Desktop {
     }
     void NewChat(){
         if(Busy || paused)return;
-        Forget(); Prompt.Clear(); Feed.Children.Clear();activity=false;demoRan=false;ShowHome();Silence();UpdateFloat();
+        Forget(); Prompt.Clear(); Feed.Children.Clear();activity=false;demoRan=false;doneHeading=null;ShowHome();Silence();UpdateFloat();
         Raise(ConversationCleared);
     }
     // The approval dialog: a heading, an optional fact line, what is shared, and two
@@ -795,6 +800,7 @@ partial class Desktop {
         int runEpoch=epoch;
         currentTask=task;lastError=response=answer="";
         demoRan=vendor==0 && !liveRun && OfflineStart;
+        doneHeading=null;
         if(!fromPause)Prompt.Clear();
         if(prior=="" && !routedLocal){Feed.Children.Clear();activity=false;}
         ClearMark(); Silence();
@@ -882,6 +888,7 @@ partial class Desktop {
             }
             // Before PauseState, which clears the outcome flags of a paused task.
             var ended=new TaskResult{Task=task,Mode=mode,Answer=answer,Outcome=cancelled?"stopped":failed?"failed":finished?"done":"failed"};
+            if(!liveRun && !demoRan && epoch==runEpoch)doneHeading=OutcomeHeading(ended,lastError);
             PauseState();
             Raise(TaskEnded,ended);
         }

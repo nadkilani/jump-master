@@ -226,11 +226,12 @@
     <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
     <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
    </Grid.RowDefinitions>
-   <StackPanel Orientation="Horizontal" Margin="{DynamicResource HeadingGap}">
+   <!-- One line: a finished task's outcome is cut at the window's edge, with its full words in the tooltip. -->
+   <DockPanel Margin="{DynamicResource HeadingGap}">
     <StackPanel Name="LiveMeter" Orientation="Horizontal" Height="{DynamicResource MeterHeight}" Margin="{DynamicResource MeterGap}" VerticalAlignment="Center" Visibility="Collapsed"/>
     <TextBlock Name="Headline" Text="What do you want done?" FontFamily="{DynamicResource FontDisplay}" FontSize="{DynamicResource SizeHeading}" FontWeight="SemiBold"
-     LineStackingStrategy="BlockLineHeight" LineHeight="{DynamicResource HeadingLine}" VerticalAlignment="Center"/>
-   </StackPanel>
+     LineStackingStrategy="BlockLineHeight" LineHeight="{DynamicResource HeadingLine}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
    <!-- During Live: the last thing heard, in quotation marks and the muted colour, then the last
         reply. No label column and no rule: everything starts at the heading's left edge, and the
         names "You" and "Jump Master" are the accessible names (App.cs ShowHome). The last reply
