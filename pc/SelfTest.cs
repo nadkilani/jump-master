@@ -241,6 +241,28 @@ partial class Desktop {
         }
     }
 
+    // The space between two stacked elements of one window: the top of `lower` less the bottom of `upper`.
+    static double GapBelow(FrameworkElement upper,FrameworkElement lower){
+        var root=Window.GetWindow(upper);
+        return lower.TranslatePoint(new Point(),root).Y-upper.TranslatePoint(new Point(0,upper.ActualHeight),root).Y;
+    }
+    // Text, or a field that follows text, has at least the row gap above it (DESIGN.md: 12 between rows).
+    static void ExpectRowGap(FrameworkElement upper,FrameworkElement lower,string what){
+        double gap=GapBelow(upper,lower);
+        if(gap<Theme.S3-0.5)throw new Exception(what+" is "+gap.ToString("0.#")+" below the line above it, want "+Theme.S3);
+    }
+    // The visible text block with these words, or the field it labels.
+    static TextBlock TextIn(DependencyObject root,Func<string,bool> words){
+        var found=FindAll<TextBlock>(root).FirstOrDefault(t=>t.IsVisible && words(t.Text??""));
+        if(found==null)throw new Exception("No text to measure in "+root.GetType().Name);
+        return found;
+    }
+    static FrameworkElement ButtonIn(DependencyObject root,string words){
+        var found=FindAll<Button>(root).FirstOrDefault(b=>b.IsVisible && (b.Content as string)==words);
+        if(found==null)throw new Exception("No button "+words+" in "+root.GetType().Name);
+        return found;
+    }
+
     static List<T> FindAll<T>(DependencyObject root) where T:DependencyObject{
         var found=new List<T>();
         var stack=new Stack<DependencyObject>();stack.Push(root);
