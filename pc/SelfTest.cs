@@ -63,6 +63,7 @@ partial class Desktop {
         Compact();
         await Settle();
         Look("companion",bubble,CompanionWords,true);
+        CheckIdleBar();
         if(full){
             if(!SendKey(Key.Enter,ModifierKeys.None) || !SendKey(Key.Enter,ModifierKeys.Control) || SendKey(Key.Enter,ModifierKeys.Shift))
                 throw new Exception("Shift + Enter must edit the companion draft");
@@ -322,6 +323,16 @@ partial class Desktop {
         await PillSettled();
         CheckPillPlace(false);
     }
+    // The idle bar: one line, 58 high, the fact line only when it says more than Ready.
+    void CheckIdleBar(){
+        if(optionsRule.IsVisible!=(caption.Text!="" && caption.Text!="Ready"))throw new Exception("The companion's fact line shows with "+caption.Text);
+        bool empty=!openReply.IsVisible && !companionHost.Children.OfType<UIElement>().Any(c=>c.IsVisible) && !draftWarning.IsVisible;
+        if(empty && !optionsRule.IsVisible && Math.Abs(card.ActualHeight-Theme.CompanionBarHeight)>1)
+            throw new Exception("The idle companion is "+card.ActualHeight+" high, want "+Theme.CompanionBarHeight);
+        if(listen.IsVisible==liveBar.IsVisible && !liveOn && !recording)throw new Exception("The idle companion shows two voice buttons or none");
+        if(bubble.ShowInTaskbar)throw new Exception("The companion has a taskbar button beside the tray icon");
+    }
+
     // Every token is a resource, and every text colour reads on its background.
     void CheckTokens(){
         foreach(var t in Theme.Current.Tokens())

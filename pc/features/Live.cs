@@ -599,7 +599,8 @@ partial class Desktop {
     void LiveBarShow(){
         if(liveBar==null)return;
         liveBar.Content=liveOn?"End":"Live";
-        liveBar.Visibility=Show(liveOn || (!Busy && !paused && speech==null));
+        // The idle bar's one voice button: Live with a Live key, else the microphone (UpdateFloat).
+        liveBar.Visibility=Show(liveOn || (LiveReady && !Busy && !paused && speech==null));
         liveMuteBar.Visibility=Show(liveOn);
         liveMuteBar.Content=liveMuted?"Unmute":"Mute";
         NameMicButton(liveMuteBar);

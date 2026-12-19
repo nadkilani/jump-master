@@ -41,6 +41,7 @@ partial class Desktop {
     Ellipse workDot;
     TextBlock workMark, workState, workSep, workApp, workLine;
     Button workWords, workMute, workResume, workEnd;
+    Border optionsRule;
     bool workTyping;   // the person opened the field to type to Live or change the task
     bool pillTop;      // a planned click or typing target is under the pill's bottom place
     bool pillHeld;     // the pointer is on the pill: its width waits, so nothing moves under it
@@ -54,11 +55,12 @@ partial class Desktop {
     // Same palette as the main window. No orb. One soft shadow under it, the only
     // shadow in the app, in the transparent room around the bar.
     void CreateCompanion(){
+        // No taskbar button: the tray icon (App.cs) is the app's one place in the taskbar.
         // The window is as wide as the idle bar; the pill is centred in it and the rest is
         // transparent, so clicks there reach the app below.
         bubble=new Window{Title="Jump Master companion",Width=Theme.CompanionWidth+Theme.ShadowRoom.Left+Theme.ShadowRoom.Right,SizeToContent=SizeToContent.Height,
             WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,
-            Background=null,Topmost=true,ShowInTaskbar=true,UseLayoutRounding=true};
+            Background=null,Topmost=true,ShowInTaskbar=false,UseLayoutRounding=true};
         bubble.SetResourceReference(Window.FontFamilyProperty,"FontSans");bubble.FontSize=Theme.SizeBody;
         Ui.Paint(bubble,Window.ForegroundProperty,Token.Ink);
         bubble.SourceInitialized+=delegate{if(!Demo)SetWindowDisplayAffinity(new WindowInteropHelper(bubble).Handle,0x11);};
@@ -85,7 +87,9 @@ partial class Desktop {
         };
         card.MouseLeftButtonUp+=delegate{dragArmed=false;};
 
-        var bar=new DockPanel();body.Children.Add(bar);
+        // One line, 58 high with the card's padding, unless a long draft wraps.
+        var bar=new DockPanel{MinHeight=Theme.CompanionBarHeight-Theme.SurfacePad.Top-Theme.SurfacePad.Bottom-Theme.Hairline.Top-Theme.Hairline.Bottom};
+        body.Children.Add(bar);
         liveDot=new Ellipse{Width=Theme.DotSize,Height=Theme.DotSize,Margin=Theme.After,VerticalAlignment=VerticalAlignment.Center};
         bar.Children.Add(liveDot);
         hideBar=Ui.Glyph("\uE711","Hide the companion",HideCompanion);
@@ -131,14 +135,11 @@ partial class Desktop {
         // Feature blocks (AddCompanionCard), under the reply.
         companionHost=new StackPanel();panel.Children.Add(companionHost);FillCompanion();
 
+        // The fact line under the bar shows only when the state is not Ready (a problem, a pause).
         var options=new DockPanel();
-        var optionsRule=new Border{Child=options,BorderThickness=Theme.RuleAbove,Padding=Theme.CompanionFootPad,Margin=Theme.NoteGap};
+        optionsRule=new Border{Child=options,BorderThickness=Theme.RuleAbove,Padding=Theme.CompanionFootPad,Margin=Theme.NoteGap,Visibility=Visibility.Collapsed};
         Ui.Paint(optionsRule,Border.BorderBrushProperty,Token.Line);
         body.Children.Add(optionsRule);
-        var home=Ui.Glyph("\uE8A7","Open Jump Master",Restore);
-        DockPanel.SetDock(home,Dock.Right);options.Children.Add(home);
-        var clear=Ui.Glyph("\uE710","New task",delegate{if(!Busy){NewChat();Expand(true);}});
-        DockPanel.SetDock(clear,Dock.Right);options.Children.Add(clear);
         // One fact line, evenly spaced: state · mode · app. A StackPanel, so nothing stretches into a gap.
         var facts=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         options.Children.Add(facts);
@@ -518,6 +519,7 @@ partial class Desktop {
     void Caption(string text){
         if(caption==null)return;
         caption.Text=text;caption.ToolTip=text;
+        optionsRule.Visibility=Show(!String.IsNullOrEmpty(text) && text!="Ready");
     }
     void SyncDraft(){
         if(draft==null || draft.Text==Prompt.Text)return;
@@ -546,6 +548,8 @@ partial class Desktop {
         System.Windows.Automation.AutomationProperties.SetHelpText(openReply,result.Text);
         watermark.Text=Busy?"Change the task":finished?"Ask a follow-up":"Ask Jump Master";
         if(recording)Ui.Paint(listen,Control.BackgroundProperty,Token.Line);else listen.Background=Brushes.Transparent;
+        // One voice button: Live when a Live key is saved, the microphone for dictation otherwise.
+        listen.Visibility=Show(!LiveReady || recording);
         LiveControls();LiveBarShow();ShowWorkBar();
         string action=liveOn?"Send to Live":Busy?"Change task":"Send";
         submit.ToolTip=action+" (Enter). Shift + Enter starts a new line.";
