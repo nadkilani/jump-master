@@ -868,10 +868,10 @@ def diff_box(
 
 
 QUEUED_AFTER_DENY = "skipped: an earlier action was denied, so this one did not run"
-# The denial count at the moment a tool call was queued. Each call's task gets
-# a copy of the context it was created in, so the count travels with the call:
-# a call queued in the same burst as one refused straight away still sees the
-# count from before that refusal and is dropped.
+# The denial count when the model's turn made its first tool call. Each call's
+# task gets a copy of the context it was created in, so the count travels with
+# the call: a call of the same turn as one refused, queued with it or arriving
+# after its answer, still sees the count from before that refusal and is dropped.
 _DENIALS_AT_QUEUE: ContextVar[int | None] = ContextVar("denials_at_queue", default=None)
 
 # Outcome words that mean the line did not run. They also appear inside text
@@ -1527,6 +1527,10 @@ class LiveAgent:
             ev = replace(ev, name=ev.name.rsplit(":", 1)[1])
         if ev.kind == "tool_call":
             self._turn_calls = getattr(self, "_turn_calls", 0) + 1
+            if self._turn_calls == 1 or getattr(self, "_turn_inputs", None) != getattr(self, "user_inputs", 0):
+                # The first call of the model's turn. The calls of one turn
+                # were all written before the result of any of them was read.
+                self._turn_denials, self._turn_inputs = self.denials, getattr(self, "user_inputs", 0)
             self._change_told = None  # a call after a reported change answers it
             self._called_inputs, self._called_t = getattr(self, "user_inputs", 0), s.clock.now()
             self._answered_inputs = self._called_inputs
@@ -1544,7 +1548,11 @@ class LiveAgent:
                 self.trace.append({"t": round(s.clock.now(), 3), "refused_after_stop": ev.name})
                 await self._reply(ev, {"ok": False, "error": HEARD_STOP})
                 return
-            token = _DENIALS_AT_QUEUE.set(self.denials)
+            # The count from the start of the model's turn, not from now: a
+            # call written in the same turn as one already refused (gemini-live-1
+            # sent a form as two acts 50 ms apart; the first was over the line
+            # limit and answered before the second arrived) is dropped too.
+            token = _DENIALS_AT_QUEUE.set(self._turn_denials)
             try:
                 row = self._request_for(ev)
             except Exception:  # timings are a report, never a reason to drop a call
