@@ -17,7 +17,7 @@ using System.Windows.Media;
 // ({DynamicResource Ink}, or Ui.Paint in code), so a palette change reaches
 // every window at once. See pc/ARCHITECTURE.md, "Looks and words".
 
-// The eight colour tokens. Every palette fills every one.
+// The nine colour tokens. Every palette fills every one.
 sealed class Palette {
     public readonly string Name;
     public readonly bool Dark;
@@ -26,7 +26,8 @@ sealed class Palette {
 #pragma warning disable 0649 // set by name in Theme.Fill
     public SolidColorBrush Ground,   // window background
         Raised,                      // the task field, menus, the companion
-        Line,                        // hairlines, field borders, row rules
+        Line,                        // hairlines and row rules (decoration)
+        Edge,                        // the border of a field or menu you type in or pick from
         Ink,                         // text, icons, the filled button
         InkSoft,                     // secondary text, labels, planned steps
         InkFaint,                    // placeholder, disabled
@@ -51,7 +52,7 @@ sealed class Palette {
 // Token names, for Ui.Paint and SetResourceReference.
 static class Token {
     public const string Ground="Ground", Raised="Raised", Line="Line", Ink="Ink", InkSoft="InkSoft",
-        InkFaint="InkFaint", Signal="Signal", OnSignal="OnSignal";
+        InkFaint="InkFaint", Signal="Signal", OnSignal="OnSignal", Edge="Edge";
 }
 
 sealed class TextStyle {
@@ -95,6 +96,7 @@ static class Theme {
         {"Ground",   "#0D0F12", "#F5F5F0"},
         {"Raised",   "#16191F", "#FFFFFF"},
         {"Line",     "#262C35", "#DADAD0"},
+        {"Edge",     "#646C78", "#84877F"},
         {"Ink",      "#F1F3F6", "#121417"},
         {"InkSoft",  "#9AA3B0", "#525962"},
         {"InkFaint", "#858F9D", "#606873"},
@@ -106,6 +108,7 @@ static class Theme {
         {"Ground",   "#1A1712", "#F6F1E6"},
         {"Raised",   "#221E18", "#FFFCF5"},
         {"Line",     "#3A342B", "#E2D9C6"},
+        {"Edge",     "#7A705E", "#8A7F6B"},
         {"Ink",      "#F1EADC", "#2A2318"},
         {"InkSoft",  "#B9AF9E", "#5F5646"},
         {"InkFaint", "#968C7B", "#716856"},
@@ -118,6 +121,7 @@ static class Theme {
         {"Ground",   "#202020", "#F3F3F3"},
         {"Raised",   "#2B2B2B", "#FFFFFF"},
         {"Line",     "#3D3D3D", "#E0E0E0"},
+        {"Edge",     "#7A7A7A", "#858585"},
         {"Ink",      "#FFFFFF", "#1A1A1A"},
         {"InkSoft",  "#C8C8C8", "#5C5C5C"},
         {"InkFaint", "#A0A0A0", "#6E6E6E"},
@@ -132,6 +136,10 @@ static class Theme {
         {"OnSignal","Signal"},{"Ground","Ink"},{"Ink","Line"},
     };
     public const double MinContrast=4.5;
+    // The edge of a field or menu against the page and its own fill: at least 3 to 1
+    // (WCAG 1.4.11, non-text contrast). Line stays weak, for decoration only.
+    public static readonly string[,] EdgeOn={{"Edge","Ground"},{"Edge","Raised"}};
+    public const double MinEdgeContrast=3;
 
     static string ReadLook(){
         var v=(Environment.GetEnvironmentVariable("FREEFALL_PC_LOOK")??"").Trim().ToUpperInvariant();

@@ -59,7 +59,8 @@ Neutrals plus one signal. Two palettes with the same token names.
 |---|---|---|---|
 | `Ground` | `#0D0F12` | `#F5F5F0` | Window background |
 | `Raised` | `#16191F` | `#FFFFFF` | The task field, secondary keys, menus, the companion |
-| `Line` | `#262C35` | `#DADAD0` | Hairlines, field borders, row rules |
+| `Line` | `#262C35` | `#DADAD0` | Hairlines and rules (decoration) |
+| `Edge` | `#646C78` | `#84877F` | The border of a field or menu: at least 3 to 1 on `Ground` and `Raised` |
 | `Ink` | `#F1F3F6` | `#121417` | Text, icons, the filled button |
 | `InkSoft` | `#9AA3B0` | `#525962` | Secondary text, labels, quiet nav |
 | `InkFaint` | `#858F9D` | `#606873` | Placeholder, disabled |
@@ -94,7 +95,7 @@ Two weights: regular and semibold. No italics, no all caps, no letter spacing tr
   the companion, menus). The pill is a capsule: its radius is half its height, and its
   buttons are capsules too, concentric with it. Nothing with a radius sits inside
   something with a radius.
-- Borders: 1 px `Line`. One shadow: the soft one under the companion bar (`Theme.BarShadow`).
+- Borders: 1 px `Line`; a field or menu you type in or pick from has a 1 px `Edge`. One shadow: the soft one under the companion bar (`Theme.BarShadow`).
 - Motion is allowed only for a change of state or place: at most 200 ms, eased out, no
   bounce, no overshoot, and a new change takes over from where things are. Words
   cross-fade in 120 ms (`Theme.Motion`); the pill moves and changes width in 200 ms
@@ -246,6 +247,15 @@ image. Adjust line spacing while keeping the 12-point type size fixed.
 The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
+
+**19 December 2026. Fields get an edge.** Fields and menus were drawn with `Line`, the rule
+colour: in dark look B the paste box was `#221E18` on `#1A1712` with a 1.45 to 1 border, a hole
+in the page. Picked: a new token, `Edge`, for the border of the text boxes, the paste box, the
+search box, the task field and the dropdowns, at least 3 to 1 against `Ground` and `Raised`
+(WCAG 1.4.11) in every look: A `#646C78` / `#84877F` (3.62 and 3.32 / 3.34 and 3.65), B
+`#7A705E` / `#8A7F6B` (3.66 and 3.40 / 3.50 and 3.85), C `#7A7A7A` / `#858585` (3.80 and 3.30 /
+3.33 and 3.69), dark / light, each on `Ground` then `Raised`. Rules keep `Line`. No shadow or
+glow; the focused field still turns `Ink`.
 
 **19 December 2026. One word for stop.** The button that ends Live said "End" on the pill and
 the main window, while the running screen said "Stop" and the hint said "Esc twice stops

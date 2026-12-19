@@ -46,6 +46,7 @@ partial class Desktop {
         await Settle();
         Look("home-idle",win,HomeWords,true);
         homeHeight=win.ActualHeight;
+        FieldEdges();
 
         Edit();
         await Settle();
@@ -437,6 +438,23 @@ partial class Desktop {
         for(int i=0;i<Theme.TextOn.GetLength(0);i++){
             double c=Theme.Contrast(Theme.Current.Get(Theme.TextOn[i,0]).Color,Theme.Current.Get(Theme.TextOn[i,1]).Color);
             if(c<Theme.MinContrast)throw new Exception(Theme.Current.Name+": "+Theme.TextOn[i,0]+" on "+Theme.TextOn[i,1]+" is "+c.ToString("0.00")+" to 1");
+        }
+        for(int i=0;i<Theme.EdgeOn.GetLength(0);i++){
+            double c=Theme.Contrast(Theme.Current.Get(Theme.EdgeOn[i,0]).Color,Theme.Current.Get(Theme.EdgeOn[i,1]).Color);
+            if(c<Theme.MinEdgeContrast)throw new Exception(Theme.Current.Name+": the field edge on "+Theme.EdgeOn[i,1]+" is "+c.ToString("0.00")+" to 1");
+        }
+    }
+    // Fields are drawn with the edge, not the weak rule colour (unless focused: then Ink).
+    void FieldEdges(){
+        var edge=Theme.Current.Edge.Color;
+        var frames=new List<Tuple<string,Brush,bool>>{
+            Tuple.Create("the settings search",SettingsQuery.BorderBrush,SettingsQuery.IsKeyboardFocused),
+            Tuple.Create("the task field",TaskField.BorderBrush,TaskField.IsKeyboardFocusWithin)};
+        var key=KeyBlock.Children[0] as Border;
+        if(key!=null)frames.Add(Tuple.Create("the key field",key.BorderBrush,key.IsKeyboardFocusWithin));
+        foreach(var f in frames){
+            var b=f.Item2 as SolidColorBrush;
+            if(!f.Item3 && (b==null || b.Color!=edge))throw new Exception(Theme.Current.Name+": "+f.Item1+" has no visible edge");
         }
     }
 
