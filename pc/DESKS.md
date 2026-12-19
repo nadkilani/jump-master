@@ -10,6 +10,9 @@ task on pages anyone can read (three countries from Wikipedia: capital, populati
 currency), three desks, five minutes each. Start desks is the next press, and the dialog
 before the start says who receives what. How many desks work at once and how long each has
 are set for you (an example's, or your last start's) and wait, closed, under More options.
+One quiet line over Start desks adds them up from the boxes as they are, for example "5
+lines, 3 at a time, up to 10 minutes each. This can take up to 20 minutes." With no lines
+it says "1 desk, up to 10 minutes."
 
 While the desks work the boxes fold away: the table fills at the top and each desk is a
 live tile under it. When they end the window says how it went ("All 3 desks finished"),
@@ -71,8 +74,11 @@ list, and what to report. It may search the web for the list. The plan goes into
 boxes for you to read and change. No desk starts from a plan by itself.
 
 - **Take over** stops that desk's task, keeps its browser and gives you the page at full
-  size: your clicks and keys go to it. **Hand back** starts a new task on the same page
-  that is told the page may have changed and which steps already ran.
+  size: your clicks and keys go to it. Its row and tile say "Your turn. Click and type in
+  Desk 2." **Hand back** starts a new task on the same page that is told the page may have
+  changed and which steps already ran.
+- A desk whose browser closes says so by its name and what to do: "Hooli's browser closed.
+  Run it again from its tile."
 - A step that sends, deletes, pays or types into a password field asks first in the desk's
   row and waits 45 seconds. No answer is a no.
 - **Open spreadsheet** saves the table as a workbook (.xlsx: header frozen, filters on,
