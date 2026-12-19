@@ -1168,7 +1168,9 @@ def test_a_denied_live_act_drops_the_acts_and_draws_queued_behind_it(monkeypatch
                 assert all(k != "computer.commands" for k, _ in list(sent._queue))
                 assert not s.acting
                 s.idle()
-                # An act the model sends after the deny is asked about as usual.
+                # An act the model sends after the deny, in its next turn, is
+                # asked about as usual.
+                await s.live._on_event(LiveEvent("turn_complete"))
                 await s.live._on_event(
                     LiveEvent("tool_call", call_id="a3", name="act", args={"lines": ["press return"]})
                 )
@@ -1518,6 +1520,42 @@ def test_an_oversized_live_act_drops_the_return_queued_behind_it():
     assert "No lines ran" in out["act1"]["error"]
     assert out["act2"] == {"ok": False, "done": [], "error": QUEUED_AFTER_DENY}
     assert after["ok"] and ran == ["press return"]
+
+
+def test_an_act_written_in_the_same_turn_as_a_refused_one_is_dropped_though_it_arrives_later():
+    """gemini-live-1 sent a nine-part form as two acts 50 ms apart. The first
+    was over the line limit and was answered before the second arrived; the
+    second ran and saved the form with seven fields empty."""
+
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        ran = []
+
+        async def live_act(lines):
+            ran.extend(lines)
+            return [f"{line} (ok)" for line in lines]
+
+        s.live_act = live_act
+        too_many = [f'type "{i}"' for i in range(ACT_LINE_LIMIT + 1)]
+        try:
+            async with asyncio.timeout(5):
+                first = await _queued_calls(s, [("a1", "act", too_many)])
+                s.live.backend.results.clear()
+                # The same turn's second call, after the first was answered.
+                second = await _queued_calls(s, [("a2", "act", ["press return"])])
+                # The turn ends; the model has read both answers and tries again.
+                await s.live._on_event(LiveEvent("turn_complete"))
+                s.live.backend.results.clear()
+                third = await _queued_calls(s, [("a3", "act", ["press return"])])
+        finally:
+            await s.close()
+        return first, second, third, ran
+
+    first, second, third, ran = asyncio.run(run())
+    assert "No lines ran" in first["act1"]["error"]
+    assert second["act2"] == {"ok": False, "done": [], "error": QUEUED_AFTER_DENY}
+    assert third["act3"]["ok"] and ran == ["press return"]
 
 
 def test_a_draw_whose_target_lookup_overlaps_a_denial_is_dropped():
