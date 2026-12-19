@@ -45,6 +45,7 @@ partial class Desktop {
     // (pc/DESKS.md, "What makes it quick"). The self-test logs the times and does not fail on them yet.
     const int DeskAnswerMs=100;
     const string DeskStoppingWords="Stopping";
+    const int DeskFormWords=90;   // the empty window's visible words, with the model's name in the fact line
 
     // The model a desk's requests go to, taken whole at one moment: a key never meets an address saved later.
     class DeskModelUse {
@@ -100,6 +101,7 @@ partial class Desktop {
     string[] deskCols=new string[0];   // the facts the desks of the last start report
     string deskTopic="";               // and their task, for the files' first lines
     ComboBox deskCount, deskMinutes;
+    Expander deskOptions;   // Desks at once and Time for each desk, closed
     Button deskButton, deskStart, deskPlan, deskStopAll, deskSave, deskDeck, deskCopy, deskNew, deskClear;
     bool deskEditing;      // results are in, and the person asked for the boxes again
     string deskOutFolder;  // where results are saved; the self-test names its own
@@ -217,10 +219,10 @@ partial class Desktop {
         deskForm=new StackPanel();
         deskTask=Ui.TextArea("What each desk should do",DeskRules.TaskChars);
         deskForm.Children.Add(DeskGap(Ui.Field("What each desk should do",deskTask),Theme.Above));
-        deskLines=Ui.TextArea("What to do it for, one desk for each line",DeskRules.MostLines*(DeskRules.LineChars+2));
-        deskForm.Children.Add(DeskGap(Ui.Field("What to do it for, one desk for each line",deskLines,Ui.Note("Leave this empty to give the task to 1 desk.")),Theme.Above));
-        deskColumns=Ui.TextField("What to report for each line",DeskSheet.MostColumns*(DeskSheet.ColumnChars+2));
-        deskForm.Children.Add(DeskGap(Ui.Field("What to report for each line",deskColumns,Ui.Note("Names with commas between them, such as price, free plan, founded. They become the columns of one table.")),Theme.Above));
+        deskLines=Ui.TextArea("What to do it for, one per line",DeskRules.MostLines*(DeskRules.LineChars+2));
+        deskForm.Children.Add(DeskGap(Ui.Field("What to do it for, one per line",deskLines,Ui.Note("Leave it empty for one desk.")),Theme.Above));
+        deskColumns=Ui.TextField("What to report",DeskSheet.MostColumns*(DeskSheet.ColumnChars+2));
+        deskForm.Children.Add(DeskGap(Ui.Field("What to report",deskColumns,Ui.Note("Such as price, free plan. Each is a column.")),Theme.Above));
 
         deskCount=Ui.Choice("Desks at once",Enumerable.Range(1,DeskRules.MostAtOnce).Select(n=>n.ToString()));
         deskCount.SelectedIndex=Math.Max(0,Math.Min(DeskRules.MostAtOnce,cfg.DeskCount)-1);
@@ -231,7 +233,10 @@ partial class Desktop {
         var first=Ui.Field("Desks at once",deskCount);first.Margin=Theme.After;
         var second=Ui.Field("Time for each desk",deskMinutes);second.Margin=Theme.Before;
         Grid.SetColumn(second,1);choices.Children.Add(first);choices.Children.Add(second);
-        deskForm.Children.Add(DeskGap(choices,Theme.Above));
+        // How many at once and for how long are decided for the person (their last start, or an
+        // example's); they stay closed under one heading.
+        deskOptions=new Expander{Header="More options",Content=choices,IsExpanded=false};
+        deskForm.Children.Add(DeskGap(deskOptions,Theme.Above));
         deskFormScroll=new ScrollViewer{Content=deskForm,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false};
         deskFormRow=DeskPlace(pane,deskFormScroll,Theme.NoBorder,new GridLength(100000,GridUnitType.Star));
         deskForm.SizeChanged+=delegate{DeskFormFit();};
@@ -256,8 +261,7 @@ partial class Desktop {
 
         deskRows=new WrapPanel{ItemWidth=Theme.DeskTileWidth};
         // The empty list says what desks are for.
-        deskEmpty=Ui.Note("Each desk works in a browser of its own, so you keep your screen, pointer and keyboard. "+
-            "You watch every desk here, can take over any of them, and get what they found as one table.");
+        deskEmpty=Ui.Note("You keep your screen, pointer and keyboard. What the desks find comes back as one table.");
         var list=new StackPanel();
         deskGrid=new Grid{Margin=Theme.Below};deskGridShape=null;
         list.Children.Add(deskEmpty);list.Children.Add(deskGrid);list.Children.Add(deskRows);
@@ -307,7 +311,7 @@ partial class Desktop {
         // Every tile says what its row in the table says: a desk's state can change without its own redraw.
         foreach(var d in desks)DeskShow(d);
         int v=cfg.Vendor;
-        deskFacts.Text=Ui.Facts(v==0 || v==7?"No model chosen":Names[v]+" "+RunModel(v),"Each desk is a browser of its own, signed out","A desk never sees your screen");
+        deskFacts.Text=Ui.Facts(v==0 || v==7?"No model chosen":Names[v]+" "+RunModel(v),"Each desk is its own signed-out browser","It never sees your screen");
         // Three views. Nothing yet, or the person asked for the boxes: the boxes and Start desks.
         // Desks at work: their task in a line, and Stop all desks. Desks ended: how it went, the
         // table, and the table as a file as the one filled button.
@@ -1691,6 +1695,12 @@ partial class Desktop {
         try{
             deskWindow.UpdateLayout();
             Look("desks",deskWindow,0,true);
+            // The form asks the question, the list and what to report; how many at once and for how
+            // long are decided and wait, closed, under More options. Its words stay within the budget.
+            int formWords=Words(deskWindow);
+            DeskExpect(deskTask.IsVisible && deskLines.IsVisible && deskColumns.IsVisible && deskOptions.IsVisible && !deskOptions.IsExpanded &&
+                !deskCount.IsVisible && !deskMinutes.IsVisible && formWords<=DeskFormWords,
+                "the form for desks shows "+formWords+" words (budget "+DeskFormWords+"), or shows its choices of desks at once and time");
             // A first task nobody has to write: an example fills the boxes and starts nothing.
             var offered=DeskSheet.Examples.Select(e=>FindAll<Button>(deskTry).FirstOrDefault(b=>(string)b.Content==e.Name)).ToList();
             DeskExpect(deskTry.IsVisible && offered.All(b=>b!=null && b.IsVisible) &&
