@@ -100,6 +100,8 @@ Measured on recorded speech played against the live services. See [docs/benchmar
 | Spoken task accuracy — OpenAI Realtime (30 tasks × 2) | **58 / 60** (v0.5.12) |
 | Native click dispatch (Chrome, Edge, Firefox, Explorer, Paint) | **19 – 31 ms** |
 | Click Start Live to listening | **0.4 s** |
+| A new button on screen to its click — Gemini Live (after v0.5.15, not released yet) | **0.4 s**, 20 / 20 tries |
+| Five longer jobs — Gemini Live (5 jobs × 10, after v0.5.15, not released yet) | **46 / 50** |
 
 ---
 
