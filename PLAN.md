@@ -4,7 +4,7 @@ Based on walidboulanouar/freefall 4ddb9ab, MIT. Independent Windows edition. The
 
 ## Local preview delivered
 
-The [Windows guide](pc/README.md) covers first launch, model setup, privacy, controls and rebuilds. Open `dist/JumpMaster/JumpMaster.exe` or use the MSI or ZIP under `dist`. The installer is scoped to the current Windows user. This build is Jump Master 0.5.15, after Freefall PC 0.4.0 and Jump Master 0.5.0.
+The [Windows guide](pc/README.md) covers first launch, model setup, privacy, controls and rebuilds. Open `dist/JumpMaster/JumpMaster.exe` or use the MSI or ZIP under `dist`. The installer is scoped to the current Windows user. This build is Jump Master 0.5.16, after Freefall PC 0.4.0 and Jump Master 0.5.0.
 
 ### 0.4.0 scope and remaining checks
 
