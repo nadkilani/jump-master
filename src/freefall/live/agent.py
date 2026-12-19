@@ -2127,6 +2127,11 @@ class LiveAgent:
         # also looked for in the part of the app's lists scrolled away.
         virtual = self._in_lists if reveal and r.finds_items and self._scrolls() else None
         waits = {} if wait_s is None else {"wait_s": wait_s}
+        if getattr(self, "_act_lines_ran", 0):
+            # Earlier lines of this act ran, so the list the model read may be
+            # behind the screen: `click #17` opened a menu and `click "Portugal"`
+            # matched the text "Country: Portugal" from before it, 3 of 20 forms.
+            waits["fresh"] = True
         f = await r.find(desc, virtual=virtual, **waits)
         if f is None:
             if self._front_not_answering():
@@ -2473,7 +2478,11 @@ class LiveAgent:
                     for attempt in range(STALE_RETRIES + 1):
                         before = self.s.ring.newest()
                         self._resolved_targets = []
-                        resolved, err = await self._resolve_line(line.strip(), **reveal)
+                        self._act_lines_ran = len(ran)  # a name is looked up afresh after them (_described)
+                        try:
+                            resolved, err = await self._resolve_line(line.strip(), **reveal)
+                        finally:
+                            self._act_lines_ran = 0
                         if err:
                             return {"ok": False, "done": done, "error": err}
                         click_m = _CLICK_LINE.match(resolved)

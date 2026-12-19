@@ -1171,11 +1171,17 @@ class Resolver:
                 t.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def find(self, target: str, *, wait_s: float = 1.5, virtual: VirtualLookup | None = None) -> Found | None:
+    async def find(
+        self, target: str, *, wait_s: float = 1.5, virtual: VirtualLookup | None = None, fresh: bool = False
+    ) -> Found | None:
         """AX first (retrying briefly: the element may be about to appear),
         then the grounder. A client that cannot give elements (None), or not
         those of the window in front (`final`: a game, an excluded app), is
         not asked again: the grounder looks at once.
+
+        `fresh`: the screen may have changed since the list was sent (earlier
+        lines of the same act ran), so the client is asked before anything
+        known is matched.
 
         `virtual` (a click with LIST_OUT_OF_VIEW on): once the target is
         certainly not on screen nor listed out of view (the AX retries are
@@ -1188,7 +1194,7 @@ class Resolver:
         # A list row that matched only in part, with `virtual`: kept for
         # when the lists do not have the row meant either.
         weak: tuple[dict, float, str] | None = None
-        if self.screen.sent:
+        if self.screen.sent and not (fresh and self.ax_query is not None):
             # A list was sent, so the elements on screen are known: match
             # them first, without a round trip to the client.
             known = self.known()
