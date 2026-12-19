@@ -304,6 +304,8 @@ partial class Desktop {
         }
         if(busy)SetState("desks",DeskCountWords(active+waiting)+" working",StateAttention+1);else ClearState("desks");
         if(deskWindow==null)return;
+        // Every tile says what its row in the table says: a desk's state can change without its own redraw.
+        foreach(var d in desks)DeskShow(d);
         int v=cfg.Vendor;
         deskFacts.Text=Ui.Facts(v==0 || v==7?"No model chosen":Names[v]+" "+RunModel(v),"Each desk is a browser of its own, signed out","A desk never sees your screen");
         // Three views. Nothing yet, or the person asked for the boxes: the boxes and Start desks.
@@ -1776,6 +1778,12 @@ partial class Desktop {
             DeskExpect(waiting.State==DeskWaiting,"Esc pressed twice a while apart stopped the desks");
             DeskEscape(true,esc.AddMilliseconds(1900));DeskEscape(false,esc.AddMilliseconds(1900));
             DeskExpect(waiting.State==DeskStopped && !desks.Any(d=>d.Active) && deskHome.Visibility!=Visibility.Visible,"Stop all desks left a desk waiting or working");
+            // After Stop all, every tile agrees with the table, and the ones the top line sends the person to can run again.
+            foreach(var d in desks.Where(x=>!x.Plan)){
+                bool runAgain=d.Actions.Children.OfType<Button>().Any(b=>(string)b.Content=="Run again");
+                DeskExpect(d.Facts.Text.StartsWith(d.State) && runAgain==(d.State==DeskStopped || d.State==DeskFailed) && d.Ask.Visibility!=Visibility.Visible &&
+                    !(d.Step!="" && d.Text.Text.Contains(d.Step)),"desk "+d.Number+"'s tile says "+d.Facts.Text+" "+d.Text.Text+" while the table says "+d.State);
+            }
             // Desks ended: the window says how it went and keeps the table in view, and the one filled button opens it as a file.
             deskWindow.UpdateLayout();
             DeskExpect(!deskForm.IsVisible && !deskStart.IsVisible && deskDoing.IsVisible && deskDoing.Text.StartsWith("1 of 5 desks finished.") && deskGrid.IsVisible &&
