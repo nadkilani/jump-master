@@ -787,6 +787,24 @@ class ScreenList:
                     out[int(head)] = line
         return out
 
+    @staticmethod
+    def changed_lines(before: dict[int, str], now: dict[int, str]) -> list[str]:
+        """What differs between two lists, by number: `+` a new line, `~` a
+        line that reads differently, `- #n` one that is gone."""
+        changes: list[str] = []
+        for n, line in now.items():
+            prev = before.get(n)
+            if prev is None:
+                changes.append("+ " + line)
+            elif prev != line:
+                changes.append("~ " + line)
+        changes.extend(f"- #{n}" for n in before if n not in now)
+        return changes
+
+    def lines_of(self, text: str) -> dict[int, str]:
+        """The numbered lines of a list text, by number."""
+        return self._parse_lines(text)
+
     def build(self, elements: list[dict], *, not_answering: bool = False) -> tuple[str, dict[int, ListEntry]]:
         """The list text for these elements, and its entries by number.
         Numbers are reused for an element seen before (same role, name and
@@ -861,17 +879,7 @@ class ScreenList:
             or self._diffs_since_full >= DIFF_MAX_STREAK
         ):
             return full_text
-        now_lines = self._parse_lines(full_text)
-        changes: list[str] = []
-        for n, line in now_lines.items():
-            prev = self._last_lines.get(n)
-            if prev is None:
-                changes.append("+ " + line)
-            elif prev != line:
-                changes.append("~ " + line)
-        for n in self._last_lines:
-            if n not in now_lines:
-                changes.append(f"- #{n}")
+        changes = self.changed_lines(self._last_lines, self._parse_lines(full_text))
         # The app in front stopped or started answering: the whole list, so
         # the line that says so goes out or is gone with it.
         busy = FRONT_NOT_ANSWERING in full_text.splitlines()
@@ -1121,15 +1129,16 @@ class Resolver:
             return None
         return usable[options.index(a.choice)] if a.choice in options else None
 
-    async def _matching_table(self, target: str, previous: ElementTable | None) -> None:
+    async def _matching_table(self, target: str | None, previous: ElementTable | None) -> None:
         while True:
             previous = await self.elements.next_table(previous)
-            if match_ax(target, list(previous.elements.values())):
+            if target is None or match_ax(target, list(previous.elements.values())):
                 return
 
-    async def _wait_for_retry(self, target: str, previous: ElementTable | None, delay: float, seq: int) -> None:
+    async def _wait_for_retry(self, target: str | None, previous: ElementTable | None, delay: float, seq: int) -> None:
         """Wait up to `delay` for a reason to query AX again: a pushed table
-        that matches (never act on its coordinates) or a changed screen frame
+        that matches (any new table when `target` is None; never act on its
+        coordinates) or a changed screen frame
         after `seq` (public #71: the control usually appears with the frame,
         so the retry runs then instead of at the end of a fixed delay)."""
         waits = []

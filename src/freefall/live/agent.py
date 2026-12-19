@@ -39,6 +39,7 @@ from .resolve import (
     AX_POLL_S,
     Found,
     Resolver,
+    ScreenList,
     by_role_and_name,
     centre,
     confirm,
@@ -118,6 +119,7 @@ CHECK_LINE = (
 
 TOOL_NAMES = frozenset({"act", "find", "check", "say", "task", "draw"})
 WAITING = 'Waiting for "{target}" to appear. Say "never mind" to stop.'
+WAITING_CHANGE = 'Watching the screen for a change. Say "never mind" to stop.'
 ACT_WAITED = (
     "{target} is on screen now. The act had no line after the wait, so nothing was clicked: "
     "if the user asked for a click, send it now."
@@ -127,6 +129,24 @@ WAIT_FOR_EXAMPLE = '           wait @"target" 30'
 WAIT_FOR_LINE = (
     '  To act when something shows up later ("click OK when the dialog appears"), wait for it first in the same act: '
     'wait @"OK" 30, then click @"OK". It waits up to that many seconds and stops if the user speaks.\n'
+    '  Only when the user asks for something that has not shown up and cannot be named yet ("click whatever comes '
+    'up next", "click each new button as it appears"): the one line wait change 30 returns the list lines that are '
+    "new or changed as soon as the screen changes, to act on by number. When they asked for each or every one, "
+    "end every such act with wait change 30 again until they say stop.\n"
+)
+# A repeated act that ended on `wait change`: the wait did not run either.
+ACT_REPEATED_WATCH = " The wait did not run either: to keep watching, call act with the one line wait change 30."
+# After an act that answered a change and did not end on `wait change`.
+ACT_WATCH_ON = (
+    " You were watching the screen for the user. If they asked for each or every one, more may come and the "
+    "request stands until they say stop: call act with wait change 30 now, before you say anything. "
+    "Only a request for one thing is done."
+)
+# What an act that ended on `wait change` returns.
+ACT_CHANGED = (
+    "The screen changed; screen_changes holds the lines that are new (+), changed (~) or gone (-). "
+    "If this is what the user is waiting for, act on it now (and end that act with wait change 30 when they "
+    "asked for each or every one); if not, wait change again."
 )
 
 
@@ -335,6 +355,13 @@ NUDGE = (
 )
 
 
+NUDGE_CHANGE = (
+    "[Freefall note] wait change told you what changed on screen and you sent no tool call, so nothing was clicked "
+    "and nothing is watching now. If the user is waiting for that change, act on it now; if they asked for each "
+    "or every one, end the act with wait change 30. If there is nothing to do, say nothing more."
+)
+
+
 SILENT_NOTE = (
     '[Freefall note] The user said: "{heard}". You have not answered. '
     "If that was a request, act on it or answer now. If it was not meant for you, say nothing."
@@ -409,9 +436,11 @@ _NAV_LINE = re.compile(
 _SCROLL_LINE = re.compile(r"^(scroll\b.*|press (page ?up|page ?down|pgup|pgdn|home|end))$")
 # A line of an act key (act_key) that enters text.
 _TEXT_LINE = re.compile(r"^type\b")
-# A wait of a set time: it changes nothing on screen, so it is not an act the
-# repeat check compares with (`click #18`, `wait 1`, `click #18` clicked twice).
-_PLAIN_WAIT = re.compile(r"^(wait|sleep)\s+\d+(\.\d+)?$")
+# A wait of a set time, or for the screen to change (`wait change 30`): it
+# changes nothing on screen, so it is not an act the repeat check compares with
+# (`click #18`, `wait 1`, `click #18` clicked twice; `click #4`, then
+# `click #4`, `wait change 30` clicked twice).
+_PLAIN_WAIT = re.compile(r"^(wait|sleep)\s+(\d+(\.\d+)?|change( \d+(\.\d+)?)?)$")
 # A trailing word the model adds or drops between two wordings of one target
 # (click @"Send" and click @"Send button").
 _TARGET_TAIL = re.compile(r"\s+(button|link|field|icon|tab|box|menu|item)$")
@@ -560,6 +589,8 @@ _WAIT_WORD = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?wait\s+(?=[@#\"'\u2
 _WAIT_ANY = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?wait\b", re.I)
 _WAIT_SECONDS = re.compile(r"(\d{1,6}(?:\.\d+)?)\s*(?:s|secs?|seconds?)?", re.I)
 WAIT_FOR_USAGE = 'wait for a target as wait @"OK" 30 or wait #12 30 (the seconds are optional)'
+# `wait change 30`: until the screen list changes, whatever changes.
+_WAIT_CHANGE = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?wait\s+(?:for\s+)?(?:a\s+)?changes?\b\s*(.*?)`*\s*$", re.I)
 
 
 @dataclass
@@ -569,15 +600,27 @@ class WaitFor:
     desc: str | None  # @"description"
     number: int | None  # #12
     seconds: float
+    change: bool = False  # `wait change`: any change of the screen list
 
     @property
     def label(self) -> str:
+        if self.change:
+            return "the screen"
         return f"#{self.number}" if self.number is not None else (self.desc or "")
 
 
 def wait_for_line(line: str) -> WaitFor | str | None:
     """A `wait` line that waits for a target: its WaitFor, or why it cannot
     be read. None for every other line, `wait 300` included."""
+    c = _WAIT_CHANGE.match(str(line))
+    if c is not None:
+        seconds = WAIT_FOR_DEFAULT_S
+        if c.group(1):
+            s = _WAIT_SECONDS.fullmatch(c.group(1))
+            if s is None:
+                return f"bad line {line!r}: wait for the screen to change as wait change 30 (the seconds are optional)"
+            seconds = min(float(s.group(1)), WAIT_FOR_MAX_S)
+        return WaitFor(None, None, seconds, change=True)
     m = _WAIT_WORD.match(str(line))
     if m is None:
         if _WAIT_ANY.match(str(line)) and isinstance(p := parse_line(str(line)), Rejected):
@@ -1475,6 +1518,7 @@ class LiveAgent:
             ev = replace(ev, name=ev.name.rsplit(":", 1)[1])
         if ev.kind == "tool_call":
             self._turn_calls = getattr(self, "_turn_calls", 0) + 1
+            self._change_told = None  # a call after a reported change answers it
             self._called_inputs, self._called_t = getattr(self, "user_inputs", 0), s.clock.now()
             self._answered_inputs = self._called_inputs
             self._call_turn_ended = False
@@ -1631,6 +1675,21 @@ class LiveAgent:
                 self.nudges = getattr(self, "nudges", 0) + 1
                 self.trace.append({"t": round(s.clock.now(), 3), "nudged": said[-120:]})
                 await self.backend.send_text(NUDGE)
+            elif (
+                resolve.LIVE_NUDGE
+                and calls == 0
+                and said.strip()
+                and getattr(self, "_change_told", None) == self.user_inputs
+                and not self.heard_stop
+                and not self._tool_tasks
+            ):
+                # `wait change` reported a change and the model spoke about it
+                # ("A Retry button just popped up.") with no call: nothing was
+                # clicked and nothing is watching any more. Once per change.
+                self._change_told = None
+                self.nudges = getattr(self, "nudges", 0) + 1
+                self.trace.append({"t": round(s.clock.now(), 3), "nudged": said[-120:], "after": "change"})
+                await self.backend.send_text(NUDGE_CHANGE)
             if getattr(self, "_called_inputs", -1) >= 0:
                 self._call_turn_ended = True
         elif ev.kind == "usage" and ev.usage:
@@ -2272,6 +2331,7 @@ class LiveAgent:
         batch = tuple(lines)  # the checked batch, unchanged across awaits
         key = act_key(batch)
         done: list[str] = []
+        changed = ""  # what the last `wait change` line saw
         # The lines that wait for a target, read before anything runs: one
         # that cannot be read stops the act before its first line.
         waits = [wait_for_line(line) for line in batch]
@@ -2301,7 +2361,7 @@ class LiveAgent:
             if (
                 # An act that waits for its target is left to the rule for
                 # batches further down: a lone wait may be asked for again.
-                not any(waits)
+                not any(w is not None and not w.change for w in waits)
                 and last is not None
                 # The same act, or the same lines a different number of times:
                 # one model pressed a button 12 times by sending "click #12"
@@ -2340,7 +2400,7 @@ class LiveAgent:
             ):
                 if not nav:
                     self._last_act = (last[0], last[1], last[2], self.s.clock.now())
-                return await self._repeated(batch)
+                return await self._repeated(batch, watching=bool(waits[-1] is not None and waits[-1].change))
             # A batch of several lines that already ran since the person last
             # spoke, also when another act came in between (A, B, then A and B
             # again) and also when it waits for its target (the wait is met at
@@ -2374,6 +2434,12 @@ class LiveAgent:
                         # Never sent to the client: the act waits here until
                         # the target is on screen, then goes on.
                         waited = time.perf_counter()
+                        if waits[i].change:
+                            err, changed = await self._wait_change(waits[i], after_lines=bool(ran))
+                            if err:
+                                return {"ok": False, "done": done, "error": err}
+                            done.append(f"{line.strip()} (ok: changed after {time.perf_counter() - waited:.1f} s)")
+                            continue
                         err = await self._wait_for(waits[i], batch[i + 1 :])
                         if err:
                             return {"ok": False, "done": done, "error": err}
@@ -2510,11 +2576,21 @@ class LiveAgent:
             # The list itself, in the result: the model reads a tool result
             # within the turn, but not a list sent as context beside it.
             return {"ok": True, "done": done, "screen_list": self.resolver.screen.last_text, "note": ACT_SCROLLED}
+        if waits and waits[-1] is not None and waits[-1].change:
+            # The model is told what changed and decides: what it does next
+            # answers the new screen, so it is not a repeat of an earlier act.
+            self._last_act, self._turn_acts, self._clicked = None, {}, {}
+            self._watched_at = self._change_told = self.user_inputs
+            return {"ok": True, "done": done, "screen_changes": changed, "note": ACT_CHANGED}
         if waits and waits[-1] is not None:
             # A wait with nothing after it (1 of 20 tries): the model then
             # told the user the dialog never appeared. Say what happened.
             return {"ok": True, "done": done, "note": ACT_WAITED.format(target=waits[-1].label)}
         result: dict[str, Any] = {"ok": True, "done": done, "note": ACT_PLANNED if planned else ACT_DONE}
+        if not planned and getattr(self, "_watched_at", -1) == self.user_inputs:
+            # The act answered a change the model was told of and does not
+            # watch on: the model stopped after the first of "each new button".
+            result["note"] += ACT_WATCH_ON
         if post_diff is not None:
             result["screen_changes"] = post_diff
         elif post_changed is False:
@@ -2681,10 +2757,11 @@ class LiveAgent:
             await asyncio.sleep(0.05)
         return True
 
-    async def _repeated(self, batch) -> dict:
+    async def _repeated(self, batch, *, watching: bool = False) -> dict:
         """The same act again within REPEAT_WINDOW_S of its success, with no
         new user input since: not run. The newest frame goes to the model
-        instead."""
+        instead. `watching`: the act ended on `wait change`, which did not
+        run either; the result says how to go on watching."""
         self.repeats_skipped += 1
         self.trace.append({"t": round(self.s.clock.now(), 3), "repeat_skipped": list(batch)})
         f = self.s.ring.newest()
@@ -2697,7 +2774,12 @@ class LiveAgent:
                     self.metrics.frames_sent += 1
             except Exception as exc:
                 self.metrics.errors.append(f"refresh frame: {exc}"[:200])
-        return {"ok": True, "done": [], "repeated": True, "note": ACT_REPEATED}
+        return {
+            "ok": True,
+            "done": [],
+            "repeated": True,
+            "note": ACT_REPEATED + (ACT_REPEATED_WATCH if watching else ""),
+        }
 
     async def _wait_for(self, w: WaitFor, after: tuple[str, ...] = ()) -> str | None:
         """Wait up to w.seconds for w's target to be on screen: None once it
@@ -2766,6 +2848,60 @@ class LiveAgent:
         else:
             rest = ""
         return f"{label} did not appear in {w.seconds:g} s{rest}"
+
+    async def _wait_change(self, w: WaitFor, *, after_lines: bool) -> tuple[str | None, str]:
+        """Wait up to w.seconds for the screen list to differ from the one
+        the model last read: (None, the changed lines) once it does, else
+        (why the act stops here, ""). After lines of the same act, what they
+        did is let show first and the wait starts from that screen. Only the
+        accessibility elements are read, as in _wait_for, and the changed
+        list goes out before the result so its numbers can be clicked."""
+        r = self.resolver
+        if r is None or not self.lists_ok:
+            return "the screen cannot be watched here: its elements are not read; nothing after the wait ran", ""
+        screen = r.screen
+        store = r.elements
+
+        async def read() -> list[dict] | None:
+            known = r.known(fresh_s=0) if store is not None and store.latest is not None else None
+            return known if known is not None else await r.refresh()
+
+        def listed(elements: list[dict] | None) -> dict[int, str]:
+            text, _entries = screen.build(elements or [], not_answering=self._front_not_answering())
+            return screen.lines_of(text)
+
+        if after_lines:
+            seq = r.ring.seq if r.ring is not None else 0
+            if r.ring is not None:
+                await r.ring.wait_for(lambda f: f.seq > seq, getattr(self, "POST_ACT_WAIT_S", 0.30))
+            before = listed(await read())
+        else:
+            if not screen.last_text:
+                await self.refresh_list(force=True)
+            before = screen.lines_of(screen.last_text)
+        t0 = time.perf_counter()
+        deadline = t0 + w.seconds
+        told = False
+        while True:
+            previous = store.latest if store is not None else None
+            seq = r.ring.seq if r.ring is not None else 0
+            elements = await read()
+            changes = ScreenList.changed_lines(before, listed(elements)) if elements is not None else []
+            if changes:
+                await self.send_list(elements)
+                self.trace.append(
+                    {"t": round(self.s.clock.now(), 3), "waited_for": "change", "s": round(time.perf_counter() - t0, 2)}
+                )
+                return None, "\n".join(changes)
+            remaining = deadline - time.perf_counter()
+            if remaining <= 0:
+                break
+            if not told:
+                told = True
+                await self.s.emit("say", text=WAITING_CHANGE)
+            await r._wait_for_retry(None, previous, min(WAIT_FOR_POLL_S, remaining), seq)
+        self.trace.append({"t": round(self.s.clock.now(), 3), "wait_timed_out": "change", "s": w.seconds})
+        return f"nothing on screen changed in {w.seconds:g} s; nothing after the wait ran", ""
 
     async def tool_draw(self, lines: list[str] | str = ()) -> dict:
         """Draw lines only (draw.py), through the same path as act: the brain's
