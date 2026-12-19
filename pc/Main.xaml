@@ -204,18 +204,19 @@
     <TextBlock Name="Headline" Text="What do you want done?" FontFamily="{DynamicResource FontDisplay}" FontSize="{DynamicResource SizeHeading}" FontWeight="SemiBold"
      LineStackingStrategy="BlockLineHeight" LineHeight="{DynamicResource HeadingLine}" VerticalAlignment="Center"/>
    </StackPanel>
-   <!-- During Live: the last thing heard and the last reply, separated from the step log by a hairline rule. -->
+   <!-- During Live: the last thing heard, separated from the step log by a hairline rule. The last
+        reply shows only when replies are not spoken (App.cs ShowHome). -->
    <Border Grid.Row="1" Name="Said" Margin="{DynamicResource SaidGap}" Padding="{DynamicResource SaidBorderPad}" BorderThickness="{DynamicResource Rule}" BorderBrush="{DynamicResource Line}" Visibility="Collapsed">
     <Grid>
      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <TextBlock Text="You" Margin="{DynamicResource TranscriptLabel}" FontWeight="SemiBold" Width="{DynamicResource SaidLabel}" FontSize="{DynamicResource SizeFoot}" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Top"/>
+     <TextBlock Name="SaidYouLabel" Text="You" Margin="{DynamicResource TranscriptLabel}" FontWeight="SemiBold" Width="{DynamicResource SaidLabel}" FontSize="{DynamicResource SizeFoot}" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Top"/>
      <TextBlock Grid.Column="1" Name="SaidYou" FontSize="{DynamicResource SizeLarge}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top" TextWrapping="Wrap" MaxHeight="{DynamicResource TranscriptMax}" Margin="{DynamicResource TranscriptGap}">
       <TextBlock.ToolTip>
        <ToolTip><TextBlock MaxWidth="{DynamicResource ReviewWidth}" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text,RelativeSource={RelativeSource AncestorType=ToolTip}}"/></ToolTip>
       </TextBlock.ToolTip>
      </TextBlock>
-     <TextBlock Grid.Row="1" Text="Jump Master" Margin="{DynamicResource TranscriptLabel}" FontWeight="SemiBold" Width="{DynamicResource SaidLabel}" FontSize="{DynamicResource SizeFoot}" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Top"/>
+     <TextBlock Grid.Row="1" Name="SaidReplyLabel" Text="Jump Master" Margin="{DynamicResource TranscriptLabel}" FontWeight="SemiBold" Width="{DynamicResource SaidLabel}" FontSize="{DynamicResource SizeFoot}" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Top"/>
      <TextBlock Grid.Row="1" Grid.Column="1" Name="SaidReply" FontSize="{DynamicResource SizeLarge}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top" TextWrapping="Wrap" MaxHeight="{DynamicResource TranscriptMax}">
       <TextBlock.ToolTip>
        <ToolTip><TextBlock MaxWidth="{DynamicResource ReviewWidth}" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text,RelativeSource={RelativeSource AncestorType=ToolTip}}"/></ToolTip>

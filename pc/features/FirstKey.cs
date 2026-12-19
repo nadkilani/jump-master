@@ -70,6 +70,8 @@ partial class Desktop {
     }
 
     const int VendorGemini=3;
+    bool liveFirstSession;        // the Live session running now is the first one ever
+    bool LiveFirstSession{get{return !cfg.LiveTried || liveFirstSession;}}
     bool keyAsked, keyChecking;   // the key page was opened; a check is running
     bool keySetting;              // the field is being filled by PutKey, which starts the check itself
     string keyTried="";           // the last text checked: the same text is not checked twice in a row
@@ -122,7 +124,9 @@ partial class Desktop {
         });
         // The first Live session ever: one thing to say, so it ends with something done.
         TaskStarting+=delegate(RunPlan plan){
-            if(!plan.Live || cfg.LiveTried)return;
+            if(!plan.Live)return;
+            liveFirstSession=!cfg.LiveTried;
+            if(cfg.LiveTried)return;
             cfg.LiveTried=true;SaveProfile();
             Add("Try saying","Open Notepad and type hello");
         };

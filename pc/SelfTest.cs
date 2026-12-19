@@ -170,7 +170,9 @@ partial class Desktop {
     async Task LookLive(){
         Restore();Back();
         var savedMic=newLiveMicrophone;var savedSpeaker=newLiveSpeaker;
+        bool savedTried=cfg.LiveTried, savedSpeak=cfg.LiveSpeak;
         try{
+            cfg.LiveTried=false;cfg.LiveSpeak=true;
             newLiveMicrophone=delegate{return new WavMicrophone(new byte[0],false);};
             newLiveSpeaker=delegate{return new NullSpeaker();};
             OpenLive();
@@ -189,11 +191,19 @@ partial class Desktop {
             for(int i=0;i<levels.Length;i++)liveLevels[i]=levels[i];
             LiveMeterDraw(LiveMeter);
             Status.Text=LiveSharing(0,"");
+            // The first session says how to stop; later ones do not, and a spoken reply is not shown.
+            ShowHome();
+            if(Hotkey.Text!="Esc twice stops everything")throw new Exception("Live: the first session does not say how to stop");
+            cfg.LiveTried=true;liveFirstSession=false;
             ShowHome();
             await Settle();
             if(SaidYou.Text!="Open Notepad and write a shopping list" || SaidReply.Text!="Opening Notepad." || !Said.IsVisible)throw new Exception("Live: what was heard and said is not on the home screen");
+            if(!SaidYou.IsVisible || SaidReply.IsVisible || Hotkey.Text!="")throw new Exception("Live: the home screen says more than the last thing heard");
             if(TaskField.IsVisible || TryBlock.IsVisible || !MuteLive.IsVisible || GoText.Text!="End")throw new Exception("Live: the home screen is not in its Live state");
             Look("home-live",win,0,false,new FrameworkElement[]{Status,Dot,Go,LiveMeter});
+            cfg.LiveSpeak=false;ShowHome();
+            if(!SaidReply.IsVisible)throw new Exception("Live: a reply that is not spoken is not shown");
+            cfg.LiveSpeak=true;ShowHome();
 
             Compact();
             SetBarAside(true);
@@ -217,6 +227,7 @@ partial class Desktop {
         }finally{
             CloseLive();
             newLiveMicrophone=savedMic;newLiveSpeaker=savedSpeaker;
+            cfg.LiveTried=savedTried;cfg.LiveSpeak=savedSpeak;liveFirstSession=false;
             Back();
         }
         if(liveOn || LiveMeter.IsVisible || Said.IsVisible || !TryBlock.IsVisible)throw new Exception("Live: the home screen did not go back to its first state");

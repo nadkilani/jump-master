@@ -346,7 +346,11 @@ partial class Desktop {
         Headline.Text=liveNow?liveWord:Busy && cancelled?(paused?"Pausing":"Stopping"):paused?"Paused":task?(OfflineStart?"Running demo":"Working"):
             keyChecking?"Checking your key":OfflineStart?"Add your Gemini key":"What do you want done?";
         Hint.Text=Demo?"Typed tasks use a fixed example":cfg.Vendor==7?"Ctrl + L to list controls":"Or type it here";
-        Said.Visibility=Show(liveNow && (SaidYou.Text.Length>0 || SaidReply.Text.Length>0));
+        // During Live: the last thing heard. The reply too only when it is not spoken aloud.
+        bool heard=SaidYou.Text.Length>0, replied=!cfg.LiveSpeak && SaidReply.Text.Length>0;
+        SaidYouLabel.Visibility=SaidYou.Visibility=Show(heard);
+        SaidReplyLabel.Visibility=SaidReply.Visibility=Show(replied);
+        Said.Visibility=Show(liveNow && (heard || replied));
         // With no key saved the key field takes the task field's place (features/FirstKey.cs), except while the demo runs.
         bool keyFirst=OfflineStart && !task;
         TaskField.Visibility=Show(!liveNow && !keyFirst);
@@ -369,7 +373,8 @@ partial class Desktop {
         MuteLive.Visibility=Show(liveOn);
         MuteLive.Content=liveMuted?"Unmute":"Mute";NameMicButton(MuteLive);
         // One hint beside the button: the talk shortcut, why Live cannot start yet, or how to stop.
-        Hotkey.Text=liveNow?(ConnectionStep==""?"Esc twice stops everything":ConnectionStep):task || keyChecking?"":OfflineStart?(keyAsked?"Copy the key, then come back":"Opens Google AI Studio"):LiveReady?talkKeys:"Needs a Gemini or OpenAI key";
+        // How to stop is said during the first Live session only: the companion says it too.
+        Hotkey.Text=liveNow?(ConnectionStep!=""?ConnectionStep:LiveFirstSession?"Esc twice stops everything":""):task || keyChecking?"":OfflineStart?(keyAsked?"Copy the key, then come back":"Opens Google AI Studio"):LiveReady?talkKeys:"Needs a Gemini or OpenAI key";
         ShowExamplesTitle();
         ExamplesTitle.Visibility=TryFirst.Visibility=Show(!OfflineStart);
         TryFirst.Content=Quoted(ExampleTask(true));
