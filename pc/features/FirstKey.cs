@@ -85,7 +85,7 @@ partial class Desktop {
     const int FirstRunWords=25, FirstRunControls=6;   // the whole window, header included
     const string KeyComeBack="Sign in to Google, accept its terms and copy the key it shows. Jump Master reads a copied Gemini key when you come back.";
     const string KeyNoBrowser="Could not open the browser. Go to aistudio.google.com/apikey, copy the key and paste it here.";
-    const string FreeUse="With no billing set up on the key, Google may use what it receives to improve its products, and people there may read it. With billing set up it does not.";
+    const string FreeUse="With no billing set up on the key, Google may read and use what it receives to improve its products.";
 
     void Init_FirstKey(){
         keyCheck=delegate(string key,System.Threading.CancellationToken token){return Ping(KeyRequest(key),100000,token);};

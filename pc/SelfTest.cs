@@ -16,6 +16,7 @@ using System.Windows.Threading;
 // check.log in the working folder. pc/verify.ps1 runs it on the Windows runner.
 partial class Desktop {
     const int HomeWords=40, CompanionWords=12;   // first-screen budgets, DESIGN.md section 4
+    const int ConsentWords=30;                   // the first-time dialog for an app, buttons included
 
     static void CheckLog(string line){File.AppendAllText("check.log",line+Environment.NewLine);}
     // The failure first (CI shows the start of check.log), then what was logged before it.
@@ -90,16 +91,30 @@ partial class Desktop {
         }
         Restore();
 
+        // The first-time dialog for an app, as Run builds it for Notepad in Background with OpenAI:
+        // the app as the title, one sentence, Esc twice, two buttons.
+        if(full){
+            if(ServiceWords(1)!="OpenAI" || ServiceWords(3)!="Google Gemini" || ServiceWords(5)!="a model on this PC")
+                throw new Exception("The first-time dialog names a service by more than its plain name");
+            if(!ConsentSentence("Notepad",false,false,"OpenAI").Contains("It will not click or type") ||
+               !ConsentSentence("Notepad",true,true,"Google Gemini").Contains("hears and sees goes to Google Gemini") ||
+               !ConsentSentence("Notepad",true,false,null).Contains("Nothing it sees leaves this PC"))
+                throw new Exception("The first-time dialog does not say what Jump Master does and who receives it");
+        }
         Button accept;
-        var review=Approval("Find where this document is saved",Ui.Facts("Background","notepad · 4312","OpenAI gpt-4.1-mini"),
-            "OpenAI will receive your task and the visible windows and controls of this app.\n\n"+
-            "Jump Master will click and type in this app for this task only. Sensitive steps require separate approval.\n\n"+
-            "To stop, press Esc twice or use Stop. Esc may not work over an administrator window.","Share and act in notepad",out accept);
+        string consent=ConsentSentence("Notepad",Acting(2),false,ServiceWords(1));
+        var review=Approval("Notepad",null,consent,"Share Notepad",out accept);
         review.Show();
         await Settle();
-        Look("approval",review,0,true);
+        Look("approval",review,ConsentWords,true);
         if(!FindAll<Button>(review).Any(b=>b.IsDefault && b.IsCancel && b.Tag as string==Ui.RoleSecondary))
             throw new Exception("The safe choice in the approval dialog is not the default bordered button");
+        // The same two choices as before; no process number and no model id on show.
+        int choices=FindAll<Button>(review).Count(b=>b.IsVisible);
+        var shown=FindAll<TextBlock>(review).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
+        if(choices!=2)throw new Exception("The first-time dialog has "+choices+" buttons, want 2");
+        if(shown.Any(t=>System.Text.RegularExpressions.Regex.IsMatch(t,@"(^|\s)\d+(\s|$)")) || shown.Any(t=>t.Contains(Models[1])))
+            throw new Exception("The first-time dialog shows a process number or a model id: "+String.Join(" | ",shown));
         review.Close();
 
         // The single-use review of one action (Session.cs): one filled button, and declining closes it.

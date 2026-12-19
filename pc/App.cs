@@ -531,9 +531,9 @@ partial class Desktop {
         Forget(); Prompt.Clear(); Feed.Children.Clear();activity=false;ShowHome();Silence();UpdateFloat();
         Raise(ConversationCleared);
     }
-    // The approval dialog: what will be done and to which app as a fact line, the
-    // task, what is shared, and two buttons that say what they do. The safe one is
-    // the default and the bordered one.
+    // The approval dialog: a heading, an optional fact line, what is shared, and two
+    // buttons that say what they do. The safe one is the default and the bordered one.
+    // The first-time dialog for an app (Run) has the app as its heading and no fact line.
     Window Approval(string task,string facts,string disclosure,string allow,out Button accept){
         var review=new Window{Title="Jump Master",Owner=Floating?bubble:win,ShowInTaskbar=false,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,Width=Theme.DialogWidth,SizeToContent=SizeToContent.Height,
@@ -542,10 +542,10 @@ partial class Desktop {
         review.SetResourceReference(Window.FontFamilyProperty,"FontSans");review.FontSize=Theme.SizeBody;
         review.SourceInitialized+=delegate{Chrome(review);};
         var stack=new StackPanel{Margin=Theme.WindowPad};
-        // The task is the dialog's heading, in the review's style, with the facts under it.
+        // The heading (the task, or the app for the first-time dialog), with the facts under it.
         var request=Ui.Text(task,Theme.SayLarge,Token.Ink);request.TextWrapping=TextWrapping.Wrap;request.TextTrimming=TextTrimming.None;
         stack.Children.Add(new ScrollViewer{MaxHeight=Theme.TaskMax,Content=request,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        var factLine=Ui.FactLine(facts);factLine.Margin=Theme.NoteGap;stack.Children.Add(factLine);
+        if(!String.IsNullOrEmpty(facts)){var factLine=Ui.FactLine(facts);factLine.Margin=Theme.NoteGap;stack.Children.Add(factLine);}
         var text=Ui.Text(disclosure,Theme.Body,Token.Ink);text.TextWrapping=TextWrapping.Wrap;text.TextTrimming=TextTrimming.None;text.Margin=Theme.Above;
         stack.Children.Add(text);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
@@ -565,6 +565,45 @@ partial class Desktop {
         // Ending hands-free closes a pending approval (HandsFree.cs, Disconnect).
         consentWindow=review;
         try{return review.ShowDialog()==true;}finally{consentWindow=null;}
+    }
+    // Who receives what Jump Master sees, in plain words: never a model id.
+    static string ServiceWords(int vendor){
+        switch(vendor){
+            case 5: case 6: return "a model on this PC";   // Ollama, LM Studio
+            case 10: return "the server you set";
+            case 11: return "OpenAI";                      // ChatGPT plan
+            default: return Names[vendor];
+        }
+    }
+    // The first-time dialog's text: what Jump Master sees and does in the app, who receives
+    // it (null: nothing leaves this PC), and how to stop. About 20 words.
+    static string ConsentSentence(string app,bool acting,bool hears,string receivers){
+        string does=acting?(hears?"hear you, see "+app+" and click and type in it.":"see "+app+" and click and type in it."):
+            (hears?"hear you and see ":"see ")+app+". It will not click or type.";
+        string goes=receivers==null?"Nothing it sees leaves this PC.":"What it "+(hears?"hears and sees":"sees")+" goes to "+receivers+".";
+        return "Jump Master will "+does+" "+goes+" Esc twice stops.";
+    }
+    // The shared app in words ("Notepad"): the name the app gives itself, else its process
+    // name. Never the process number. The first entry is the list's own words ("Whole desktop").
+    readonly Dictionary<string,string> appTitles=new Dictionary<string,string>();
+    string AppTitle(int index){
+        if(index<0 || index>=Scope.Items.Count || index>=identities.Count)return "";
+        string item=Scope.Items[index].ToString();
+        int cut=item.IndexOf("   ·   ",StringComparison.Ordinal);
+        if(index==0 || cut<0)return item;
+        string id=identities[index], title;
+        if(appTitles.TryGetValue(id,out title))return title;
+        title=item.Substring(0,cut);
+        int pid;
+        if(Int32.TryParse(id.Split('-')[0],out pid))try{
+            using(var p=Process.GetProcessById(pid)){
+                string named=(p.MainModule.FileVersionInfo.FileDescription??"").Trim();
+                if(id==pid+"-"+p.StartTime.ToFileTimeUtc() && named.Length>0 && named.Length<=40 && !named.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))title=named;
+            }
+        }catch(Exception){}
+        if(appTitles.Count>200)appTitles.Clear();
+        appTitles[id]=title;
+        return title;
     }
     // Stop: ends hands-free listening, discards a paused task, or stops the running one.
     void Stop(){
@@ -702,24 +741,20 @@ partial class Desktop {
             bool oneStep=guideActRun!=null;
             bool differentApp=fromPause && resumeElsewhere;
             if(oneStep || differentApp || !LiveRules.Seen(cfg.SharedSeen,sharedKey)){
-                string shown=scope.Replace("   ·   "," · ");
-                string sees=ScreenAt(index)?ShareWords(index,1):"the visible windows and controls of the app you share.";
-                // The fact line names the mode, the scope and the model; the sentences do not repeat them.
-                string message=service+" receives your tasks and "+sees+
-                 "\n\nDrive uses your real mouse and keyboard. Background clicks and types in the app. Dry run and Guide do not click or type. Sending, deleting, paying and passwords always ask first."+
-                 "\n\nTo stop, press Esc twice or use Stop. Esc may not work over an administrator window.";
-                if(liveRun)message=LiveName+" hears your microphone while the live session is on and sees "+sees+
-                    (cfg.LiveSpeak?" It speaks its replies.":"")+" "+service+" plans the tasks it hands on."+
-                    "\n\nMute stops sending your voice. End, Stop or Esc twice ends the session."+
-                    "\n\nDrive uses your real mouse and keyboard. Sending, deleting, paying and passwords always ask first.";
-                if(vendor==7)message="Local commands read the visible windows and controls of the app you choose on this PC. No model or network is used.\n\n"+
-                    "Dry run and Guide send no input. The other modes act in that app.";
-                if(oneStep)message="Jump Master will check the selected app on this PC and act in Background. This step does not ask a model.";
+                // The app is the title; one sentence says what Jump Master sees and does there and
+                // who receives it, in words: no process number, no model id, no mode word.
+                string title=AppTitle(index), there=title;
+                if(ScreenAt(index)){there=ShareWords(index,3);if(index>0)title=Char.ToUpper(there[0])+there.Substring(1);}
+                string receivers=oneStep || vendor==7?null:ServiceWords(vendor);
+                if(liveRun){
+                    string hears=ServiceWords(LiveRules.KeyVendor[LiveRules.ProviderIndex(cfg.LiveProvider)]);
+                    receivers=receivers==null || receivers==hears?hears:hears+" and "+receivers;
+                }
+                string message=ConsentSentence(there,oneStep || Acting(mode),liveRun,receivers);
                 if(!oneStep && vendor!=7 && (prior.Length>0 || !String.IsNullOrEmpty(cfg.Instructions)))
-                    message+="\n\nAlso sent: "+(prior.Length>0?"your recent tasks and replies":"")+(prior.Length>0 && !String.IsNullOrEmpty(cfg.Instructions)?" and ":"")+(!String.IsNullOrEmpty(cfg.Instructions)?"your custom instructions":"")+".";
-                if(!oneStep && !differentApp)message+="\n\nYou see this once for this model and scope.";
-                string allow=differentApp?"Resume here":oneStep?"Allow once":vendor==7?"Read "+name:ScreenAt(index)?ShareWords(index,2):"Share "+name;
-                string facts=Ui.Facts(ModeNames[mode],ScreenAt(index)?ShareWords(index,0):shown,vendor==7?service:service+" "+model);
+                    message+=" "+(prior.Length>0 && !String.IsNullOrEmpty(cfg.Instructions)?"Your recent tasks, replies and custom instructions":
+                        prior.Length>0?"Your recent tasks and replies":"Your custom instructions")+" go with it.";
+                string allow=differentApp?"Resume here":oneStep?"Allow once":vendor==7?"Read "+title:ScreenAt(index)?ShareWords(index,2):"Share "+title;
                 foreach(var line in approvalHooks){
                     string extra=null;
                     try{extra=line(plan);}catch(Exception e){Add("Issue",e.Message);return;}
@@ -727,7 +762,7 @@ partial class Desktop {
                 }
                 reviewing=true;
                 try{
-                    if(!ApproveTask(liveRun?"Live voice":task,facts,message,allow))return;
+                    if(!ApproveTask(title,null,message,allow))return;
                 }finally{reviewing=false;}
                 if(fromPause && (!paused || !InstanceAlive(plan.Identity) || index!=Scope.SelectedIndex ||
                     index>=identities.Count || identities[index]!=plan.Identity)){
