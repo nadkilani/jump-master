@@ -16,6 +16,7 @@ sealed class ScreenArea {
     public double Bottom{get{return Y+H;}}
     public bool Valid{get{return Finite(X) && Finite(Y) && Finite(W) && Finite(H) && W>0 && H>0;}}
     public static bool Finite(double v){return !Double.IsNaN(v) && !Double.IsInfinity(v);}
+    public bool Contains(double x,double y){return Valid && x>=X && x<=Right && y>=Y && y<=Bottom;}
     public double Overlap(ScreenArea o){
         if(o==null || !Valid || !o.Valid)return 0;
         double w=Math.Min(Right,o.Right)-Math.Max(X,o.X), h=Math.Min(Bottom,o.Bottom)-Math.Max(Y,o.Y);
@@ -79,6 +80,35 @@ static class DisplayLayout {
         double w=Math.Min(width,work.W);
         double x=work.X+(work.W-w)*third/2;
         return new ScreenArea(x,work.Y+DockGap,w,height);
+    }
+
+    // While Live or Drive acts, the companion is the pill: centred at the bottom
+    // of the work area (above the taskbar), or at the top when a planned click or
+    // typing target is under its bottom place. Width and height are its window's;
+    // the visible gap to the edge is the window's own transparent shadow room.
+    public static ScreenArea Pill(ScreenArea work,double width,double height,bool top){
+        if(work==null || !work.Valid || !(width>0) || !(height>0))return null;
+        double w=Math.Min(width,work.W), h=Math.Min(height,work.H);
+        return new ScreenArea(work.X+(work.W-w)/2,top?work.Y:work.Bottom-h,w,h);
+    }
+    // The pill's width: what its content needs, kept between the narrowest and widest pill.
+    public static double Fit(double need,double min,double max){
+        if(!ScreenArea.Finite(need) || need<min)return min;
+        return need>max?max:need;
+    }
+    // The part of a window the pill and its shadow take: the pill is centred in a
+    // wider, transparent window, so only the middle `inner` of `outer` is hit.
+    public static ScreenArea Middle(ScreenArea window,double outer,double inner){
+        if(window==null || !window.Valid || !(outer>0) || !(inner>0))return window;
+        double w=window.W*Math.Min(1,inner/outer);
+        return new ScreenArea(window.X+(window.W-w)/2,window.Y,w,window.H);
+    }
+    // Progress along a move, 0 to 1 for time 0 to 1: fast at the start, slowing to
+    // the end, never past it (ease-out cubic, no bounce, no overshoot).
+    public static double Ease(double t){
+        if(!ScreenArea.Finite(t) || t<=0)return 0;
+        if(t>=1)return 1;
+        return 1-Math.Pow(1-t,3);
     }
 
     // While Live or Drive acts, the companion keeps out of the way: the
