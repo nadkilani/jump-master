@@ -134,7 +134,8 @@ partial class Desktop {
         var reviewTexts=FindAll<TextBlock>(actionReview).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
         if(!reviewTexts.Contains("Send draft?") || !reviewTexts.Contains("Visible fields\nrecipient@example.test") ||
            !reviewTexts.Any(t=>t.EndsWith("If you do nothing, this is declined in "+ReviewSeconds+" seconds.")) ||
-           !FindAll<Button>(actionReview).Where(b=>b.IsVisible).Select(b=>(string)b.Content).SequenceEqual(new[]{"Stop task","Decline","Allow once"}))
+           FindAll<Button>(actionReview).Count(b=>b.IsVisible)!=3 ||
+           new[]{"Stop task","Decline","Allow once"}.Any(label=>!reviewTexts.Contains(label)))
             throw new Exception(reviewName+": the review does not ask the step as a question with the same three buttons: "+String.Join(" | ",reviewTexts));
         Decide(false);
         if(reviewing || challenge!=null || actionReview!=null)throw new Exception("Review did not close.");

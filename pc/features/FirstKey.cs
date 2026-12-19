@@ -89,7 +89,7 @@ partial class Desktop {
     // last sentence is true because TakeCopiedKey reads a copied Gemini key when the window
     // comes back to the front. Under the field after the press: only what the line beside it does not say.
     const string KeyFree="Free from Google. Opens your browser.";
-    const string KeyOpened="Opened in your browser. Copy the key and come back. Jump Master finds it.";
+    const string KeyOpened="Opened in your browser. Copy the key and come back.";   // short enough to fit beside the button at the smallest window width
     const string KeyComeBack="Google may ask you to sign in and accept its terms first.";
     const string KeyNoBrowser="Could not open the browser. Go to aistudio.google.com/apikey, copy the key and paste it here.";
     const string FreeUse="With no billing set up on the key, Google may read and use what it receives to improve its products.";
