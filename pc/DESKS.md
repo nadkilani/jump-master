@@ -8,7 +8,8 @@ and keyboard. Open it from **Desks** on the home screen (there once a model is c
 The window opens with two examples under "Try one". One press fills the boxes with a small
 task on pages anyone can read (three countries from Wikipedia: capital, population,
 currency), three desks, five minutes each. Start desks is the next press, and the dialog
-before the start says who receives what.
+before the start says who receives what. How many desks work at once and how long each has
+are set for you (an example's, or your last start's) and wait, closed, under More options.
 
 While the desks work the boxes fold away: the table fills at the top and each desk is a
 live tile under it. When they end the window says how it went ("All 3 desks finished"),

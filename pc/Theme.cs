@@ -263,6 +263,8 @@ static class Theme {
         // Settings: the gap above a section heading. The row above it ends with FieldRowPad's
         // 16, or with a check box row's 6 and CheckTail's 10, so every gap is 32.
         SectionTail=new Thickness(0,0,0,S4-S3/2);
+    // The tool windows: 12 above a field, or a button, that follows other text (DESIGN.md: 12 between rows).
+    public static readonly Thickness RowGap=new Thickness(0,S3,0,0);
     public const double ControlHeight=36, PromptHeight=72, AreaHeight=72, MenuMax=270, CheckSize=16, ScrollWidth=S2,
         DotSize=8, RowLabelWidth=100, FeedMinHeight=148, PageWidth=630, CompanionWidth=480, ReplyMax=104, DraftMax=104, TaskMax=96,
         SettingsNavWidth=208, DialogWidth=460, MarkRing=28, MarkStroke=1.5, MarkLabelMax=220, MarkWidth=340, MarkHeight=96,

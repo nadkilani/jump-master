@@ -43,7 +43,12 @@ partial class Desktop {
             var preview=new VisitPreview(VisitWeek.Sample());
             preview.AddRequests(page);
             page.Content=new ScrollViewer{Content=preview,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-            page.Show();
+            page.Show();page.UpdateLayout();
+            // The lesson's tick box, the day and the request field each sit 12 below what is above them.
+            var choose=(FrameworkElement)TextIn(page,t=>t=="Choose a day").Parent;
+            var guide=FindAll<CheckBox>(page).First(c=>(c.Content as string)=="Show me how to do that");
+            ExpectRowGap(guide,choose,"Choose a day");
+            ExpectRowGap(choose,(FrameworkElement)TextIn(page,t=>t=="Type or speak one request").Parent,"Type or speak one request");
             preview.ExerciseRequests(delegate(string name){Snapshot(name,page);});
             var table=new CountTable("Region\torders\treturns\nNorth\t460\t65\nWest\t650\t80\nSouth\t540\t23");
             var custom=QuestionChart(page,table,"Selected rows","what if west had no returns?",-1);
@@ -90,7 +95,8 @@ sealed partial class VisitPreview : StackPanel {
         AddLesson();
         for(int i=0;i<data.Count;i++)day.Items.Add(data.Summary(i));
         day.SelectedIndex=initial;
-        Children.Add(Ui.Field(week==null?"Choose a row":"Choose a day",day));
+        var choose=Ui.Field(week==null?"Choose a row":"Choose a day",day);choose.Margin=Theme.RowGap;
+        Children.Add(choose);
         AutomationProperties.SetName(share,"Percentage to keep · "+data.Part);
         control=Ui.Field(data.Part+" to keep (%)",share);
         Children.Add(control);

@@ -25,6 +25,7 @@ sealed partial class VisitPreview {
             DockPanel.SetDock(b,Dock.Right);b.Margin=Theme.Before;line.Children.Add(b);
         }
         line.Children.Add(phrase);
+        requests.Margin=Theme.RowGap;
         requests.Children.Add(Ui.Field("Type or speak one request",line));
         requests.Children.Add(Ui.Note("Type “what about "+data.Name(data.Count-1)+"?” or “compare with "+data.Name(0)+"”. Try saying “keep half”, “next row” or “keep them and explain”. Speech uses Windows English recognition on this PC for up to 8 seconds."));
         requests.Children.Add(speechStatus);

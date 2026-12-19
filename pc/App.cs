@@ -602,7 +602,7 @@ partial class Desktop {
     }
     // The worker's event kinds. A feature adds its own with On("kind", handler).
     void CoreEvents(){
-        On("step",e=>Add(Acting(mode)?"Action":"Plan",e.Text));
+        On("step",e=>Add(Acting(mode)?"Action":"Plan",StepRow(e.Text)));
         On("summary",e=>Add(mode==0?"Preview":"Result",reportUnchecked?"Model report, not independently checked. "+Friendly(e.Text):Friendly(e.Text)));
         On("reply",e=>{Add("Jump Master",e.Text);if(cfg.Speak && !liveOn)ReadAloud(e.Text);});
         On("point",e=>{if(!Demo && cfg.Marks)Mark((int)e.Data["x"],(int)e.Data["y"],e.Text);});
