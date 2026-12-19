@@ -1,16 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 
 // The first minute: the home screen with no key saved. One button opens Google AI
 // Studio's key page. The key is pasted, or read from the clipboard when the person
 // comes back from the browser. The worker checks it with Google, it is saved, and
 // the home screen is ready for Start Live. App.cs ShowHome shows this state while
-// OfflineStart is true; the demo and other services sit under More options.
+// OfflineStart is true. It is one action: the heading, Get a free key, the field and
+// one quiet link to other services. The demo is in the tray menu (App.cs).
 //
 // What it is built on (Google's pages, read on 18 December 2026):
 // - aistudio.google.com/apikey is the page Google's own documents link to. A new
@@ -67,6 +70,8 @@ partial class Desktop {
     }
 
     const int VendorGemini=3;
+    bool liveFirstSession;        // the Live session running now is the first one ever
+    bool LiveFirstSession{get{return !cfg.LiveTried || liveFirstSession;}}
     bool keyAsked, keyChecking;   // the key page was opened; a check is running
     bool keySetting;              // the field is being filled by PutKey, which starts the check itself
     string keyTried="";           // the last text checked: the same text is not checked twice in a row
@@ -77,10 +82,12 @@ partial class Desktop {
     Action<string> openLink=delegate(string url){Process.Start(new ProcessStartInfo(url){UseShellExecute=true}).Dispose();};
     Func<string> copiedText=delegate{return Clipboard.ContainsText()?Clipboard.GetText():"";};
 
-    const string KeyIdle="Google checks pasted keys";
+    // Nothing under the field until there is something to say: the first screen stays one action.
+    const string KeyIdle="";
+    const int FirstRunWords=25, FirstRunControls=6;   // the whole window, header included
     const string KeyComeBack="Sign in to Google, accept its terms and copy the key it shows. Jump Master reads a copied Gemini key when you come back.";
     const string KeyNoBrowser="Could not open the browser. Go to aistudio.google.com/apikey, copy the key and paste it here.";
-    const string FreeUse="With no billing set up on the key, Google may use what it receives to improve its products, and people there may read it. With billing set up it does not.";
+    const string FreeUse="With no billing set up on the key, Google may read and use what it receives to improve its products.";
 
     void Init_FirstKey(){
         keyCheck=delegate(string key,System.Threading.CancellationToken token){return Ping(KeyRequest(key),100000,token);};
@@ -89,7 +96,7 @@ partial class Desktop {
         Ui.Role(KeyPaste,Ui.RolePlain);
         KeyPaste.ToolTip="Paste the key you copied";
         KeyBox.Resources["RadiusControl"]=Theme.RadiusSurface;
-        KeyStatus.Text=KeyIdle;
+        SayKey(KeyIdle,false);
         KeyPaste.Click+=delegate{PasteKey();};
         KeyBox.PasswordChanged+=delegate{
             int before=keyLength;
@@ -117,7 +124,9 @@ partial class Desktop {
         });
         // The first Live session ever: one thing to say, so it ends with something done.
         TaskStarting+=delegate(RunPlan plan){
-            if(!plan.Live || cfg.LiveTried)return;
+            if(!plan.Live)return;
+            liveFirstSession=!cfg.LiveTried;
+            if(cfg.LiveTried)return;
             cfg.LiveTried=true;SaveProfile();
             Add("Try saying","Open Notepad and type hello");
         };
@@ -139,6 +148,7 @@ partial class Desktop {
     }
     void SayKey(string text,bool problem){
         KeyStatus.Text=text;
+        KeyStatus.Visibility=Show(!String.IsNullOrEmpty(text));
         Ui.Paint(KeyStatus,TextBlock.ForegroundProperty,problem?Token.Ink:Token.InkSoft);
     }
 
@@ -251,6 +261,16 @@ partial class Desktop {
             if(!OfflineStart || !KeyBlock.IsVisible || TaskField.IsVisible)throw new Exception("First key: the key field is not on the first screen");
             if(GoText.Text!="Get a free key" || Headline.Text!="Add your Gemini key" || Go.Tag as string!=Ui.RolePrimary)
                 throw new Exception("First key: the first screen's button");
+            // One action: no footer, no demo, one quiet link, a short screen.
+            Restore();
+            await Settle();
+            if(Foot.IsVisible || TryFirst.IsVisible || ExamplesTitle.IsVisible || KeyStatus.IsVisible || !TrySecond.IsVisible || (string)TrySecond.Content!="Use another service")
+                throw new Exception("First key: the first screen shows more than one action");
+            int words=Words(win);
+            int controls=FindAll<Control>(Home).Count(c=>c.IsVisible && (c is ButtonBase || c is TextBoxBase || c is PasswordBox || c is ComboBox));
+            CheckLog("first screen: "+words+" words, "+controls+" controls");
+            if(words>FirstRunWords || controls>FirstRunControls)
+                throw new Exception("First key: the first screen has "+words+" words and "+controls+" controls, want at most "+FirstRunWords+" and "+FirstRunControls);
 
             string opened=null, copied="notes from a meeting";
             var answers=new Queue<SetupResult>();

@@ -71,7 +71,7 @@ Open **Desks** to run up to **5 isolated headless browsers simultaneously** whil
 
 1. **Install or unzip** — Download [`JumpMaster-Setup-x64.msi`](https://github.com/nadkilani/jump-master/releases/download/v0.5.15/JumpMaster-Setup-x64.msi) and run it, or extract [`JumpMaster-Portable-x64.zip`](https://github.com/nadkilani/jump-master/releases/download/v0.5.15/JumpMaster-Portable-x64.zip) and launch `JumpMaster.exe`.
    - *SmartScreen note:* Open-source releases are currently unsigned ([#35](https://github.com/nadkilani/jump-master/issues/35)). Click **More info → Run anyway** after verifying the checksum below. (PCs with Windows Smart App Control enabled block unsigned binaries.)
-2. **Add a free Gemini key (or go local)** — Click **Get a free key** to open Google AI Studio, copy your key, and switch back. Jump Master reads it, validates it, and saves it encrypted with Windows DPAPI. Prefer zero setup? Click **Run the demo** or **Use another service** for OpenAI, Ollama, or Local commands.
+2. **Add a free Gemini key (or go local)** — Click **Get a free key** to open Google AI Studio, copy your key, and switch back. Jump Master reads it, validates it, and saves it encrypted with Windows DPAPI. Prefer zero setup? Click **Use another service** for OpenAI, Ollama, or Local commands, or choose **Run the demo** from the tray icon's menu.
 3. **Click Start Live and talk** — Say *"Open Notepad and type hello."* Press **Esc twice** at any time to stop everything.
 
 <details>

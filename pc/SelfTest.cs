@@ -16,6 +16,7 @@ using System.Windows.Threading;
 // check.log in the working folder. pc/verify.ps1 runs it on the Windows runner.
 partial class Desktop {
     const int HomeWords=40, CompanionWords=12;   // first-screen budgets, DESIGN.md section 4
+    const int ConsentWords=30;                   // the first-time dialog for an app, buttons included
 
     static void CheckLog(string line){File.AppendAllText("check.log",line+Environment.NewLine);}
     // The failure first (CI shows the start of check.log), then what was logged before it.
@@ -30,6 +31,8 @@ partial class Desktop {
         CheckLog("look "+Theme.Look+", startup palette "+first);
         await Pass(first,true);
         await Pass(second,false);
+        // The checks start where they always have: the first screen, with the demo's activity under it.
+        demoRan=false;ShowHome();
         await RunChecks();
         CheckLog("passed");
     }
@@ -42,6 +45,7 @@ partial class Desktop {
         Restore();Back();
         await Settle();
         Look("home-idle",win,HomeWords,true);
+        homeHeight=win.ActualHeight;
 
         Edit();
         await Settle();
@@ -90,16 +94,30 @@ partial class Desktop {
         }
         Restore();
 
+        // The first-time dialog for an app, as Run builds it for Notepad in Background with OpenAI:
+        // the app as the title, one sentence, Esc twice, two buttons.
+        if(full){
+            if(ServiceWords(1)!="OpenAI" || ServiceWords(3)!="Google Gemini" || ServiceWords(5)!="a model on this PC")
+                throw new Exception("The first-time dialog names a service by more than its plain name");
+            if(!ConsentSentence("Notepad",false,false,"OpenAI").Contains("It will not click or type") ||
+               !ConsentSentence("Notepad",true,true,"Google Gemini").Contains("hears and sees goes to Google Gemini") ||
+               !ConsentSentence("Notepad",true,false,null).Contains("Nothing it sees leaves this PC"))
+                throw new Exception("The first-time dialog does not say what Jump Master does and who receives it");
+        }
         Button accept;
-        var review=Approval("Find where this document is saved",Ui.Facts("Background","notepad · 4312","OpenAI gpt-4.1-mini"),
-            "OpenAI will receive your task and the visible windows and controls of this app.\n\n"+
-            "Jump Master will click and type in this app for this task only. Sensitive steps require separate approval.\n\n"+
-            "To stop, press Esc twice or use Stop. Esc may not work over an administrator window.","Share and act in notepad",out accept);
+        string consent=ConsentSentence("Notepad",Acting(2),false,ServiceWords(1));
+        var review=Approval("Notepad",null,consent,"Share Notepad",out accept);
         review.Show();
         await Settle();
-        Look("approval",review,0,true);
+        Look("approval",review,ConsentWords,true);
         if(!FindAll<Button>(review).Any(b=>b.IsDefault && b.IsCancel && b.Tag as string==Ui.RoleSecondary))
             throw new Exception("The safe choice in the approval dialog is not the default bordered button");
+        // The same two choices as before; no process number and no model id on show.
+        int choices=FindAll<Button>(review).Count(b=>b.IsVisible);
+        var shown=FindAll<TextBlock>(review).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
+        if(choices!=2)throw new Exception("The first-time dialog has "+choices+" buttons, want 2");
+        if(shown.Any(t=>System.Text.RegularExpressions.Regex.IsMatch(t,@"(^|\s)\d+(\s|$)")) || shown.Any(t=>t.Contains(Models[1])))
+            throw new Exception("The first-time dialog shows a process number or a model id: "+String.Join(" | ",shown));
         review.Close();
 
         // The single-use review of one action (Session.cs): one filled button, and declining closes it.
@@ -129,22 +147,63 @@ partial class Desktop {
             await Run();
             if(!finished || failed)throw new Exception("Demo failed");
             await Settle();
+            DemoResultShown();
             Look("home-done",win,0,true);
+            SameHeight("home-done");
             // Running: caught before the worker's first line, so it is the same every time.
             var pending=Run();
             Look("home-running",win,0,false);
+            SameHeight("home-running");
+            if(KeyBlock.IsVisible)throw new Exception("home-running: the key screen stays above the running demo");
             Stop();await pending;
             if(!cancelled || Busy)throw new Exception("Stop failed");
             await Run();
             if(!finished || failed)throw new Exception("Demo failed after a stop");
+            // Done goes back to the first screen.
+            Go.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Settle();
+            if(!KeyBlock.IsVisible || GoText.Text!="Get a free key" || activity)throw new Exception("Done after the demo did not go back to the first screen");
         }else{
             var pending=Run();
             Look("home-running",win,0,false);
+            SameHeight("home-running");
             await pending;
             if(!finished || failed)throw new Exception("Demo failed in the "+palette+" palette");
             await Settle();
+            DemoResultShown();
             Look("home-done",win,0,true);
+            SameHeight("home-done");
         }
+    }
+
+    // The footer under a typed task is one short line: the app in words, no process number,
+    // no mode or service words.
+    async Task Check_HomeFooter(){
+        int savedVendor=cfg.Vendor;string savedScope=cfg.ScopeIdentity;
+        try{
+            cfg.Vendor=1;
+            Restore();Back();
+            Scope.Items.Add("notepad   ·   4312 · administrator");identities.Add("4312-1");
+            Scope.SelectedIndex=Scope.Items.Count-1;
+            await Settle();
+            var words=FindAll<TextBlock>(Foot).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
+            if((AppMenu.Content as string)!="notepad" || !AppMenu.IsVisible || ModeMenu.IsVisible || Provider.IsVisible)
+                throw new Exception("Home footer: the app is not named in words alone: "+String.Join(" | ",words));
+            if(words.Any(t=>t.Any(Char.IsDigit) || t.Contains(ModeNames[mode]) || t.Contains(Names[1])))
+                throw new Exception("Home footer: a process number, the mode or the service is shown: "+String.Join(" | ",words));
+        }finally{cfg.Vendor=savedVendor;cfg.ScopeIdentity=savedScope;Back();}
+    }
+
+    // A finished demo replaces the key screen: its heading, button and field are gone.
+    void DemoResultShown(){
+        if(KeyBlock.IsVisible || Headline.Text!="Demo finished" || GoText.Text!="Done" || !Scroll.IsVisible || Clear.IsVisible)
+            throw new Exception("home-done: the key screen stays above the demo's result ("+Headline.Text+", "+GoText.Text+")");
+    }
+    // The main window keeps the height it had before anything ran (DESIGN.md: controls keep
+    // their size and place between screens).
+    double homeHeight;
+    void SameHeight(string state){
+        if(Math.Abs(win.ActualHeight-homeHeight)>1)throw new Exception(state+": the window is "+win.ActualHeight+" px tall, "+homeHeight+" before anything ran");
     }
 
     static async Task Settle(){await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);}
@@ -155,7 +214,9 @@ partial class Desktop {
     async Task LookLive(){
         Restore();Back();
         var savedMic=newLiveMicrophone;var savedSpeaker=newLiveSpeaker;
+        bool savedTried=cfg.LiveTried, savedSpeak=cfg.LiveSpeak;
         try{
+            cfg.LiveTried=false;cfg.LiveSpeak=true;
             newLiveMicrophone=delegate{return new WavMicrophone(new byte[0],false);};
             newLiveSpeaker=delegate{return new NullSpeaker();};
             OpenLive();
@@ -174,11 +235,20 @@ partial class Desktop {
             for(int i=0;i<levels.Length;i++)liveLevels[i]=levels[i];
             LiveMeterDraw(LiveMeter);
             Status.Text=LiveSharing(0,"");
+            // The first session says how to stop; later ones do not, and a spoken reply is not shown.
+            ShowHome();
+            if(Hotkey.Text!="Esc twice stops everything")throw new Exception("Live: the first session does not say how to stop");
+            cfg.LiveTried=true;liveFirstSession=false;
             ShowHome();
             await Settle();
             if(SaidYou.Text!="Open Notepad and write a shopping list" || SaidReply.Text!="Opening Notepad." || !Said.IsVisible)throw new Exception("Live: what was heard and said is not on the home screen");
+            if(!SaidYou.IsVisible || SaidReply.IsVisible || Hotkey.Text!="")throw new Exception("Live: the home screen says more than the last thing heard");
             if(TaskField.IsVisible || TryBlock.IsVisible || !MuteLive.IsVisible || GoText.Text!="End")throw new Exception("Live: the home screen is not in its Live state");
             Look("home-live",win,0,false,new FrameworkElement[]{Status,Dot,Go,LiveMeter});
+            SameHeight("home-live");
+            cfg.LiveSpeak=false;ShowHome();
+            if(!SaidReply.IsVisible)throw new Exception("Live: a reply that is not spoken is not shown");
+            cfg.LiveSpeak=true;ShowHome();
 
             Compact();
             SetBarAside(true);
@@ -202,6 +272,7 @@ partial class Desktop {
         }finally{
             CloseLive();
             newLiveMicrophone=savedMic;newLiveSpeaker=savedSpeaker;
+            cfg.LiveTried=savedTried;cfg.LiveSpeak=savedSpeak;liveFirstSession=false;
             Back();
         }
         if(liveOn || LiveMeter.IsVisible || Said.IsVisible || !TryBlock.IsVisible)throw new Exception("Live: the home screen did not go back to its first state");
