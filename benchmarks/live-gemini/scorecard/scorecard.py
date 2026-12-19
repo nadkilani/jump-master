@@ -153,6 +153,9 @@ class Tap(GeminiLiveBackend):
         # of unvoiced chunks. The agent gets the same activity events Gemini's voiceActivity gives.
         self.cvad = k.pop("client_vad_ms", None)
         self.bare = k.pop("bare", False)
+        # Round 19: with bare on, FF_PARTS ("sys+tools+list+frame+notes") puts single parts of the shipped
+        # context back, to find which part costs the time after the end of speech.
+        self.parts = set(filter(None, os.environ.get("FF_PARTS", "").split("+"))) if self.bare else {"sys", "tools", "list", "frame", "notes"}
         super().__init__(*a, **k)
         if self.cvad:
             self.config.disable_automatic_vad = True
@@ -166,9 +169,27 @@ class Tap(GeminiLiveBackend):
         if self.bare:  # round 18, job C: the floor of the service with nothing of ours in the context
             from freefall.live.agent import TOOLS as _T
 
-            system, tools = BARE_SYSTEM, [t for t in _T if t.name == "act"]
+            if "sys" not in self.parts:
+                system = BARE_SYSTEM
+            if "tools" not in self.parts:
+                tools = [t for t in tools if t.name == "act"]
+        self.setup_chars = dict(system=len(system), tools=len(json.dumps([[t.name, t.description, t.parameters] for t in tools])))
         await super().connect(system, tools)
         sess, orig = self.session, self.session.recv_message
+        # Round 19: every client message but audio, with its time and size (seconds of perf_counter).
+        self.sent = []
+        osend = sess._send_json
+
+        async def send(payload):
+            rt = payload.get("realtimeInput") if isinstance(payload, dict) else None
+            kind = next(iter(payload), "?") if isinstance(payload, dict) else "?"
+            if isinstance(rt, dict):
+                kind = "rt." + ",".join(rt)
+            if kind not in ("rt.audio",):
+                self.sent.append((time.perf_counter(), kind, len(json.dumps(payload))))
+            return await osend(payload)
+
+        sess._send_json = send
 
         async def recv():
             m = await orig()
@@ -192,17 +213,23 @@ class Tap(GeminiLiveBackend):
         sess.recv_message = recv
 
     async def send_frame(self, frame, note=""):
-        if self.bare:
+        if "frame" not in self.parts:
             return False
+        if os.environ.get("FF_FRAME_AS") == "content":  # round 19: the frame as a context image, not video
+            from freefall.providers.base import Message as _M
+
+            await self.session.send_client_content([_M("user", note or "[Screen frame] The screen now.")], turn_complete=False, images=[frame])
+            self.frames_sent += 1
+            return True
         return await super().send_frame(frame, note)
 
     async def send_context(self, text):
-        if self.bare:
+        if "list" not in self.parts:
             return True
         return await super().send_context(text)
 
     async def send_text(self, text):
-        if self.bare:
+        if "notes" not in self.parts:
             return None
         return await super().send_text(text)
 
@@ -356,6 +383,13 @@ class Run:
         # Round 18: model= picks the Live model for this run (combo arms alternate it); bare=1 sends the service
         # nothing but a one-sentence instruction and the act tool (no screen frame, no screen text, no notes).
         self.model = os.environ.get("FF_MODEL") or MODEL
+        # Round 19: fwl=1 sends every frame to the model as shipped, fwl=0 only while the screen list cannot
+        # stand in for it (slim.patch); unset, the checkout's own default.
+        if hasattr(_rs, "LIVE_FRAMES_WITH_LIST"):
+            if not hasattr(_rs, "_FWL0"):
+                _rs._FWL0 = _rs.LIVE_FRAMES_WITH_LIST
+            fwl = os.environ.get("FF_FRAMES_WITH_LIST")
+            _rs.LIVE_FRAMES_WITH_LIST = _rs._FWL0 if fwl is None else fwl == "1"
         self.bare = bool(os.environ.get("FF_BARE"))
         self.aend_pc = None
         self.be = Tap(self.model, api_key=KEY, silence_ms=silence, bare=self.bare, **kw17)
@@ -480,7 +514,10 @@ class Run:
         aend_off = round(self.aend_pc - t0p - end, 3) if self.aend_pc else None
         tc = next((t for t, k in self.be.msgs if self.aend_pc and t >= self.aend_pc and "toolCall" in k.split(",")), None)
         return dict(
-            model=self.model, bare=self.bare, aend_off_s=aend_off,
+            model=self.model, bare=self.bare, aend_off_s=aend_off, parts=sorted(self.be.parts),
+            setup_chars=getattr(self.be, "setup_chars", None), frames_with_list=getattr(_rs, "LIVE_FRAMES_WITH_LIST", None),
+            frames_withheld=getattr(a.metrics, "frames_withheld", 0), frames_to_model=self.be.frames_sent,
+            sent=[(round(t - t0p - end, 3), k, n) for t, k, n in getattr(self.be, "sent", [])],
             aend_to_toolcall_s=round(tc - self.aend_pc, 3) if tc else None,
             server=server, vad=vad, end_t=round(end, 3),
             spoke_mid=[x for x in (mid(t) for t in reply_starts) if x is not None],
@@ -1579,7 +1616,7 @@ SHORTCUT_LINE = "\n- A shortcut goes to the window in front: for save, undo, cop
 # (LOW/HIGH); pad: prefixPaddingMs; cov: turnCoverage; res: mediaResolution (LOW/MEDIUM/HIGH); think:
 # thinkingLevel; manual: the old oracle end (ms after the clip's end); cvad: the client's own end of speech
 # (hangover ms, the product's client_vad_ms); fix: FF_FIX for switches inside the product code.
-COMBO_ENV = dict(sil="FF_SILENCE_MS", hold="FF_HOLD_S", sens="FF_END_SENS2", pad="FF_PAD_MS", cov="FF_COVERAGE", res="FF_RES", think="FF_THINK", manual="SCORECARD_MANUAL_END_MS", cvad="FF_CLIENT_VAD_MS", fix="FF_FIX", model="FF_MODEL", bare="FF_BARE", text="FF_TEXT", maxtok="FF_MAXTOK")
+COMBO_ENV = dict(sil="FF_SILENCE_MS", hold="FF_HOLD_S", sens="FF_END_SENS2", pad="FF_PAD_MS", cov="FF_COVERAGE", res="FF_RES", think="FF_THINK", manual="SCORECARD_MANUAL_END_MS", cvad="FF_CLIENT_VAD_MS", fix="FF_FIX", model="FF_MODEL", bare="FF_BARE", parts="FF_PARTS", fas="FF_FRAME_AS", fwl="FF_FRAMES_WITH_LIST", text="FF_TEXT", maxtok="FF_MAXTOK")
 
 
 def variant(i):
@@ -1842,7 +1879,7 @@ TAIL_S = _tail_s()
 
 
 def main():
-    import argparse, subprocess
+    import argparse, subprocess, tempfile
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--runs", type=int, default=10)
@@ -1873,13 +1910,19 @@ def main():
             while pending or running:
                 while pending and len(running) < a.jobs and not stopped:
                     tid = pending.pop(0)
-                    p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--worker", str(tid), "--runs", str(a.runs)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                    # Round 19: the worker writes to a file, not a pipe. With a pipe, read only once the worker
+                    # ended, two workers blocked in a write for good after about 44 KB (tasks 2 and 3).
+                    buf = tempfile.TemporaryFile("w+", encoding="utf-8")
+                    p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--worker", str(tid), "--runs", str(a.runs)], stdout=buf, stderr=subprocess.DEVNULL, text=True)
+                    p.buf = buf
                     running.append((tid, p))
                 if stopped:
                     pending = []
                 for tid, p in list(running):
                     if p.poll() is not None:
-                        text = p.stdout.read()
+                        p.buf.seek(0)
+                        text = p.buf.read()
+                        p.buf.close()
                         for line in text.splitlines():
                             if line.startswith("{"):
                                 f.write(line + "\n")

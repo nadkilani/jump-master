@@ -1,0 +1,312 @@
+diff --git a/src/freefall/live/agent.py b/src/freefall/live/agent.py
+index b0b28c3..0bbb60c 100644
+--- a/src/freefall/live/agent.py
++++ b/src/freefall/live/agent.py
+@@ -52,7 +52,7 @@ from .resolve import (
+ from ..brain.prompt import named
+ from ..platforms import resolve_platform
+ 
+-_PROMPT = """You are Jump Master, a voice and screen assistant on the user's {computer}. You hear the user live and see their screen as a video (about one frame per second; the newest frame is the current screen).
++_PROMPT = """You are Jump Master, a voice and screen assistant on the user's {computer}. {sight}
+ 
+ Act with tools as soon as the request is clear, even mid-sentence; harmless steps need no permission. Keep spoken replies to a few words and never read out coordinates.
+ 
+@@ -130,8 +130,25 @@ WAIT_FOR_LINE = (
+ )
+ 
+ 
++# How the model knows the screen: as a video, or (LIVE_FRAMES_WITH_LIST off
++# and a screen list going out) from the list, with a picture only when the
++# list cannot show the app in front.
++SIGHT_VIDEO = (
++    "You hear the user live and see their screen as a video (about one frame per second; "
++    "the newest frame is the current screen)."
++)
++SIGHT_LIST = (
++    "You hear the user live. You know their screen from the numbered screen list the app sends; "
++    "when the list cannot show the app in front you get a picture of the screen instead (the newest is the current screen)."
++)
++
++
+ def live_prompt(
+-    platform: str | None = None, checks: bool = True, out_of_view: bool | None = None, wait_for: bool | None = None
++    platform: str | None = None,
++    checks: bool = True,
++    out_of_view: bool | None = None,
++    wait_for: bool | None = None,
++    pictures: bool = True,
+ ) -> str:
+     """The Live system prompt for the client's OS (platforms.py): Windows wording
+     for a Windows client, the Mac prompt otherwise. `checks`: the session has a
+@@ -139,7 +156,9 @@ def live_prompt(
+     tool is not offered. `out_of_view`: lists hold what is scrolled out of
+     view (resolve.LIST_OUT_OF_VIEW when not given); off, the prompt reads as
+     before. `wait_for`: the prompt tells how to wait in an act for a target to
+-    appear (resolve.LIVE_WAIT_FOR when not given); off, it reads as before."""
++    appear (resolve.LIVE_WAIT_FOR when not given); off, it reads as before.
++    `pictures`: frames go to the model as a video; False when the screen
++    list stands in for them (resolve.LIVE_FRAMES_WITH_LIST off)."""
+     check = CHECK_LINE if checks else ""
+     if out_of_view is None:
+         out_of_view = resolve.LIST_OUT_OF_VIEW
+@@ -150,6 +169,7 @@ def live_prompt(
+     waits = {
+         "wait_example": WAIT_FOR_EXAMPLE if wait_for else "",
+         "wait_for": WAIT_FOR_LINE if wait_for else "",
++        "sight": SIGHT_VIDEO if pictures else SIGHT_LIST,
+     }
+     if resolve_platform(platform) == "windows":
+         return _PROMPT.format(
+@@ -907,6 +927,7 @@ class LiveAgent:
+     # Screen lists: at most one per this many seconds (a number that cannot
+     # be found sends a fresh one at once).
+     LIST_GAP_S = 1.0
++    LIST_COVER_WAIT_S = 1.0  # a frame waits this long at most for the list that may stand in for it
+     # What an action changed is listed without that wait: for this long after
+     # an act finishes, the next list that differs goes out at once, one per
+     # act. On the Windows test machine a click made right after a list had
+@@ -1058,6 +1079,7 @@ class LiveAgent:
+             getattr(self.s, "platform", None),
+             checks,
+             out_of_view=self.resolver is not None and self.resolver.lists_out_of_view,
++            pictures=not self._frames_by_list(),
+         )
+         prompt = named(prompt, getattr(getattr(self.s, "cfg", None), "assistant_name", None))
+         prompt += MODE_NOTES.get(getattr(self.s, "mode", None), "")
+@@ -1255,6 +1277,14 @@ class LiveAgent:
+             if self.frame_held(f):
+                 self.metrics.frames_skipped += 1
+                 continue
++            if self._frames_by_list() and await self._list_covers():
++                # The list tells the model what changed; the frame is not
++                # sent, and the next one is compared with this one.
++                self.metrics.frames_withheld = getattr(self.metrics, "frames_withheld", 0) + 1
++                last_sent = time.monotonic()
++                prev, prev_size = thumb, size
++                self._list_wake.set()
++                continue
+             send, note = f, ""
+             if crop is not None:
+                 send, note = crop
+@@ -1267,6 +1297,32 @@ class LiveAgent:
+                 self._list_wake.set()  # the elements may have changed with it
+ 
+     # ------------------------------------------------------------ screen list
++    def _frames_by_list(self) -> bool:
++        """Frames go to the model only when the list cannot stand in for
++        them (resolve.LIVE_FRAMES_WITH_LIST off and lists going out)."""
++        return not resolve.LIVE_FRAMES_WITH_LIST and self.lists_ok
++
++    def _list_stands_in(self) -> bool:
++        """The newest list sent shows the app in front: it has entries and
++        the client did not say that app is not answering."""
++        screen = getattr(self.resolver, "screen", None)
++        return bool(self.lists_ok and screen is not None and screen.newest and not self._front_not_answering())
++
++    async def _list_covers(self) -> bool:
++        """Whether this frame can stay with the client: the list is brought
++        up to date first (at most LIST_COVER_WAIT_S), so a frame of a
++        screen the list has not shown yet, or cannot show, still goes out."""
++        if not self._frames_by_list():
++            return False
++        try:
++            async with asyncio.timeout(self.LIST_COVER_WAIT_S):
++                await self.refresh_list(force=True)
++        except asyncio.CancelledError:
++            raise
++        except Exception as exc:
++            self.metrics.errors.append(f"screen list: {type(exc).__name__}: {exc}"[:200])
++        return self._list_stands_in()
++
+     def _held(self) -> bool:
+         """The client holds frames, or the newest frame is from before a hold
+         cleared: no screen list goes out either."""
+@@ -2630,7 +2686,9 @@ class LiveAgent:
+         self.repeats_skipped += 1
+         self.trace.append({"t": round(self.s.clock.now(), 3), "repeat_skipped": list(batch)})
+         f = self.s.ring.newest()
+-        if f is not None and not self.frame_held(f):
++        if f is not None and not self.frame_held(f) and await self._list_covers():
++            pass  # the list as it is now went out instead of the frame
++        elif f is not None and not self.frame_held(f):
+             try:
+                 if await self.backend.send_frame(f, "The screen now, after the step that already ran."):
+                     self.frames_out += 1
+diff --git a/src/freefall/live/resolve.py b/src/freefall/live/resolve.py
+index f1c1d83..9be542b 100644
+--- a/src/freefall/live/resolve.py
++++ b/src/freefall/live/resolve.py
+@@ -566,6 +566,18 @@ if os.environ.get("FREEFALL_LIVE_NUDGE", "").strip() == "0":
+ LIVE_SILENT_NOTE = False
+ if os.environ.get("FREEFALL_LIVE_SILENT_NOTE", "").strip() == "1":
+     LIVE_SILENT_NOTE = True
++# Screen frames go to the Live model only while the screen list cannot stand
++# in for them (no list yet, an empty one, or the app in front not answering).
++# Round 19 on gemini-live-1, the client ending the turn: one frame in the
++# context put the first tool call 0.75 s after the end of the turn instead of
++# 0.46 s; the instruction, the tool list and the screen list each cost nothing
++# measurable, and a low-resolution frame or one sent as a context image still
++# cost 0.15 to 0.2 s. Frames still reach the resolver, `check` and the
++# change gate; only the copy for the model is held back.
++# FREEFALL_LIVE_FRAMES_WITH_LIST=1 sends every frame as before (read once, here).
++LIVE_FRAMES_WITH_LIST = False
++if os.environ.get("FREEFALL_LIVE_FRAMES_WITH_LIST", "").strip() == "1":
++    LIVE_FRAMES_WITH_LIST = True
+ # Small slips in how the Live model writes a step (a stray quote after a
+ # number, two steps joined by a comma, a shortcut with no `press`) are read
+ # as the step they plainly are, where the line used to be refused and sent
+diff --git a/tests/test_live_frames_by_list.py b/tests/test_live_frames_by_list.py
+new file mode 100644
+index 0000000..6fae081
+--- /dev/null
++++ b/tests/test_live_frames_by_list.py
+@@ -0,0 +1,127 @@
++"""Frames reach the Live model only while the screen list cannot stand in for
++them (resolve.LIVE_FRAMES_WITH_LIST off, the default).
++
++Round 19 on gemini-live-1 with the client ending the turn: one screen frame in
++the context put the first tool call 0.75 s after the end of the turn, against
++0.46 s with none; the instruction, the tool list and the screen list cost
++nothing measurable. So a changed frame stays with the client while the newest
++list shows the app in front, and the list is brought up to date instead. A
++frame still goes when there is no list, or the list cannot show the app in
++front. The scripted fake backend, no network."""
++
++import asyncio
++from io import BytesIO
++
++from PIL import Image
++
++from freefall.live import agent as agent_mod
++from freefall.live import resolve
++from freefall.live.agent import SIGHT_LIST, SIGHT_VIDEO, live_prompt
++from freefall.types import Frame
++
++from test_live import local_session
++
++
++def jpeg(color):
++    b = BytesIO()
++    Image.new("RGB", (1280, 831), color).save(b, "JPEG")
++    return b.getvalue()
++
++
++async def frames_sent_after(s, colors=("red", "blue")):
++    """Start Live, record every frame sent to the backend, push changed frames."""
++    sent = []
++    await s.live_start()
++    agent = s.live
++    real = agent.backend.send_frame
++
++    async def spy(frame, note=""):
++        sent.append(frame.seq)
++        return await real(frame, note)
++
++    agent.backend.send_frame = spy
++    for i, color in enumerate(colors, 2):
++        s.ring.push(Frame(jpeg(color), 1280, 831, s.clock.now() + i, seq=i))
++        await asyncio.sleep(1.2)  # the fake's 1 fps pacing
++    return agent, sent
++
++
++def test_a_changed_frame_stays_with_the_client_while_the_list_shows_the_screen(monkeypatch):
++    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", False)
++
++    async def run():
++        s, seen = local_session()
++        try:
++            agent, sent = await frames_sent_after(s)
++            assert sent == [], "no frame goes to the model while the list stands in"
++            assert agent.metrics.frames_withheld >= 1
++            assert agent.metrics.lists_sent >= 1 and seen, "the list went out instead"
++        finally:
++            await s.live_stop()
++
++    asyncio.run(run())
++
++
++def test_with_the_switch_on_every_changed_frame_goes_as_before(monkeypatch):
++    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", True)
++
++    async def run():
++        s, _ = local_session()
++        try:
++            agent, sent = await frames_sent_after(s)
++            assert sent, "frames go to the model"
++            assert getattr(agent.metrics, "frames_withheld", 0) == 0
++        finally:
++            await s.live_stop()
++
++    asyncio.run(run())
++
++
++def test_a_frame_goes_when_the_list_has_nothing_to_show(monkeypatch):
++    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", False)
++
++    async def run():
++        s, _ = local_session()
++
++        async def nothing():
++            return []
++
++        s.ax_query = nothing  # the app in front gives no elements: no list stands in
++        try:
++            _, sent = await frames_sent_after(s)
++            assert sent, "with no list the model gets the picture"
++        finally:
++            await s.live_stop()
++
++    asyncio.run(run())
++
++
++def test_the_prompt_says_how_the_model_knows_the_screen(monkeypatch):
++    assert SIGHT_VIDEO in live_prompt("windows") and SIGHT_LIST not in live_prompt("windows")
++    p = live_prompt("windows", pictures=False)
++    assert SIGHT_LIST in p and "as a video" not in p
++    assert live_prompt("macos", pictures=False).count(SIGHT_LIST) == 1
++
++    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", False)
++    prompts = []
++
++    async def run():
++        s, _ = local_session()
++        real = agent_mod.LiveAgent.start
++
++        async def start(self):
++            orig = self.backend.connect
++
++            async def connect(system, tools):
++                prompts.append(system)
++                return await orig(system, tools)
++
++            self.backend.connect = connect
++            return await real(self)
++
++        monkeypatch.setattr(agent_mod.LiveAgent, "start", start)
++        await s.live_start()
++        await s.live_stop()
++
++    asyncio.run(run())
++    assert prompts and SIGHT_LIST in prompts[0]
+diff --git a/tests/test_live_send_failures.py b/tests/test_live_send_failures.py
+index 7960051..ad1dafd 100644
+--- a/tests/test_live_send_failures.py
++++ b/tests/test_live_send_failures.py
+@@ -12,6 +12,7 @@ from io import BytesIO
+ 
+ from PIL import Image
+ 
++from freefall.live import resolve
+ from freefall.live.agent import LiveAgent
+ from freefall.types import Frame
+ 
+@@ -30,6 +31,9 @@ def loud(ms=40):
+ 
+ async def started(monkeypatch, fail_s=5.0):
+     monkeypatch.setattr(LiveAgent, "SEND_FAIL_S", fail_s)
++    # These tests are about the frame send path: every frame goes to the
++    # model, also while a screen list could stand in for it.
++    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", True)
+     s, _ = local_session()
+     states = []
+ 
