@@ -33,7 +33,7 @@ import secrets
 
 from freefall_pc import events, hooks
 
-ANSWER_S = 45   # the UI shows "expires in 45 seconds"
+ANSWER_S = 45   # the UI says "declined in 45 seconds" (pc/Session.cs ReviewSeconds)
 FRESH_S = 4     # wait for a table of the screen as it is now
 FRESH_WHOLE_S = 1  # the same on a display or the whole desktop, where a table may never come
 

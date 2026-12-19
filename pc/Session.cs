@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -64,6 +65,17 @@ partial class Desktop {
     }
     Window actionReview;
     string challenge;
+    // The worker declines a review nobody answers after this long (freefall_pc/features/review.py, ANSWER_S).
+    const int ReviewSeconds=45;
+    // The review's heading: the step (the first line of what the worker sent) as a question,
+    // "Send draft?". What follows that line (the visible fields) stays under the heading.
+    static string ReviewQuestion(string description,out string rest){
+        var lines=(description??"").Replace("\r","").Split('\n');
+        string step=lines[0].Trim().TrimEnd('.','?',':');
+        rest=String.Join("\n",lines.Skip(1)).Trim();
+        if(step.Length==0)return "Allow this step?";
+        return Char.ToUpperInvariant(step[0])+step.Substring(1)+"?";
+    }
     void DismissReview(){
         var w=actionReview;
         actionReview=null;challenge=null;reviewing=false;
@@ -97,7 +109,10 @@ partial class Desktop {
             if(!takesFocus)SetWindowLong(hw,-20,GetWindowLong(hw,-20)|0x08000000);
         };
         var stack=new StackPanel{Margin=Theme.WindowPad};
-        stack.Children.Add(Ui.Text("Review one action",Theme.SayLarge,Token.Ink));
+        string details;
+        var heading=Ui.Text(ReviewQuestion(description,out details),Theme.SayLarge,Token.Ink);
+        heading.TextWrapping=TextWrapping.Wrap;heading.TextTrimming=TextTrimming.None;
+        stack.Children.Add(heading);
         // The app as a fact line under the heading, as in the approval dialog; the step itself in Say.
         var where=Ui.FactLine(scope);where.TextTrimming=TextTrimming.None;where.Margin=Theme.NoteGap;
         stack.Children.Add(where);
@@ -105,9 +120,10 @@ partial class Desktop {
             var to=Ui.Text(destination,Theme.BodyStrong,Token.Ink);to.TextWrapping=TextWrapping.Wrap;to.TextTrimming=TextTrimming.None;to.Margin=Theme.NoteGap;
             stack.Children.Add(to);
         }
-        var what=Ui.Text(description,Theme.Say,Token.Ink);what.TextWrapping=TextWrapping.Wrap;what.TextTrimming=TextTrimming.None;
-        stack.Children.Add(new ScrollViewer{MaxHeight=Theme.ReviewMax,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=what,Margin=Theme.Above});
-        var note=Ui.Text("Check the destination and contents in the app. This request expires in 45 seconds.",Theme.Body,Token.InkSoft);
+        var what=Ui.Text(details,Theme.Say,Token.Ink);what.TextWrapping=TextWrapping.Wrap;what.TextTrimming=TextTrimming.None;
+        stack.Children.Add(new ScrollViewer{MaxHeight=Theme.ReviewMax,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=what,Margin=Theme.Above,
+            Visibility=Show(details.Length>0)});
+        var note=Ui.Text("Check the destination and contents in the app. If you do nothing, this is declined in "+ReviewSeconds+" seconds.",Theme.Body,Token.InkSoft);
         note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=Theme.Above;
         stack.Children.Add(note);
         var why=Ui.Note("");why.Visibility=Visibility.Collapsed;stack.Children.Add(why);
