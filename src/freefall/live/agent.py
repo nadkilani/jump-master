@@ -29,7 +29,7 @@ from PIL import Image, ImageChops
 
 from .. import draw
 from ..audio.utterance import is_stop
-from ..commands import POINTER, VERB_ALIASES, VERBS, Command, Rejected, element_name, parse_line, quote
+from ..commands import POINTER, VERB_ALIASES, VERBS, Command, Rejected, element_name, element_role, parse_line, quote
 from ..decide.base import Question
 from ..elements import NOT_ANSWERING_REASON
 from ..types import Frame, ToolSpec
@@ -134,6 +134,15 @@ WAIT_FOR_LINE = (
     "new or changed as soon as the screen changes, to act on by number. When they asked for each or every one, "
     "end every such act with wait change 30 again until they say stop.\n"
 )
+# Text typed into a listed field that the field does not show after the act,
+# while something new came on screen during it (a dialog in the way).
+ACT_NOT_SHOWN = (
+    "The app received these steps, but the text in not_shown is not in its field and something new came on "
+    "screen during the act (see screen_changes): it was probably in the way. Deal with it first, then send "
+    "the not_shown steps again; do not send the steps that did land, and do not tell the user it is done yet."
+)
+_TYPED = re.compile(r'^\s*type\s+"(.*)"\s*$', re.I | re.S)
+_SUBMITS = re.compile(r"^\s*press\s+(enter|return)\b", re.I)
 # A repeated act that ended on `wait change`: the wait did not run either.
 ACT_REPEATED_WATCH = " The wait did not run either: to keep watching, call act with the one line wait change 30."
 # After an act that answered a change and did not end on `wait change`.
@@ -2332,6 +2341,7 @@ class LiveAgent:
         key = act_key(batch)
         done: list[str] = []
         changed = ""  # what the last `wait change` line saw
+        not_shown: list[dict] = []  # typed text that did not land (_not_shown)
         # The lines that wait for a target, read before anything runs: one
         # that cannot be read stops the act before its first line.
         waits = [wait_for_line(line) for line in batch]
@@ -2429,6 +2439,11 @@ class LiveAgent:
                 seq_before = frame_before.seq if frame_before is not None else -1
                 ran: list[str] = []
                 ran_names: dict[str, str] = {}  # each place clicked: the name of what was there
+                # Text typed after a click on a listed field: checked against
+                # the field once the act has run (_not_shown).
+                typed: list[dict] = []
+                focused: dict | None = None
+                shown_before = await self._field_values() if any(_TEXT_LINE.match(k) for k in key) else {}
                 last_click_target: tuple[str, str] | None = None
                 for i, line in enumerate(batch):
                     if waits[i] is not None:
@@ -2524,6 +2539,13 @@ class LiveAgent:
                     ran.append(resolved)
                     if click_m is not None:
                         ran_names[resolved] = cur_target[1] if cur_target is not None else ""
+                        found = self._resolved_targets[0] if len(self._resolved_targets) == 1 else None
+                        rn = role_and_name(found.label) if found is not None else None
+                        focused = {"field": rn, "click": line.strip(), "resolved": resolved} if rn else None
+                    elif focused is not None and (m_typed := _TYPED.match(line)) and not act_failed(status):
+                        typed.append({**focused, "line": line.strip(), "text": m_typed.group(1)})
+                    elif typed and _SUBMITS.match(line):
+                        typed[-1]["submitted"] = True  # the field may be empty again by now
                     self.last_act_t = self.s.clock.now()
                     if act_failed(status):
                         if act_denied(status):
@@ -2580,6 +2602,19 @@ class LiveAgent:
                     post_changed = True
                 elif after is not None and not after.changed and any(_CLICK_LINE.match(r_line) for r_line in ran):
                     post_changed = False
+            not_shown = await self._not_shown(typed, shown_before) if typed and not planned else []
+            if not_shown:
+                # The model is shown the screen as it is now, whole, with
+                # whatever came up; a frame that did not change sent no list.
+                try:
+                    await self.refresh_list(force=True)
+                except Exception as exc:
+                    self.metrics.errors.append(f"screen list after act: {exc}"[:200])
+                post_diff = self.resolver.screen.last_text or post_diff
+                # What did not land may be sent again: it is not a repeat.
+                again = set(act_key([x for t in not_shown for x in (t["click"], t["line"])]))
+                key = tuple(k for k in key if k not in again)
+                ran = [r_line for r_line in ran if r_line not in {t["resolved"] for t in not_shown}]
             self._lists_at_act = self._lists_sent()
             if lines:
                 ran_t = self.s.clock.now()
@@ -2610,6 +2645,9 @@ class LiveAgent:
             # told the user the dialog never appeared. Say what happened.
             return {"ok": True, "done": done, "note": ACT_WAITED.format(target=waits[-1].label)}
         result: dict[str, Any] = {"ok": True, "done": done, "note": ACT_PLANNED if planned else ACT_DONE}
+        if not_shown:
+            result["note"] = ACT_NOT_SHOWN
+            result["not_shown"] = [f"{t['click']}, {t['line']}" for t in not_shown]
         if not planned and getattr(self, "_watched_at", -1) == self.user_inputs:
             # The act answered a change the model was told of and does not
             # watch on: the model stopped after the first of "each new button".
@@ -2871,6 +2909,50 @@ class LiveAgent:
         else:
             rest = ""
         return f"{label} did not appear in {w.seconds:g} s{rest}"
+
+    async def _field_values(self, elements: list[dict] | None = None) -> dict[tuple[str, str], str]:
+        """What each named element on screen holds, by role and name (the
+        first of each): from `elements`, else from what is known of the
+        screen (the client is asked only when nothing is)."""
+        r = getattr(self, "resolver", None)
+        if elements is None and r is not None:
+            try:
+                elements = r.known(fresh_s=None) or await r.refresh()
+            except Exception:
+                elements = None
+        out: dict[tuple[str, str], str] = {}
+        for c in elements or []:
+            if isinstance(c, dict) and not c.get("side"):
+                value = c.get("value")
+                out.setdefault((element_role(c), element_name(c)), value if isinstance(value, str) else "")
+        return out
+
+    async def _not_shown(self, typed: list[dict], before: dict[tuple[str, str], str]) -> list[dict]:
+        """The typed texts that did not land: the field holds what it held
+        before the act, without the text, and an element that was not on
+        screen before the act is there now. Both must hold: many apps do not
+        say what a field holds, and a wrong "did not land" would have the
+        text typed twice. A text followed by Enter is not checked (the field
+        may have emptied itself)."""
+        r = self.resolver
+        if r is None or not before:
+            return []
+        try:
+            elements = r.known(fresh_s=1.0) or await r.refresh()
+        except Exception:
+            return []
+        after = await self._field_values(elements or [])
+        if not any(k not in before for k in after):
+            return []
+        out = []
+        for t in typed:
+            k = t["field"]
+            if t.get("submitted") or k[0] != "field" or k not in before or k not in after:
+                continue
+            text = " ".join(t["text"].split()).casefold()
+            if text and after[k] == before[k] and text not in " ".join(after[k].split()).casefold():
+                out.append(t)
+        return out
 
     async def _wait_change(self, w: WaitFor, *, after_lines: bool) -> tuple[str | None, str]:
         """Wait up to w.seconds for the screen list to differ from the one
