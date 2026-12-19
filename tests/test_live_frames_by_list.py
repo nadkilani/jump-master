@@ -1,0 +1,151 @@
+"""Frames reach the Live model only while the screen list cannot stand in for
+them (resolve.LIVE_FRAMES_WITH_LIST off, the default).
+
+Round 19 on gemini-live-1 with the client ending the turn: one screen frame in
+the context put the first tool call 0.75 s after the end of the turn, against
+0.46 s with none; the instruction, the tool list and the screen list cost
+nothing measurable. So a changed frame stays with the client while the newest
+list shows the app in front, and the list is brought up to date instead. A
+frame still goes when there is no list, or the list cannot show the app in
+front. The scripted fake backend, no network."""
+
+import asyncio
+from io import BytesIO
+
+from PIL import Image
+
+from freefall.live import agent as agent_mod
+from freefall.live import resolve
+from freefall.live.agent import SIGHT_LIST, SIGHT_VIDEO, live_prompt
+from freefall.types import Frame
+
+from test_live import local_session
+
+
+def jpeg(color):
+    b = BytesIO()
+    Image.new("RGB", (1280, 831), color).save(b, "JPEG")
+    return b.getvalue()
+
+
+async def frames_sent_after(s, colors=("red", "blue")):
+    """Start Live, record every frame sent to the backend, push changed frames."""
+    sent = []
+    await s.live_start()
+    agent = s.live
+    real = agent.backend.send_frame
+
+    async def spy(frame, note=""):
+        sent.append(frame.seq)
+        return await real(frame, note)
+
+    agent.backend.send_frame = spy
+    for i, color in enumerate(colors, 2):
+        s.ring.push(Frame(jpeg(color), 1280, 831, s.clock.now() + i, seq=i))
+        await asyncio.sleep(1.2)  # the fake's 1 fps pacing
+    return agent, sent
+
+
+def test_a_changed_frame_stays_with_the_client_while_the_list_shows_the_screen(monkeypatch):
+    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", False)
+
+    async def run():
+        s, seen = local_session()
+        try:
+            agent, sent = await frames_sent_after(s)
+            assert sent == [], "no frame goes to the model while the list stands in"
+            assert agent.metrics.frames_withheld >= 1
+            assert agent.metrics.lists_sent >= 1 and seen, "the list went out instead"
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_with_the_switch_on_every_changed_frame_goes_as_before(monkeypatch):
+    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", True)
+
+    async def run():
+        s, _ = local_session()
+        try:
+            agent, sent = await frames_sent_after(s)
+            assert sent, "frames go to the model"
+            assert getattr(agent.metrics, "frames_withheld", 0) == 0
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_a_backend_that_was_not_measured_gets_every_frame(monkeypatch):
+    """Only gemini-live-1 was measured, so OpenAI Realtime and the others do
+    not set `frames_by_list` and keep the video."""
+    from freefall.live.fake import FakeLiveBackend
+    from freefall.live.gemini import GeminiLiveBackend
+    from freefall.live.openai import OpenAIRealtimeBackend
+
+    assert GeminiLiveBackend.frames_by_list is True
+    assert not getattr(OpenAIRealtimeBackend, "frames_by_list", False)
+    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", False)
+    monkeypatch.setattr(FakeLiveBackend, "frames_by_list", False)
+
+    async def run():
+        s, _ = local_session()
+        try:
+            agent, sent = await frames_sent_after(s)
+            assert sent, "frames go to a backend that does not ask for the list instead"
+            assert getattr(agent.metrics, "frames_withheld", 0) == 0
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_a_frame_goes_when_the_list_has_nothing_to_show(monkeypatch):
+    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", False)
+
+    async def run():
+        s, _ = local_session()
+
+        async def nothing():
+            return []
+
+        s.ax_query = nothing  # the app in front gives no elements: no list stands in
+        try:
+            _, sent = await frames_sent_after(s)
+            assert sent, "with no list the model gets the picture"
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_the_prompt_says_how_the_model_knows_the_screen(monkeypatch):
+    assert SIGHT_VIDEO in live_prompt("windows") and SIGHT_LIST not in live_prompt("windows")
+    p = live_prompt("windows", pictures=False)
+    assert SIGHT_LIST in p and "as a video" not in p
+    assert live_prompt("macos", pictures=False).count(SIGHT_LIST) == 1
+
+    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", False)
+    prompts = []
+
+    async def run():
+        s, _ = local_session()
+        real = agent_mod.LiveAgent.start
+
+        async def start(self):
+            orig = self.backend.connect
+
+            async def connect(system, tools):
+                prompts.append(system)
+                return await orig(system, tools)
+
+            self.backend.connect = connect
+            return await real(self)
+
+        monkeypatch.setattr(agent_mod.LiveAgent, "start", start)
+        await s.live_start()
+        await s.live_stop()
+
+    asyncio.run(run())
+    assert prompts and SIGHT_LIST in prompts[0]

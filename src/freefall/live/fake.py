@@ -55,6 +55,7 @@ class FakeLiveBackend:
     burst_fps = 2.5
     audio_rate = 24_000
     prefers_crops = False
+    frames_by_list = True  # as GeminiLiveBackend; False: a backend that gets every frame
 
     def __init__(self, model: str = "fixture", *, script=None, silence_ms: int = 300, think_s: float = 0.0):
         self.model = model or "fixture"

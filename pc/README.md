@@ -300,6 +300,7 @@ When you ask a task to take information from one app to another ("take the dates
 ## Limits
 
 - Background never moves your real mouse pointer; Drive does.
+- On Gemini Live, the model reads your screen as a list of its controls, sent as text. It gets a picture of the screen only when that list is empty or the app in front is not answering. It cannot describe a photo, a chart or a colour that the list does not name. OpenAI Realtime gets the picture as before.
 - Live voice sends your microphone audio to the Live service while a session is on. Hands-free requests and dictation send only the text Windows or the offline model makes of your speech.
 - Hands-free requests and dictation use Windows English speech recognition.
 - With speakers, the microphone is not sent while a Live reply plays. Wear headphones and turn on **Headphones: talk over the reply** (Settings, Live voice timing) to interrupt.

@@ -56,6 +56,10 @@ class GeminiLiveBackend:
     burst_fps = 1.0
     audio_rate = 16_000  # native rate; the API also resamples other rates
     prefers_crops = False  # frames are a video stream: keep them whole
+    # A frame in the context put the first tool call about 0.3 s later
+    # (round 19), so frames stay with the client while the screen list shows
+    # the app in front (resolve.LIVE_FRAMES_WITH_LIST, LiveAgent._frames_by_list).
+    frames_by_list = True
 
     def __init__(
         self,

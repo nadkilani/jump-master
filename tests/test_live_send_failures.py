@@ -12,6 +12,7 @@ from io import BytesIO
 
 from PIL import Image
 
+from freefall.live import resolve
 from freefall.live.agent import LiveAgent
 from freefall.types import Frame
 
@@ -30,6 +31,9 @@ def loud(ms=40):
 
 async def started(monkeypatch, fail_s=5.0):
     monkeypatch.setattr(LiveAgent, "SEND_FAIL_S", fail_s)
+    # These tests are about the frame send path: every frame goes to the
+    # model, also while a screen list could stand in for it.
+    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", True)
     s, _ = local_session()
     states = []
 

@@ -52,7 +52,7 @@ from .resolve import (
 from ..brain.prompt import named
 from ..platforms import resolve_platform
 
-_PROMPT = """You are Jump Master, a voice and screen assistant on the user's {computer}. You hear the user live and see their screen as a video (about one frame per second; the newest frame is the current screen).
+_PROMPT = """You are Jump Master, a voice and screen assistant on the user's {computer}. {sight}
 
 Act with tools as soon as the request is clear, even mid-sentence; harmless steps need no permission. Keep spoken replies to a few words and never read out coordinates.
 
@@ -130,8 +130,25 @@ WAIT_FOR_LINE = (
 )
 
 
+# How the model knows the screen: as a video, or (LIVE_FRAMES_WITH_LIST off
+# and a screen list going out) from the list, with a picture only when the
+# list cannot show the app in front.
+SIGHT_VIDEO = (
+    "You hear the user live and see their screen as a video (about one frame per second; "
+    "the newest frame is the current screen)."
+)
+SIGHT_LIST = (
+    "You hear the user live. You know their screen from the numbered screen list the app sends; "
+    "when the list cannot show the app in front you get a picture of the screen instead (the newest is the current screen)."
+)
+
+
 def live_prompt(
-    platform: str | None = None, checks: bool = True, out_of_view: bool | None = None, wait_for: bool | None = None
+    platform: str | None = None,
+    checks: bool = True,
+    out_of_view: bool | None = None,
+    wait_for: bool | None = None,
+    pictures: bool = True,
 ) -> str:
     """The Live system prompt for the client's OS (platforms.py): Windows wording
     for a Windows client, the Mac prompt otherwise. `checks`: the session has a
@@ -139,7 +156,9 @@ def live_prompt(
     tool is not offered. `out_of_view`: lists hold what is scrolled out of
     view (resolve.LIST_OUT_OF_VIEW when not given); off, the prompt reads as
     before. `wait_for`: the prompt tells how to wait in an act for a target to
-    appear (resolve.LIVE_WAIT_FOR when not given); off, it reads as before."""
+    appear (resolve.LIVE_WAIT_FOR when not given); off, it reads as before.
+    `pictures`: frames go to the model as a video; False when the screen
+    list stands in for them (resolve.LIVE_FRAMES_WITH_LIST off)."""
     check = CHECK_LINE if checks else ""
     if out_of_view is None:
         out_of_view = resolve.LIST_OUT_OF_VIEW
@@ -150,6 +169,7 @@ def live_prompt(
     waits = {
         "wait_example": WAIT_FOR_EXAMPLE if wait_for else "",
         "wait_for": WAIT_FOR_LINE if wait_for else "",
+        "sight": SIGHT_VIDEO if pictures else SIGHT_LIST,
     }
     if resolve_platform(platform) == "windows":
         return _PROMPT.format(
@@ -907,6 +927,7 @@ class LiveAgent:
     # Screen lists: at most one per this many seconds (a number that cannot
     # be found sends a fresh one at once).
     LIST_GAP_S = 1.0
+    LIST_COVER_WAIT_S = 1.0  # a frame waits this long at most for the list that may stand in for it
     # What an action changed is listed without that wait: for this long after
     # an act finishes, the next list that differs goes out at once, one per
     # act. On the Windows test machine a click made right after a list had
@@ -1058,6 +1079,7 @@ class LiveAgent:
             getattr(self.s, "platform", None),
             checks,
             out_of_view=self.resolver is not None and self.resolver.lists_out_of_view,
+            pictures=not self._frames_by_list(),
         )
         prompt = named(prompt, getattr(getattr(self.s, "cfg", None), "assistant_name", None))
         prompt += MODE_NOTES.get(getattr(self.s, "mode", None), "")
@@ -1255,6 +1277,14 @@ class LiveAgent:
             if self.frame_held(f):
                 self.metrics.frames_skipped += 1
                 continue
+            if self._frames_by_list() and await self._list_covers():
+                # The list tells the model what changed; the frame is not
+                # sent, and the next one is compared with this one.
+                self.metrics.frames_withheld = getattr(self.metrics, "frames_withheld", 0) + 1
+                last_sent = time.monotonic()
+                prev, prev_size = thumb, size
+                self._list_wake.set()
+                continue
             send, note = f, ""
             if crop is not None:
                 send, note = crop
@@ -1267,6 +1297,34 @@ class LiveAgent:
                 self._list_wake.set()  # the elements may have changed with it
 
     # ------------------------------------------------------------ screen list
+    def _frames_by_list(self) -> bool:
+        """Frames go to the model only when the list cannot stand in for
+        them (resolve.LIVE_FRAMES_WITH_LIST off and lists going out), and
+        only on a backend that says so (`frames_by_list`): it was measured on
+        gemini-live-1 alone, so the other services get every frame as before."""
+        return not resolve.LIVE_FRAMES_WITH_LIST and self.lists_ok and bool(getattr(self.backend, "frames_by_list", False))
+
+    def _list_stands_in(self) -> bool:
+        """The newest list sent shows the app in front: it has entries and
+        the client did not say that app is not answering."""
+        screen = getattr(self.resolver, "screen", None)
+        return bool(self.lists_ok and screen is not None and screen.newest and not self._front_not_answering())
+
+    async def _list_covers(self) -> bool:
+        """Whether this frame can stay with the client: the list is brought
+        up to date first (at most LIST_COVER_WAIT_S), so a frame of a
+        screen the list has not shown yet, or cannot show, still goes out."""
+        if not self._frames_by_list():
+            return False
+        try:
+            async with asyncio.timeout(self.LIST_COVER_WAIT_S):
+                await self.refresh_list(force=True)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self.metrics.errors.append(f"screen list: {type(exc).__name__}: {exc}"[:200])
+        return self._list_stands_in()
+
     def _held(self) -> bool:
         """The client holds frames, or the newest frame is from before a hold
         cleared: no screen list goes out either."""
@@ -2630,7 +2688,9 @@ class LiveAgent:
         self.repeats_skipped += 1
         self.trace.append({"t": round(self.s.clock.now(), 3), "repeat_skipped": list(batch)})
         f = self.s.ring.newest()
-        if f is not None and not self.frame_held(f):
+        if f is not None and not self.frame_held(f) and await self._list_covers():
+            pass  # the list as it is now went out instead of the frame
+        elif f is not None and not self.frame_held(f):
             try:
                 if await self.backend.send_frame(f, "The screen now, after the step that already ran."):
                     self.frames_out += 1

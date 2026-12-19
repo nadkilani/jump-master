@@ -566,6 +566,18 @@ if os.environ.get("FREEFALL_LIVE_NUDGE", "").strip() == "0":
 LIVE_SILENT_NOTE = False
 if os.environ.get("FREEFALL_LIVE_SILENT_NOTE", "").strip() == "1":
     LIVE_SILENT_NOTE = True
+# Screen frames go to the Live model only while the screen list cannot stand
+# in for them (no list yet, an empty one, or the app in front not answering).
+# Round 19 on gemini-live-1, the client ending the turn: one frame in the
+# context put the first tool call 0.75 s after the end of the turn instead of
+# 0.46 s; the instruction, the tool list and the screen list each cost nothing
+# measurable, and a low-resolution frame or one sent as a context image still
+# cost 0.15 to 0.2 s. Frames still reach the resolver, `check` and the
+# change gate; only the copy for the model is held back.
+# FREEFALL_LIVE_FRAMES_WITH_LIST=1 sends every frame as before (read once, here).
+LIVE_FRAMES_WITH_LIST = False
+if os.environ.get("FREEFALL_LIVE_FRAMES_WITH_LIST", "").strip() == "1":
+    LIVE_FRAMES_WITH_LIST = True
 # Small slips in how the Live model writes a step (a stray quote after a
 # number, two steps joined by a comma, a shortcut with no `press`) are read
 # as the step they plainly are, where the line used to be refused and sent
