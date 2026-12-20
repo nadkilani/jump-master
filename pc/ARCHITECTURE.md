@@ -36,6 +36,7 @@ can take one scheduled frame early and delay the next one to cover it. It uses t
 path as every other frame.
 
 For two named outcomes, Live can use `wait @"Preview" unless @"Export failed" 30`.
+Notification-only waits ask for visible controls without triggering extra captures.
 The first read must show the app before the requested control appears. The failure
 label wins if both are visible. A standalone watch shows the result in the app
 and blocks further actions and delegation until the user speaks or types again.

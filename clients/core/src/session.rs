@@ -883,11 +883,26 @@ impl<T: Transport> Client<T> {
         if matches!(refresh, QueryRefresh::Off)
             || self.cfg.platform.as_deref() != Some("windows")
             || self.binding().is_none()
-            || self.stopped
+        {
+            return Ok(());
+        }
+        if self.stopped
             || self.hold.is_some()
-            || self.guard.tripped().is_some()
             || self.capture_failures != 0
             || self.stable.is_none()
+            || self.guard.tripped().is_some()
+            || (read.out_of_view.is_none() && !self.guard.allow(read.owner, self.b.probe.as_ref()))
+        {
+            read.elements.clear();
+            read.out_of_view = None;
+            read.frame = None;
+            read.unreadable = true;
+            return Ok(());
+        }
+        // Visible-only observations (such as status notifications) need
+        // no new image or offscreen controls. Reserve early captures for
+        // a full Live lookup. All commands still face native validation.
+        if read.out_of_view.is_none()
             || read.elements.is_empty()
             || !self.last_table.as_ref().is_some_and(|(old, size)| {
                 Some(*size) == read.frame && *old != read.elements
@@ -1940,6 +1955,11 @@ mod tests {
         c.refresh_for_query(&mut masked, &mut refresh).unwrap();
         h.tree.borrow_mut()[0].secure = false;
         h.tree.borrow_mut()[0].title = Some("Ready".into());
+        let mut visible = c.read_for_query(last, false);
+        c.refresh_for_query(&mut visible, &mut refresh).unwrap();
+        assert_eq!(visible.elements[0].title.as_deref(), Some("Ready"));
+        assert_eq!(*h.grabs.borrow(), 1);
+        assert!(matches!(refresh, QueryRefresh::Ready));
         let mut changed = c.read_for_query(last, true);
         c.refresh_for_query(&mut changed, &mut QueryRefresh::Off).unwrap();
         c.cfg.platform = Some("linux".into());
@@ -1960,6 +1980,8 @@ mod tests {
         assert!(c.guard.tripped().is_some());
         assert_eq!(c.seq, 1);
         assert!(changed.unreadable && changed.elements.is_empty() && changed.out_of_view.is_none());
+        c.refresh_for_query(&mut visible, &mut refresh).unwrap();
+        assert!(visible.unreadable && visible.elements.is_empty() && visible.frame.is_none());
     }
 
     #[test]

@@ -3079,7 +3079,11 @@ class LiveAgent:
                     return "the app watch ended"
                 r.wait_signal.clear()
             elements = r.known(fresh_s=0) if previous is not None and not scoped else None
-            if elements is None:
+            if scoped and w.unless and not after:
+                # A notification has no command to position. Ask for
+                # visible elements only and leave the capture schedule alone.
+                elements = await r.ax_query() if r.ax_query is not None else None
+            elif elements is None:
                 elements = await r.refresh()
             if scoped and (
                 r.wait_closed or self.closed or self.heard_stop or self.user_inputs != utterance
@@ -3087,12 +3091,12 @@ class LiveAgent:
             ):
                 return "the app watch stopped or expired before the target was confirmed"
             shown = [c for c in elements or () if isinstance(c, dict) and not c.get("side")]
+            if w.unless and (not shown or self._held()):
+                return "I lost sight of the shared app and stopped the wait."
             if reason := w.blocked(shown):
                 if not after:
                     await self.s.emit("say", text=f"The app showed {quote(w.unless)}.")
                 return reason
-            if w.unless and not shown:
-                return "I lost sight of the shared app and stopped the wait."
             if entry is not None:
                 hit = next((c for c in shown if confirm_same(entry, c)), None)
             elif scoped and (after or w.unless):

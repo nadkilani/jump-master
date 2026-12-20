@@ -241,11 +241,28 @@ def test_no_conditional_action_without_an_app_watch(line):
 
 
 @pytest.mark.parametrize("outcome", [OK, FAILURE])
+def test_sharing_paused_during_read_discards_both_outcomes(monkeypatch, outcome):
+    a, _, act = agent([NAME])
+    watch(monkeypatch, a)
+
+    async def suspend():
+        a.s.frames_held = "paused"
+        return [outcome]
+
+    a.resolver.ax_query = suspend
+    out = asyncio.run(a.tool_act([CONDITIONAL]))
+    assert not out["ok"] and "lost sight" in out["error"]
+    a.s.emit.assert_not_called()
+    act.assert_not_called()
+
+
+@pytest.mark.parametrize("outcome", [OK, FAILURE])
 def test_background_notification_blocks_click_or_delegate_until_next_request(monkeypatch, outcome):
     elements = [NAME]
     a, _, act = agent(elements)
     _, start = watch(monkeypatch, a)
     a.s.mode = "background"
+    a.resolver.ax_out_of_view = Mock(side_effect=AssertionError("alert should only read visible controls"))
     alerts = []
 
     def waiting(*args, **kwargs):
@@ -265,6 +282,7 @@ def test_background_notification_blocks_click_or_delegate_until_next_request(mon
         assert (await a.tool_act(['click @"OK"']))["error"] == live_agent.ALERT_ONLY
         assert (await a.tool_task("delegate", "click OK"))["error"] == live_agent.ALERT_ONLY
         act.assert_not_called()
+        a.resolver.ax_out_of_view = None
         await a.request_text("Now press Escape.")
         assert (await a.tool_act(["press escape"]))["ok"]
         assert sent(act) == ["press escape"]
