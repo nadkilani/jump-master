@@ -1,0 +1,194 @@
+"""The parallel review benchmark (scripts/parallel_review_bench): its cases, its independent
+oracle, how it sorts answers into successful, refused and incorrect, and the smoke run."""
+
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+HERE = ROOT / "scripts" / "parallel_review_bench"
+MODULES = ("prb_cases", "prb_oracle", "prb_run")
+
+
+@pytest.fixture(scope="module")
+def bench():
+    sys.path.insert(0, str(HERE))
+    try:
+        mods = {name: importlib.import_module(name) for name in MODULES}
+        spec = importlib.util.spec_from_file_location("parallel_review_bench_cli", HERE / "__main__.py")
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        mods["cli"] = cli
+        yield mods
+    finally:
+        sys.path.remove(str(HERE))
+        for name in MODULES:
+            sys.modules.pop(name, None)
+
+
+def test_hundred_seeded_cases_with_a_mixed_smoke_set(bench):
+    cases = bench["prb_cases"].build_cases(316)
+    assert [c.id for c in cases] == list(range(1, 101))
+    smoke = cases[: bench["prb_cases"].SMOKE]
+    assert {c.workflow for c in smoke} == {"revisions", "exports"}
+    assert {c.expect for c in smoke} == {"review", "refusal"}
+    expects = [c.expect for c in cases]
+    assert expects.count("review") >= 40 and expects.count("refusal") >= 40
+    again = bench["prb_cases"].build_cases(316)
+    assert [(c.left, c.right, c.truth) for c in cases] == [(c.left, c.right, c.truth) for c in again]
+    other = bench["prb_cases"].build_cases(317)
+    assert [c.left for c in cases] != [c.left for c in other]
+    for c in cases:
+        assert c.expect != "refusal" or c.codes
+        assert c.workflow != "exports" or c.expect != "review" or c.truth
+
+
+def test_oracle_editor_lines(bench):
+    lines = bench["prb_oracle"].editor_lines
+    assert lines("a\r\nb\rc\nd") == ["a\r\n", "b\r", "c\n", "d"]
+    assert lines("one\u2028two\n") == ["one\u2028two\n"]
+    assert lines("") == []
+
+
+GOOD = "1 changed section\n\nBefore · line 2\nb\n\nAfter · line 2\nB"
+
+
+@pytest.mark.parametrize(
+    "report, verdict",
+    [
+        (GOOD, None),
+        ("1 changed section\n\nBefore · line 2\nB\n\nAfter · line 2\nb", "not_a_patch"),  # before and after swapped
+        ("1 changed section\n\nBefore · line 1\nb\n\nAfter · line 1\nB", "not_a_patch"),  # wrong line
+        ("2 changed sections\n\nBefore · line 2\nb\n\nAfter · line 2\nB", "not_a_patch"),  # wrong count
+        ("Both documents have the same text.", "missed_change"),
+        ("1 changed section\n\nAfter · line 2\nB", "not_a_patch"),  # deletion missed
+        ("1 changed sections\n\nBefore · line 2\nb\n\nAfter · line 2\nB", "unreadable"),
+    ],
+)
+def test_oracle_judges_reports_independently(bench, report, verdict):
+    oracle = bench["prb_oracle"]
+    if verdict is None:
+        assert oracle.check_revisions(report, b"a\nb\nc\n", b"a\nB\nc\n") == {"excess": 0}
+    else:
+        with pytest.raises(oracle.Verdict, match=verdict):
+            oracle.check_revisions(report, b"a\nb\nc\n", b"a\nB\nc\n")
+
+
+def test_oracle_false_changes_and_line_endings(bench):
+    oracle = bench["prb_oracle"]
+    with pytest.raises(oracle.Verdict, match="false_change"):
+        oracle.check_revisions(GOOD, b"\xef\xbb\xbfa\n", b"a\n")  # a BOM is not text
+    noop = "2 changed sections\n\nBefore · line 1\na\n\nAfter · line 1\na\n\nBefore · line 3\nb\n\nAfter · line 3\nB"
+    with pytest.raises(oracle.Verdict, match="false_change"):
+        oracle.check_revisions(noop, b"a\nx\nb\n", b"a\nx\nB\n")
+    unlabelled = "1 changed section\n\nBefore · line 1\na\r\nb\n\nAfter · line 1\na\nb"
+    with pytest.raises(oracle.Verdict, match="unlabelled_line_ending"):
+        oracle.check_revisions(unlabelled, b"a\r\nb\r\n", b"a\nb\n")
+    labelled = "1 changed section\n\nLine 2 · Line ending changed"
+    assert oracle.check_revisions(labelled, b"a\nb\n", b"a\nb") == {"excess": 0}
+    wide = "1 changed section\n\nBefore · line 1\na\nb\n\nAfter · line 1\na\nB"
+    assert oracle.check_revisions(wide, b"a\nb\n", b"a\nB\n") == {"excess": 2}
+
+
+def test_oracle_exports(bench):
+    oracle = bench["prb_oracle"]
+    totals = {"food": 500, "travel": -1_000_050}
+    report = "Totals match · -9,995.50\n\nfood    5.00\ntravel    -10,000.50"
+    assert oracle.check_exports(report, totals) == {"excess": 0}
+    for bad, verdict in (
+        (report.replace("5.00\n", "5.01\n"), "wrong_amount"),
+        (report.replace("\nfood    5.00", ""), "missed_account"),
+        (report + "\nfees    0.00", "extra_account"),
+        (report.replace("-9,995.50", "-9,995.51"), "wrong_total"),
+    ):
+        with pytest.raises(oracle.Verdict, match=verdict):
+            oracle.check_exports(bad, totals)
+
+
+def _fake(bench, monkeypatch, case, child_doc, app_answer, code=None):
+    run = bench["prb_run"]
+    stdout = json.dumps(child_doc).encode() + b"\n"
+    monkeypatch.setattr(
+        run, "_launch", lambda raw, cwd: {"ms": 1.0, "code": code, "stdout": stdout, "problem": None, "doc": child_doc}
+    )
+    monkeypatch.setattr(run, "_app", lambda *a: (app_answer, {"app_ms": 1.0, "met": True, "overlap_ms": 0.5}))
+    return run.run_case(case, None, None)
+
+
+def test_classifier_sorts_successful_refused_and_incorrect(bench, monkeypatch):
+    cases = {c.id: c for c in bench["prb_cases"].build_cases(316)}
+    conflict = "The amounts by account do not match. Check the ledger and summary."
+    bad_csv = "Check the CSV headers, amounts in cents and TOTAL row."
+    refusal = {"version": 1, "ok": False, "error": conflict}
+
+    row = _fake(bench, monkeypatch, cases[4], refusal, ("refused", "conflict"), 1)
+    assert (row["out"], row["ok"], row["why"]) == ("refused", True, "ok")
+    row = _fake(bench, monkeypatch, cases[4], {**refusal, "error": bad_csv}, ("refused", "bad_csv"), 1)
+    assert (row["out"], row["ok"], row["why"]) == ("refused", False, "wrong_reason")
+    row = _fake(bench, monkeypatch, cases[2], refusal, ("refused", "conflict"), 1)
+    assert (row["out"], row["ok"], row["why"]) == ("refused", False, "false_refusal")
+
+    review = {"version": 1, "ok": True, "review": "Totals match · 0.00\n\n", "parallel": True, "verified": True}
+    row = _fake(bench, monkeypatch, cases[4], review, ("ok", review["review"]), 0)
+    assert (row["out"], row["ok"], row["why"]) == ("incorrect", False, "accepted_invalid")
+    row = _fake(bench, monkeypatch, cases[2], review, ("ok", review["review"]), 0)
+    assert (row["out"], row["ok"], row["why"]) == ("incorrect", False, "wrong_total")
+    row = _fake(
+        bench,
+        monkeypatch,
+        cases[3],
+        {**review, "review": "Both documents have the same text."},
+        ("refused", "failed"),
+        0,
+    )
+    assert (row["out"], row["why"]) == ("incorrect", "paths_disagree")
+    row = _fake(bench, monkeypatch, cases[3], {**review, "parallel": False}, ("ok", ""), 0)
+    assert (row["out"], row["why"]) == ("incorrect", "bad_reply")
+    race = cases[61]
+    row = _fake(bench, monkeypatch, race, refusal, ("crashed", None), 1)
+    assert (row["out"], row["why"]) == ("incorrect", "app_crashed")
+    row = _fake(
+        bench,
+        monkeypatch,
+        race,
+        {**refusal, "error": "A file changed during the comparison. Compare the files again."},
+        ("ok", "Both documents have the same text."),
+        1,
+    )
+    assert (row["out"], row["ok"]) == ("refused", True)  # either version is right in a race
+
+
+def test_smoke_run_is_offline_bounded_and_shows_no_paths_or_content(bench, tmp_path, capsys, monkeypatch):
+    import tempfile
+
+    scratch = tmp_path / "temp"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    out = tmp_path / "score.json"
+    code = bench["cli"].main(["--smoke", "--out", str(out)])
+    text = out.read_text(encoding="utf-8")
+    assert capsys.readouterr().out == text
+    board = json.loads(text)
+    assert code == (0 if board["fail"] == 0 else 1)
+    assert board["cases"] == 10 and len(board["rows"]) == 10
+    assert sum(board["outcomes"].values()) == 10 and board["outcomes"]["not_run"] == 0
+    assert board["launch"]["ms"]["n"] == 10 and board["app"]["ms"]["n"] == 10
+    assert board["app"]["met"] >= 1 and board["app"]["overlap_ms"]["min"] > 0
+    assert str(scratch) not in text and str(ROOT) not in text and "Draft" not in text
+    for case in bench["prb_cases"].build_cases(316)[:10]:
+        for data in (case.left, case.right):
+            for line in (data or b"").decode("utf-8", "replace").splitlines():
+                assert len(line) < 12 or line not in text
+    assert list(scratch.iterdir()) == []  # every disposable case folder was removed
+
+
+def test_bad_arguments(bench):
+    with pytest.raises(SystemExit) as exc:
+        bench["cli"].main(["--case", "101"])
+    assert exc.value.code == 2

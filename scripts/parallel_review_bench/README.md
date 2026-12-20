@@ -1,0 +1,107 @@
+# Parallel review benchmark
+
+Scores `freefall.parallel_review`, the worker the Windows app uses to compare two selected
+files, on 100 seeded synthetic cases. It covers both workflows (`revisions` for two `.txt`
+files, `exports` for a ledger and summary `.csv`), with inputs that should get a review and
+inputs that should be refused. Prints one compact JSON scoreboard.
+
+It is offline. It writes each case into a new temporary folder, deletes the folder afterwards
+and never opens an existing file. The only program it starts is the Python running it. It makes
+no network call and no model call, and it does not capture the desktop. The scoreboard holds
+no file content and no paths.
+
+## Run it
+
+Windows, PowerShell, from the repository root, with Python 3.11 or later:
+
+```powershell
+py -3 scripts\parallel_review_bench --smoke                       # the first 10 cases, about 1 s
+py -3 scripts\parallel_review_bench --out "$env:TEMP\prb.json"    # all 100, about 10 s
+```
+
+Linux or macOS:
+
+```bash
+python3 scripts/parallel_review_bench --smoke
+python3 scripts/parallel_review_bench --out /tmp/prb.json
+python3 scripts/parallel_review_bench --case 40 --show   # one case; its synthetic inputs go to stderr only
+```
+
+Exit 0 when every case passes, 1 when any fails, 2 for bad arguments. `--seed N` changes the
+generated content but keeps the case plan (default 316). `--budget-s` stops new cases after that
+many seconds (default 600). Cases left out are `not_run`, and a `not_run` case fails. Each
+launched worker has 20 s.
+
+## What one case does
+
+1. Writes the two inputs into `<temp>/prb-*/case NNN/` under names with spaces.
+2. Sends the real version 1 request, `{"version":1,"workflow":…,"left":…,"right":…}`, on stdin to
+   a new `python -B -s -P -m freefall.parallel_review`, as the app does. **Launch time** is the
+   wall time of that process, including interpreter start.
+3. Sends the same request bytes to `parallel_review.request` in this process. **App time** is that
+   call alone. The scheduler class is replaced by a subclass that calls the original and keeps its
+   `RunResult`. That gives the shared scheduler's own evidence: whether both loads passed their
+   rendezvous (`met`), how long they ran at once (`overlap_ms`) and its wall time (`sched_ms`).
+4. Checks that the two answers agree and that every input file is byte for byte unchanged, with
+   no file added or removed. It also checks that the reply has the documented shape: one line,
+   exit 0 with `ok`, `parallel`, `verified`, or exit 1 with one of the fixed messages, and
+   nothing on stderr.
+5. Scores the reply against ground truth from `prb_oracle.py`, which imports nothing from
+   `freefall`.
+
+## Ground truth
+
+- **Revisions.** A line ends at CRLF, LF or a lone CR, as in a text editor. A leading byte order
+  mark is not text. The review must read as a patch that turns the left file into the right one.
+  Each Before block must be the left file's text at the line it names, and each After block the
+  right file's text at its line. Unchanged lines must separate the sections, the header must count
+  them, and applying them must give the right file exactly. Identical text must give "Both
+  documents have the same text.". No section may show lines that did not change. Lines that
+  differ only in their endings must be labelled "Line ending changed". The extra lines a review
+  marks beyond the smallest edit are counted (`excess`) but not judged.
+- **Exports.** Each account's total in cents is fixed when the case is built. The review must
+  show exactly those accounts and amounts and the grand total. Mismatched accounts with the same
+  grand total must be refused as a conflict.
+- **Refusals.** Each invalid case lists the messages that count as correct. A different message
+  is `wrong_reason`.
+
+## Outcomes
+
+| `out` | Meaning |
+| --- | --- |
+| `successful` | A review that matches the ground truth, with both loads met and overlapping |
+| `refused` | One of the worker's fixed messages. It passes only if a refusal was expected and the message is one listed for the case |
+| `incorrect` | A review that is wrong or should have been withheld, a malformed reply, disagreeing answers, a changed input, or a path in the output |
+| `not_run` | The time budget ran out |
+
+`exp` is `review`, `refusal`, or `either` for the four race cases. In those, the right file is
+rewritten in place, at the same size, while the request runs. A refusal passes. A review passes
+only if it is correct for one of the two versions.
+
+## The 100 cases
+
+| Ids | What |
+| --- | --- |
+| 1-10 | Smoke: an edit, an agreeing export, identical text, a same-total swap, a removed final newline, invalid UTF-8, a missing file, swapped export roles, a Unicode edit, request version 2 |
+| 11-20 | Edits: several sections, inserts at either end, deletions, block replacement, 200 lines |
+| 21-28 | Repeated lines and blank lines |
+| 29-36 | Unicode: accents, CJK, emoji sequences, combining marks, NFC against NFD, Arabic, U+2028, U+0085 |
+| 37-44 | Byte order marks, CRLF, LF, CR and mixed endings |
+| 45-60 | Text that must be refused: NUL, a direction override, empty, too large, too many lines, bad encodings, wrong type, same file, hard link, relative path, folder, missing file, unknown workflow. Case 58 replaces the file after selection; the review must show the new bytes |
+| 61-64 | The race cases |
+| 65-76 | Exports that agree: line endings, BOM, Unicode and quoted names, zero, negative and 14-digit amounts |
+| 77-82 | The same grand total with different accounts: swapped, one cent moved, rotated, renamed, merged, split |
+| 83-96 | Malformed CSV |
+| 97-100 | Malformed requests |
+
+## The scoreboard
+
+`pass`, `fail`, `outcomes`, `by_expectation` and `failures` (id, category, reason) come first.
+`launch.ms` and `app.ms` are separate distributions (min, p50, p90, max): launch time includes
+interpreter start and app time does not. `app.scheduler_ms` and `app.overlap_ms` come from the
+scheduler's records. `module` holds the first 16 hex digits of the SHA-256 of the two measured
+source files. `host` holds the OS, release, machine, Python version and CPU count, and nothing
+that names the machine or a person. `rows` has one entry per case.
+
+These are local measurements of one worker on one machine. They do not compare it with
+anything else.
