@@ -7,6 +7,7 @@ using System.Text;
 // Only the selected table is read. Source values are text, never locations to open.
 static class UpdateInput {
     const int MaxRows=20, MaxFacts=6;
+    public const int MaxChars=32000;
     const string LocalFile="Choose a CSV or TSV file saved on this PC outside linked folders.";
 
     public static DeskSheet.Table Load(string path){
@@ -21,7 +22,18 @@ static class UpdateInput {
         catch(IOException){throw new InvalidDataException("Close the file and choose a local copy you can read.");}
 
         if(DeskFiles.Clean(text)!=text)throw new InvalidDataException("Remove control characters and save as UTF-8.");
-        var rows=Parse(text,path.EndsWith(".tsv",StringComparison.OrdinalIgnoreCase)?'\t':',');
+        return Build(text,path.EndsWith(".tsv",StringComparison.OrdinalIgnoreCase)?'\t':',',"Imported from a local file");
+    }
+
+    public static DeskSheet.Table LoadPasted(string text){
+        if(String.IsNullOrWhiteSpace(text))throw new InvalidDataException("Paste a table with a header and at least 1 item.");
+        if(text.Length>MaxChars)throw new InvalidDataException("Paste up to 32,000 characters.");
+        if(DeskFiles.Clean(text)!=text)throw new InvalidDataException("Remove control characters from the pasted cells and try again.");
+        return Build(text,'\t',"Pasted from a table");
+    }
+
+    static DeskSheet.Table Build(string text,char separator,string outcome){
+        var rows=Parse(text,separator);
         if(rows.Count<2)throw new InvalidDataException("Include a header and at least 1 item.");
         var header=rows[0];
         var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -59,7 +71,7 @@ static class UpdateInput {
             table.Rows.Add(new DeskSheet.Row{
                 Item=fields[0], Cells=facts.Select(i=>fields[i]).ToArray(),
                 Source=source<0?"":fields[source], Notes=notes<0?"":fields[notes],
-                Outcome="Imported from a local file", Finished=true
+                Outcome=outcome, Finished=true
             });
         }
         return table;
