@@ -17,15 +17,33 @@ partial class Desktop {
         ScopeChanged+=CloseWatch;
         SettingsSaved+=CloseWatch;
         TaskStarting+=plan=>CloseWatch();
+        AppClosing+=CloseWatch;
         win.Closing+=delegate{CloseWatch();};
     }
-    void CloseWatch(){if(watchWindow!=null)watchWindow.Close();}
+    void CloseWatch(){
+        CancelExportWatch();
+        var dialog=watchWindow;watchWindow=null;exportWatchOpen=false;
+        if(dialog!=null)dialog.Close();
+    }
+    Window MakeWatchWindow(string title,bool showActivated){
+        var dialog=new Window{Owner=Floating?bubble:win,Title=title,ShowInTaskbar=false,
+            Width=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+            SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,ShowActivated=showActivated};
+        Ui.Paint(dialog,Window.BackgroundProperty,Token.Ground);Ui.Paint(dialog,Window.ForegroundProperty,Token.Ink);
+        dialog.SetResourceReference(Window.FontFamilyProperty,"FontSans");dialog.FontSize=Theme.SizeBody;
+        dialog.SourceInitialized+=delegate{Chrome(dialog);};
+        return dialog;
+    }
 
     void AddWatchChoice(ContextMenu menu,string identity){
         if(cfg.Vendor!=7)return;
-        var choice=new MenuItem{Header="Watch for a button",IsEnabled=CanWatch(identity)};
+        bool can=CanWatch(identity);
+        var choice=new MenuItem{Header="Watch for a button",IsEnabled=can};
         choice.Click+=delegate{OpenWatch(identity);};
         menu.Items.Add(choice);
+        var export=new MenuItem{Header="Watch for an export",IsEnabled=can};
+        export.Click+=delegate{OpenExportWatch(identity);};
+        menu.Items.Add(export);
         menu.Items.Add(new Separator());
     }
     bool CanWatch(string id){
@@ -73,14 +91,10 @@ partial class Desktop {
     }
 
     void OpenWatch(string id){
-        if(watchWindow!=null || !CanWatch(id))return;
-        var dialog=new Window{Owner=Floating?bubble:win,Title="Watch for a button",
-            Width=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterOwner,
-            SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize};
+        if(!CanWatch(id))return;
+        if(watchWindow!=null){if(exportWatchOpen)CloseWatch();else return;}
+        var dialog=MakeWatchWindow("Watch for a button",true);
         watchWindow=dialog;
-        Ui.Paint(dialog,Window.BackgroundProperty,Token.Ground);
-        Ui.Paint(dialog,Window.ForegroundProperty,Token.Ink);
-        dialog.SourceInitialized+=delegate{Chrome(dialog);};
         var panel=new StackPanel{Margin=Theme.WindowPad};
         var input=Ui.TextField("Exact button name",120);
         var status=Ui.Note("For up to two minutes, check this app locally. Nothing will be clicked or sent.");
@@ -136,7 +150,7 @@ partial class Desktop {
         };
         dialog.Content=panel;
         dialog.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){e.Handled=true;CloseWatch();}};
-        dialog.Closed+=delegate{timer.Stop();cancel.Cancel();cancel.Dispose();watchWindow=null;};
+        dialog.Closed+=delegate{timer.Stop();cancel.Cancel();cancel.Dispose();if(watchWindow==dialog)watchWindow=null;};
         dialog.Loaded+=delegate{input.Focus();};
         dialog.ShowDialog();
     }
