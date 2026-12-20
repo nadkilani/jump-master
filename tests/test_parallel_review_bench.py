@@ -89,11 +89,107 @@ def test_oracle_false_changes_and_line_endings(bench):
         oracle.check_revisions(noop, b"a\nx\nb\n", b"a\nx\nB\n")
     unlabelled = "1 changed section\n\nBefore · line 1\na\r\nb\n\nAfter · line 1\na\nb"
     with pytest.raises(oracle.Verdict, match="unlabelled_line_ending"):
-        oracle.check_revisions(unlabelled, b"a\r\nb\r\n", b"a\nb\n")
+        oracle.check_revisions(unlabelled, b"a\r\nb\r\n", b"a\nb\n", "historical")
     labelled = "1 changed section\n\nLine 2 · Line ending changed"
     assert oracle.check_revisions(labelled, b"a\nb\n", b"a\nb") == {"excess": 0}
     wide = "1 changed section\n\nBefore · line 1\na\nb\n\nAfter · line 1\na\nB"
     assert oracle.check_revisions(wide, b"a\nb\n", b"a\nB\n") == {"excess": 2}
+
+
+# The desktop display format from #316, on synthetic files made only for these tests.
+BLANKS_L = b"top\nmid\nend\n"
+BLANKS_R = b"top\nmid\n\n\nend\n"
+MIXED_L = b"one\r\ntwo\r\n\r\nfour\r\nfive\r\n"
+MIXED_R = b"one\nfour\nfive\n"
+ENDS_L = b"p\r\nq\r\nr\r\ns\n"
+ENDS_R = b"p\nq\nr\ns\n"
+PART_L = b"p\r\nq\nr\r\ns\n"
+
+
+@pytest.mark.parametrize(
+    "report, left, right",
+    [
+        ("1 changed section\n\nAfter · line 3\n(blank)\n(blank)", BLANKS_L, BLANKS_R),
+        ("1 changed section\n\nBefore · line 3\n(blank)\n(blank)", BLANKS_R, BLANKS_L),
+        ("1 changed section\n\nBefore · line 2\nmid\n(blank)\n(blank)\nend", BLANKS_R, b"top\n"),
+        ("1 changed section\n\nLines 1–3 · Line endings changed", ENDS_L, ENDS_R),
+        ("1 changed section\n\nLine 2 · Line ending changed", b"x\ny\r\nz\n", b"x\ny\nz\n"),
+        ("2 changed sections\n\nLine 1 · Line ending changed\n\nLine 3 · Line ending changed", PART_L, ENDS_R),
+    ],
+)
+def test_oracle_accepts_the_desktop_format(bench, report, left, right):
+    assert bench["prb_oracle"].check_revisions(report, left, right) == {"excess": 0}
+
+
+def test_oracle_desktop_bodies_are_lf_joined_without_endings(bench):
+    oracle = bench["prb_oracle"]
+    body = "one\ntwo\n(blank)\nfour\nfive"
+    lf = f"1 changed section\n\nBefore · line 1\n{body}\n\nAfter · line 1\none\nfour\nfive"
+    assert oracle.check_revisions(lf, MIXED_L, MIXED_R) == {"excess": 0}  # every line's ending changed
+    crlf = lf.replace(body, "one\r\ntwo\r\n\r\nfour\r\nfive")
+    with pytest.raises(oracle.Verdict, match="not_a_patch"):
+        oracle.check_revisions(crlf, MIXED_L, MIXED_R)
+    assert oracle.check_revisions(crlf, MIXED_L, MIXED_R, "historical") == {"excess": 0}
+    same_text = "1 changed section\n\nBefore · line 1\np\nq\n\nAfter · line 1\np\nq"
+    with pytest.raises(oracle.Verdict, match="unlabelled_line_ending"):
+        oracle.check_revisions(same_text, b"p\r\nq\r\n", b"p\nq\n")
+
+
+@pytest.mark.parametrize(
+    "report, left, right, verdict",
+    [
+        # skipped blanks: each blank line needs its own (blank)
+        ("1 changed section\n\nAfter · line 3\n(blank)", BLANKS_L, BLANKS_R, "not_a_patch"),
+        ("1 changed section\n\nAfter · line 3\n", BLANKS_L, BLANKS_R, "not_a_patch"),
+        ("1 changed section\n\nAfter · line 3\n\n", BLANKS_L, BLANKS_R, "not_a_patch"),
+        ("1 changed section\n\nBefore · line 2\nmid\nend", BLANKS_R, b"top\n", "not_a_patch"),
+        ("1 changed section\n\nBefore · line 2\nmid\n(blank)\nend", BLANKS_R, b"top\n", "not_a_patch"),
+        # wrong spans
+        ("1 changed section\n\nLine 1 · Line ending changed", ENDS_L, ENDS_R, "not_a_patch"),
+        ("1 changed section\n\nLines 1–2 · Line endings changed", ENDS_L, ENDS_R, "not_a_patch"),
+        ("1 changed section\n\nLines 1–4 · Line endings changed", ENDS_L, ENDS_R, "false_change"),
+        ("1 changed section\n\nLines 1–5 · Line endings changed", ENDS_L, ENDS_R, "not_a_patch"),
+        ("1 changed section\n\nLines 2–3 · Line endings changed", ENDS_L, ENDS_R, "not_a_patch"),
+        ("1 changed section\n\nLines 1-3 · Line endings changed", ENDS_L, ENDS_R, "not_a_patch"),
+        ("1 changed section\n\nLines 1–1 · Line endings changed", b"p\r\nq\n", b"p\nq\n", "not_a_patch"),
+        ("1 changed section\n\nLines 3–1 · Line endings changed", ENDS_L, ENDS_R, "not_a_patch"),
+        ("1 changed section\n\nLines 01–03 · Line endings changed", ENDS_L, ENDS_R, "not_a_patch"),
+        ("1 changed section\n\nLines 1–3 · Line ending changed", ENDS_L, ENDS_R, "not_a_patch"),
+        ("1 changed section\n\nAfter · line 4\n(blank)\n(blank)", BLANKS_L, BLANKS_R, "not_a_patch"),
+        # fabricated changes
+        ("1 changed section\n\nLines 1–3 · Line endings changed", PART_L, ENDS_R, "false_change"),
+        ("1 changed section\n\nLine 2 · Line ending changed", b"x\ny\n", b"x\ny\n", "false_change"),
+        (
+            "2 changed sections\n\nLine 1 · Line ending changed\n\nLine 3 · Line ending changed",
+            b"p\nq\nr\r\n",
+            b"p\nq\nr\n",
+            "false_change",
+        ),
+        (
+            "2 changed sections\n\nBefore · line 1\np\n\nAfter · line 1\np\n\nLine 3 · Line ending changed",
+            b"p\nq\nr\r\n",
+            b"p\nq\nr\n",
+            "false_change",
+        ),
+        ("1 changed section\n\nAfter · line 3\n(blank)\n(blank)\n(blank)", BLANKS_L, BLANKS_R, "not_a_patch"),
+    ],
+)
+def test_oracle_rejects_desktop_format_faults(bench, report, left, right, verdict):
+    oracle = bench["prb_oracle"]
+    with pytest.raises(oracle.Verdict, match=verdict):
+        oracle.check_revisions(report, left, right)
+
+
+def test_oracle_historical_format_only_when_asked(bench):
+    oracle = bench["prb_oracle"]
+    old_label = "1 changed section\n\nLine 1 · Line ending changed"  # the earlier label for a run
+    assert oracle.check_revisions(old_label, ENDS_L, ENDS_R, "historical") == {"excess": 0}
+    with pytest.raises(oracle.Verdict, match="not_a_patch"):
+        oracle.check_revisions(old_label, ENDS_L, ENDS_R)
+    with pytest.raises(oracle.Verdict, match="not_a_patch"):
+        oracle.check_revisions("1 changed section\n\nLines 1–3 · Line endings changed", ENDS_L, ENDS_R, "historical")
+    with pytest.raises(ValueError):
+        oracle.check_revisions(old_label, ENDS_L, ENDS_R, "legacy")
 
 
 def test_oracle_exports(bench):
@@ -176,7 +272,7 @@ def test_smoke_run_is_offline_bounded_and_shows_no_paths_or_content(bench, tmp_p
     assert capsys.readouterr().out == text
     board = json.loads(text)
     assert code == (0 if board["fail"] == 0 else 1)
-    assert board["cases"] == 10 and len(board["rows"]) == 10
+    assert board["cases"] == 10 and len(board["rows"]) == 10 and board["review_format"] == "desktop"
     assert sum(board["outcomes"].values()) == 10 and board["outcomes"]["not_run"] == 0
     assert board["launch"]["ms"]["n"] == 10 and board["app"]["ms"]["n"] == 10
     assert board["app"]["met"] >= 1 and board["app"]["overlap_ms"]["min"] > 0
@@ -189,6 +285,7 @@ def test_smoke_run_is_offline_bounded_and_shows_no_paths_or_content(bench, tmp_p
 
 
 def test_bad_arguments(bench):
-    with pytest.raises(SystemExit) as exc:
-        bench["cli"].main(["--case", "101"])
-    assert exc.value.code == 2
+    for argv in (["--case", "101"], ["--review-format", "legacy"]):
+        with pytest.raises(SystemExit) as exc:
+            bench["cli"].main(argv)
+        assert exc.value.code == 2

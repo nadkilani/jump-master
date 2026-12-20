@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 from prb_cases import CODES, Case, materialize
-from prb_oracle import Verdict, check_exports, check_revisions
+from prb_oracle import FORMATS, Verdict, check_exports, check_revisions
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
@@ -158,19 +158,19 @@ def _app(review_mod, sched_mod, raw: bytes) -> tuple[tuple, dict]:
     return answer, evidence
 
 
-def _verify(case: Case, review: str, right_versions: list[bytes]) -> dict:
+def _verify(case: Case, review: str, right_versions: list[bytes], fmt: str) -> dict:
     if case.workflow == "exports":
         return check_exports(review, case.truth)
     last = None
     for right in right_versions:
         try:
-            return check_revisions(review, case.left, right)
+            return check_revisions(review, case.left, right, fmt)
         except Verdict as exc:
             last = exc
     raise last
 
 
-def run_case(case: Case, review_mod, sched_mod) -> dict:
+def run_case(case: Case, review_mod, sched_mod, fmt: str = FORMATS[0]) -> dict:
     row = {"id": case.id, "wf": case.workflow[:3], "cat": case.cat, "exp": case.expect}
     with tempfile.TemporaryDirectory(prefix="prb-") as base:
         folder = Path(base) / f"case {case.id:03d}"
@@ -221,7 +221,7 @@ def run_case(case: Case, review_mod, sched_mod) -> dict:
     if case.race and app[0] == "ok":
         # In a race the two answers may differ, so each review is checked on its own.
         try:
-            _verify(case, app[1], right_versions)
+            _verify(case, app[1], right_versions, fmt)
         except Verdict as exc:
             return done("incorrect", False, "app_" + str(exc))
     kind, value = answer
@@ -235,7 +235,7 @@ def run_case(case: Case, review_mod, sched_mod) -> dict:
     if case.expect == "refusal":
         return done("incorrect", False, "accepted_invalid")
     try:
-        row["excess"] = _verify(case, value, right_versions)["excess"]
+        row["excess"] = _verify(case, value, right_versions, fmt)["excess"]
     except Verdict as exc:
         return done("incorrect", False, str(exc))
     if app[0] == "ok" and not (row.get("met") and row.get("overlap_ms", 0) > 0):
@@ -254,7 +254,9 @@ def _dist(values: list[float]) -> dict:
     return {"n": len(v), "min": v[0], "p50": rank(50), "p90": rank(90), "max": v[-1]}
 
 
-def scoreboard(rows: list[dict], seed: int, smoke: bool, runtime_s: float, review_mod, sched_mod) -> dict:
+def scoreboard(
+    rows: list[dict], seed: int, smoke: bool, runtime_s: float, review_mod, sched_mod, fmt: str = FORMATS[0]
+) -> dict:
     totals = {k: sum(r["out"] == k for r in rows) for k in OUTCOMES}
     by_exp: dict = {}
     for r in rows:
@@ -266,6 +268,7 @@ def scoreboard(rows: list[dict], seed: int, smoke: bool, runtime_s: float, revie
         "format": 1,
         "seed": seed,
         "smoke": smoke,
+        "review_format": fmt,
         "cases": len(rows),
         "pass": sum(r["ok"] for r in rows),
         "fail": sum(not r["ok"] for r in rows),
@@ -297,7 +300,7 @@ def scoreboard(rows: list[dict], seed: int, smoke: bool, runtime_s: float, revie
     }
 
 
-def run_all(cases: list[Case], seed: int, smoke: bool, budget_s: float) -> dict:
+def run_all(cases: list[Case], seed: int, smoke: bool, budget_s: float, fmt: str = FORMATS[0]) -> dict:
     review_mod, sched_mod = load_module()
     t0 = time.perf_counter()
     rows = []
@@ -315,5 +318,5 @@ def run_all(cases: list[Case], seed: int, smoke: bool, budget_s: float) -> dict:
                 }
             )
             continue
-        rows.append(run_case(case, review_mod, sched_mod))
-    return scoreboard(rows, seed, smoke, time.perf_counter() - t0, review_mod, sched_mod)
+        rows.append(run_case(case, review_mod, sched_mod, fmt))
+    return scoreboard(rows, seed, smoke, time.perf_counter() - t0, review_mod, sched_mod, fmt)

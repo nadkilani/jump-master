@@ -4,6 +4,7 @@
     python scripts/parallel_review_bench --smoke         # the first 10
     python scripts/parallel_review_bench --out score.json
     python scripts/parallel_review_bench --case 40 --show   # one case, its synthetic inputs on stderr
+    python scripts/parallel_review_bench --review-format historical   # score the earlier display format
 
 Exit 0 when every case passes, 1 when any fails, 2 for bad arguments.
 """
@@ -16,6 +17,7 @@ import sys
 from pathlib import Path
 
 from prb_cases import SMOKE, build_cases
+from prb_oracle import FORMATS
 from prb_run import run_all
 
 DEFAULT_SEED = 316
@@ -29,6 +31,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--show", action="store_true", help="print the chosen cases' synthetic inputs on stderr")
     parser.add_argument("--out", type=Path, help="also write the scoreboard to this file")
     parser.add_argument("--budget-s", type=float, default=600.0, help="stop starting new cases after this")
+    parser.add_argument(
+        "--review-format",
+        choices=FORMATS,
+        default=FORMATS[0],
+        help="the revisions display format to score: the desktop format (default) or the historical one",
+    )
     args = parser.parse_args(argv)
     if not 0 < args.budget_s <= 3600:
         parser.error("--budget-s must be above 0 and at most 3600")
@@ -56,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
                 ),
                 file=sys.stderr,
             )
-    board = run_all(cases, args.seed, args.smoke, args.budget_s)
+    board = run_all(cases, args.seed, args.smoke, args.budget_s, args.review_format)
     text = json.dumps(board, separators=(",", ":"), ensure_ascii=False)
     if args.out:
         args.out.write_text(text + "\n", encoding="utf-8")

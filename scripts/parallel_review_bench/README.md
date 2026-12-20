@@ -25,10 +25,26 @@ Linux or macOS:
 python3 scripts/parallel_review_bench --smoke
 python3 scripts/parallel_review_bench --out /tmp/prb.json
 python3 scripts/parallel_review_bench --case 40 --show   # one case; its synthetic inputs go to stderr only
+python3 scripts/parallel_review_bench --review-format historical   # the display format before #316
 ```
 
+To score the #316 worker at `592666a` without touching this checkout (git must have the commit:
+`git fetch origin 592666a219ca8a95b249e54206d9a8eeba1b15c2`):
+
+```bash
+python3 scripts/parallel_review_bench/demo.py            # exports that commit's src/ to a temporary folder, runs there, deletes it
+python3 scripts/parallel_review_bench/demo.py REV --smoke   # another commit; extra arguments go to the bench
+```
+
+Expected today, seed 316: 97 of 100 pass with the desktop format. Cases 35 (U+2028) and 36
+(U+0085) fail as `not_a_patch`, because the worker splits lines where a text editor does not,
+and case 73 (14-digit amounts) fails as `false_refusal`. Those are worker faults, not oracle
+ones. Scored with `--review-format historical`, the same worker gets 93, because it no longer
+prints that format; the worker at this branch's base gets 96 with `historical` (35, 36, 40, 73).
+
 Exit 0 when every case passes, 1 when any fails, 2 for bad arguments. `--seed N` changes the
-generated content but keeps the case plan (default 316). `--budget-s` stops new cases after that
+generated content but keeps the case plan (default 316). `--review-format` picks the display
+format the revisions oracle reads, `desktop` (default) or `historical`. `--budget-s` stops new cases after that
 many seconds (default 600). Cases left out are `not_run`, and a `not_run` case fails. Each
 launched worker has 20 s.
 
@@ -59,6 +75,14 @@ launched worker has 20 s.
   documents have the same text.". No section may show lines that did not change. Lines that
   differ only in their endings must be labelled "Line ending changed". The extra lines a review
   marks beyond the smallest edit are counted (`excess`) but not judged.
+- **Display format.** `desktop`, the default, is what the worker in #316 prints. A Before or After
+  block shows each line without its ending, joined with LF, and each blank line as its own
+  `(blank)`. One line whose ending alone changed is `Line N · Line ending changed`; two or more
+  in a row are `Lines X–Y · Line endings changed`, with an en dash, the exact first and last
+  line, and every line in the run changed. A skipped `(blank)`, a span one line short or long,
+  or a label on a line whose ending did not change is rejected. `historical` reads the earlier
+  format (blocks keep their internal endings, one `(blank)` for a wholly blank block, and one
+  `Line N` label may cover a run). It is used only when asked for, and its verdicts are as before.
 - **Exports.** Each account's total in cents is fixed when the case is built. The review must
   show exactly those accounts and amounts and the grand total. Mismatched accounts with the same
   grand total must be refused as a conflict.

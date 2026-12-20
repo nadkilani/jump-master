@@ -12,6 +12,14 @@ that turns the left file into the right one:
 - no section shows lines that did not change, and lines that differ only in their endings are
   labelled "Line ending changed" (no false change).
 
+Display formats. "desktop" is what the worker in #316 prints, and the default. A block shows
+each line without its ending, one per row joined with LF, and every blank line as its own
+"(blank)" row. One line whose ending alone changed is "Line N · Line ending changed"; a run of
+two or more is "Lines X–Y · Line endings changed" with the exact first and last line, and every
+line in the run must have a changed ending. "historical" is the earlier format, scored only
+when asked for: a block is the lines' own text with internal endings kept and "(blank)" only for
+a wholly blank block, and "Line N · Line ending changed" may cover any run.
+
 How many more lines a report marks than the smallest possible edit is measured, not judged.
 
 Exports. The totals per account are known when the case is built. The report must list exactly
@@ -26,6 +34,9 @@ SAME = "Both documents have the same text."
 _BEFORE = "Before · line "
 _AFTER = "After · line "
 _EOL_LABEL = re.compile(r"Line (\d+) · Line ending changed")
+_EOL_ONE = re.compile(r"Line ([1-9]\d*) · Line ending changed")
+_EOL_RUN = re.compile(r"Lines ([1-9]\d*)–([1-9]\d*) · Line endings changed")
+FORMATS = ("desktop", "historical")
 _HEADER = re.compile(r"(\d+) changed sections?\n\n")
 
 
@@ -64,6 +75,10 @@ def _shown(lines: list[str]) -> str:
     return "".join(lines).rstrip("\r\n") or "(blank)"
 
 
+def _shown_desktop(lines: list[str]) -> str:
+    return "\n".join(_bare(line) or "(blank)" for line in lines)
+
+
 def _min_changed(a: list[str], b: list[str]) -> int:
     prev = [0] * (len(b) + 1)
     for x in a:
@@ -74,8 +89,26 @@ def _min_changed(a: list[str], b: list[str]) -> int:
     return len(a) + len(b) - 2 * prev[-1]
 
 
-def check_revisions(report: str, left: bytes, right: bytes) -> dict:
-    """Return {"excess": n} for a correct report, or raise Verdict."""
+def _labels(report: str, pos: int, fmt: str):
+    """Each line-ending label at pos as (end, first line index, run lengths it may cover)."""
+    if fmt == "historical":
+        m = _EOL_LABEL.match(report, pos)
+        if m:
+            yield m.end(), int(m.group(1)) - 1, None
+        return
+    m = _EOL_ONE.match(report, pos)
+    if m:
+        yield m.end(), int(m.group(1)) - 1, 1
+    m = _EOL_RUN.match(report, pos)
+    if m and int(m.group(2)) > int(m.group(1)):
+        yield m.end(), int(m.group(1)) - 1, int(m.group(2)) - int(m.group(1)) + 1
+
+
+def check_revisions(report: str, left: bytes, right: bytes, fmt: str = "desktop") -> dict:
+    """Return {"excess": n} for a correct report, or raise Verdict. fmt is one of FORMATS."""
+    if fmt not in FORMATS:
+        raise ValueError(f"unknown review format {fmt!r}")
+    show = _shown if fmt == "historical" else _shown_desktop
     old, new = editor_lines(decode(left)), editor_lines(decode(right))
     if old == new:
         if report != SAME:
@@ -109,7 +142,7 @@ def check_revisions(report: str, left: bytes, right: bytes) -> dict:
 
     def blocks(pos: int, start: int, lines: list[str]):
         for k in range(1, len(lines) - start + 1):
-            shown = _shown(lines[start : start + k])
+            shown = show(lines[start : start + k])
             if report.startswith(shown, pos) and ends(pos + len(shown)):
                 yield k, nxt(pos + len(shown))
 
@@ -127,17 +160,20 @@ def check_revisions(report: str, left: bytes, right: bytes) -> dict:
                 else:
                     found.setdefault("flagged", result)
             return
-        m = _EOL_LABEL.match(report, pos)
-        if m and ends(m.end()):
-            i = int(m.group(1)) - 1
-            j = stretch(pi, pj, i, groups == 0)
-            if j is not None:
-                for k in range(1, min(len(old) - i, len(new) - j) + 1):
-                    a, b = old[i : i + k], new[j : j + k]
-                    if [_bare(x) for x in a] != [_bare(x) for x in b]:
-                        break
-                    if a != b:
-                        walk(nxt(m.end()), i + k, j + k, groups + 1, changed + 2 * k, flags)
+        for end, i, run in _labels(report, pos, fmt):
+            j = stretch(pi, pj, i, groups == 0) if ends(end) else None
+            if j is None:
+                continue
+            for k in range(1, min(len(old) - i, len(new) - j) + 1):
+                a, b = old[i : i + k], new[j : j + k]
+                if [_bare(x) for x in a] != [_bare(x) for x in b]:
+                    break
+                if run is None and a != b:
+                    walk(nxt(end), i + k, j + k, groups + 1, changed + 2 * k, flags)
+                elif k == run:
+                    # A run names exact lines: each of them must have a changed ending.
+                    flag = ("false_change",) if any(x == y for x, y in zip(a, b)) else ()
+                    walk(nxt(end), i + k, j + k, groups + 1, changed + 2 * k, flags + flag)
         for marker, is_before in ((_BEFORE, True), (_AFTER, False)):
             m = re.compile(re.escape(marker) + r"(\d+)\n").match(report, pos)
             if not m:
