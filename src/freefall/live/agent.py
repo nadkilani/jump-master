@@ -830,8 +830,9 @@ DIFF_THUMB_W = 160  # frames are compared as gray thumbnails this wide
 
 def visual_thumb(img: Image.Image) -> Image.Image:
     """Preserve colour in small indicators that can change without changing luminance."""
-    scale = min(1.0, 320 / max(img.size))
-    return img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))))
+    # Average groups of whole pixels. At 4K, an eight-pixel light can still
+    # affect four samples without a second resize or extra provider traffic on static views.
+    return img.reduce(max(1, round(max(img.size) / 640)))
 
 
 def frame_thumb(img: Image.Image) -> Image.Image:
