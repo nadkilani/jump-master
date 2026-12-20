@@ -14,7 +14,9 @@ that turns the left file into the right one:
 
 Display formats. "desktop" is what the worker in #316 prints, and the default. A block shows
 each line without its ending, one per row joined with LF, and every blank line as its own
-"(blank)" row. One line whose ending alone changed is "Line N · Line ending changed"; a run of
+"(blank)" row. A line that would read ambiguously is shown as a JSON string with non-ASCII
+kept: the literal text "(blank)", a line that starts with a double quote, and a line whose last
+character is whitespace (as in 4a159e7). One line whose ending alone changed is "Line N · Line ending changed"; a run of
 two or more is "Lines X–Y · Line endings changed" with the exact first and last line, and every
 line in the run must have a changed ending. "historical" is the earlier format, scored only
 when asked for: a block is the lines' own text with internal endings kept and "(blank)" only for
@@ -28,6 +30,7 @@ those accounts and amounts, and the grand total.
 
 from __future__ import annotations
 
+import json
 import re
 
 SAME = "Both documents have the same text."
@@ -75,8 +78,16 @@ def _shown(lines: list[str]) -> str:
     return "".join(lines).rstrip("\r\n") or "(blank)"
 
 
+def _desktop_row(line: str) -> str:
+    if not line:
+        return "(blank)"
+    if line == "(blank)" or line[0] == '"' or line[-1].isspace():
+        return json.dumps(line, ensure_ascii=False)
+    return line
+
+
 def _shown_desktop(lines: list[str]) -> str:
-    return "\n".join(_bare(line) or "(blank)" for line in lines)
+    return "\n".join(_desktop_row(_bare(line)) for line in lines)
 
 
 def _min_changed(a: list[str], b: list[str]) -> int:

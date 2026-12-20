@@ -180,6 +180,59 @@ def test_oracle_rejects_desktop_format_faults(bench, report, left, right, verdic
         oracle.check_revisions(report, left, right)
 
 
+# Quoting from 4a159e7: the literal "(blank)", a leading quote and trailing whitespace become JSON
+# strings with non-ASCII kept. Expected strings are written out by hand, not built with json.
+Q_L = b"a\nz\n"
+
+
+@pytest.mark.parametrize(
+    "line, shown",
+    [
+        (b"(blank)", '"(blank)"'),
+        (b'"q" said', '"\\"q\\" said"'),
+        (b"end ", '"end "'),
+        (b"x\t", '"x\\t"'),
+        ("\u00e9\u3000".encode(), '"\u00e9\u3000"'),
+        (b'say "hi"', 'say "hi"'),  # a quote inside the line is not quoted
+        (b" lead", " lead"),  # leading whitespace alone is not quoted
+        (b"(blank) x", "(blank) x"),
+    ],
+)
+def test_oracle_desktop_quotes_ambiguous_lines(bench, line, shown):
+    report = f"1 changed section\n\nAfter · line 2\n{shown}"
+    assert bench["prb_oracle"].check_revisions(report, Q_L, b"a\n" + line + b"\nz\n") == {"excess": 0}
+
+
+def test_oracle_desktop_blank_line_and_literal_blank_differ(bench):
+    oracle = bench["prb_oracle"]
+    right = b"a\n\n(blank)\nz\n"
+    good = '1 changed section\n\nAfter · line 2\n(blank)\n"(blank)"'
+    assert oracle.check_revisions(good, Q_L, right) == {"excess": 0}
+    for wrong in ("(blank)\n(blank)", '"(blank)"\n(blank)', '""\n"(blank)"', '"(blank)"\n"(blank)"'):
+        with pytest.raises(oracle.Verdict, match="not_a_patch"):
+            oracle.check_revisions(f"1 changed section\n\nAfter · line 2\n{wrong}", Q_L, right)
+
+
+@pytest.mark.parametrize(
+    "line, shown",
+    [
+        (b"(blank)", "(blank)"),  # literal shown as an empty line
+        (b"end ", "end "),  # unquoted trailing space
+        (b"end ", "end"),  # trailing space dropped
+        (b"end ", "'end '"),  # wrong quotes
+        (b"B", '"B"'),  # quoted without need
+        (b'"q"', '"q"'),  # leading quote not escaped
+        ("\u00e9 ".encode(), '"\\u00e9 "'),  # ASCII escape instead of the character
+        (b"end ", '"end  "'),  # invented whitespace
+        (b"x\t", '"x\t"'),  # raw tab instead of the escape
+    ],
+)
+def test_oracle_desktop_rejects_wrong_quoting(bench, line, shown):
+    oracle = bench["prb_oracle"]
+    with pytest.raises(oracle.Verdict, match="not_a_patch"):
+        oracle.check_revisions(f"1 changed section\n\nAfter · line 2\n{shown}", Q_L, b"a\n" + line + b"\nz\n")
+
+
 def test_oracle_historical_format_only_when_asked(bench):
     oracle = bench["prb_oracle"]
     old_label = "1 changed section\n\nLine 1 · Line ending changed"  # the earlier label for a run
@@ -289,3 +342,4 @@ def test_bad_arguments(bench):
         with pytest.raises(SystemExit) as exc:
             bench["cli"].main(argv)
         assert exc.value.code == 2
+

@@ -42,6 +42,9 @@ and case 73 (14-digit amounts) fails as `false_refusal`. Those are worker faults
 ones. Scored with `--review-format historical`, the same worker gets 93, because it no longer
 prints that format; the worker at this branch's base gets 96 with `historical` (35, 36, 40, 73).
 
+The #316 worker at `4a159e7` gets 100 of 100 with the desktop format, before and after the
+quoting rule below was added to the oracle.
+
 Exit 0 when every case passes, 1 when any fails, 2 for bad arguments. `--seed N` changes the
 generated content but keeps the case plan (default 316). `--review-format` picks the display
 format the revisions oracle reads, `desktop` (default) or `historical`. `--budget-s` stops new cases after that
@@ -77,7 +80,9 @@ launched worker has 20 s.
   marks beyond the smallest edit are counted (`excess`) but not judged.
 - **Display format.** `desktop`, the default, is what the worker in #316 prints. A Before or After
   block shows each line without its ending, joined with LF, and each blank line as its own
-  `(blank)`. One line whose ending alone changed is `Line N · Line ending changed`; two or more
+  `(blank)`. As in `4a159e7`, a line that is the literal text `(blank)`, starts with `"`, or ends
+  in whitespace is shown as a JSON string with non-ASCII kept (`"(blank)"`, `"\"q\""`, `"end "`).
+  One line whose ending alone changed is `Line N · Line ending changed`; two or more
   in a row are `Lines X–Y · Line endings changed`, with an en dash, the exact first and last
   line, and every line in the run changed. A skipped `(blank)`, a span one line short or long,
   or a label on a line whose ending did not change is rejected. `historical` reads the earlier
