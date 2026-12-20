@@ -1,0 +1,4 @@
+# Keep exact bytes on every platform: the report records the supplier file's rows and hash.
+*.csv -text
+*.json -text
+*.xlsx binary
