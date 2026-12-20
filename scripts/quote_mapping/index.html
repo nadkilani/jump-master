@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none';">
+<title>Quote import mapping</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ground: #F5F5F0;
+    --raised: #FFFFFF;
+    --line: #DADAD0;
+    --edge: #84877F;
+    --ink: #121417;
+    --ink-soft: #525962;
+    --ink-faint: #606873;
+    --signal: #C2410C;
+    --on-signal: #FFFFFF;
+    --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-text: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+    --r-ctl: 6px;
+    --r-win: 10px;
+    --t-fast: 120ms;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0D0F12;
+      --raised: #16191F;
+      --line: #262C35;
+      --edge: #646C78;
+      --ink: #F1F3F6;
+      --ink-soft: #9AA3B0;
+      --ink-faint: #858F9D;
+      --signal: #FF9F10;
+      --on-signal: #0D0F12;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root { --t-fast: 0ms; }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    scrollbar-color: var(--edge) var(--ground);
+  }
+
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+
+  button:focus-visible, input:focus-visible, select:focus-visible,
+  textarea:focus-visible, [tabindex]:focus-visible, a:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .skip-link {
+    position: absolute; top: -100px; left: 16px; z-index: 200;
+    padding: 8px 12px; background: var(--ink); color: var(--ground);
+    border-radius: var(--r-ctl); text-decoration: none; font-weight: 600;
+  }
+  .skip-link:focus { top: 8px; }
+  .figure { font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--font-mono); font-size: 13px; }
+  .hidden { display: none !important; }
+
+  /* Header */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--ground);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .topbar-identity { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .app-title { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.25; }
+  .fact-line { margin: 0; font-size: 12px; color: var(--ink-soft); word-break: break-word; }
+  .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .topbar-actions .btn { padding: 0 12px; font-size: 13px; }
+
+  /* Controls: strictly one filled primary button in view at a time */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 36px; padding: 0 16px; border-radius: var(--r-ctl);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    border: 1px solid transparent; background: transparent; color: var(--ink);
+    white-space: nowrap;
+    transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out, color var(--t-fast) ease-out;
+  }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+  .btn-primary:hover:not(:disabled) { opacity: 0.9; }
+  .btn-secondary { background: var(--raised); color: var(--ink); border-color: var(--edge); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--ink); }
+  .btn-plain { color: var(--ink-soft); padding: 0 8px; font-weight: 400; }
+  .btn-plain:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .btn-compact { min-height: 32px; padding: 0 12px; font-size: 13px; }
+
+  /* Problem and status ruled rows */
+  .notice-row {
+    border-bottom: 1px solid var(--line);
+    padding: 10px 24px;
+    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px;
+    background: var(--raised);
+  }
+  .notice-content { display: flex; flex-direction: column; gap: 4px; max-width: 82ch; min-width: 0; }
+  .notice-header { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .notice-label { font-weight: 600; color: var(--ink); }
+  .notice-list { margin: 4px 0 0; padding-left: 16px; color: var(--ink-soft); font-size: 13px; }
+  .notice-list li + li { margin-top: 2px; word-break: break-word; }
+
+  /* Empty view */
+  .empty-view {
+    flex: 1; width: 100%; max-width: 680px; margin: 0 auto;
+    padding: 32px 24px; display: flex; flex-direction: column; justify-content: center; gap: 16px;
+  }
+  .empty-heading { margin: 0; font-family: var(--font-display); font-size: 34px; font-weight: 600; line-height: 1.18; }
+  .empty-say { margin: 0; font-size: 16px; color: var(--ink-soft); max-width: 58ch; }
+  .empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 8px; }
+  .empty-profile-row {
+    padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 13px; color: var(--ink-soft);
+  }
+  .empty-note { margin: 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-faint); }
+
+  /* Workspace */
+  .workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    min-height: 0;
+    align-items: start;
+  }
+
+  /* Left mapping column */
+  .mapping-pane {
+    position: sticky;
+    top: 65px;
+    max-height: calc(100vh - 65px);
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .pane-head {
+    display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: 8px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--line);
+  }
+  .pane-head > div { min-width: 0; }
+  .section-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
+  .section-note { margin: 0; font-size: 12px; color: var(--ink-soft); word-break: break-word; }
+
+  .mapping-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .mapping-row { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .mapping-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .mapping-label { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .mapping-hint { font-size: 12px; color: var(--ink-soft); }
+  .mapping-issue { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink); word-break: break-word; }
+
+  .select-input {
+    width: 100%;
+    min-height: 36px;
+    background: var(--raised);
+    color: var(--ink);
+    border: 1px solid var(--edge);
+    border-radius: var(--r-ctl);
+    padding: 6px 12px;
+    font-size: 14px;
+    line-height: 1.4;
+    transition: border-color var(--t-fast) ease-out;
+  }
+  .select-input:focus { border-color: var(--ink); }
+  .select-input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .unmapped-block {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+
+  /* Right preview and validation column */
+  .detail-pane {
+    padding: 20px 28px;
+    min-width: 0;
+    width: 100%;
+    max-width: 1120px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .section-head {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--line);
+  }
+  .section-head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  /* Tables */
+  .table-wrap { width: 100%; overflow-x: auto; }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th, .data-table td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  .data-table th:first-child, .data-table td:first-child { padding-left: 0; }
+  .data-table th:last-child, .data-table td:last-child { padding-right: 0; }
+  .data-table th { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+  .col-line { white-space: nowrap; color: var(--ink-soft); width: 48px; }
+  .th-stack { display: flex; flex-direction: column; gap: 2px; }
+  .th-source { color: var(--ink); font-weight: 600; }
+  .th-mapped { font-size: 11px; font-weight: 400; color: var(--ink-soft); }
+  .cell-text { white-space: pre; }
+  .row-has-issue { background: var(--raised); }
+
+  /* Validation ruled list */
+  .ruled-list { list-style: none; margin: 0; padding: 0; }
+  .ruled-row {
+    border-bottom: 1px solid var(--line);
+    padding: 10px 0;
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+  }
+  .ruled-line-num { font-size: 12px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
+  .ruled-body { font-size: 14px; color: var(--ink); word-break: break-word; }
+  .ruled-ok { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink); }
+
+  /* Confirmation modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(13, 15, 18, 0.56);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .modal-surface {
+    background: var(--raised); color: var(--ink);
+    border: 1px solid var(--edge); border-radius: var(--r-win);
+    width: 100%; max-width: 620px; max-height: 88vh;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-header {
+    padding: 16px 24px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .modal-title { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+  .modal-body { padding: 16px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  .modal-footer {
+    padding: 12px 24px; border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
+  }
+  .kv-list { margin: 0; padding: 0; list-style: none; }
+  .kv-row {
+    display: grid; grid-template-columns: 140px minmax(0, 1fr);
+    gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line);
+  }
+  .kv-key { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+  .kv-val { font-size: 14px; word-break: break-word; }
+  .code-preview {
+    margin: 0; padding: 12px 0;
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono); font-size: 12px; line-height: 1.5;
+    white-space: pre-wrap; word-break: break-word; color: var(--ink);
+    max-height: 220px; overflow-y: auto;
+  }
+
+  /* Narrow layout */
+  @media (max-width: 900px) {
+    .topbar, .notice-row { padding: 12px 16px; }
+    .workspace { grid-template-columns: minmax(0, 1fr); }
+    .mapping-pane {
+      position: static; max-height: none;
+      border-right: 0; border-bottom: 1px solid var(--line);
+      padding: 16px;
+    }
+    .detail-pane { padding: 16px; gap: 24px; }
+    .ruled-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .kv-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .modal-backdrop { padding: 0; align-items: flex-end; }
+    .modal-surface { border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; max-height: 90vh; }
+  }
+</style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="topbar-identity">
+      <h1 class="app-title">Quote import mapping</h1>
+      <p id="header-facts" class="fact-line">No CSV loaded</p>
+    </div>
+    <div class="topbar-actions">
+      <input id="csv-file-input" class="sr-only" type="file" accept=".csv,text/csv">
+      <input id="profile-file-input" class="sr-only" type="file" accept=".json,application/json">
+      <button id="btn-open-csv" type="button" class="btn btn-secondary hidden">Open supplier CSV</button>
+      <button id="btn-open-profile" type="button" class="btn btn-secondary hidden">Open mapping JSON</button>
+      <button id="btn-save-profile" type="button" class="btn btn-secondary hidden" disabled>Save mapping JSON</button>
+      <button id="btn-export-csv" type="button" class="btn btn-primary hidden" disabled>Export canonical CSV</button>
+    </div>
+  </header>
+
+  <section id="problem-banner" class="notice-row hidden" role="alert" aria-live="assertive">
+    <div class="notice-content">
+      <div class="notice-header">
+        <span class="notice-label">Problem</span>
+        <span id="problem-summary"></span>
+      </div>
+      <ul id="problem-details" class="notice-list hidden"></ul>
+    </div>
+    <button id="btn-dismiss-problem" type="button" class="btn btn-plain btn-compact">Dismiss</button>
+  </section>
+
+  <section id="status-banner" class="notice-row hidden" role="status" aria-live="polite">
+    <div class="notice-content">
+      <div class="notice-header">
+        <span id="status-summary"></span>
+      </div>
+    </div>
+    <button id="btn-dismiss-status" type="button" class="btn btn-plain btn-compact">Dismiss</button>
+  </section>
+
+  <main id="main-content" tabindex="-1">
+    <section id="empty-view" class="empty-view">
+      <h2 class="empty-heading">Map a supplier CSV</h2>
+      <p class="empty-say">Open a supplier CSV, map its seven columns, check every line, and export a canonical CSV.</p>
+      <div class="empty-actions">
+        <button id="btn-empty-open-csv" type="button" class="btn btn-primary">Open supplier CSV</button>
+        <button id="btn-empty-open-profile" type="button" class="btn btn-secondary">Open mapping JSON</button>
+        <button id="btn-load-example" type="button" class="btn btn-plain">Load example</button>
+      </div>
+      <div id="empty-profile-row" class="empty-profile-row hidden">
+        <span id="empty-profile-text"></span>
+        <button id="btn-clear-pending-profile" type="button" class="btn btn-plain btn-compact">Clear profile</button>
+      </div>
+      <p class="empty-note">Offline only. Stores nothing. No totals or recommendations.</p>
+    </section>
+
+    <div id="workspace" class="workspace hidden">
+      <aside class="mapping-pane" aria-label="Column mapping">
+        <div class="pane-head">
+          <div>
+            <h2 class="section-title">Column mapping</h2>
+            <p id="mapping-facts" class="section-note"></p>
+          </div>
+          <button id="btn-clear-mapping" type="button" class="btn btn-plain btn-compact">Clear mapping</button>
+        </div>
+        <p class="section-note">Shipping and tax are whole-line amounts, never percentages. Header matching is case sensitive.</p>
+        <ul id="mapping-list" class="mapping-list"></ul>
+        <div id="unmapped-block" class="unmapped-block">
+          <span class="mapping-label">Unmapped source columns</span>
+          <p id="unmapped-list" class="section-note"></p>
+        </div>
+      </aside>
+
+      <div class="detail-pane">
+        <section class="section" aria-labelledby="validation-heading">
+          <div class="section-head">
+            <h2 id="validation-heading" class="section-title">Validation</h2>
+            <span id="validation-facts" class="section-note figure"></span>
+          </div>
+          <div id="validation-body"></div>
+        </section>
+
+        <section class="section" aria-labelledby="source-preview-heading">
+          <div class="section-head">
+            <h2 id="source-preview-heading" class="section-title">Source CSV preview</h2>
+            <div class="section-head-right">
+              <span id="source-preview-facts" class="section-note figure"></span>
+              <button id="btn-toggle-preview-rows" type="button" class="btn btn-plain btn-compact hidden">Show 20 rows</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="source-preview-table" class="data-table"></table>
+          </div>
+        </section>
+
+        <section class="section" aria-labelledby="canonical-preview-heading">
+          <div class="section-head">
+            <h2 id="canonical-preview-heading" class="section-title">Canonical output preview</h2>
+            <span id="canonical-preview-facts" class="section-note figure"></span>
+          </div>
+          <div id="canonical-preview-wrap" class="table-wrap"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-surface">
+      <div class="modal-header">
+        <h2 id="confirm-title" class="modal-title"></h2>
+      </div>
+      <div id="confirm-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btn-confirm-cancel" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="btn-confirm-accept" type="button" class="btn btn-primary"></button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  var CANONICAL_HEADERS = [
+    "supplier",
+    "item",
+    "quantity",
+    "unit_price",
+    "currency",
+    "shipping",
+    "tax"
+  ];
+
+  var FIELD_META = new Map([
+    ["supplier", { hint: "Supplier name" }],
+    ["item", { hint: "Item name" }],
+    ["quantity", { hint: "Whole number, 1 or more" }],
+    ["unit_price", { hint: "Plain decimal above 0" }],
+    ["currency", { hint: "3-letter code, like USD" }],
+    ["shipping", { hint: "Whole-line amount, 0 allowed" }],
+    ["tax", { hint: "Whole-line amount, 0 allowed" }]
+  ]);
+
+  var PROFILE_VERSION = 1;
+  var PROFILE_KIND = "quote_column_mapping";
+
+  var MAX_CSV_BYTES = 10 * 1024 * 1024;
+  var MAX_PROFILE_BYTES = 64 * 1024;
+  var MAX_ROWS = 50000;
+  var MAX_COLUMNS = 200;
+  var MAX_TEXT_CHARS = 200;
+  var MAX_FIELD_CHARS = 1000;
+  var MAX_RENDERED_ERRORS = 100;
+  var DEFAULT_PREVIEW_ROWS = 5;
+  var EXPANDED_PREVIEW_ROWS = 20;
+
+  var RE_AMOUNT = /^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?$/;
+  var RE_ZERO_AMOUNT = /^0(?:\.0+)?$/;
+  var RE_QUANTITY = /^[1-9][0-9]{0,8}$/;
+  var RE_CURRENCY = /^[A-Z]{3}$/;
+  var RE_CONTROL = /[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
+  var RE_EDGE_NON_ASCII_SPACE = /^[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000\ufeff]|[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000\ufeff]$/;
+  var RE_FORMULA_START = /^[=+\-@\t\r\n]/;
+
+  var EXAMPLE_CSV_NAME = "acceptance_supplier.csv";
+  var EXAMPLE_CSV_TEXT = [
+    "Vendor,Part,Count,Each,Currency,Freight,Tax",
+    "A,Keyboard,2,10.00,USD,15.00,0.00",
+    "B,Keyboard,2,12.50,USD,3.00,1.00"
+  ].join("\n") + "\n";
+
+  var EXAMPLE_PROFILE_NAME = "example_profile.json";
+  var EXAMPLE_PROFILE_MAP = new Map([
+    ["supplier", "Vendor"],
+    ["item", "Part"],
+    ["quantity", "Count"],
+    ["unit_price", "Each"],
+    ["currency", "Currency"],
+    ["shipping", "Freight"],
+    ["tax", "Tax"]
+  ]);
+
+  var state = {
+    csv: null,
+    mapping: createEmptyMapping(),
+    missingProfileHeaders: new Map(),
+    pendingProfile: null,
+    activeProfileName: null,
+    expandedPreview: false,
+    validation: null,
+    modal: null,
+    lastTrigger: null
+  };
+
+  var els = {
+    headerFacts: document.getElementById("header-facts"),
+    csvInput: document.getElementById("csv-file-input"),
+    profileInput: document.getElementById("profile-file-input"),
+    btnOpenCsv: document.getElementById("btn-open-csv"),
+    btnOpenProfile: document.getElementById("btn-open-profile"),
+    btnSaveProfile: document.getElementById("btn-save-profile"),
+    btnExportCsv: document.getElementById("btn-export-csv"),
+    problemBanner: document.getElementById("problem-banner"),
+    problemSummary: document.getElementById("problem-summary"),
+    problemDetails: document.getElementById("problem-details"),
+    btnDismissProblem: document.getElementById("btn-dismiss-problem"),
+    statusBanner: document.getElementById("status-banner"),
+    statusSummary: document.getElementById("status-summary"),
+    btnDismissStatus: document.getElementById("btn-dismiss-status"),
+    emptyView: document.getElementById("empty-view"),
+    btnEmptyOpenCsv: document.getElementById("btn-empty-open-csv"),
+    btnEmptyOpenProfile: document.getElementById("btn-empty-open-profile"),
+    btnLoadExample: document.getElementById("btn-load-example"),
+    emptyProfileRow: document.getElementById("empty-profile-row"),
+    emptyProfileText: document.getElementById("empty-profile-text"),
+    btnClearPendingProfile: document.getElementById("btn-clear-pending-profile"),
+    workspace: document.getElementById("workspace"),
+    mappingFacts: document.getElementById("mapping-facts"),
+    btnClearMapping: document.getElementById("btn-clear-mapping"),
+    mappingList: document.getElementById("mapping-list"),
+    unmappedList: document.getElementById("unmapped-list"),
+    validationFacts: document.getElementById("validation-facts"),
+    validationBody: document.getElementById("validation-body"),
+    sourcePreviewFacts: document.getElementById("source-preview-facts"),
+    btnTogglePreviewRows: document.getElementById("btn-toggle-preview-rows"),
+    sourcePreviewTable: document.getElementById("source-preview-table"),
+    canonicalPreviewFacts: document.getElementById("canonical-preview-facts"),
+    canonicalPreviewWrap: document.getElementById("canonical-preview-wrap"),
+    confirmModal: document.getElementById("confirm-modal"),
+    confirmTitle: document.getElementById("confirm-title"),
+    confirmBody: document.getElementById("confirm-body"),
+    btnConfirmCancel: document.getElementById("btn-confirm-cancel"),
+    btnConfirmAccept: document.getElementById("btn-confirm-accept")
+  };
+
+  function createEmptyMapping() {
+    var m = new Map();
+    for (var i = 0; i < CANONICAL_HEADERS.length; i += 1) {
+      m.set(CANONICAL_HEADERS[i], "");
+    }
+    return m;
+  }
+
+  function clearNode(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function trimAsciiSpaceTab(str) {
+    return str.replace(/^[ \t]+|[ \t]+$/g, "");
+  }
+
+  function baseName(rawName) {
+    var parts = String(rawName || "").replace(/[\\/]+$/g, "").split(/[\\/]/);
+    var leaf = parts[parts.length - 1] || "quotes";
+    return leaf;
+  }
+
+  function safeDownloadStem(fileName) {
+    var leaf = baseName(fileName);
+    var dot = leaf.lastIndexOf(".");
+    var stem = dot > 0 ? leaf.slice(0, dot) : leaf;
+    var cleaned = stem.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
+    return cleaned || "quotes";
+  }
+
+  function showProblem(summary, details) {
+    els.problemSummary.textContent = summary;
+    clearNode(els.problemDetails);
+    if (details && details.length > 0) {
+      for (var i = 0; i < details.length; i += 1) {
+        var li = document.createElement("li");
+        li.textContent = details[i];
+        els.problemDetails.appendChild(li);
+      }
+      els.problemDetails.classList.remove("hidden");
+    } else {
+      els.problemDetails.classList.add("hidden");
+    }
+    els.problemBanner.classList.remove("hidden");
+  }
+
+  function hideProblem() {
+    els.problemBanner.classList.add("hidden");
+    els.problemSummary.textContent = "";
+    clearNode(els.problemDetails);
+  }
+
+  function showStatus(message) {
+    els.statusSummary.textContent = message;
+    els.statusBanner.classList.remove("hidden");
+  }
+
+  function hideStatus() {
+    els.statusBanner.classList.add("hidden");
+    els.statusSummary.textContent = "";
+  }
+
+  function findUtf8ErrorLine(bytes) {
+    var line = 1;
+    var i = 0;
+    var n = bytes.length;
+    while (i < n) {
+      var b0 = bytes[i];
+      if (b0 <= 0x7f) {
+        if (b0 === 0x0a) {
+          line += 1;
+        }
+        i += 1;
+        continue;
+      }
+      if (b0 >= 0xc2 && b0 <= 0xdf) {
+        if (i + 1 >= n || (bytes[i + 1] & 0xc0) !== 0x80) {
+          return line;
+        }
+        i += 2;
+        continue;
+      }
+      if (b0 >= 0xe0 && b0 <= 0xef) {
+        if (i + 2 >= n) {
+          return line;
+        }
+        var b1 = bytes[i + 1];
+        var b2 = bytes[i + 2];
+        if ((b1 & 0xc0) !== 0x80 || (b2 & 0xc0) !== 0x80) {
+          return line;
+        }
+        if (b0 === 0xe0 && b1 < 0xa0) {
+          return line;
+        }
+        if (b0 === 0xed && b1 >= 0xa0) {
+          return line;
+        }
+        i += 3;
+        continue;
+      }
+      if (b0 >= 0xf0 && b0 <= 0xf4) {
+        if (i + 3 >= n) {
+          return line;
+        }
+        var c1 = bytes[i + 1];
+        var c2 = bytes[i + 2];
+        var c3 = bytes[i + 3];
+        if ((c1 & 0xc0) !== 0x80 || (c2 & 0xc0) !== 0x80 || (c3 & 0xc0) !== 0x80) {
+          return line;
+        }
+        if (b0 === 0xf0 && c1 < 0x90) {
+          return line;
+        }
+        if (b0 === 0xf4 && c1 >= 0x90) {
+          return line;
+        }
+        i += 4;
+        continue;
+      }
+      return line;
+    }
+    return line;
+  }
+
+  function decodeStrictUtf8(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var hasBom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+    var payload = hasBom ? bytes.subarray(3) : bytes;
+    try {
+      var decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+      return { ok: true, text: decoder.decode(payload), hasBom: hasBom };
+    } catch (_err) {
+      return {
+        ok: false,
+        line: findUtf8ErrorLine(payload),
+        message: "File is not valid UTF-8. Re-export the file as UTF-8 and open it again."
+      };
+    }
+  }
+
+  function parseRfcCsv(text) {
+    if (text.length === 0) {
+      return {
+        ok: false,
+        line: 1,
+        message: "File is empty. The first row must contain column headers."
+      };
+    }
+
+    var records = [];
+    var i = 0;
+    var n = text.length;
+    var line = 1;
+
+    while (i < n) {
+      var recordStartLine = line;
+      var ch = text.charAt(i);
+
+      if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && i + 1 < n && text.charAt(i + 1) === "\n") {
+          i += 2;
+        } else {
+          i += 1;
+        }
+        line += 1;
+        records.push({ line: recordStartLine, fields: [], isBlankLine: true });
+        if (records.length > MAX_ROWS + 1) {
+          return {
+            ok: false,
+            line: recordStartLine,
+            message: "File has more than " + MAX_ROWS + " data rows. Split the CSV into smaller files."
+          };
+        }
+        continue;
+      }
+
+      var fields = [];
+      var expectField = true;
+
+      while (expectField) {
+        expectField = false;
+        if (fields.length >= MAX_COLUMNS) {
+          return {
+            ok: false,
+            line: recordStartLine,
+            message: "Row has more than " + MAX_COLUMNS + " columns. Remove extra columns and try again."
+          };
+        }
+
+        if (i < n && text.charAt(i) === "\"") {
+          i += 1;
+          var quoted = "";
+          var closed = false;
+          while (i < n) {
+            var qch = text.charAt(i);
+            if (qch === "\"") {
+              if (i + 1 < n && text.charAt(i + 1) === "\"") {
+                quoted += "\"";
+                i += 2;
+              } else {
+                i += 1;
+                closed = true;
+                break;
+              }
+            } else if (qch === "\r") {
+              if (i + 1 < n && text.charAt(i + 1) === "\n") {
+                quoted += "\r\n";
+                i += 2;
+              } else {
+                quoted += "\r";
+                i += 1;
+              }
+              line += 1;
+            } else if (qch === "\n") {
+              quoted += "\n";
+              i += 1;
+              line += 1;
+            } else {
+              quoted += qch;
+              i += 1;
+            }
+          }
+          if (!closed) {
+            return {
+              ok: false,
+              line: recordStartLine,
+              message: "Unclosed double quote in CSV record. Fix the quoting and open the file again."
+            };
+          }
+          fields.push(quoted);
+          if (i < n) {
+            var afterQuote = text.charAt(i);
+            if (afterQuote === ",") {
+              i += 1;
+              expectField = true;
+            } else if (afterQuote === "\r") {
+              if (i + 1 < n && text.charAt(i + 1) === "\n") {
+                i += 2;
+              } else {
+                i += 1;
+              }
+              line += 1;
+            } else if (afterQuote === "\n") {
+              i += 1;
+              line += 1;
+            } else {
+              return {
+                ok: false,
+                line: line,
+                message: "Unexpected text after closing double quote in CSV field."
+              };
+            }
+          }
+        } else {
+          var start = i;
+          while (i < n) {
+            var uch = text.charAt(i);
+            if (uch === "," || uch === "\r" || uch === "\n") {
+              break;
+            }
+            if (uch === "\"") {
+              return {
+                ok: false,
+                line: line,
+                message: "Unexpected double quote inside an unquoted CSV field."
+              };
+            }
+            i += 1;
+          }
+          fields.push(text.slice(start, i));
+          if (i < n) {
+            var delim = text.charAt(i);
+            if (delim === ",") {
+              i += 1;
+              expectField = true;
+            } else if (delim === "\r") {
+              if (i + 1 < n && text.charAt(i + 1) === "\n") {
+                i += 2;
+              } else {
+                i += 1;
+              }
+              line += 1;
+            } else if (delim === "\n") {
+              i += 1;
+              line += 1;
+            }
+          }
+        }
+      }
+
+      records.push({ line: recordStartLine, fields: fields, isBlankLine: false });
+      if (records.length > MAX_ROWS + 1) {
+        return {
+          ok: false,
+          line: recordStartLine,
+          message: "File has more than " + MAX_ROWS + " data rows. Split the CSV into smaller files."
+        };
+      }
+    }
+
+    return { ok: true, records: records };
+  }
+
+  function ambiguityKey(header) {
+    return header.replace(/\s+/g, " ").toLowerCase();
+  }
+
+  function analyzeCsvText(fileName, text, hasBom) {
+    var parsed = parseRfcCsv(text);
+    if (!parsed.ok) {
+      return { ok: false, line: parsed.line, message: parsed.message };
+    }
+
+    var records = parsed.records;
+    if (records.length === 0 || records[0].isBlankLine) {
+      return {
+        ok: false,
+        line: 1,
+        message: "Missing header row on line 1. The first row must list column headers."
+      };
+    }
+
+    var rawHeaders = records[0].fields;
+    var headerLine = records[0].line;
+    var headers = [];
+    var headerErrors = [];
+    var exactSeen = new Map();
+    var looseSeen = new Map();
+    var validHeaders = [];
+    var headerIndexMap = new Map();
+
+    for (var col = 0; col < rawHeaders.length; col += 1) {
+      var raw = rawHeaders[col];
+      var colNumber = col + 1;
+      var trimmed = trimAsciiSpaceTab(raw);
+      headers.push(trimmed);
+
+      if (trimmed.length === 0) {
+        headerErrors.push({
+          line: headerLine,
+          message: "Empty header in column " + colNumber + ". Name every source column."
+        });
+        continue;
+      }
+
+      if (trimmed.length > MAX_TEXT_CHARS) {
+        headerErrors.push({
+          line: headerLine,
+          message: "Header in column " + colNumber + " is longer than " + MAX_TEXT_CHARS + " characters."
+        });
+      }
+
+      if (RE_CONTROL.test(trimmed)) {
+        headerErrors.push({
+          line: headerLine,
+          message: "Header in column " + colNumber + " contains control or newline characters."
+        });
+      }
+
+      if (RE_EDGE_NON_ASCII_SPACE.test(trimmed)) {
+        headerErrors.push({
+          line: headerLine,
+          message: "Ambiguous header in column " + colNumber + " has non-ASCII edge whitespace."
+        });
+      }
+
+      if (exactSeen.has(trimmed)) {
+        headerErrors.push({
+          line: headerLine,
+          message: "Duplicate header \"" + trimmed + "\" in columns " + exactSeen.get(trimmed) + " and " + colNumber + "."
+        });
+      } else {
+        exactSeen.set(trimmed, colNumber);
+        var loose = ambiguityKey(trimmed);
+        if (looseSeen.has(loose)) {
+          var first = looseSeen.get(loose);
+          headerErrors.push({
+            line: headerLine,
+            message: "Ambiguous headers \"" + first.name + "\" (column " + first.col + ") and \"" + trimmed + "\" (column " + colNumber + ") differ only by case or spacing."
+          });
+        } else {
+          looseSeen.set(loose, { name: trimmed, col: colNumber });
+        }
+        validHeaders.push(trimmed);
+        headerIndexMap.set(trimmed, col);
+      }
+    }
+
+    var dataRows = [];
+    for (var r = 1; r < records.length; r += 1) {
+      dataRows.push(records[r]);
+    }
+
+    return {
+      ok: true,
+      csv: {
+        fileName: baseName(fileName),
+        hasBom: hasBom,
+        headerLine: headerLine,
+        rawHeaders: rawHeaders,
+        headers: headers,
+        selectableHeaders: validHeaders,
+        headerIndexMap: headerIndexMap,
+        headerErrors: headerErrors,
+        dataRows: dataRows
+      }
+    };
+  }
+
+  function validateProfileObject(rawText) {
+    var parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch (_err) {
+      return { ok: false, errors: ["Profile file is not valid JSON."] };
+    }
+
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, errors: ["Profile JSON must be a JSON object."] };
+    }
+
+    var errors = [];
+    var topKeys = Object.keys(parsed);
+    var expectedTop = new Set(["version", "kind", "columns"]);
+
+    for (var i = 0; i < topKeys.length; i += 1) {
+      if (!expectedTop.has(topKeys[i])) {
+        errors.push("Unexpected top-level key \"" + topKeys[i] + "\". Save only version, kind, and columns.");
+      }
+    }
+    if (!Object.prototype.hasOwnProperty.call(parsed, "version")) {
+      errors.push("Missing top-level key \"version\".");
+    } else if (parsed.version !== PROFILE_VERSION) {
+      errors.push("Profile version must be " + PROFILE_VERSION + ".");
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(parsed, "kind")) {
+      errors.push("Missing top-level key \"kind\".");
+    } else if (parsed.kind !== PROFILE_KIND) {
+      errors.push("Profile kind must be \"" + PROFILE_KIND + "\".");
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(parsed, "columns")) {
+      errors.push("Missing top-level key \"columns\".");
+      return { ok: false, errors: errors };
+    }
+
+    var cols = parsed.columns;
+    if (cols === null || typeof cols !== "object" || Array.isArray(cols)) {
+      errors.push("Profile \"columns\" must be a JSON object.");
+      return { ok: false, errors: errors };
+    }
+
+    var colKeys = Object.keys(cols);
+    var canonicalSet = new Set(CANONICAL_HEADERS);
+    for (var k = 0; k < colKeys.length; k += 1) {
+      if (!canonicalSet.has(colKeys[k])) {
+        errors.push("Unexpected column key \"" + colKeys[k] + "\" in profile.");
+      }
+    }
+
+    var resultMap = new Map();
+    var seenSource = new Map();
+    var seenLoose = new Map();
+
+    for (var c = 0; c < CANONICAL_HEADERS.length; c += 1) {
+      var key = CANONICAL_HEADERS[c];
+      if (!Object.prototype.hasOwnProperty.call(cols, key)) {
+        errors.push("Missing canonical header \"" + key + "\" in profile columns.");
+        continue;
+      }
+      var val = cols[key];
+      if (typeof val !== "string") {
+        errors.push("Mapping for \"" + key + "\" must be a string.");
+        continue;
+      }
+      var trimmed = trimAsciiSpaceTab(val);
+      if (trimmed.length === 0) {
+        errors.push("Mapping for \"" + key + "\" is empty.");
+        continue;
+      }
+      if (RE_CONTROL.test(trimmed)) {
+        errors.push("Mapping for \"" + key + "\" contains control or newline characters.");
+        continue;
+      }
+      if (RE_EDGE_NON_ASCII_SPACE.test(trimmed)) {
+        errors.push("Mapping for \"" + key + "\" has ambiguous non-ASCII edge whitespace.");
+        continue;
+      }
+      if (seenSource.has(trimmed)) {
+        errors.push("Source column \"" + trimmed + "\" is mapped twice (" + seenSource.get(trimmed) + " and " + key + ").");
+        continue;
+      }
+      var loose = ambiguityKey(trimmed);
+      if (seenLoose.has(loose)) {
+        var prev = seenLoose.get(loose);
+        errors.push("Ambiguous mapped headers \"" + prev.header + "\" (" + prev.key + ") and \"" + trimmed + "\" (" + key + ") differ only by case or spacing.");
+        continue;
+      }
+      seenSource.set(trimmed, key);
+      seenLoose.set(loose, { header: trimmed, key: key });
+      resultMap.set(key, trimmed);
+    }
+
+    if (errors.length > 0) {
+      return { ok: false, errors: errors };
+    }
+
+    return { ok: true, columns: resultMap };
+  }
+
+  function validateTextField(canonicalName, sourceHeader, value, line, errors) {
+    if (value.length === 0) {
+      errors.push({ line: line, message: "Missing " + canonicalName + " (column \"" + sourceHeader + "\")." });
+      return false;
+    }
+    if (value.length > MAX_TEXT_CHARS) {
+      errors.push({ line: line, message: canonicalName + " is longer than " + MAX_TEXT_CHARS + " characters." });
+      return false;
+    }
+    if (RE_FORMULA_START.test(value)) {
+      errors.push({ line: line, message: canonicalName + " starts like a spreadsheet formula. Formulas are not allowed." });
+      return false;
+    }
+    if (RE_CONTROL.test(value)) {
+      errors.push({ line: line, message: canonicalName + " contains control or newline characters." });
+      return false;
+    }
+    return true;
+  }
+
+  function validateQuantityField(sourceHeader, value, line, errors) {
+    if (value.length === 0) {
+      errors.push({ line: line, message: "Missing quantity (column \"" + sourceHeader + "\")." });
+      return false;
+    }
+    if (RE_FORMULA_START.test(value)) {
+      errors.push({ line: line, message: "quantity starts like a formula or sign. Use a whole number from 1 to 999999999." });
+      return false;
+    }
+    if (!RE_QUANTITY.test(value)) {
+      errors.push({ line: line, message: "Bad quantity \"" + value + "\". Use a whole number from 1 to 999999999." });
+      return false;
+    }
+    return true;
+  }
+
+  function validateCurrencyField(sourceHeader, value, line, errors) {
+    if (value.length === 0) {
+      errors.push({ line: line, message: "Missing currency (column \"" + sourceHeader + "\")." });
+      return false;
+    }
+    if (RE_FORMULA_START.test(value)) {
+      errors.push({ line: line, message: "currency starts like a spreadsheet formula. Use a 3-letter code like USD." });
+      return false;
+    }
+    if (!RE_CURRENCY.test(value)) {
+      errors.push({ line: line, message: "Bad currency \"" + value + "\". Use 3 uppercase letters like USD." });
+      return false;
+    }
+    return true;
+  }
+
+  function validateAmountField(canonicalName, sourceHeader, value, line, positiveOnly, errors) {
+    if (value.length === 0) {
+      errors.push({ line: line, message: "Missing " + canonicalName + " (column \"" + sourceHeader + "\")." });
+      return false;
+    }
+    if (value.indexOf("%") !== -1) {
+      errors.push({
+        line: line,
+        message: "Bad " + canonicalName + " \"" + value + "\". " + canonicalName + " must be a whole-line amount, never a percentage."
+      });
+      return false;
+    }
+    if (value.charAt(0) === "=" || value.charAt(0) === "@") {
+      errors.push({ line: line, message: canonicalName + " starts like a spreadsheet formula. Formulas are not allowed." });
+      return false;
+    }
+    if (RE_CONTROL.test(value)) {
+      errors.push({ line: line, message: canonicalName + " contains control or newline characters." });
+      return false;
+    }
+    if (!RE_AMOUNT.test(value)) {
+      errors.push({
+        line: line,
+        message: "Bad " + canonicalName + " \"" + value + "\". Use a plain decimal like 12.50 (up to 6 decimals, no symbols or signs)."
+      });
+      return false;
+    }
+    if (positiveOnly && RE_ZERO_AMOUNT.test(value)) {
+      errors.push({ line: line, message: canonicalName + " must be more than 0." });
+      return false;
+    }
+    return true;
+  }
+
+  function evaluateState() {
+    if (!state.csv) {
+      state.validation = null;
+      return;
+    }
+
+    var csv = state.csv;
+    var errors = [];
+    var rowErrorLines = new Set();
+    var duplicateTargets = new Map();
+    var sourceUse = new Map();
+
+    for (var h = 0; h < csv.headerErrors.length; h += 1) {
+      errors.push(csv.headerErrors[h]);
+    }
+
+    var mappedCount = 0;
+    for (var i = 0; i < CANONICAL_HEADERS.length; i += 1) {
+      var key = CANONICAL_HEADERS[i];
+      var selected = state.mapping.get(key) || "";
+      if (selected.length > 0) {
+        mappedCount += 1;
+        if (!sourceUse.has(selected)) {
+          sourceUse.set(selected, []);
+        }
+        sourceUse.get(selected).push(key);
+      } else if (state.missingProfileHeaders.has(key)) {
+        var missingName = state.missingProfileHeaders.get(key);
+        errors.push({
+          line: csv.headerLine,
+          message: "Missing source column \"" + missingName + "\" for \"" + key + "\" in CSV header."
+        });
+      } else {
+        errors.push({
+          line: csv.headerLine,
+          message: "Unmapped canonical header \"" + key + "\". Select a source column."
+        });
+      }
+    }
+
+    sourceUse.forEach(function (targets, sourceHeader) {
+      if (targets.length > 1) {
+        duplicateTargets.set(sourceHeader, targets);
+        errors.push({
+          line: csv.headerLine,
+          message: "Source column \"" + sourceHeader + "\" is mapped more than once (" + targets.join(", ") + ")."
+        });
+      }
+    });
+
+    var mappingCompleteAndUnique =
+      csv.headerErrors.length === 0 &&
+      mappedCount === CANONICAL_HEADERS.length &&
+      duplicateTargets.size === 0 &&
+      state.missingProfileHeaders.size === 0;
+
+    if (csv.dataRows.length === 0) {
+      errors.push({
+        line: csv.headerLine,
+        message: "CSV has a header row but no data rows."
+      });
+    }
+
+    var expectedColumns = csv.rawHeaders.length;
+    var mappedIndices = [];
+    var mappedHeaders = [];
+    if (mappingCompleteAndUnique) {
+      for (var c = 0; c < CANONICAL_HEADERS.length; c += 1) {
+        var hdr = state.mapping.get(CANONICAL_HEADERS[c]);
+        mappedHeaders.push(hdr);
+        mappedIndices.push(csv.headerIndexMap.get(hdr));
+      }
+    }
+
+    var canonicalRows = [];
+
+    for (var r = 0; r < csv.dataRows.length; r += 1) {
+      var rec = csv.dataRows[r];
+      var rowLine = rec.line;
+
+      if (rec.isBlankLine) {
+        errors.push({ line: rowLine, message: "Empty line in CSV. Remove blank lines before exporting." });
+        rowErrorLines.add(rowLine);
+        continue;
+      }
+
+      if (rec.fields.length !== expectedColumns) {
+        errors.push({
+          line: rowLine,
+          message: "Expected " + expectedColumns + " fields, found " + rec.fields.length + "."
+        });
+        rowErrorLines.add(rowLine);
+        continue;
+      }
+
+      var allBlank = true;
+      for (var f = 0; f < rec.fields.length; f += 1) {
+        if (trimAsciiSpaceTab(rec.fields[f]).length > 0) {
+          allBlank = false;
+          break;
+        }
+      }
+      if (allBlank) {
+        errors.push({ line: rowLine, message: "Empty row. Remove blank rows before exporting." });
+        rowErrorLines.add(rowLine);
+        continue;
+      }
+
+      if (!mappingCompleteAndUnique) {
+        continue;
+      }
+
+      var rowValues = [];
+      var rowErrorsBefore = errors.length;
+
+      for (var m = 0; m < CANONICAL_HEADERS.length; m += 1) {
+        var colKey = CANONICAL_HEADERS[m];
+        var srcName = mappedHeaders[m];
+        var rawCell = rec.fields[mappedIndices[m]];
+        var cell = trimAsciiSpaceTab(rawCell);
+        rowValues.push(cell);
+
+        if (cell.length > MAX_FIELD_CHARS) {
+          errors.push({ line: rowLine, message: colKey + " is longer than " + MAX_FIELD_CHARS + " characters." });
+          continue;
+        }
+
+        if (colKey === "supplier" || colKey === "item") {
+          validateTextField(colKey, srcName, cell, rowLine, errors);
+        } else if (colKey === "quantity") {
+          validateQuantityField(srcName, cell, rowLine, errors);
+        } else if (colKey === "unit_price") {
+          validateAmountField(colKey, srcName, cell, rowLine, true, errors);
+        } else if (colKey === "currency") {
+          validateCurrencyField(srcName, cell, rowLine, errors);
+        } else if (colKey === "shipping" || colKey === "tax") {
+          validateAmountField(colKey, srcName, cell, rowLine, false, errors);
+        }
+      }
+
+      var hasRowError = errors.length > rowErrorsBefore;
+      if (hasRowError) {
+        rowErrorLines.add(rowLine);
+      }
+      canonicalRows.push({
+        line: rowLine,
+        values: rowValues,
+        hasError: hasRowError
+      });
+    }
+
+    state.validation = {
+      mappedCount: mappedCount,
+      duplicateTargets: duplicateTargets,
+      mappingCompleteAndUnique: mappingCompleteAndUnique,
+      errors: errors,
+      rowErrorLines: rowErrorLines,
+      canonicalRows: canonicalRows,
+      canSaveProfile: mappingCompleteAndUnique,
+      canExportCsv: mappingCompleteAndUnique && csv.dataRows.length > 0 && errors.length === 0
+    };
+  }
+
+  function buildProfileJson() {
+    var columnsObj = {};
+    for (var i = 0; i < CANONICAL_HEADERS.length; i += 1) {
+      var key = CANONICAL_HEADERS[i];
+      columnsObj[key] = state.mapping.get(key);
+    }
+    var payload = {
+      version: PROFILE_VERSION,
+      kind: PROFILE_KIND,
+      columns: columnsObj
+    };
+    return JSON.stringify(payload, null, 2) + "\n";
+  }
+
+  function csvEscape(value) {
+    if (value.indexOf(",") !== -1 || value.indexOf("\"") !== -1 || value.indexOf("\n") !== -1 || value.indexOf("\r") !== -1) {
+      return "\"" + value.replace(/"/g, "\"\"") + "\"";
+    }
+    return value;
+  }
+
+  function buildCanonicalCsv() {
+    var lines = [CANONICAL_HEADERS.join(",")];
+    var rows = state.validation.canonicalRows;
+    for (var i = 0; i < rows.length; i += 1) {
+      var vals = rows[i].values;
+      var encoded = [];
+      for (var j = 0; j < vals.length; j += 1) {
+        encoded.push(csvEscape(vals[j]));
+      }
+      lines.push(encoded.join(","));
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  function triggerDownload(filename, content, mimeType) {
+    var blob = new Blob([content], { type: mimeType });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+
+  function render() {
+    evaluateState();
+    var hasCsv = state.csv !== null;
+
+    els.emptyView.classList.toggle("hidden", hasCsv);
+    els.workspace.classList.toggle("hidden", !hasCsv);
+    els.btnOpenCsv.classList.toggle("hidden", !hasCsv);
+    els.btnOpenProfile.classList.toggle("hidden", !hasCsv);
+    els.btnSaveProfile.classList.toggle("hidden", !hasCsv);
+    els.btnExportCsv.classList.toggle("hidden", !hasCsv);
+
+    if (!hasCsv) {
+      els.headerFacts.textContent = state.pendingProfile
+        ? "No CSV loaded \u00b7 profile ready (" + state.pendingProfile.fileName + ")"
+        : "No CSV loaded";
+      if (state.pendingProfile) {
+        els.emptyProfileText.textContent = "Mapping profile loaded: " + state.pendingProfile.fileName + ". Open a supplier CSV to apply it.";
+        els.emptyProfileRow.classList.remove("hidden");
+      } else {
+        els.emptyProfileRow.classList.add("hidden");
+      }
+      return;
+    }
+
+    var csv = state.csv;
+    var val = state.validation;
+    var rowLabel = csv.dataRows.length === 1 ? "1 data row" : csv.dataRows.length + " data rows";
+    var statusPart = val.canExportCsv
+      ? "Ready to export"
+      : val.errors.length === 1
+        ? "1 problem \u00b7 export blocked"
+        : val.errors.length + " problems \u00b7 export blocked";
+
+    els.headerFacts.textContent =
+      csv.fileName + " \u00b7 " + rowLabel + " \u00b7 " + val.mappedCount + " of 7 mapped \u00b7 " + statusPart;
+
+    els.btnSaveProfile.disabled = !val.canSaveProfile;
+    els.btnExportCsv.disabled = !val.canExportCsv;
+
+    renderMappingControls();
+    renderValidation();
+    renderSourcePreview();
+    renderCanonicalPreview();
+  }
+
+  function renderMappingControls() {
+    var csv = state.csv;
+    var val = state.validation;
+
+    var remaining = CANONICAL_HEADERS.length - val.mappedCount;
+    var factsText = val.mappedCount + " of 7 mapped";
+    if (remaining > 0) {
+      factsText += " \u00b7 " + remaining + " remaining";
+    }
+    if (state.activeProfileName) {
+      factsText += " \u00b7 profile: " + state.activeProfileName;
+    }
+    els.mappingFacts.textContent = factsText;
+
+    var activeId = document.activeElement ? document.activeElement.id : null;
+    clearNode(els.mappingList);
+
+    var usedSourceSet = new Set();
+
+    for (var i = 0; i < CANONICAL_HEADERS.length; i += 1) {
+      var key = CANONICAL_HEADERS[i];
+      var selected = state.mapping.get(key) || "";
+      if (selected) {
+        usedSourceSet.add(selected);
+      }
+
+      var li = document.createElement("li");
+      li.className = "mapping-row";
+
+      var labelRow = document.createElement("div");
+      labelRow.className = "mapping-label-row";
+
+      var label = document.createElement("label");
+      label.className = "mapping-label";
+      label.setAttribute("for", "map-" + key);
+      label.textContent = key;
+
+      var hint = document.createElement("span");
+      hint.className = "mapping-hint";
+      hint.textContent = FIELD_META.get(key).hint;
+
+      labelRow.appendChild(label);
+      labelRow.appendChild(hint);
+
+      var select = document.createElement("select");
+      select.id = "map-" + key;
+      select.className = "select-input";
+      select.setAttribute("data-canonical", key);
+      select.disabled = csv.headerErrors.length > 0;
+
+      var emptyOpt = document.createElement("option");
+      emptyOpt.value = "";
+      emptyOpt.textContent = "Select source column";
+      select.appendChild(emptyOpt);
+
+      for (var h = 0; h < csv.selectableHeaders.length; h += 1) {
+        var hdr = csv.selectableHeaders[h];
+        var opt = document.createElement("option");
+        opt.value = hdr;
+        opt.textContent = hdr;
+        select.appendChild(opt);
+      }
+
+      select.value = selected;
+      select.addEventListener("change", onMappingSelectChange);
+
+      li.appendChild(labelRow);
+      li.appendChild(select);
+
+      if (state.missingProfileHeaders.has(key)) {
+        var missingMsg = document.createElement("p");
+        missingMsg.className = "mapping-issue";
+        missingMsg.textContent = "Not found in CSV header: \"" + state.missingProfileHeaders.get(key) + "\"";
+        li.appendChild(missingMsg);
+      } else if (selected && val.duplicateTargets.has(selected)) {
+        var dupMsg = document.createElement("p");
+        dupMsg.className = "mapping-issue";
+        dupMsg.textContent = "Source column \"" + selected + "\" is mapped twice (" + val.duplicateTargets.get(selected).join(", ") + ")";
+        li.appendChild(dupMsg);
+      }
+
+      els.mappingList.appendChild(li);
+    }
+
+    if (activeId && activeId.indexOf("map-") === 0) {
+      var restoreEl = document.getElementById(activeId);
+      if (restoreEl) {
+        restoreEl.focus();
+      }
+    }
+
+    var unmapped = [];
+    for (var u = 0; u < csv.selectableHeaders.length; u += 1) {
+      if (!usedSourceSet.has(csv.selectableHeaders[u])) {
+        unmapped.push(csv.selectableHeaders[u]);
+      }
+    }
+    els.unmappedList.textContent = unmapped.length > 0
+      ? unmapped.join(", ") + " (excluded from canonical CSV)"
+      : "None";
+  }
+
+  function renderValidation() {
+    var val = state.validation;
+    clearNode(els.validationBody);
+
+    if (val.errors.length === 0) {
+      els.validationFacts.textContent = "No problems found \u00b7 " + val.canonicalRows.length + " rows ready";
+      var okDiv = document.createElement("div");
+      okDiv.className = "ruled-ok";
+      okDiv.textContent = "All seven canonical headers are mapped and every source row passed validation. Ready to export canonical CSV.";
+      els.validationBody.appendChild(okDiv);
+      return;
+    }
+
+    var countLabel = val.errors.length === 1 ? "1 problem" : val.errors.length + " problems";
+    els.validationFacts.textContent = countLabel + " \u00b7 export blocked";
+
+    var ul = document.createElement("ul");
+    ul.className = "ruled-list";
+    var limit = val.errors.length < MAX_RENDERED_ERRORS ? val.errors.length : MAX_RENDERED_ERRORS;
+
+    for (var i = 0; i < limit; i += 1) {
+      var err = val.errors[i];
+      var li = document.createElement("li");
+      li.className = "ruled-row";
+
+      var lineSpan = document.createElement("span");
+      lineSpan.className = "ruled-line-num figure";
+      lineSpan.textContent = "Line " + err.line;
+
+      var bodySpan = document.createElement("span");
+      bodySpan.className = "ruled-body";
+      bodySpan.textContent = err.message;
+
+      li.appendChild(lineSpan);
+      li.appendChild(bodySpan);
+      ul.appendChild(li);
+    }
+
+    els.validationBody.appendChild(ul);
+
+    if (val.errors.length > MAX_RENDERED_ERRORS) {
+      var moreNote = document.createElement("p");
+      moreNote.className = "section-note";
+      moreNote.textContent = "Showing first " + MAX_RENDERED_ERRORS + " of " + val.errors.length + " problems.";
+      els.validationBody.appendChild(moreNote);
+    }
+  }
+
+  function renderSourcePreview() {
+    var csv = state.csv;
+    var val = state.validation;
+    var maxRows = state.expandedPreview ? EXPANDED_PREVIEW_ROWS : DEFAULT_PREVIEW_ROWS;
+    var shownCount = csv.dataRows.length < maxRows ? csv.dataRows.length : maxRows;
+
+    els.sourcePreviewFacts.textContent =
+      "Showing " + shownCount + " of " + csv.dataRows.length + " data rows \u00b7 " + csv.rawHeaders.length + " columns";
+
+    if (csv.dataRows.length > DEFAULT_PREVIEW_ROWS) {
+      els.btnTogglePreviewRows.classList.remove("hidden");
+      els.btnTogglePreviewRows.textContent = state.expandedPreview
+        ? "Show first " + DEFAULT_PREVIEW_ROWS
+        : "Show up to " + EXPANDED_PREVIEW_ROWS;
+    } else {
+      els.btnTogglePreviewRows.classList.add("hidden");
+    }
+
+    var reverseMap = new Map();
+    for (var c = 0; c < CANONICAL_HEADERS.length; c += 1) {
+      var canon = CANONICAL_HEADERS[c];
+      var src = state.mapping.get(canon);
+      if (src) {
+        if (!reverseMap.has(src)) {
+          reverseMap.set(src, []);
+        }
+        reverseMap.get(src).push(canon);
+      }
+    }
+
+    clearNode(els.sourcePreviewTable);
+
+    var thead = document.createElement("thead");
+    var headRow = document.createElement("tr");
+
+    var thLine = document.createElement("th");
+    thLine.className = "col-line";
+    thLine.textContent = "Line";
+    headRow.appendChild(thLine);
+
+    for (var h = 0; h < csv.headers.length; h += 1) {
+      var th = document.createElement("th");
+      var stack = document.createElement("div");
+      stack.className = "th-stack";
+
+      var srcSpan = document.createElement("span");
+      srcSpan.className = "th-source";
+      srcSpan.textContent = csv.headers[h] || "(empty header)";
+
+      var mapSpan = document.createElement("span");
+      mapSpan.className = "th-mapped";
+      var mappedTo = reverseMap.get(csv.headers[h]);
+      mapSpan.textContent = mappedTo ? "-> " + mappedTo.join(", ") : "Unmapped";
+
+      stack.appendChild(srcSpan);
+      stack.appendChild(mapSpan);
+      th.appendChild(stack);
+      headRow.appendChild(th);
+    }
+
+    thead.appendChild(headRow);
+    els.sourcePreviewTable.appendChild(thead);
+
+    var tbody = document.createElement("tbody");
+    if (shownCount === 0) {
+      var emptyTr = document.createElement("tr");
+      var emptyTd = document.createElement("td");
+      emptyTd.colSpan = csv.headers.length + 1;
+      emptyTd.className = "section-note";
+      emptyTd.textContent = "No data rows in CSV.";
+      emptyTr.appendChild(emptyTd);
+      tbody.appendChild(emptyTr);
+    } else {
+      for (var r = 0; r < shownCount; r += 1) {
+        var rec = csv.dataRows[r];
+        var tr = document.createElement("tr");
+        if (val.rowErrorLines.has(rec.line)) {
+          tr.className = "row-has-issue";
+        }
+
+        var tdLine = document.createElement("td");
+        tdLine.className = "col-line figure";
+        tdLine.textContent = String(rec.line);
+        tr.appendChild(tdLine);
+
+        if (rec.isBlankLine) {
+          var blankTd = document.createElement("td");
+          blankTd.colSpan = csv.headers.length;
+          blankTd.className = "section-note";
+          blankTd.textContent = "(empty line)";
+          tr.appendChild(blankTd);
+        } else {
+          for (var col = 0; col < csv.headers.length; col += 1) {
+            var td = document.createElement("td");
+            td.className = "cell-text figure";
+            td.textContent = col < rec.fields.length ? rec.fields[col] : "";
+            tr.appendChild(td);
+          }
+        }
+        tbody.appendChild(tr);
+      }
+    }
+    els.sourcePreviewTable.appendChild(tbody);
+  }
+
+  function renderCanonicalPreview() {
+    var val = state.validation;
+    clearNode(els.canonicalPreviewWrap);
+
+    if (!val.mappingCompleteAndUnique) {
+      els.canonicalPreviewFacts.textContent = "Map all seven unique headers to preview canonical output";
+      var note = document.createElement("p");
+      note.className = "section-note";
+      note.textContent = "Output headers will be: " + CANONICAL_HEADERS.join(",");
+      els.canonicalPreviewWrap.appendChild(note);
+      return;
+    }
+
+    var rows = val.canonicalRows;
+    var maxRows = state.expandedPreview ? EXPANDED_PREVIEW_ROWS : DEFAULT_PREVIEW_ROWS;
+    var shown = rows.length < maxRows ? rows.length : maxRows;
+    els.canonicalPreviewFacts.textContent =
+      "Showing " + shown + " of " + rows.length + " rows \u00b7 exact decimal text preserved";
+
+    var table = document.createElement("table");
+    table.className = "data-table";
+
+    var thead = document.createElement("thead");
+    var hr = document.createElement("tr");
+    var thLine = document.createElement("th");
+    thLine.className = "col-line";
+    thLine.textContent = "Line";
+    hr.appendChild(thLine);
+
+    for (var i = 0; i < CANONICAL_HEADERS.length; i += 1) {
+      var th = document.createElement("th");
+      th.textContent = CANONICAL_HEADERS[i];
+      hr.appendChild(th);
+    }
+    thead.appendChild(hr);
+    table.appendChild(thead);
+
+    var tbody = document.createElement("tbody");
+    for (var r = 0; r < shown; r += 1) {
+      var row = rows[r];
+      var tr = document.createElement("tr");
+      if (row.hasError) {
+        tr.className = "row-has-issue";
+      }
+
+      var tdLine = document.createElement("td");
+      tdLine.className = "col-line figure";
+      tdLine.textContent = String(row.line);
+      tr.appendChild(tdLine);
+
+      for (var c = 0; c < row.values.length; c += 1) {
+        var td = document.createElement("td");
+        td.className = "cell-text figure";
+        td.textContent = row.values[c];
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    els.canonicalPreviewWrap.appendChild(table);
+  }
+
+  function applyProfileToCurrentCsv(profileMap, profileFileName) {
+    state.mapping = createEmptyMapping();
+    state.missingProfileHeaders = new Map();
+    state.activeProfileName = baseName(profileFileName);
+
+    var missingMessages = [];
+    for (var i = 0; i < CANONICAL_HEADERS.length; i += 1) {
+      var key = CANONICAL_HEADERS[i];
+      var expectedHeader = profileMap.get(key);
+      if (state.csv.headerIndexMap.has(expectedHeader)) {
+        state.mapping.set(key, expectedHeader);
+      } else {
+        state.missingProfileHeaders.set(key, expectedHeader);
+        missingMessages.push(
+          "Mapping for \"" + key + "\" expects \"" + expectedHeader + "\", which was not found in the CSV header (line " + state.csv.headerLine + ", case sensitive)."
+        );
+      }
+    }
+
+    if (missingMessages.length > 0) {
+      showProblem("Mapping profile does not match every column in this CSV.", missingMessages);
+      hideStatus();
+    } else {
+      hideProblem();
+      showStatus("Applied mapping profile " + state.activeProfileName + ".");
+    }
+  }
+
+  function loadCsvBuffer(fileName, buffer) {
+    hideProblem();
+    hideStatus();
+
+    if (buffer.byteLength > MAX_CSV_BYTES) {
+      state.csv = null;
+      state.mapping = createEmptyMapping();
+      state.missingProfileHeaders = new Map();
+      state.activeProfileName = null;
+      showProblem("CSV file is larger than 10 MB. Split the export into smaller files.");
+      render();
+      return;
+    }
+
+    var decoded = decodeStrictUtf8(buffer);
+    if (!decoded.ok) {
+      state.csv = null;
+      state.mapping = createEmptyMapping();
+      state.missingProfileHeaders = new Map();
+      state.activeProfileName = null;
+      showProblem("Line " + decoded.line + ": " + decoded.message);
+      render();
+      return;
+    }
+
+    var analyzed = analyzeCsvText(fileName, decoded.text, decoded.hasBom);
+    if (!analyzed.ok) {
+      state.csv = null;
+      state.mapping = createEmptyMapping();
+      state.missingProfileHeaders = new Map();
+      state.activeProfileName = null;
+      showProblem("Line " + analyzed.line + ": " + analyzed.message);
+      render();
+      return;
+    }
+
+    state.csv = analyzed.csv;
+    state.expandedPreview = false;
+    state.mapping = createEmptyMapping();
+    state.missingProfileHeaders = new Map();
+    state.activeProfileName = null;
+
+    if (state.pendingProfile) {
+      var pending = state.pendingProfile;
+      state.pendingProfile = null;
+      applyProfileToCurrentCsv(pending.columns, pending.fileName);
+    } else {
+      showStatus("Opened " + state.csv.fileName + ". Map each canonical column or open a saved mapping JSON profile.");
+    }
+
+    render();
+  }
+
+  function loadProfileBuffer(fileName, buffer) {
+    hideProblem();
+    hideStatus();
+
+    if (buffer.byteLength > MAX_PROFILE_BYTES) {
+      showProblem("Mapping profile JSON is larger than 64 KB. Only a v1 column mapping profile is allowed.");
+      return;
+    }
+
+    var decoded = decodeStrictUtf8(buffer);
+    if (!decoded.ok) {
+      showProblem("Line " + decoded.line + ": Mapping profile file is not valid UTF-8.");
+      return;
+    }
+
+    var checked = validateProfileObject(decoded.text);
+    if (!checked.ok) {
+      showProblem("Mapping profile JSON is not valid.", checked.errors);
+      return;
+    }
+
+    var cleanName = baseName(fileName);
+    if (!state.csv) {
+      state.pendingProfile = { fileName: cleanName, columns: checked.columns };
+      showStatus("Loaded mapping profile " + cleanName + ". Open a supplier CSV to apply it.");
+      render();
+      return;
+    }
+
+    applyProfileToCurrentCsv(checked.columns, cleanName);
+    render();
+  }
+
+  function onMappingSelectChange(event) {
+    var select = event.target;
+    var key = select.getAttribute("data-canonical");
+    state.mapping.set(key, select.value);
+    state.missingProfileHeaders.delete(key);
+    hideStatus();
+    render();
+  }
+
+  function openConfirmModal(kind, triggerEl) {
+    if (!state.csv || !state.validation) {
+      return;
+    }
+    state.lastTrigger = triggerEl;
+    state.modal = kind;
+    clearNode(els.confirmBody);
+
+    var kv = document.createElement("ul");
+    kv.className = "kv-list";
+
+    function addKv(k, v) {
+      var li = document.createElement("li");
+      li.className = "kv-row";
+      var keyEl = document.createElement("span");
+      keyEl.className = "kv-key";
+      keyEl.textContent = k;
+      var valEl = document.createElement("span");
+      valEl.className = "kv-val figure";
+      valEl.textContent = v;
+      li.appendChild(keyEl);
+      li.appendChild(valEl);
+      kv.appendChild(li);
+    }
+
+    if (kind === "csv") {
+      var outCsvName = safeDownloadStem(state.csv.fileName) + "_canonical.csv";
+      els.confirmTitle.textContent = "Confirm canonical CSV export";
+      els.btnConfirmAccept.textContent = "Download canonical CSV";
+
+      addKv("Output file", outCsvName + " (new download, does not overwrite existing files)");
+      addKv("Source file", state.csv.fileName);
+      addKv("Rows", state.validation.canonicalRows.length + " data rows plus header");
+      addKv("Output headers", CANONICAL_HEADERS.join(","));
+
+      var pairs = [];
+      for (var i = 0; i < CANONICAL_HEADERS.length; i += 1) {
+        var canon = CANONICAL_HEADERS[i];
+        pairs.push(canon + " <- " + state.mapping.get(canon));
+      }
+      addKv("Mapping", pairs.join(" \u00b7 "));
+      els.confirmBody.appendChild(kv);
+
+      var csvNote = document.createElement("p");
+      csvNote.className = "section-note";
+      csvNote.textContent = "Decimal text is preserved as written. Confirm to download locally in this browser.";
+      els.confirmBody.appendChild(csvNote);
+    } else {
+      var outProfileName = safeDownloadStem(state.csv.fileName) + "_mapping.json";
+      var jsonPreview = buildProfileJson();
+      els.confirmTitle.textContent = "Confirm mapping profile save";
+      els.btnConfirmAccept.textContent = "Download mapping JSON";
+
+      addKv("Output file", outProfileName + " (new download, does not overwrite existing files)");
+      addKv("Contents", "Quote import contract v1 profile only (no rows, file paths, or default prices)");
+      els.confirmBody.appendChild(kv);
+
+      var pre = document.createElement("pre");
+      pre.className = "code-preview";
+      pre.textContent = jsonPreview;
+      els.confirmBody.appendChild(pre);
+    }
+
+    els.btnExportCsv.classList.remove("btn-primary");
+    els.btnExportCsv.classList.add("btn-secondary");
+    els.confirmModal.classList.remove("hidden");
+    els.btnConfirmCancel.focus();
+  }
+
+  function closeConfirmModal() {
+    if (!state.modal) {
+      return;
+    }
+    state.modal = null;
+    els.confirmModal.classList.add("hidden");
+    els.btnExportCsv.classList.remove("btn-secondary");
+    els.btnExportCsv.classList.add("btn-primary");
+    if (state.lastTrigger && typeof state.lastTrigger.focus === "function") {
+      state.lastTrigger.focus();
+    }
+    state.lastTrigger = null;
+  }
+
+  function acceptConfirmModal() {
+    var kind = state.modal;
+    if (!kind || !state.csv || !state.validation) {
+      closeConfirmModal();
+      return;
+    }
+
+    if (kind === "csv" && state.validation.canExportCsv) {
+      var outCsvName = safeDownloadStem(state.csv.fileName) + "_canonical.csv";
+      var csvText = buildCanonicalCsv();
+      triggerDownload(outCsvName, csvText, "text/csv;charset=utf-8");
+      closeConfirmModal();
+      showStatus("Downloaded " + outCsvName + " (" + state.validation.canonicalRows.length + " rows).");
+      return;
+    }
+
+    if (kind === "profile" && state.validation.canSaveProfile) {
+      var outProfileName = safeDownloadStem(state.csv.fileName) + "_mapping.json";
+      var jsonText = buildProfileJson();
+      triggerDownload(outProfileName, jsonText, "application/json;charset=utf-8");
+      closeConfirmModal();
+      showStatus("Downloaded mapping profile " + outProfileName + ".");
+      return;
+    }
+
+    closeConfirmModal();
+  }
+
+  function onFileInputChange(inputEl, handler) {
+    var file = inputEl.files && inputEl.files[0];
+    inputEl.value = "";
+    if (!file) {
+      return;
+    }
+    file.arrayBuffer().then(function (buffer) {
+      handler(file.name, buffer);
+    }).catch(function () {
+      showProblem("Could not read \"" + baseName(file.name) + "\".");
+    });
+  }
+
+  els.btnEmptyOpenCsv.addEventListener("click", function () { els.csvInput.click(); });
+  els.btnOpenCsv.addEventListener("click", function () { els.csvInput.click(); });
+  els.btnEmptyOpenProfile.addEventListener("click", function () { els.profileInput.click(); });
+  els.btnOpenProfile.addEventListener("click", function () { els.profileInput.click(); });
+
+  els.csvInput.addEventListener("change", function () {
+    onFileInputChange(els.csvInput, loadCsvBuffer);
+  });
+  els.profileInput.addEventListener("change", function () {
+    onFileInputChange(els.profileInput, loadProfileBuffer);
+  });
+
+  els.btnLoadExample.addEventListener("click", function () {
+    hideProblem();
+    hideStatus();
+    var analyzed = analyzeCsvText(EXAMPLE_CSV_NAME, EXAMPLE_CSV_TEXT, false);
+    state.csv = analyzed.csv;
+    state.pendingProfile = null;
+    state.expandedPreview = false;
+    applyProfileToCurrentCsv(EXAMPLE_PROFILE_MAP, EXAMPLE_PROFILE_NAME);
+    showStatus("Loaded bundled acceptance example (" + EXAMPLE_CSV_NAME + " with " + EXAMPLE_PROFILE_NAME + ").");
+    render();
+  });
+
+  els.btnClearPendingProfile.addEventListener("click", function () {
+    state.pendingProfile = null;
+    hideStatus();
+    render();
+  });
+
+  els.btnClearMapping.addEventListener("click", function () {
+    state.mapping = createEmptyMapping();
+    state.missingProfileHeaders = new Map();
+    state.activeProfileName = null;
+    hideProblem();
+    hideStatus();
+    render();
+  });
+
+  els.btnTogglePreviewRows.addEventListener("click", function () {
+    state.expandedPreview = !state.expandedPreview;
+    render();
+  });
+
+  els.btnSaveProfile.addEventListener("click", function () {
+    if (state.validation && state.validation.canSaveProfile) {
+      openConfirmModal("profile", els.btnSaveProfile);
+    }
+  });
+
+  els.btnExportCsv.addEventListener("click", function () {
+    if (state.validation && state.validation.canExportCsv) {
+      openConfirmModal("csv", els.btnExportCsv);
+    }
+  });
+
+  els.btnConfirmCancel.addEventListener("click", closeConfirmModal);
+  els.btnConfirmAccept.addEventListener("click", acceptConfirmModal);
+  els.btnDismissProblem.addEventListener("click", hideProblem);
+  els.btnDismissStatus.addEventListener("click", hideStatus);
+
+  els.confirmModal.addEventListener("click", function (event) {
+    if (event.target === els.confirmModal) {
+      closeConfirmModal();
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (!state.modal) {
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeConfirmModal();
+      return;
+    }
+    if (event.key === "Tab") {
+      var focusables = Array.from(
+        els.confirmModal.querySelectorAll("button:not([disabled]), [tabindex]:not([tabindex=\"-1\"])")
+      );
+      if (focusables.length === 0) {
+        return;
+      }
+      var first = focusables[0];
+      var last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
