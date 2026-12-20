@@ -1,0 +1,367 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Packaging;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using Path = System.IO.Path;
+
+// Temporary in-memory revision editor for an update table.
+// Never modifies the original file or caller table, never runs a model and never sends email.
+static class UpdateRevision {
+    public static DeskSheet.Table Clone(DeskSheet.Table source){
+        if(source==null)throw new ArgumentNullException("source");
+        var copy=new DeskSheet.Table{
+            ItemHeading=String.IsNullOrEmpty(source.ItemHeading)?"Item":source.ItemHeading,
+            FromFile=source.FromFile,
+            Columns=(source.Columns??new string[0]).ToArray()
+        };
+        foreach(var row in source.Rows){
+            var cells=new string[copy.Columns.Length];
+            for(int i=0;i<cells.Length;i++)
+                cells[i]=row.Cells!=null && i<row.Cells.Length?(row.Cells[i]??""):"";
+            copy.Rows.Add(new DeskSheet.Row{
+                Item=row.Item??"",
+                Cells=cells,
+                Source=row.Source??"",
+                Notes=row.Notes??"",
+                Outcome=row.Outcome??"",
+                Finished=row.Finished
+            });
+        }
+        return copy;
+    }
+
+    public static void SetValue(DeskSheet.Table table,int rowIndex,int columnIndex,string value){
+        var row=table.Rows[rowIndex];
+        string text=value??"";
+        if(columnIndex<0)row.Notes=text;
+        else if(columnIndex<row.Cells.Length)row.Cells[columnIndex]=text;
+    }
+
+    public static string DisplayTitle(string title,DeskSheet.Table table){
+        string clean=(title??"").Trim();
+        if(clean!="")return clean;
+        return table.FromFile?"File summary":"Research update";
+    }
+}
+
+partial class Desktop {
+    Button deskRevise;
+
+    void PickUpdateToEdit(){
+        var picker=new Microsoft.Win32.OpenFileDialog{
+            Title="Choose a table to revise",
+            Filter="Tables (*.csv, *.tsv)|*.csv;*.tsv",
+            CheckFileExists=true,Multiselect=false,DereferenceLinks=false
+        };
+        if(picker.ShowDialog(deskWindow)==true)LoadUpdateToEdit(picker.FileName);
+    }
+
+    void LoadUpdateToEdit(string path){
+        DeskSheet.Table loaded;
+        try{
+            loaded=UpdateInput.Load(path);
+        }catch(InvalidDataException e){
+            DeskSay(e.Message);
+            return;
+        }catch(Exception){
+            DeskSay("Could not open the selected file. Choose a local CSV or TSV file.");
+            return;
+        }
+        DeskSay(null);
+        OpenUpdateEditor(Path.GetFileNameWithoutExtension(path),loaded);
+    }
+
+    // Reusable entry point so callers can open the revision editor directly from an in-memory table.
+    internal void OpenUpdateEditor(string title,DeskSheet.Table table){
+        var editor=CreateUpdateEditor(title,table);
+        if(editor==null)return;
+        editor.Window.Show();
+        editor.FocusFirst();
+    }
+
+    sealed class UpdateEditorDialog {
+        sealed class CellInput {
+            public int Row, Column;
+            public TextBox Box;
+        }
+
+        readonly Desktop owner;
+        readonly string title;
+        readonly List<CellInput> inputs=new List<CellInput>();
+        readonly TextBlock status;
+        readonly Button saveButton, cancelButton;
+        readonly Action closeWithApp;
+        DeskSheet.Table working;
+        bool saving, closed;
+        public readonly Window Window;
+
+        public bool Cleared {get{return working==null && inputs.Count==0;}}
+
+        public UpdateEditorDialog(Desktop host,string updateTitle,DeskSheet.Table source){
+            owner=host;
+            working=UpdateRevision.Clone(source);
+            title=UpdateRevision.DisplayTitle(updateTitle,working);
+
+            bool wide=working.Columns.Length>=3;
+            Window=new Window{
+                Title="Revise update",
+                Width=Math.Min(wide?Theme.DeskWidth:Theme.PageWidth,SystemParameters.WorkArea.Width),
+                Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
+                MinWidth=Theme.PageWidth,
+                MinHeight=Theme.DialogWidth,
+                WindowStartupLocation=WindowStartupLocation.CenterScreen,
+                UseLayoutRounding=true
+            };
+            if(owner.deskWindow!=null && owner.deskWindow.IsVisible){
+                Window.Owner=owner.deskWindow;
+                Window.WindowStartupLocation=WindowStartupLocation.CenterOwner;
+            }
+            owner.DeskStyle(Window);
+
+            var pane=new Grid{Margin=Theme.WindowPad};
+            DeskPlace(pane,Ui.Text("Revise update",Theme.SayLarge,Token.Ink),Theme.NoBorder);
+            string rows=working.Rows.Count==1?"1 row":working.Rows.Count+" rows";
+            DeskPlace(pane,Ui.FactLine(title,rows,"Original files stay unchanged"),Theme.NoteGap);
+            DeskPlace(pane,Ui.Note("Edit any value below, then save to create a new workbook, slides and email draft. Sources and notes stay intact."),Theme.NoteGap);
+
+            var grid=BuildTableGrid();
+            var scroll=new ScrollViewer{
+                Content=grid,
+                VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility=ScrollBarVisibility.Auto
+            };
+            DeskPlace(pane,scroll,Theme.Above,new GridLength(1,GridUnitType.Star));
+
+            status=Ui.Note("");
+            DeskPlace(pane,status,Theme.NoteGap);
+
+            saveButton=Ui.Primary("Save revised update","Save revised workbook, slides and email draft",delegate{var ignored=SaveAsync();});
+            saveButton.Margin=Theme.After;
+            cancelButton=Ui.Secondary("Cancel","Discard changes and close",delegate{if(!saving)Window.Close();});
+            cancelButton.IsCancel=true;
+            var actions=new StackPanel{Orientation=Orientation.Horizontal};
+            actions.Children.Add(saveButton);
+            actions.Children.Add(cancelButton);
+            DeskPlace(pane,actions,Theme.Above);
+
+            Window.Content=pane;
+            closeWithApp=delegate{if(!closed)Window.Close();};
+            owner.AppClosing+=closeWithApp;
+            Window.Closed+=delegate{Cleanup();};
+        }
+
+        Grid BuildTableGrid(){
+            var grid=new Grid();
+            bool named=working.Columns.Length>0;
+            int editableCount=named?working.Columns.Length:1;
+            grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=Theme.RowLabelWidth});
+            for(int c=0;c<editableCount;c++)
+                grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=Theme.RowLabelWidth});
+
+            grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+            AddHeader(grid,0,working.ItemHeading);
+            if(named){
+                for(int c=0;c<working.Columns.Length;c++)AddHeader(grid,c+1,working.Columns[c]);
+            }else AddHeader(grid,1,"Result");
+
+            int defaultMax=working.FromFile?260:DeskSheet.CellChars;
+            for(int r=0;r<working.Rows.Count;r++){
+                var row=working.Rows[r];
+                grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+                var item=Ui.Text(row.Item,Theme.BodyStrong,Token.Ink);
+                item.TextWrapping=TextWrapping.Wrap;
+                item.TextTrimming=TextTrimming.None;
+                item.Margin=Theme.After;
+                var itemWrap=new Border{Padding=Theme.RowPad,Child=item};
+                Grid.SetRow(itemWrap,r+1);
+                Grid.SetColumn(itemWrap,0);
+                grid.Children.Add(itemWrap);
+
+                if(named){
+                    for(int c=0;c<working.Columns.Length;c++){
+                        string current=c<row.Cells.Length?(row.Cells[c]??""):"";
+                        AddInput(grid,r,c,c+1,row.Item+" "+working.Columns[c],current,Math.Max(defaultMax,current.Length));
+                    }
+                }else{
+                    string current=row.Notes??"";
+                    AddInput(grid,r,-1,1,row.Item+" result",current,Math.Max(DeskSheet.CellChars,current.Length));
+                }
+            }
+            return grid;
+        }
+
+        static void AddHeader(Grid grid,int column,string text){
+            var label=Ui.Text(text,Theme.Small,Token.InkSoft);
+            label.TextWrapping=TextWrapping.Wrap;
+            label.TextTrimming=TextTrimming.None;
+            label.Margin=Theme.After;
+            var border=new Border{BorderThickness=Theme.Rule,Padding=Theme.RowPad,Child=label};
+            Ui.Paint(border,Border.BorderBrushProperty,Token.Line);
+            Grid.SetRow(border,0);
+            Grid.SetColumn(border,column);
+            grid.Children.Add(border);
+        }
+
+        void AddInput(Grid grid,int rowIndex,int columnIndex,int gridColumn,string accessibleName,string value,int maxLength){
+            var box=Ui.TextField(accessibleName,maxLength);
+            box.Text=value;
+            box.Margin=Theme.After;
+            box.VerticalAlignment=VerticalAlignment.Center;
+            var wrap=new Border{Padding=Theme.RowPad,Child=box};
+            Grid.SetRow(wrap,rowIndex+1);
+            Grid.SetColumn(wrap,gridColumn);
+            grid.Children.Add(wrap);
+            inputs.Add(new CellInput{Row=rowIndex,Column=columnIndex,Box=box});
+        }
+
+        public void FocusFirst(){
+            if(inputs.Count>0)inputs[0].Box.Focus();
+        }
+
+        public TextBox InputAt(int rowIndex,int columnIndex){
+            var found=inputs.FirstOrDefault(i=>i.Row==rowIndex && i.Column==columnIndex);
+            return found==null?null:found.Box;
+        }
+
+        public void Discard(){
+            cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        public async Task<string> SaveAsync(){
+            if(saving || closed || working==null)return null;
+            saving=true;
+            saveButton.IsEnabled=false;
+            cancelButton.IsEnabled=false;
+            foreach(var field in inputs)field.Box.IsEnabled=false;
+            status.Text="Saving workbook, slides and email draft.";
+
+            var snapshot=UpdateRevision.Clone(working);
+            foreach(var field in inputs)UpdateRevision.SetValue(snapshot,field.Row,field.Column,field.Box.Text);
+            string parent=owner.deskOutFolder??JumpMasterDocuments();
+            string topic=title;
+            try{
+                string folder=await Task.Run(delegate{return UpdateFiles.Save(parent,topic,snapshot);});
+                if(closed || owner.closing)return folder;
+                owner.DeskSay("Revised update saved",folder+"\nThe email is a text draft. Nothing was sent.");
+                if(!owner.testing){
+                    try{using(Process.Start(new ProcessStartInfo(folder){UseShellExecute=true})){}}
+                    catch(System.ComponentModel.Win32Exception){}
+                    catch(InvalidOperationException){}
+                }
+                Window.Close();
+                return folder;
+            }catch(Exception){
+                if(!closed){
+                    status.Text="Could not save the revised update. Check the folder and try again.";
+                    saveButton.IsEnabled=true;
+                    cancelButton.IsEnabled=true;
+                    foreach(var field in inputs)field.Box.IsEnabled=true;
+                }
+                saving=false;
+                return null;
+            }
+        }
+
+        void Cleanup(){
+            if(closed)return;
+            closed=true;
+            owner.AppClosing-=closeWithApp;
+            if(working!=null)working.Rows.Clear();
+            working=null;
+            inputs.Clear();
+        }
+    }
+
+    UpdateEditorDialog CreateUpdateEditor(string title,DeskSheet.Table table){
+        if(table==null || table.Rows.Count==0){
+            DeskSay("There are no rows to revise.");
+            return null;
+        }
+        return new UpdateEditorDialog(this,title,table);
+    }
+
+    static string ReadPackageText(string path,params string[] partPaths){
+        using(var file=Package.Open(path,FileMode.Open,FileAccess.Read)){
+            var parts=new List<string>();
+            foreach(var partPath in partPaths){
+                var uri=new Uri(partPath,UriKind.Relative);
+                if(!file.PartExists(uri))continue;
+                using(var reader=new StreamReader(file.GetPart(uri).GetStream(FileMode.Open,FileAccess.Read)))
+                    parts.Add(reader.ReadToEnd());
+            }
+            return String.Join("\n",parts);
+        }
+    }
+
+    async Task Check_UpdateEditor(){
+        string dir=Path.Combine(Path.GetTempPath(),"jm-revise-"+Guid.NewGuid().ToString("N"));
+        string outDir=Path.Combine(dir,"out");
+        Directory.CreateDirectory(outDir);
+        string savedOut=deskOutFolder;
+        deskOutFolder=outDir;
+        UpdateEditorDialog cancelEditor=null, editor=null;
+        try{
+            string file=Path.Combine(dir,"launch.csv");
+            string data=String.Join("\r\n",new[]{
+                "Project,progress,source,notes",
+                "Website,85%,https://example.test/status,ready on Friday",
+                ""
+            });
+            File.WriteAllText(file,data);
+            var loaded=UpdateInput.Load(file);
+
+            // Cancel discards temporary edits, writes nothing and clears on close.
+            cancelEditor=CreateUpdateEditor("launch",loaded);
+            cancelEditor.Window.ShowInTaskbar=false;
+            cancelEditor.Window.ShowActivated=false;
+            cancelEditor.Window.Show();
+            cancelEditor.InputAt(0,0).Text="99%";
+            cancelEditor.Discard();
+            if(Directory.GetDirectories(outDir).Length!=0 || loaded.Rows[0].Cells[0]!="85%" || File.ReadAllText(file)!=data)
+                throw new InvalidOperationException("Cancel wrote files or changed the original table");
+            if(!cancelEditor.Cleared)throw new InvalidOperationException("The revision editor kept its copy after closing");
+
+            // Save revised update regenerates all three deliverables in a fresh folder without overwriting.
+            string first=UpdateFiles.Save(outDir,"launch",loaded);
+            editor=CreateUpdateEditor("launch",loaded);
+            editor.Window.ShowInTaskbar=false;
+            editor.Window.ShowActivated=false;
+            editor.Window.Show();
+            editor.Window.UpdateLayout();
+            int filled=FindAll<Button>(editor.Window).Count(b=>b.IsVisible && Ui.Filled(b));
+            var progressBox=editor.InputAt(0,0);
+            if(filled!=1 || progressBox==null || progressBox.Text!="85%")
+                throw new InvalidOperationException("The revision editor did not show one filled button and the current value");
+            progressBox.Text="92%";
+            string second=await editor.SaveAsync();
+            if(String.IsNullOrEmpty(second) || second==first || !Directory.Exists(first) || !Directory.Exists(second))
+                throw new InvalidOperationException("The revision editor overwrote the first update folder");
+
+            string book=Path.Combine(second,"Update.xlsx");
+            string deck=Path.Combine(second,"Update.pptx");
+            string draft=Path.Combine(second,"Draft.txt");
+            string sheetXml=ReadPackageText(book,"/xl/worksheets/sheet1.xml");
+            string slideXml=ReadPackageText(deck,"/ppt/slides/slide1.xml","/ppt/slides/slide2.xml","/ppt/slides/slide3.xml");
+            string draftText=File.ReadAllText(draft);
+            if(!sheetXml.Contains("Project") || !sheetXml.Contains("92%") || sheetXml.Contains("85%") ||
+                !sheetXml.Contains("https://example.test/status") || !sheetXml.Contains("ready on Friday") ||
+                !slideXml.Contains("From the selected file") || !slideXml.Contains("92%") || slideXml.Contains("85%") ||
+                !slideXml.Contains("https://example.test/status") || !slideXml.Contains("ready on Friday") ||
+                !draftText.Contains("92%") || draftText.Contains("85%") || !draftText.Contains("https://example.test/status"))
+                throw new InvalidOperationException("The revised update did not regenerate all three files with the new figure");
+            if(File.ReadAllText(file)!=data || loaded.Rows[0].Cells[0]!="85%")
+                throw new InvalidOperationException("The revision editor changed the original file or source table");
+            if(!editor.Cleared)throw new InvalidOperationException("The revision editor kept its copy after closing");
+        }finally{
+            if(cancelEditor!=null && !cancelEditor.Cleared)cancelEditor.Window.Close();
+            if(editor!=null && !editor.Cleared)editor.Window.Close();
+            deskOutFolder=savedOut;
+            if(Directory.Exists(dir))Directory.Delete(dir,true);
+        }
+    }
+}
