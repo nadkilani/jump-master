@@ -46,7 +46,7 @@ Nobody has timed the whole chain, from a voice to a click, on a real Windows PC 
 
 OpenAI describes two tests in its [Skydive announcement](https://openai.com/index/meet-skydive/). The first measures how quickly the model clicks after new information appears on screen: OpenAI says Skydive is 17 to 26 times faster at it than its earlier computer use, and gives no times. The second is OSWorld 2.1, 108 long jobs on Ubuntu machines, where it says Skydive took about 2 minutes a job against 11.
 
-On 19 December 2026 we ran our own version of each on the simulated screen of the Live scorecard, against the real Gemini Live service (`gemini-live-1`). These are our tests, not OpenAI's, and they do not compare the two products. The screen is simulated and answers at once, and the jobs are much shorter than OSWorld's. The code under test is version 0.5.15 plus six changes that are not in a release yet. Version 0.5.16, released the same day, has the same Live code as 0.5.15.
+On 19 December 2026 we ran our own version of each on the simulated screen of the Live scorecard, against the real Gemini Live service (`gemini-live-1`). These are our tests, not OpenAI's, and they do not compare the two products. The screen is simulated and answers at once, and the jobs are much shorter than OSWorld's. The code under test is version 0.5.15 plus six changes, which shipped the next day as version 0.5.17. Version 0.5.16 has the same Live code as 0.5.15.
 
 ### A change on screen to the click
 
