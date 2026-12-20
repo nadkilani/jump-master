@@ -1,8 +1,36 @@
-"""A short, session-local record of where pixels changed, never what they said."""
+"""Session-local changes. Keep regions and fixed status categories, never screen text."""
 
 from collections import deque
 
 from ..types import Frame
+
+# Exact labels only. A field, a button, or part of a longer sentence is not a status.
+_EXPORT_LABELS = {
+    "exporting": "exporting",
+    "exporting...": "exporting",
+    "exporting…": "exporting",
+    "export complete": "export_complete",
+    "export completed": "export_complete",
+    "export failed": "export_failed",
+    "export canceled": "export_cancelled",
+    "export cancelled": "export_cancelled",
+    "replace existing file?": "overwrite_question",
+    "overwrite existing file?": "overwrite_question",
+}
+
+
+def export_label(entries) -> str | None:
+    seen = set()
+    for entry in entries:
+        if entry.get("role") != "text":
+            continue
+        label = (entry.get("title") or entry.get("label") or "").strip().lower()
+        category = _EXPORT_LABELS.get(label) or _EXPORT_LABELS.get(label.removesuffix("."))
+        if category:
+            seen.add(category)
+    if len(seen) > 1:
+        return "conflicting_labels"
+    return next(iter(seen), None)
 
 
 def view(frame: Frame) -> tuple:
@@ -30,10 +58,14 @@ class ChangeMemory:
 
     def __init__(self):
         self.events: deque[tuple[float, str]] = deque(maxlen=120)
+        self.labels: deque[tuple[float, str]] = deque(maxlen=12)
         self.clear()
 
     def clear(self) -> None:
         self.events.clear()
+        self.labels.clear()
+        self.current_label = None
+        self.app = None
         self.scope = None
         self.thumb = None
         self.last = None
@@ -43,6 +75,25 @@ class ChangeMemory:
             self.clear()
         while self.events and now - self.events[0][0] >= self.seconds:
             self.events.popleft()
+        while self.labels and now - self.labels[0][0] >= self.seconds:
+            self.labels.popleft()
+        if not self.labels:
+            self.current_label = None
+
+    def observe_labels(self, scope: tuple, app: str, now: float, entries) -> None:
+        """Classify visible text from the client's validated table for this shared app."""
+        self.expire(now)
+        if self.scope not in (None, scope) or self.app not in (None, app):
+            self.clear()
+        self.scope, self.app = scope, app
+        label = export_label(entries)
+        if label is not None and label != self.current_label:
+            self.labels.append((now, label))
+        self.current_label = label
+
+    def recent_labels(self, now: float) -> list[dict]:
+        self.expire(now)
+        return [{"age_ms": round(1000 * (now - at)), "label": label} for at, label in self.labels if at <= now]
 
     def observe(self, frame: Frame, thumb, box) -> None:
         self.expire(frame.t)
