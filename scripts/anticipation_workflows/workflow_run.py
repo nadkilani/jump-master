@@ -1,0 +1,152 @@
+"""One request, end to end: the #295 replay decides, the scheduler does the work.
+
+The decision comes from scripts/anticipation_replay itself (load, then
+replay); nothing here repeats its rules. Only `notify` starts work. The
+work's time budget is what the trace's deadline leaves after the decision.
+`report_error` and `ask` are passed through as proposals, and `abstain` stops.
+No workflow output is claimed unless every task, the independent checks
+included, succeeded.
+"""
+
+from __future__ import annotations
+
+import secrets
+import sys
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+REPLAY = HERE.parent / "anticipation_replay"
+if str(REPLAY) not in sys.path:
+    sys.path.insert(0, str(REPLAY))
+
+from replay_engine import replay  # noqa: E402  (#295, used as is)
+from replay_format import SCOPES, Replay, ReplayError, load, parse  # noqa: E402,F401
+from workflow_plans import build, watchers  # noqa: E402
+from workflow_sandbox import Sandbox, sha256  # noqa: E402
+from workflow_scheduler import SUCCEEDED, RunResult, Scheduler  # noqa: E402
+from workflow_workers import REGISTRY  # noqa: E402
+
+VERSION = 1
+# What a fault-free run should end in, for each replay decision.
+EXPECTED = {"notify": "review_ready", "report_error": "report_error", "ask": "ask", "abstain": "abstain"}
+# Faults the workflow recovers from on its own; every other fault must withhold.
+RECOVERABLE = ("none", "flaky")
+
+
+def _verified(workflow: str, run: RunResult) -> dict[str, Any] | None:
+    if not run.all_succeeded():
+        return None
+    r = run.results
+    if workflow == "exports":
+        return {
+            "ledger": {k: r["verify-ledger"][k] for k in ("sha256", "bytes", "rows", "total_cents")},
+            "summary": {k: r["verify-summary"][k] for k in ("sha256", "bytes", "rows", "total_cents")},
+            "reconciled": r["reconcile"]["matched"],
+            "accounts": r["reconcile"]["accounts"],
+            "total_cents": r["reconcile"]["total_cents"],
+        }
+    return {
+        "rev-1": {k: r["verify-rev-1"][k] for k in ("sha256", "bytes", "lines")},
+        "rev-2": {k: r["verify-rev-2"][k] for k in ("sha256", "bytes", "lines")},
+        "added": r["compare"]["added"],
+        "removed": r["compare"]["removed"],
+        "changed": r["compare"]["changed"],
+        "rebuilt": r["check"]["rebuilt"],
+    }
+
+
+def _first_problem(run: RunResult) -> str:
+    if run.canceled:
+        return "canceled:" + run.canceled
+    for rec in run.records:
+        if rec.state != SUCCEEDED and not rec.reason.startswith("upstream:"):
+            return f"{rec.name}:{rec.reason}"
+    return "ok"
+
+
+def execute(trace: Replay, trace_bytes: bytes, workflow: str, fault: str, workers: int) -> tuple[dict, bytes | None]:
+    """Run one request. Returns the summary and, when one was verified, the review bytes."""
+    build(workflow, "check", trace.scope, trace.scope, fault)  # refuse a bad pairing whatever the trace says
+    decision = replay(trace)
+    summary: dict[str, Any] = {
+        "version": VERSION,
+        "workflow": workflow,
+        "fault": fault,
+        "trace": {
+            "scenario": trace.scenario,
+            "scope": trace.scope,
+            "events": len(trace.events),
+            "sha256": sha256(trace_bytes),
+        },
+        "replay": decision.output(),
+        "replay_reason": decision.reason,
+    }
+    review: bytes | None = None
+    if decision.decision != "notify":
+        summary.update(
+            outcome=decision.decision,
+            claimed_output=False,
+            reason=decision.reason,
+            review=None,
+            verified=None,
+            scheduler=None,
+            sandbox_removed=None,
+        )
+    else:
+        other = next(s for s in SCOPES if s != trace.scope)
+        tasks = build(workflow, secrets.token_hex(8), trace.scope, other, fault)
+        budget_ms = trace.deadline_ms - decision.t_ms
+        scheduler = Scheduler(REGISTRY, workers=workers, budget_s=budget_ms / 1000)
+        with Sandbox() as box:
+            run = scheduler.run(tasks, box)
+            if run.all_succeeded():
+                review = box.read("review.md")
+                # The bytes handed out are the bytes the checker parsed.
+                if sha256(review) != run.results["review"]["sha256"]:
+                    review = None
+        group = watchers(tasks)
+        overlap_ms = run.overlap_ms(group)
+        ok = review is not None
+        summary.update(
+            outcome="review_ready" if ok else "withheld",
+            claimed_output=ok,
+            reason="verified" if ok else _first_problem(run),
+            review={"sha256": sha256(review), "bytes": len(review)} if review else None,
+            verified=_verified(workflow, run) if ok else None,
+            scheduler={
+                "workers": workers,
+                "budget_ms": budget_ms,
+                "wall_ms": run.wall_ms,
+                "canceled_ms": run.canceled_ms,
+                "max_concurrency": run.max_concurrency(),
+                "overlap": {
+                    "tasks": list(group),
+                    "overlap_ms": overlap_ms,
+                    # The rendezvous only lets the watchers through together.
+                    "proven": run.met(group),
+                },
+                "tasks": [rec.output() for rec in run.records],
+            },
+            sandbox_removed=box.removed,
+        )
+    want = EXPECTED[decision.decision]
+    if decision.decision == "notify" and fault not in RECOVERABLE:
+        want = "withheld"
+    summary["expected_outcome"] = want
+    summary["accept"] = (
+        summary["outcome"] == want
+        and summary["claimed_output"] == (want == "review_ready")
+        and (summary["scheduler"] is None or summary["sandbox_removed"] is True)
+        and (want != "review_ready" or summary["scheduler"]["overlap"]["proven"])
+    )
+    return summary, review
+
+
+def run_file(path: Path, workflow: str, fault: str, workers: int) -> tuple[dict, bytes | None]:
+    trace = load(path)  # refuses anything that is not exactly format 1
+    with path.open("rb") as handle:
+        data = handle.read()
+    if parse(data) != trace:
+        raise ReplayError("file changed while it was read")
+    return execute(trace, data, workflow, fault, workers)
