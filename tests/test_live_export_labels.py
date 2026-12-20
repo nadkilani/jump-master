@@ -82,6 +82,25 @@ def test_ambiguous_and_repeated_labels():
     asyncio.run(run())
 
 
+def test_report_statuses_with_codes_and_ready_suffixes_are_bounded_and_deduplicated():
+    async def run():
+        async with sharing() as a:
+            await table(
+                a, status("Export failed (0x80070020) and retry"), status("Export complete — Ready to overwrite")
+            )
+            assert not a.changes.labels
+            await table(a, status("Export failed (0x80070020)"))
+            await table(a, status("Export failed (0xDEADBEEF)"))
+            await table(a, status("Replace existing report?"))
+            await table(a, status("Export complete — Ready"))
+            await table(a, status("Export verified — Ready"), status("Export verified"))
+            hints = (await a.tool_recent_changes())["status_hints"]
+            assert [h["label"] for h in hints] == ["export_failed", "overwrite_question", "export_complete"]
+            assert "80070020" not in repr(vars(a.changes))
+
+    asyncio.run(run())
+
+
 def test_never_classify_offscreen_labels_input_controls_panes_tooltips_or_prose():
     async def run():
         async with sharing() as a:

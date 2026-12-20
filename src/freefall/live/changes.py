@@ -1,5 +1,6 @@
 """Session-local changes. Keep regions and fixed status categories, never screen text."""
 
+import re
 from collections import deque
 
 from ..types import Frame
@@ -11,12 +12,18 @@ _EXPORT_LABELS = {
     "exporting…": "exporting",
     "export complete": "export_complete",
     "export completed": "export_complete",
+    "export verified": "export_complete",
+    "export complete — ready": "export_complete",
+    "export completed — ready": "export_complete",
+    "export verified — ready": "export_complete",
     "export failed": "export_failed",
     "export canceled": "export_cancelled",
     "export cancelled": "export_cancelled",
     "replace existing file?": "overwrite_question",
+    "replace existing report?": "overwrite_question",
     "overwrite existing file?": "overwrite_question",
 }
+_ERROR_CODE = re.compile(r"export failed \(0x[0-9a-f]{8}\)")
 
 
 def export_label(entries) -> str | None:
@@ -25,6 +32,8 @@ def export_label(entries) -> str | None:
         if entry.get("role") != "text":
             continue
         label = (entry.get("title") or entry.get("label") or "").strip().lower()
+        if _ERROR_CODE.fullmatch(label):
+            label = "export failed"
         category = _EXPORT_LABELS.get(label) or _EXPORT_LABELS.get(label.removesuffix("."))
         if category:
             seen.add(category)
