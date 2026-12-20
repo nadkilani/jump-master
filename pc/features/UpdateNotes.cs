@@ -81,6 +81,10 @@ partial class Desktop {
                 }
             });
             actions.Children.Add(draft);
+            var voice=new QuestionVoice(page,notes,draft,status,
+                ()=>draft.IsEnabled && !notes.IsReadOnly && !NotesDraftBusy() && epoch==startedIn,
+                appendNotes:true);
+            actions.Children.Add(voice.Button);
             pane.Children.Add(actions);
             page.Content=pane;
             page.Loaded+=delegate{notes.Focus();};

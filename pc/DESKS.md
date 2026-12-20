@@ -85,7 +85,9 @@ boxes for you to read and change. No desk starts from a plan by itself.
   and an email draft. It opens the new folder under Documents → Jump Master.
   Read and edit Draft.txt before copying it into your mail app. Nothing is sent.
 - With **ChatGPT plan** selected, choose **Create update…** then **From notes…**.
-  Paste a few sentences and choose **Draft update**. Only those notes go to
+  Type, paste or choose **Dictate** to add a short note using Windows English
+  speech recognition. Repeat to add another. Check the words and choose
+  **Draft update**. Only those notes go to
   OpenAI. Check the proposed table, correct any figures and choose **Save update**.
   Try “Sam owns Mobile, 71% complete. Maya owns Website, 85% complete.
   Correction, Website is now at 92%.” Use **Discard** to leave without saving.

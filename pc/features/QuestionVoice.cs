@@ -18,15 +18,17 @@ partial class Desktop {
         readonly Button primary,preview;
         readonly TextBlock status;
         readonly Func<bool> prepare;
+        readonly bool append;
         readonly DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(12)};
         readonly Stopwatch age=new Stopwatch();
         SpeechRecognitionEngine active;
         public readonly Button Button;
         public bool Running {get{return active!=null;}}
 
-        public QuestionVoice(Window owner,TextBox input,Button action,TextBlock note,Func<bool> ready,Button suggestion=null){
+        public QuestionVoice(Window owner,TextBox input,Button action,TextBlock note,Func<bool> ready,Button suggestion=null,bool appendNotes=false){
+            append=appendNotes;
             preview=suggestion;page=owner;field=input;primary=action;status=note;prepare=ready;
-            Button=Ui.Secondary("Dictate","Dictate one question with Windows speech recognition",Start);
+            Button=Ui.Secondary("Dictate",append?"Add a note with Windows speech recognition":"Dictate one question with Windows speech recognition",Start);
             Button.Margin=Theme.Before;
             field.TextChanged+=delegate{End();};
             page.Deactivated+=delegate{End();};
@@ -41,7 +43,8 @@ partial class Desktop {
             if(preview!=null)preview.IsEnabled=!listening;
             if(listening){
                 field.Focus();
-                field.SelectAll();
+                if(append)field.Select(field.Text.Length,0);
+                else field.SelectAll();
             }
         }
         public static void CheckDraft(){
@@ -54,6 +57,13 @@ partial class Desktop {
             voice.Draft(true);
             if(open.IsEnabled || send.IsEnabled || input.SelectedText!="original")throw new Exception("Dictation did not yield to typing");
             voice.Draft(false);
+            var notes=Ui.TextArea("Notes",100);
+            var dictation=new QuestionVoice(window,notes,send,Ui.Note(""),()=>true,appendNotes:true);
+            dictation.Fill("Hotel",0.8f,true);
+            dictation.Fill("Uncertain",0.3f,true);
+            dictation.Fill("Flight",0.9f,true);
+            if(notes.Text!="Hotel"+Environment.NewLine+"Flight")
+                throw new Exception("Dictation must keep previous notes and skip uncertain words.");
             window.Close();
             if(!open.IsEnabled || !send.IsEnabled || input.Text!="original" || open.Visibility!=Visibility.Visible)
                 throw new Exception("Cancel discarded the proposal");
@@ -63,19 +73,16 @@ partial class Desktop {
             if(!page.IsActive || !prepare())return;
             try{
                 var info=SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.TwoLetterISOLanguageName=="en");
-                if(info==null){status.Text="Install Windows English speech recognition or type the question.";return;}
+                if(info==null){status.Text="Install Windows English speech recognition or type instead.";return;}
                 var engine=active=new SpeechRecognitionEngine(info);
                 engine.LoadGrammar(new DictationGrammar());
                 engine.InitialSilenceTimeout=engine.BabbleTimeout=timer.Interval;
                 engine.RecognizeCompleted+=(sender,e)=>page.Dispatcher.BeginInvoke(new Action(delegate{
                     if(active!=engine)return;
                     var result=e.Cancelled || e.Error!=null?null:e.Result;
-                    string words=Accept(result==null?null:result.Text,result==null?0:result.Confidence,
-                        age.Elapsed<timer.Interval && page.IsActive,field.MaxLength);
+                    bool current=age.Elapsed<timer.Interval && page.IsActive;
                     End();
-                    if(words==null){status.Text="Could not confirm a short question. Try again or type it.";return;}
-                    field.SelectAll();field.SelectedText=words;field.CaretIndex=field.Text.Length;
-                    field.Focus();status.Text="Check the words before continuing.";
+                    Fill(result==null?null:result.Text,result==null?0:result.Confidence,current);
                 }));
                 SystemEvents.SessionSwitch+=Switched;
                 Draft(true);Ui.Role(primary,Ui.RoleSecondary);
@@ -85,8 +92,19 @@ partial class Desktop {
                 engine.SetInputToDefaultAudioDevice();
                 engine.RecognizeAsync(RecognizeMode.Single);
             }catch(Exception){
-                End();status.Text="Could not start dictation. Check the microphone or type the question.";
+                End();status.Text="Could not start dictation. Check the microphone or type instead.";
             }
+        }
+        void Fill(string heard,float confidence,bool current){
+            string separator=append && field.Text.Length>0?Environment.NewLine:"";
+            int remaining=field.MaxLength-(append?field.Text.Length+separator.Length:0);
+            string words=Accept(heard,confidence,current,remaining);
+            if(words==null){status.Text="Could not confirm the words. Try again or type instead.";return;}
+            if(append)field.Select(field.Text.Length,0);
+            else field.SelectAll();
+            field.SelectedText=separator+words;
+            field.CaretIndex=field.Text.Length;
+            field.Focus();status.Text="Check the words before continuing.";
         }
         void Switched(object sender,SessionSwitchEventArgs e){
             page.Dispatcher.BeginInvoke(new Action(End),DispatcherPriority.Send);
