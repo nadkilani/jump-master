@@ -108,6 +108,27 @@ def test_review_preserves_blank_lines_and_explains_ending_changes(tmp_path):
     assert review.request(encode(left, right))["review"].count("(blank)") == 2
 
 
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085"])
+def test_review_uses_editor_line_numbers(tmp_path, separator):
+    prefix = f"one{separator}two\r\nthree\r"
+    left, right = pair(tmp_path, prefix + "four", prefix + "changed")
+    result = review.request(encode(left, right))
+    assert "Before · line 3\nfour" in result["review"]
+    assert "After · line 3\nchanged" in result["review"]
+
+
+def test_valid_rows_may_add_up_to_more_than_14_digits(tmp_path):
+    amount = 99_999_999_999_999
+    ledger = f"account,entry,amount_cents\nA,x,{amount}\nB,y,{amount}\nTOTAL,,{2 * amount}\n"
+    summary = f"account,amount_cents\nA,{amount}\nB,{amount}\nTOTAL,{2 * amount}\n"
+    left, right = pair(tmp_path, ledger, summary, "csv")
+    assert "1,999,999,999,999.98" in review.request(encode(left, right, "exports"))["review"]
+    for bad in (ledger.replace(str(2 * amount), "0"), ledger.replace(str(amount), "0" + str(amount))):
+        left.write_bytes(bad.encode())
+        with pytest.raises(WorkerFailed, match="CSV"):
+            review.request(encode(left, right, "exports"))
+
+
 def test_ledger_and_summary_are_independent(tmp_path):
     left, right = pair(tmp_path, LEDGER, SUMMARY, "csv")
     result = review.request(encode(left, right, "exports"))

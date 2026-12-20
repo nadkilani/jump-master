@@ -101,8 +101,9 @@ def _read(ctx: Context) -> dict:
 
 
 def _revisions(before: str, after: str) -> str:
-    old = before.splitlines(keepends=True)
-    new = after.splitlines(keepends=True)
+    # Match editor line numbers. Only CRLF, CR and LF start a new line.
+    old = list(io.StringIO(before, newline=""))
+    new = list(io.StringIO(after, newline=""))
     # SequenceMatcher can classify a long run of repeated lines as junk.
     # Keep known unchanged edges out of the diff, even on heavily templated files.
     prefix = 0
@@ -154,10 +155,13 @@ def _accounts(text: str, ledger: bool) -> dict[str, int]:
     totals: dict[str, int] = {}
     seen = set()
     for index, row in enumerate(rows[1:], 1):
-        if len(row) != len(columns) or not re.fullmatch(r"-?[0-9]{1,14}", row[-1]):
+        # Up to 2,998 signed 14-digit amounts can sum to an 18-digit total.
+        final = index == len(rows) - 1
+        pattern = r"-?[0-9]{1,18}" if final else r"-?[0-9]{1,14}"
+        if len(row) != len(columns) or not re.fullmatch(pattern, row[-1]):
             raise WorkerFailed(BAD_CSV)
         name, amount = row[0], int(row[-1])
-        if index == len(rows) - 1:
+        if final:
             if (ledger and row[1]) or sum(totals.values()) != amount:
                 raise WorkerFailed(BAD_CSV)
             break
