@@ -678,7 +678,7 @@ partial class Desktop {
     // The key under which the dialog about what is shared is remembered for this scope and service.
     string SharedKeyFor(int index,bool liveRun,int vendor){
         string service=vendor==7?Names[vendor]:Names[vendor]+" "+RunModel(vendor);
-        if(liveRun)service=LiveName+" and "+service;
+        if(liveRun)service=LiveName+(LivePictures?" with pictures":"")+" and "+service;
         return LiveRules.SharedKey(service,LiveRules.ScopeKind(identities[index],MonitorMap.Prefix));
     }
     // The worker's command line; `warm` starts it ahead of its request (features/WarmWorker.cs).
@@ -773,6 +773,7 @@ partial class Desktop {
                     receivers=receivers==null || receivers==hears?hears:hears+" and "+receivers;
                 }
                 string message=ConsentSentence(there,oneStep || Acting(mode),liveRun,receivers);
+                if(liveRun && LivePictures)message+=" Gemini also gets pictures when the view changes, even while you are quiet.";
                 if(!oneStep && vendor!=7 && (prior.Length>0 || !String.IsNullOrEmpty(cfg.Instructions)))
                     message+=" "+(prior.Length>0 && !String.IsNullOrEmpty(cfg.Instructions)?"Your recent tasks, replies and custom instructions":
                         prior.Length>0?"Your recent tasks and replies":"Your custom instructions")+" go with it.";
