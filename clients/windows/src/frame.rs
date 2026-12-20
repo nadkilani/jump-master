@@ -74,6 +74,35 @@ impl<F> NewestFrame<F> {
     pub fn take(&self) -> Option<F> {
         self.slot().take()
     }
+
+    /// Whether an unread frame is waiting, without taking it.
+    pub fn pending(&self) -> bool {
+        self.slot().is_some()
+    }
+}
+
+/// Whether any open stream in `streams` is a positive-HWND window stream
+/// owned by the bound Private target and has an unread frame waiting.
+///
+/// Display keys (`<= 0`), streams without a matching owner, and windows
+/// whose current ownership cannot be proved by `owns_window` all return
+/// `false`. Never consumes a waiting frame.
+pub fn private_frame_pending<'a, T, F, O>(
+    target: Option<T>,
+    streams: impl IntoIterator<Item = (isize, Option<T>, &'a NewestFrame<F>)>,
+    mut owns_window: O,
+) -> bool
+where
+    T: Copy + PartialEq,
+    F: 'a,
+    O: FnMut(isize, T) -> bool,
+{
+    let Some(target) = target else {
+        return false;
+    };
+    streams.into_iter().any(|(key, stream_owner, newest)| {
+        key > 0 && stream_owner == Some(target) && newest.pending() && owns_window(key, target)
+    })
 }
 
 impl Bgra {
@@ -277,6 +306,112 @@ mod tests {
         assert_eq!(handed_back, [1, 2, 3, 4]);
         assert_eq!(newest.take(), Some(5));
         assert_eq!(newest.take(), None, "a frame is read once");
+    }
+
+    #[test]
+    fn pending_is_non_consuming_and_clears_after_take() {
+        let newest = NewestFrame::<u32>::default();
+        assert!(!newest.pending());
+        assert!(!newest.pending());
+
+        assert_eq!(newest.put(10), None);
+        assert!(newest.pending());
+        assert!(newest.pending(), "repeated pending stays true without consuming");
+
+        assert_eq!(newest.put(20), Some(10));
+        assert!(newest.pending());
+        assert!(newest.pending(), "repeated pending retains newest after replacement");
+
+        assert_eq!(newest.take(), Some(20));
+        assert!(!newest.pending(), "false once taken");
+        assert!(!newest.pending());
+        assert_eq!(newest.take(), None);
+
+        assert_eq!(newest.put(30), None);
+        assert!(newest.pending());
+        assert_eq!(newest.take(), Some(30));
+        assert!(!newest.pending());
+    }
+
+    #[test]
+    fn private_frame_pending_only_fires_for_verified_positive_hwnd_of_target() {
+        let target = (42u32, 1000u64);
+        let foreign = (99u32, 2000u64);
+
+        let display_slot = NewestFrame::default();
+        display_slot.put(1u32);
+        let zero_slot = NewestFrame::default();
+        zero_slot.put(2u32);
+        let foreign_slot = NewestFrame::default();
+        foreign_slot.put(3u32);
+        let unowned_slot = NewestFrame::default();
+        unowned_slot.put(4u32);
+        let empty_target_slot = NewestFrame::<u32>::default();
+        let target_slot = NewestFrame::default();
+        target_slot.put(5u32);
+
+        // No private target bound: always false, never probes ownership.
+        let mut probed = Vec::new();
+        assert!(!private_frame_pending(
+            None::<(u32, u64)>,
+            [(101isize, Some(target), &target_slot)],
+            |hwnd, _| {
+                probed.push(hwnd);
+                true
+            },
+        ));
+        assert!(probed.is_empty());
+
+        // Display keys (< 0), null HWND (0), foreign or unowned streams, and empty target streams:
+        // all ignored without probing ownership.
+        assert!(!private_frame_pending(
+            Some(target),
+            [
+                (-1, None, &display_slot),
+                (-2, Some(target), &display_slot),
+                (0, Some(target), &zero_slot),
+                (201, Some(foreign), &foreign_slot),
+                (202, None, &unowned_slot),
+                (100, Some(target), &empty_target_slot),
+            ],
+            |hwnd, _| {
+                probed.push(hwnd);
+                true
+            },
+        ));
+        assert!(probed.is_empty());
+
+        // Unable to prove target ownership: false, and frame is still retained.
+        assert!(!private_frame_pending(
+            Some(target),
+            [(101, Some(target), &target_slot)],
+            |hwnd, got| {
+                probed.push(hwnd);
+                assert_eq!(got, target);
+                false
+            },
+        ));
+        assert_eq!(probed, [101]);
+        assert!(target_slot.pending(), "unproved check must not consume frame");
+
+        // Verified positive HWND of current private target: true repeatedly until take, false after.
+        let streams = [
+            (-1, None, &display_slot),
+            (0, Some(target), &zero_slot),
+            (201, Some(foreign), &foreign_slot),
+            (100, Some(target), &empty_target_slot),
+            (101, Some(target), &target_slot),
+        ];
+        assert!(private_frame_pending(Some(target), streams, |hwnd, got| {
+            hwnd == 101 && got == target
+        }));
+        assert!(private_frame_pending(Some(target), streams, |hwnd, got| {
+            hwnd == 101 && got == target
+        }));
+        assert_eq!(target_slot.take(), Some(5));
+        assert!(!private_frame_pending(Some(target), streams, |hwnd, got| {
+            hwnd == 101 && got == target
+        }));
     }
 
     #[test]

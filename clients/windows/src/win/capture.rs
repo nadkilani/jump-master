@@ -228,6 +228,9 @@ impl Drop for Running {
 struct Stream {
     item: GraphicsCaptureItem,
     running: Running,
+    /// The Private-mode target this window stream was opened for; None for
+    /// monitor streams.
+    owner: Option<TargetBinding>,
     /// The size of the pool's buffers.
     size: SizeInt32,
     last: Option<Bgra>,
@@ -240,12 +243,13 @@ struct Stream {
 }
 
 impl Stream {
-    fn open(d3d: &D3d, item: GraphicsCaptureItem) -> Result<Stream, String> {
+    fn open(d3d: &D3d, item: GraphicsCaptureItem, owner: Option<TargetBinding>) -> Result<Stream, String> {
         let size = item.Size().map_err(err("item size"))?;
         let running = Running::start(d3d, &item, size)?;
         Ok(Stream {
             item,
             running,
+            owner,
             size,
             last: None,
             staging: None,
@@ -531,7 +535,7 @@ impl WinCapture {
                 // SAFETY: a monitor handle from EnumDisplayMonitors.
                 let item: GraphicsCaptureItem =
                     unsafe { Self::interop()?.CreateForMonitor(m.handle) }.map_err(err("monitor item"))?;
-                entry.insert(Stream::open(d3d, item)?)
+                entry.insert(Stream::open(d3d, item, None)?)
             }
         };
         let (img, changed) = stream.latest(d3d)?;
@@ -542,6 +546,7 @@ impl WinCapture {
         d3d: &D3d,
         streams: &'a mut HashMap<isize, Stream>,
         hwnd: isize,
+        owner: TargetBinding,
     ) -> Result<(&'a Bgra, bool), String> {
         let stream = match streams.entry(hwnd) {
             Entry::Occupied(entry) => entry.into_mut(),
@@ -549,7 +554,7 @@ impl WinCapture {
                 // SAFETY: a top-level window handle of the bound target, checked by the caller.
                 let item: GraphicsCaptureItem =
                     unsafe { Self::interop()?.CreateForWindow(probe::hwnd(hwnd)) }.map_err(err("window item"))?;
-                entry.insert(Stream::open(d3d, item)?)
+                entry.insert(Stream::open(d3d, item, Some(owner))?)
             }
         };
         stream.latest(d3d)
@@ -617,6 +622,23 @@ impl Capture for WinCapture {
             self.last.clear();
         }
         grabbed
+    }
+
+    fn private_frame_pending(&self) -> bool {
+        let mut target_alive: Option<bool> = None;
+        frame::private_frame_pending(
+            self.target,
+            self.streams
+                .iter()
+                .map(|(&key, stream)| (key, stream.owner, stream.running.newest.as_ref())),
+            |hwnd, target| {
+                let (pid, _) = probe::owner_of(probe::hwnd(hwnd));
+                if pid == 0 || pid != target.pid {
+                    return false;
+                }
+                *target_alive.get_or_insert_with(|| probe::start_time(pid) == Some(target.start_time))
+            },
+        )
     }
 }
 
@@ -704,7 +726,7 @@ impl WinCapture {
             let owned = match checked.get(&hwnd) {
                 Some(&owned) => owned,
                 None => {
-                    changed |= Self::window_stream(d3d, streams, hwnd)?.1;
+                    changed |= Self::window_stream(d3d, streams, hwnd, target)?.1;
                     let (pid, _) = probe::owner_of(probe::hwnd(hwnd));
                     let owned = pid == target.pid && probe::start_time(pid) == Some(target.start_time);
                     if !owned {

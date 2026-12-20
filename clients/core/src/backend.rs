@@ -32,6 +32,13 @@ pub trait Capture {
     /// Windows: Windows.Graphics.Capture (per window in Private mode).
     /// Linux: X11 per-window capture, or the ScreenCast portal on Wayland.
     fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String>;
+    /// Whether an already-open Private-mode window capture stream has an
+    /// unread frame waiting. A cheap, non-consuming scheduling hint only;
+    /// never opens a stream, starts a capture, or reports a display or
+    /// foreign-target frame. Default: false.
+    fn private_frame_pending(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -286,4 +293,35 @@ pub struct Backends {
     pub ax: Box<dyn Accessibility>,
     pub input: Box<dyn Input>,
     pub probe: Box<dyn ProcessProbe>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct DummyCapture;
+
+    impl Capture for DummyCapture {
+        fn displays(&self) -> Vec<DisplayInfo> {
+            Vec::new()
+        }
+
+        fn display_bounds(&self, _display: u32) -> Option<[f64; 4]> {
+            None
+        }
+
+        fn windows(&self) -> Vec<WindowInfo> {
+            Vec::new()
+        }
+
+        fn grab(&mut self, _display: u32, _plan: &CapturePlan) -> Result<Frame, String> {
+            Err("unused".into())
+        }
+    }
+
+    #[test]
+    fn capture_private_frame_pending_defaults_to_false() {
+        let capture = DummyCapture;
+        assert!(!capture.private_frame_pending());
+    }
 }
