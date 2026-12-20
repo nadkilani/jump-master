@@ -95,6 +95,8 @@ function Invoke-CrossProcessPair {
     $observerProc = $null
     try {
         $fixtureProc = Start-Process -FilePath $fixtureExe -ArgumentList $fixArgLine -NoNewWindow -PassThru
+        # Windows PowerShell 5.1 needs a cached handle to read ExitCode after WaitForExit.
+        $null = $fixtureProc.Handle
 
         # Wait for FixtureHost to show its disposable window and write PID/HWND handshake only.
         $waitDeadline = [DateTime]::UtcNow.AddSeconds(15)
@@ -125,8 +127,10 @@ function Invoke-CrossProcessPair {
             "--qpc-origin", "$qpcOrigin",
             "--max-seconds", "$TimeoutSeconds"
         )
+        if ($Mode -eq "workflow") { $obsArgs += "--workflow-clock" }
         $obsArgLine = ($obsArgs | ForEach-Object { Format-WinArg $_ }) -join " "
         $observerProc = Start-Process -FilePath $observerExe -ArgumentList $obsArgLine -NoNewWindow -PassThru
+        $null = $observerProc.Handle
 
         if (-not $fixtureProc.WaitForExit($TimeoutSeconds * 1000)) {
             throw "FixtureHost timed out after $TimeoutSeconds seconds"
@@ -201,4 +205,18 @@ Write-Host "  Summary:         $(Join-Path $OutDir 'summary.json')"
 if (-not $SkipWorkflowTraces) {
     Write-Host "  WPF #295 traces: $(Join-Path $OutDir 'traces_wpf')"
     Write-Host "  WF  #295 traces: $(Join-Path $OutDir 'traces_winforms')"
+}
+
+# Check smoke decisions after all observations have been recorded.
+if ($Smoke -and -not $SkipWorkflowTraces) {
+    $summary = Get-Content -LiteralPath (Join-Path $OutDir 'summary.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($tk in 'wpf', 'winforms') {
+        $plan = Get-Content -LiteralPath (Join-Path $OutDir "workflow_schedule_$tk.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($case in $plan.scenarios) {
+            $hits = @($summary.workflow_outcomes | Where-Object { $_.toolkit -eq $tk -and $_.scenario -eq $case.scenario })
+            if ($hits.Count -ne 1 -or $hits[0].decision -ne $case.expected_decision) {
+                throw "Smoke failed for $tk/$($case.scenario). Expected $($case.expected_decision), got $($hits.Count) result(s) [$($hits.decision -join ', ')]."
+            }
+        }
+    }
 }

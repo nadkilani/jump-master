@@ -108,6 +108,11 @@ emits `#295`-compatible replay v1 observed traces (`perception_lab.py`,
 - **Offline and self-contained**: compiles with built-in `.NET Framework 4.8`
   `csc.exe` (C# 5, zero NuGet) and uses Python 3.11+ stdlib only (no network).
 
+Workflow deadlines start when the observer arms the fixture, after the baseline read.
+The trial suite keeps a shared clock for ground truth and observation times.
+Smoke mode checks that ready, transient and conflict lead to notify,
+report_error and ask respectively on both toolkits. The late case must still abstain.
+
 ### Exact commands for Codex on Windows
 
 Run from the repository root in PowerShell (`pwsh` or Windows PowerShell 5.1)

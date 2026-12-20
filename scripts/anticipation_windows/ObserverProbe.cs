@@ -103,6 +103,7 @@ internal static class ObserverProbe
         public string OutPath = "";
         public string StartEventName = "";
         public long QpcOrigin = 0;
+        public bool WorkflowClock;
         public int MaxSeconds = 180;
     }
 
@@ -427,6 +428,7 @@ internal static class ObserverProbe
             else if (a == "--artifact-dir" && i + 1 < args.Length) cfg.ArtifactDir = args[++i];
             else if (a == "--out" && i + 1 < args.Length) cfg.OutPath = args[++i];
             else if (a == "--start-event" && i + 1 < args.Length) cfg.StartEventName = args[++i];
+            else if (a == "--workflow-clock") cfg.WorkflowClock = true;
             else if (a == "--qpc-origin" && i + 1 < args.Length) cfg.QpcOrigin = long.Parse(args[++i]);
             else if (a == "--max-seconds" && i + 1 < args.Length) cfg.MaxSeconds = int.Parse(args[++i]);
         }
@@ -516,6 +518,8 @@ internal static class ObserverProbe
                 {
                     using (var startEv = new EventWaitHandle(false, EventResetMode.ManualReset, cfg.StartEventName))
                     {
+                        // Replay starts at the armed baseline. Scored trials still use the shared clock.
+                        if (cfg.WorkflowClock) cfg.QpcOrigin = Stopwatch.GetTimestamp();
                         startEv.Set();
                     }
                 }
