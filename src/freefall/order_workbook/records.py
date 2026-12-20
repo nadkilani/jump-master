@@ -5,13 +5,18 @@ offline quotes engine); the decision record is what the quote review page
 exports. Nothing is repaired or guessed: any problem refuses the whole
 shortlist, so a stale or edited selection can never reach the workbook.
 
-What the record can prove is limited. It names the report by file name only and
-carries no reviewer, signature, approval or per-decision time, so the link
-between the two files is the file name plus every copied field matching.
+A record binds itself to one report file with ``report_sha256``: the SHA-256 of
+the report file's exact bytes as read from disk (a byte order mark and line
+endings included; never the parsed or reserialized JSON). Any change to the
+report, even to an offer that lost, breaks that link and asks for a fresh
+review. The hash links the two files; it does not prove who made either one.
+A record without the field (made before it existed) is refused unless the
+caller explicitly accepts it as unverified.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -34,6 +39,7 @@ _ID = re.compile(r"([1-9][0-9]{0,8}):([1-9][0-9]{0,9})")
 _AMOUNT = re.compile(r"(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?")
 _TOTAL = re.compile(r"(?:0|[1-9][0-9]{0,39})(?:\.[0-9]{1,12})?")
 _CURRENCY = re.compile(r"[A-Z]{3}")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 # Field text: no control, bidi, line or unpaired surrogate characters.
 _FIELD_UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069\ud800-\udfff\ufffe\uffff]")
 # Free text a person typed (reasons, notes) may keep tabs and line breaks.
@@ -66,6 +72,8 @@ _RECORD_KEYS = (
     "decisions",
     "report_issues",
 )
+# The one field that binds a record to the exact bytes of its report file.
+BINDING_KEY = "report_sha256"
 _SUMMARY_KEYS = (
     "total_groups",
     "chosen_count",
@@ -172,6 +180,8 @@ class Shortlist:
     decisions: tuple[Decision, ...]
     issues: tuple[ReportIssue, ...]
     totals: tuple[CurrencyTotal, ...]
+    report_sha256: str  # of the report file as read, whether or not the record carried it
+    bound: bool  # False only for a legacy record the caller explicitly accepted as unverified
 
     @property
     def chosen(self) -> list[Decision]:
@@ -201,8 +211,18 @@ def show(value: Any, limit: int = 80) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
+def sha256_hex(data: bytes) -> str:
+    """The binding value for these exact bytes: 64 lowercase hex characters."""
+    return hashlib.sha256(data).hexdigest()
+
+
 def load_json(path: str) -> Any:
     """Read one UTF-8 JSON file strictly: no duplicate keys, NaN or floats-for-ints."""
+    return parse_json(read_input(path), file_name(path))
+
+
+def read_input(path: str) -> bytes:
+    """The file's bytes, read once, so what is hashed is exactly what is parsed."""
     name = file_name(path)
     try:
         with open(path, "rb") as fh:
@@ -213,6 +233,10 @@ def load_json(path: str) -> Any:
         raise RecordError([f"{name}: cannot read file"]) from None
     if len(data) > MAX_INPUT_BYTES:
         raise RecordError([f"{name}: larger than {MAX_INPUT_BYTES // (1024 * 1024)} MB"])
+    return data
+
+
+def parse_json(data: bytes, name: str) -> Any:
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -235,21 +259,49 @@ def load_json(path: str) -> Any:
         raise RecordError([f"{name}: not valid JSON ({str(exc)[:120]})"]) from None
 
 
-def check_files(report_path: str, record_path: str) -> Shortlist:
-    """Load both files and return the verified shortlist, or raise RecordError."""
-    report_name, record_name = file_name(report_path), file_name(record_path)
-    if os.path.abspath(report_path) == os.path.abspath(record_path):
+def read_pair(report_path: str, record_path: str) -> tuple[bytes, bytes]:
+    """Both files' bytes. Called again just before publishing to see that neither changed."""
+    if os.path.normcase(os.path.abspath(report_path)) == os.path.normcase(os.path.abspath(record_path)):
         raise RecordError(["The report and the decision record must be two different files"])
-    return check(load_json(report_path), report_name, load_json(record_path), record_name)
+    return read_input(report_path), read_input(record_path)
 
 
-def check(report_raw: Any, report_name: str, record_raw: Any, record_name: str) -> Shortlist:
-    """Verify already parsed inputs. All problems are collected before refusing."""
+def check_files(report_path: str, record_path: str, allow_unbound: bool = False) -> Shortlist:
+    """Load both files and return the verified shortlist, or raise RecordError."""
+    report_bytes, record_bytes = read_pair(report_path, record_path)
+    return check_bytes(report_bytes, file_name(report_path), record_bytes, file_name(record_path), allow_unbound)
+
+
+def check_bytes(
+    report_bytes: bytes, report_name: str, record_bytes: bytes, record_name: str, allow_unbound: bool = False
+) -> Shortlist:
+    """Verify the two files from the exact bytes read; the report's hash is taken from those bytes."""
+    report_raw = parse_json(report_bytes, report_name)
+    record_raw = parse_json(record_bytes, record_name)
+    return check(report_raw, report_name, record_raw, record_name, sha256_hex(report_bytes), allow_unbound)
+
+
+def check(
+    report_raw: Any,
+    report_name: str,
+    record_raw: Any,
+    record_name: str,
+    report_sha256: str,
+    allow_unbound: bool = False,
+) -> Shortlist:
+    """Verify already parsed inputs. All problems are collected before refusing.
+
+    ``report_sha256`` must be the SHA-256 of the report file's bytes that ``report_raw`` was parsed
+    from. ``allow_unbound`` accepts a legacy record without ``report_sha256`` as unverified; it never
+    excuses a record whose ``report_sha256`` is present but wrong or malformed.
+    """
     problems: list[str] = []
+    if not isinstance(report_sha256, str) or not _SHA256.fullmatch(report_sha256):
+        raise ValueError("report_sha256 must be the 64 lowercase hex SHA-256 of the report file")
     report = _check_report(report_raw, report_name, problems)
     if report is None or problems:
         raise RecordError(_capped(problems))
-    shortlist = _check_record(record_raw, record_name, report_name, report, problems)
+    shortlist = _check_record(record_raw, record_name, report_name, report, problems, report_sha256, allow_unbound)
     if shortlist is None or problems:
         raise RecordError(_capped(problems))
     return shortlist
@@ -447,10 +499,19 @@ def _check_group(entry: Any, p: str, offers: dict[str, Offer], bad: _Bad) -> Gro
 # ----------------------------------------------------------------------------- decision record
 
 
-def _check_record(raw: Any, name: str, report_name: str, report: _Report, problems: list[str]) -> Shortlist | None:
+def _check_record(
+    raw: Any,
+    name: str,
+    report_name: str,
+    report: _Report,
+    problems: list[str],
+    report_sha256: str,
+    allow_unbound: bool,
+) -> Shortlist | None:
     bad = _Bad(name, problems)
 
-    if not _exact_keys(raw, _RECORD_KEYS, "decision record", bad):
+    bound = isinstance(raw, dict) and BINDING_KEY in raw
+    if not _exact_keys(raw, (_RECORD_KEYS + (BINDING_KEY,)) if bound else _RECORD_KEYS, "decision record", bad):
         return None
     if not _is_int(raw["version"]) or raw["version"] != 1:
         bad("version must be 1")
@@ -468,6 +529,8 @@ def _check_record(raw: Any, name: str, report_name: str, report: _Report, proble
         return None
     if problems:
         return None
+    # Binding goes first but does not stop the detailed checks: a stale record still says what moved.
+    _check_binding(raw, bound, report_name, report_sha256, allow_unbound, bad)
 
     groups = {g.item: g for g in report.groups}
     decided: dict[str, Decision] = {}
@@ -512,7 +575,38 @@ def _check_record(raw: Any, name: str, report_name: str, report: _Report, proble
         decisions=decisions,
         issues=tuple(report.issues),
         totals=_totals(decisions),
+        report_sha256=report_sha256,
+        bound=bound,
     )
+
+
+def review_again(report_name: str) -> str:
+    """How to recover from any binding refusal."""
+    return (
+        f"Review again: open {show(report_name)} in the quote review page, confirm each choice, "
+        "and export a new decision record"
+    )
+
+
+def _check_binding(
+    raw: dict[str, Any], bound: bool, report_name: str, report_sha256: str, allow_unbound: bool, bad: _Bad
+) -> None:
+    if not bound:
+        if not allow_unbound:
+            bad(
+                f"has no {BINDING_KEY}, so it is not bound to this exact report file (an older record); "
+                f"the report may have changed since it was reviewed. {review_again(report_name)}. "
+                "To export it anyway, marked UNVERIFIED, pass --allow-unbound-legacy"
+            )
+        return
+    value = raw[BINDING_KEY]
+    if not isinstance(value, str) or not _SHA256.fullmatch(value):
+        bad(f"{BINDING_KEY} must be 64 lowercase hex characters, not {show(value)}. {review_again(report_name)}")
+    elif value != report_sha256:
+        bad(
+            f"{BINDING_KEY} does not match the bytes of {show(report_name)}: the report file changed after "
+            f"this review (any change counts, even to an offer that did not win). {review_again(report_name)}"
+        )
 
 
 def _check_decision(entry: Any, p: str, groups: dict[str, Group], report: _Report, bad: _Bad) -> Decision | None:

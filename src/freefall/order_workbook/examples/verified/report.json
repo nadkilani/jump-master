@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "offers": [
+    {
+      "id": "1:2",
+      "supplier": "A",
+      "item": "Keyboard",
+      "quantity": 2,
+      "unit_price": "12.50",
+      "currency": "USD",
+      "shipping": "9.00",
+      "tax": "1.00",
+      "total": "35.00",
+      "source": "A.csv",
+      "row": 2
+    },
+    {
+      "id": "2:2",
+      "supplier": "B",
+      "item": "Keyboard",
+      "quantity": 2,
+      "unit_price": "13.00",
+      "currency": "USD",
+      "shipping": "2.00",
+      "tax": "1.00",
+      "total": "29.00",
+      "source": "B.csv",
+      "row": 2
+    }
+  ],
+  "groups": [
+    {
+      "item": "Keyboard",
+      "ids": [
+        "1:2",
+        "2:2"
+      ],
+      "winner": "2:2",
+      "reason": "lowest"
+    }
+  ],
+  "issues": []
+}

@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import io
 import json
+import os
 import zipfile
 from decimal import Decimal
 from pathlib import Path
@@ -18,6 +19,11 @@ EXAMPLES = Path(__file__).resolve().parent.parent / "src" / "freefall" / "order_
 REPORT = EXAMPLES / "quotes_report.json"
 DECISIONS = EXAMPLES / "quotes_report_decisions.json"
 STALE = EXAMPLES / "quotes_report_decisions_stale.json"
+VERIFIED = EXAMPLES / "verified"
+DEMO_REPORT = VERIFIED / "report.json"
+DEMO_DECISIONS = VERIFIED / "report_decisions.json"
+DEMO_LEGACY = VERIFIED / "report_decisions_legacy.json"
+CHANGED_LOSER = VERIFIED / "changed" / "report.json"
 
 
 def _load(path: Path) -> Any:
@@ -25,12 +31,16 @@ def _load(path: Path) -> Any:
 
 
 def _check(report: Any = None, record: Any = None) -> records.Shortlist:
-    return records.check(
-        report if report is not None else _load(REPORT),
-        "quotes_report.json",
-        record if record is not None else _load(DECISIONS),
-        "decisions.json",
-    )
+    """Check parsed inputs; a bound record is rebound to the report as serialized here.
+
+    Binding itself is tested against real file bytes further down.
+    """
+    report = report if report is not None else _load(REPORT)
+    record = record if record is not None else _load(DECISIONS)
+    digest = records.sha256_hex(json.dumps(report).encode("utf-8"))
+    if isinstance(record, dict) and records.BINDING_KEY in record:
+        record = {**record, records.BINDING_KEY: digest}
+    return records.check(report, "quotes_report.json", record, "decisions.json", digest)
 
 
 def _problems(report: Any = None, record: Any = None) -> str:
@@ -43,8 +53,10 @@ def _decision(record: dict[str, Any], item: str) -> dict[str, Any]:
     return next(d for d in record["decisions"] if d["item"] == item)
 
 
-def _run(tmp_path: Path, decisions: Path = DECISIONS, out: str = "shortlist.xlsx", report: Path = REPORT) -> int:
-    return cli.main(["--report", str(report), "--decisions", str(decisions), "--out", str(tmp_path / out)])
+def _run(
+    tmp_path: Path, decisions: Path = DECISIONS, out: str = "shortlist.xlsx", report: Path = REPORT, *extra: str
+) -> int:
+    return cli.main(["--report", str(report), "--decisions", str(decisions), "--out", str(tmp_path / out), *extra])
 
 
 def _sheet(data: bytes, name: str) -> list[list[Any]]:
@@ -115,7 +127,28 @@ def test_stale_example_is_refused_and_writes_nothing(tmp_path: Path, capsys: pyt
     assert "no workbook was written" in err
     assert 'chosen_total is "26.00" but offer 2:2 in the report has "32.00" (stale)' in err
     assert "(stale record)" in err
+    assert "report_sha256 does not match the bytes of" in err
     assert list(tmp_path.iterdir()) == []
+
+
+def test_stale_example_is_bound_to_the_earlier_report() -> None:
+    """The stale record's hash is that of the report before B's shipping went from 3.00 to 9.00."""
+    now = REPORT.read_bytes()
+    earlier = now.replace(
+        b'"shipping": "9.00", "tax": "1.00", "total": "32.00"', b'"shipping": "3.00", "tax": "1.00", "total": "26.00"'
+    ).replace(b'"winner": "1:2", "reason": "lowest"', b'"winner": "2:2", "reason": "lowest"')
+    assert earlier.count(b"26.00") == 1 and earlier.count(b'"winner": "2:2"') == 1
+    assert _load(STALE)["report_sha256"] == records.sha256_hex(earlier)
+
+
+@pytest.mark.parametrize(
+    "report, record", [(REPORT, DECISIONS), (DEMO_REPORT, DEMO_DECISIONS), (DEMO_REPORT, DEMO_LEGACY)]
+)
+def test_example_records_match_their_checked_out_reports(report: Path, record: Path) -> None:
+    """Fails if a checkout rewrote line endings (examples/.gitattributes keeps the bytes exact)."""
+    assert b"\r" not in report.read_bytes()
+    raw = _load(record)
+    assert raw.get("report_sha256", records.sha256_hex(report.read_bytes())) == records.sha256_hex(report.read_bytes())
 
 
 # ----------------------------------------------------------------------------- decision record checks
@@ -590,6 +623,250 @@ def test_cli_removes_file_that_fails_disk_readback(tmp_path: Path, monkeypatch: 
     assert list(tmp_path.iterdir()) == []
 
 
+# ----------------------------------------------------------------------------- report binding (report_sha256)
+
+
+def _demo_inputs(tmp_path: Path, report: bytes | None = None, record: Any = None) -> tuple[Path, Path]:
+    """A copy of the demo in its own folder; the report keeps the name report.json."""
+    folder = tmp_path / "in"
+    folder.mkdir()
+    report_path, record_path = folder / "report.json", folder / "report_decisions.json"
+    report_path.write_bytes(DEMO_REPORT.read_bytes() if report is None else report)
+    if record is None:
+        record_path.write_bytes(DEMO_DECISIONS.read_bytes())
+    elif isinstance(record, bytes):
+        record_path.write_bytes(record)
+    else:
+        record_path.write_text(json.dumps(record), encoding="utf-8")
+    return report_path, record_path
+
+
+def _demo(tmp_path: Path, report: Path, record: Path, *extra: str) -> int:
+    out = tmp_path / "out"
+    out.mkdir(exist_ok=True)
+    return _run(out, record, "shortlist.xlsx", report, *extra)
+
+
+def test_demo_choice_of_b_exports_b_29_usd(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _demo(tmp_path, DEMO_REPORT, DEMO_DECISIONS) == 0
+    out = capsys.readouterr().out
+    assert "1 chosen, 0 deferred, 0 undecided, 0 flags. Totals by currency: 29.00 USD (1)." in out
+    assert "Report binding: verified (report_sha256 matches)." in out
+    data = (tmp_path / "out" / "shortlist.xlsx").read_bytes()
+    keyboard = _sheet(data, "Shortlist")[1]
+    assert keyboard[:11] == ["Keyboard", "B", "2:2", 2, "13.00", "2.00", "1.00", "29.00", "USD", "B.csv", 2]
+    assert keyboard[11:13] == ["lowest", "2:2"] and keyboard[-1] == "No"
+    about = dict((r[0], r[1]) for r in _sheet(data, "About")[1:])
+    assert about["Report SHA-256"] == records.sha256_hex(DEMO_REPORT.read_bytes())
+    assert about["Report binding"].startswith("Verified: ")
+    assert os.listdir(tmp_path / "out") == ["shortlist.xlsx"]  # no temporary file left behind
+
+
+def test_change_to_the_losing_offer_needs_fresh_review(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    before, after = _load(DEMO_REPORT), _load(CHANGED_LOSER)
+    a_before, a_after = before["offers"][0], after["offers"][0]
+    assert (a_before["shipping"], a_before["total"], a_after["shipping"], a_after["total"]) == (
+        "9.00",
+        "35.00",
+        "10.00",
+        "36.00",
+    )
+    assert before["offers"][1] == after["offers"][1] and before["groups"] == after["groups"]  # B and winner unchanged
+    # Every copied field still matches, so only the binding can catch this change.
+    record = _load(DEMO_DECISIONS)
+    digest = records.sha256_hex(CHANGED_LOSER.read_bytes())
+    assert records.check(after, "report.json", {**record, "report_sha256": digest}, "d.json", digest).bound
+
+    assert _demo(tmp_path, CHANGED_LOSER, DEMO_DECISIONS) == 1
+    err = capsys.readouterr().err
+    problems = [line for line in err.splitlines() if line.startswith("- ")]
+    assert len(problems) == 1
+    assert 'report_sha256 does not match the bytes of "report.json"' in problems[0]
+    assert "even to an offer that did not win" in problems[0]
+    assert 'Review again: open "report.json" in the quote review page' in problems[0]
+    assert str(tmp_path) not in err
+    assert list((tmp_path / "out").iterdir()) == []
+    # Accepting legacy records does not excuse a record that is bound to other bytes.
+    assert _demo(tmp_path, CHANGED_LOSER, DEMO_DECISIONS, "--allow-unbound-legacy") == 1
+    assert list((tmp_path / "out").iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param(lambda b: b"\xef\xbb\xbf" + b, id="bom-added"),
+        pytest.param(lambda b: b.replace(b"\n", b"\r\n"), id="crlf"),
+        pytest.param(lambda b: b.rstrip(b"\n"), id="final-newline-dropped"),
+        pytest.param(lambda b: json.dumps(json.loads(b)).encode(), id="reserialized"),
+    ],
+)
+def test_binding_covers_the_exact_report_bytes(tmp_path: Path, change: Any) -> None:
+    changed = change(DEMO_REPORT.read_bytes())
+    assert json.loads(changed.decode("utf-8-sig")) == _load(DEMO_REPORT)  # same data, other bytes
+    report, record = _demo_inputs(tmp_path, report=changed)
+    with pytest.raises(records.RecordError, match="report_sha256 does not match"):
+        records.check_files(str(report), str(record))
+
+
+def test_binding_with_bom_and_crlf_is_accepted_when_hashed_as_is(tmp_path: Path) -> None:
+    raw = b"\xef\xbb\xbf" + DEMO_REPORT.read_bytes().replace(b"\n", b"\r\n")
+    record = _load(DEMO_DECISIONS) | {"report_sha256": records.sha256_hex(raw)}
+    report, record_path = _demo_inputs(tmp_path, report=raw, record=record)
+    assert records.check_files(str(report), str(record_path)).bound
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "BDF063E75667F2E1B906DB3C66DFFAE9C207E751980697AC6B8651F001252406",
+        "bdf063e75667f2e1b906db3c66dffae9c207e751980697ac6b8651f00125240",
+        "bdf063e75667f2e1b906db3c66dffae9c207e751980697ac6b8651f0012524060",
+        "sha256:bdf063e75667f2e1b906db3c66dffae9c207e751980697ac6b8651f001252406",
+        " bdf063e75667f2e1b906db3c66dffae9c207e751980697ac6b8651f001252406",
+        "gdf063e75667f2e1b906db3c66dffae9c207e751980697ac6b8651f001252406",
+        "",
+        None,
+        1,
+        ["bdf063e75667f2e1b906db3c66dffae9c207e751980697ac6b8651f001252406"],
+    ],
+)
+@pytest.mark.parametrize("allow", [False, True])
+def test_malformed_binding_is_refused(tmp_path: Path, value: Any, allow: bool) -> None:
+    report, record = _demo_inputs(tmp_path, record=_load(DEMO_DECISIONS) | {"report_sha256": value})
+    with pytest.raises(records.RecordError) as err:
+        records.check_files(str(report), str(record), allow_unbound=allow)
+    assert err.value.problems[0].startswith("report_decisions.json: report_sha256 must be 64 lowercase hex characters")
+    assert "Review again" in err.value.problems[0]
+
+
+def test_duplicate_binding_key_is_refused(tmp_path: Path) -> None:
+    text = DEMO_DECISIONS.read_text(encoding="utf-8")
+    line = next(x for x in text.splitlines() if '"report_sha256"' in x)
+    report, record = _demo_inputs(tmp_path, record=text.replace(line, line + "\n" + line).encode())
+    with pytest.raises(records.RecordError, match='duplicate key "report_sha256"'):
+        records.check_files(str(report), str(record))
+
+
+def test_extra_binding_fields_are_refused() -> None:
+    record = _load(DECISIONS) | {"report_path": "C:\\quotes\\quotes_report.json"}
+    assert 'unknown field(s) "report_path"' in _problems(record=record)
+    record = _load(DECISIONS) | {"report_copy": _load(REPORT)}
+    assert 'unknown field(s) "report_copy"' in _problems(record=record)
+
+
+def test_unbound_legacy_record_is_refused_by_default(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _demo(tmp_path, DEMO_REPORT, DEMO_LEGACY) == 1
+    err = capsys.readouterr().err
+    assert "Refused; no workbook was written:" in err
+    assert "has no report_sha256, so it is not bound to this exact report file" in err
+    assert 'Review again: open "report.json" in the quote review page' in err
+    assert "pass --allow-unbound-legacy" in err
+    assert list((tmp_path / "out").iterdir()) == []
+    with pytest.raises(ValueError):
+        records.check(_load(DEMO_REPORT), "report.json", _load(DEMO_LEGACY), "d.json", "not a digest")
+
+
+def test_opted_in_legacy_record_is_marked_unverified(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _demo(tmp_path, DEMO_REPORT, DEMO_LEGACY, "--allow-unbound-legacy") == 0
+    captured = capsys.readouterr()
+    assert captured.err.startswith("WARNING: UNVERIFIED. report_decisions_legacy.json has no report_sha256")
+    assert "Report binding: UNVERIFIED." in captured.out
+    data = (tmp_path / "out" / "shortlist.xlsx").read_bytes()
+    assert _sheet(data, "Shortlist")[1][-1] == workbook.UNVERIFIED
+    about = dict((r[0], r[1]) for r in _sheet(data, "About")[1:])
+    assert about["Report binding"].startswith(workbook.UNVERIFIED)
+    assert "--allow-unbound-legacy" in about["Report binding"]
+    # Detailed checks still run on a legacy record.
+    stale = _load(DEMO_LEGACY)
+    _decision(stale, "Keyboard")["review"]["chosen_total"] = "28.00"
+    report, record = _demo_inputs(tmp_path, record=stale)
+    with pytest.raises(records.RecordError, match='chosen_total is "28.00"'):
+        records.check_files(str(report), str(record), allow_unbound=True)
+
+
+def test_input_changed_before_publishing_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    report, record = _demo_inputs(tmp_path)
+    real, calls = xlsx.verify, []
+
+    def change_report_mid_run(data: bytes, sheets: Any) -> None:
+        calls.append(1)
+        real(data, sheets)
+        if len(calls) == 2:  # the temporary file checked; the losing offer changes now
+            report.write_bytes(CHANGED_LOSER.read_bytes())
+
+    monkeypatch.setattr(xlsx, "verify", change_report_mid_run)
+    assert _demo(tmp_path, report, record) == 1
+    assert len(calls) == 2
+    assert list((tmp_path / "out").iterdir()) == []
+
+
+def test_name_taken_before_publishing_is_left_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    real = cli._publish
+
+    def another_program_wins(temp: str, path: str) -> None:
+        Path(path).write_bytes(b"theirs")
+        real(temp, path)
+
+    monkeypatch.setattr(cli, "_publish", another_program_wins)
+    assert _demo(tmp_path, DEMO_REPORT, DEMO_DECISIONS) == 1
+    assert "another file took this name before it could be published" in capsys.readouterr().err
+    assert os.listdir(tmp_path / "out") == ["shortlist.xlsx"]
+    assert (tmp_path / "out" / "shortlist.xlsx").read_bytes() == b"theirs"
+
+
+def _windows_rename(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Emulate Windows os.rename (MoveFileExW without replace): it never replaces an existing file."""
+    real = os.rename
+
+    def rename(src: str, dst: str) -> None:
+        if os.path.lexists(dst):
+            raise FileExistsError(dst)
+        real(src, dst)
+
+    monkeypatch.setattr(cli, "_WINDOWS", True)
+    monkeypatch.setattr(os, "rename", rename)
+
+
+def test_windows_publish_renames_without_replacing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _windows_rename(monkeypatch)
+    assert _demo(tmp_path, DEMO_REPORT, DEMO_DECISIONS) == 0
+    assert os.listdir(tmp_path / "out") == ["shortlist.xlsx"]
+    real = cli._publish
+
+    def another_program_wins(temp: str, path: str) -> None:
+        Path(path).write_bytes(b"theirs")
+        real(temp, path)
+
+    monkeypatch.setattr(cli, "_publish", another_program_wins)
+    out = tmp_path / "out2"
+    out.mkdir()
+    assert _run(out, DEMO_DECISIONS, "shortlist.xlsx", DEMO_REPORT) == 1
+    assert os.listdir(out) == ["shortlist.xlsx"] and (out / "shortlist.xlsx").read_bytes() == b"theirs"
+
+
+def test_file_replaced_after_publishing_is_reported_not_deleted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    real = cli._publish
+
+    def swapped_right_after(temp: str, path: str) -> None:
+        real(temp, path)
+        os.remove(path)
+        Path(path).write_bytes(b"swapped in by another program")
+
+    monkeypatch.setattr(cli, "_publish", swapped_right_after)
+    assert _demo(tmp_path, DEMO_REPORT, DEMO_DECISIONS) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("Refused:\n")
+    assert "it was left in place, not deleted" in err
+    assert os.listdir(tmp_path / "out") == ["shortlist.xlsx"]
+    assert (tmp_path / "out" / "shortlist.xlsx").read_bytes() == b"swapped in by another program"
+
+
 # ----------------------------------------------------------------------------- helpers
 
 
@@ -625,6 +902,7 @@ def _record_for(report: dict[str, Any], rows: list[tuple[str, str, str | None, s
         "exported_at": "2026-12-20T09:00:00.000Z",
         "report_source": "quotes_report.json",
         "report_version": 1,
+        "report_sha256": records.sha256_hex(REPORT.read_bytes()),
         "summary": {
             "total_groups": len(decisions),
             "chosen_count": sum(s == "chosen" for _, s, _, _ in rows),

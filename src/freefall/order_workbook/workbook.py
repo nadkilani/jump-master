@@ -4,7 +4,9 @@ Only items the reviewer chose, with a written reason, reach the Shortlist
 sheet. Deferred and undecided items are listed apart with no supplier picked.
 Disputes stay in view: every shortlist line says whether the report had a
 calculated winner, whether the choice overrides it, and how many flags it has.
-Amounts are copied as exact text; the only sums are per currency.
+Amounts are copied as exact text; the only sums are per currency. A legacy
+record accepted without a report hash is marked unverified on every chosen
+line and in About.
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ def sheets(shortlist: Shortlist) -> list[Sheet]:
                     "Needs attention",
                 )
             ]
-            + [_chosen_row(d) for d in shortlist.chosen],
+            + [_chosen_row(d, shortlist.bound) for d in shortlist.chosen],
             (24, 20, 10, 10, 12, 14, 12, 14, 9, 18, 10, 18, 16, 48, 7, 48),
         ),
         Sheet(
@@ -95,9 +97,12 @@ def sheets(shortlist: Shortlist) -> list[Sheet]:
     ]
 
 
-def attention(d: Decision) -> str:
+UNVERIFIED = "UNVERIFIED: legacy record not bound to this report file"
+
+
+def attention(d: Decision, bound: bool = True) -> str:
     """Why a chosen line should be looked at again, or "No"."""
-    notes = []
+    notes = [] if bound else [UNVERIFIED]
     if d.group.reason != "lowest":
         notes.append(f"Report has no calculated winner ({d.group.reason})")
     elif d.overrides_winner:
@@ -107,7 +112,7 @@ def attention(d: Decision) -> str:
     return "; ".join(notes) or "No"
 
 
-def _chosen_row(d: Decision) -> tuple[str | int, ...]:
+def _chosen_row(d: Decision, bound: bool) -> tuple[str | int, ...]:
     o = d.offer
     assert o is not None  # only chosen decisions reach here, and each has a verified offer
     return (
@@ -126,7 +131,19 @@ def _chosen_row(d: Decision) -> tuple[str | int, ...]:
         d.group.winner or "None",
         d.reason,
         len(d.flags),
-        attention(d),
+        attention(d, bound),
+    )
+
+
+def _binding(s: Shortlist) -> str:
+    if s.bound:
+        return (
+            "Verified: the record's report_sha256 equals the SHA-256 of the report file's exact bytes, "
+            "checked before writing and again just before this file was published."
+        )
+    return (
+        f"{UNVERIFIED}. The record has no report_sha256 and was accepted only because "
+        "--allow-unbound-legacy was given; the report may have changed after the review."
     )
 
 
@@ -134,6 +151,8 @@ def _about(s: Shortlist) -> list[tuple[str | int, ...]]:
     return [
         ("What this is", "A shortlist for review. Nothing has been ordered, purchased or sent."),
         ("Report file", s.report_name),
+        ("Report SHA-256", s.report_sha256),
+        ("Report binding", _binding(s)),
         ("Decision record file", s.record_name),
         ("Record exported at", f"{s.exported_at} (the reviewer's clock, as written in the record)"),
         ("Items in report", len(s.decisions)),
@@ -150,8 +169,8 @@ def _about(s: Shortlist) -> list[tuple[str | int, ...]]:
         ),
         (
             "Not in the decision record",
-            "Who reviewed, any approval or signature, when each decision was made, and a fingerprint of the "
-            "report file. The record names the report by file name only.",
+            "Who reviewed, any approval or signature, and when each decision was made. The report hash links "
+            "the record to one exact report file; it does not prove who made either file.",
         ),
         (
             "Amounts",

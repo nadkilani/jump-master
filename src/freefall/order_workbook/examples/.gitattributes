@@ -1,0 +1,3 @@
+# Keep exact bytes on every platform: report_sha256 hashes the file as checked out.
+*.json -text
+*.csv -text

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "record_type": "quote_decision_record",
+  "exported_at": "2026-12-20T11:05:00.000Z",
+  "report_source": "report.json",
+  "report_version": 1,
+  "summary": {
+    "total_groups": 1,
+    "chosen_count": 1,
+    "deferred_count": 0,
+    "undecided_count": 0,
+    "discrepancy_flag_count": 0,
+    "report_issue_count": 0
+  },
+  "decisions": [
+    {
+      "item": "Keyboard",
+      "calculated": {
+        "reason": "lowest",
+        "winner": "2:2"
+      },
+      "review": {
+        "status": "chosen",
+        "chosen_offer_id": "2:2",
+        "chosen_supplier": "B",
+        "chosen_total": "29.00",
+        "chosen_currency": "USD",
+        "chosen_source": "B.csv",
+        "chosen_row": 2,
+        "matches_calculated_winner": true,
+        "reason": "B is 29.00 landed. A has the lower unit price but 9.00 shipping makes it 35.00."
+      },
+      "discrepancy_flags": []
+    }
+  ],
+  "report_issues": []
+}
