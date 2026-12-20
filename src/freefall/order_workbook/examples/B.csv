@@ -1,0 +1,4 @@
+supplier,item,quantity,unit_price,currency,shipping,tax
+B,Keyboard,2,11.00,USD,9.00,1.00
+B,Mouse,1,9.00,USD,1.00,0.50
+B,Cable,3,4.00,USD,1.00,

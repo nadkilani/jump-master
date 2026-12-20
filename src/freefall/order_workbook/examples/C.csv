@@ -1,0 +1,4 @@
+supplier,item,quantity,unit_price,currency,shipping,tax
+C,Monitor,1,140.00,EUR,5.00,10.00
+C,Cable,3,3.50,USD,2.00,0.80
+C,Webcam,1,45.00,EUR,4.00,9.00

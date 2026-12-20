@@ -1,0 +1,4 @@
+supplier,item,quantity,unit_price,currency,shipping,tax
+A,Keyboard,2,12.50,USD,3.00,1.00
+A,Mouse,1,8.00,USD,2.00,0.50
+A,Monitor,1,150.00,USD,0,12.00
