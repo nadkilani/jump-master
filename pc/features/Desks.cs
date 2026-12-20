@@ -103,6 +103,7 @@ partial class Desktop {
     ComboBox deskCount, deskMinutes;
     Expander deskOptions;   // Desks at once and Time for each desk, closed
     Button deskButton, deskStart, deskPlan, deskStopAll, deskSave, deskDeck, deskCopy, deskNew, deskClear;
+    CheckBox deskReviewOnly;
     bool deskEditing;      // results are in, and the person asked for the boxes again
     string deskOutFolder;  // where results are saved; the self-test names its own
     StackPanel deskTry;    // the ready-made examples, while the list is empty
@@ -261,6 +262,9 @@ partial class Desktop {
         var actions=new StackPanel{Orientation=Orientation.Horizontal};
         foreach(var b in new[]{deskStart,deskPlan,deskStopAll,deskSave,deskDeck,deskCopy,deskNew,deskClear})actions.Children.Add(b);
         DeskPlace(pane,actions,Theme.Above);
+        deskReviewOnly=Ui.Toggle("Show only results to review");
+        deskReviewOnly.Click+=delegate{DesksShow();};
+        DeskPlace(pane,deskReviewOnly,Theme.NoteGap);
         deskClosing=Ui.Note("Esc twice or closing this window stops every desk. Minimise it to keep them working.");
         DeskPlace(pane,deskClosing,Theme.NoteGap);
         deskProblemHost=new StackPanel();
@@ -343,13 +347,25 @@ partial class Desktop {
         deskClear.Visibility=Show(!busy && desks.Count>0);
         deskTask.IsEnabled=deskLines.IsEnabled=deskColumns.IsEnabled=deskCount.IsEnabled=deskMinutes.IsEnabled=!busy;
         deskEmpty.Visibility=Show(desks.Count==0);
-        DeskGridShow();
+        int review=desks.Count(DeskNeedsReview);
+        bool offer=done && review>0;
+        if(!offer)deskReviewOnly.IsChecked=false;
+        deskReviewOnly.Visibility=Show(offer);
+        deskReviewOnly.Content="Show only results to review ("+review+"). Copies and files include all results.";
+        bool filter=offer && deskReviewOnly.IsChecked==true;
+        foreach(var d in desks)if(d.Row!=null)d.Row.Visibility=Show(!filter || DeskNeedsReview(d));
+        DeskGridShow(filter);
     }
     // The table as it fills: a row for each desk, a column for each fact, then the source.
     // It is what the person reads before saving anything, so a desk that has not ended says so
     // in its row and a desk that failed says why.
-    void DeskGridShow(){
-        var shown=desks.Where(d=>!d.Plan).ToList();
+    // A partial match still needs a reader. A yes/no answer, for example, cannot be checked.
+    bool DeskNeedsReview(Desk d){
+        if(d.Plan || !d.Ended)return false;
+        return d.State!=DeskFinished || d.Proving || deskCols.Length==0 || d.Proof!=DeskProof.FoundWords(deskCols.Length);
+    }
+    void DeskGridShow(bool filter){
+        var shown=desks.Where(d=>!d.Plan && (!filter || DeskNeedsReview(d))).ToList();
         bool on=shown.Count>0, named=deskCols.Length>0;
         deskGrid.Visibility=Show(on);
         string shape=!on?"":String.Join(",",deskCols)+"\n"+String.Join("\n",shown.Select(d=>d.Number+" "+d.State+" "+(d.Ended?d.Outcome+" "+d.Problem:"")));
@@ -1826,6 +1842,15 @@ partial class Desktop {
                 deskSave.IsVisible && Ui.Filled(deskSave) && deskDeck.IsVisible && !Ui.Filled(deskDeck) && deskNew.IsVisible && !deskTry.IsVisible,
                 "ended desks do not show how it went with the table and its files: "+deskDoing.Text);
             Look("desks-done",deskWindow,0,true);
+            string savedProof=done.Proof;
+            done.Proof=DeskProof.FoundWords(1);
+            DeskExpect(DeskNeedsReview(done),"a partial source match still needs review");
+            done.Proof=DeskProof.FoundWords(deskCols.Length);
+            deskReviewOnly.IsChecked=true;DesksShow();
+            DeskExpect(deskReviewOnly.IsVisible && done.Row.Visibility==Visibility.Collapsed && failed.Row.IsVisible &&
+                deskGrid.RowDefinitions.Count==5 && DeskTable().Count==6,"review keeps failed rows and the complete export");
+            deskReviewOnly.IsChecked=false;done.Proof=savedProof;DesksShow();
+            DeskExpect(done.Row.IsVisible && deskGrid.RowDefinitions.Count==6,"clearing review restores the table and tiles");
             deskOutFolder=Path.Combine(Path.GetTempPath(),"desk-out-"+Guid.NewGuid().ToString("N"));
             try{
                 DeskOpen(false);DeskOpen(false);DeskOpen(true);
