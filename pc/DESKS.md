@@ -95,6 +95,11 @@ boxes for you to read and change. No desk starts from a plan by itself.
 - **Edit my last update** reopens the table from this chat. Change a figure and
   save a new workbook, slides and draft together. Your source and earlier files
   stay intact. Starting a new chat clears the in-memory copy.
+- To change a specific figure, try **In my last update change Website progress
+  to 92 percent**. Review the old and new values, choose **Open editor**, then
+  **Save revised update**. The same request works with the Hands Free wake phrase.
+- Ask **What changed in my last update?** to see up to three edits from your
+  most recent save in Desks. For example, Website progress went from 85% to 92%.
 - **Open spreadsheet** saves the table as a workbook (.xlsx: header frozen, filters on,
   a second sheet that says what the task was and when) and opens it. **Open
   presentation** saves it as slides (.pptx: a title, the comparison as tables, then one

@@ -79,10 +79,11 @@ partial class Desktop {
     }
 
     // Reusable entry point so callers can open the revision editor directly from an in-memory table.
-    internal void OpenUpdateEditor(string title,DeskSheet.Table table){
+    internal void OpenUpdateEditor(string title,DeskSheet.Table table,DeskSheet.Table proposal=null){
         if(updateEditor!=null){updateEditor.Window.Activate();return;}
         var editor=CreateUpdateEditor(title,table);
         if(editor==null)return;
+        if(proposal!=null)editor.Prefill(proposal);
         updateEditor=editor;
         editor.Window.Closed+=delegate{updateEditor=null;};
         editor.Window.Show();
@@ -228,6 +229,15 @@ partial class Desktop {
             if(inputs.Count>0)inputs[0].Box.Focus();
         }
 
+        // Keep the saved values in working so a proposed correction can be
+        // changed or discarded before it becomes part of the edit summary.
+        public void Prefill(DeskSheet.Table proposal){
+            foreach(var field in inputs){
+                var row=proposal.Rows[field.Row];
+                field.Box.Text=field.Column<0?row.Notes:row.Cells[field.Column];
+            }
+        }
+
         public TextBox InputAt(int rowIndex,int columnIndex){
             var found=inputs.FirstOrDefault(i=>i.Row==rowIndex && i.Column==columnIndex);
             return found==null?null:found.Box;
@@ -235,6 +245,28 @@ partial class Desktop {
 
         public void Discard(){
             cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        // Retain a short account of this save, never the whole previous table.
+        string DescribeEdits(){
+            int count=0;
+            var changes=new List<string>();
+            foreach(var field in inputs){
+                var row=working.Rows[field.Row];
+                int c=field.Column;
+                string before=c<0?row.Notes:row.Cells[c];
+                string after=field.Box.Text;
+                if(before==after)continue;
+                count++;
+                if(count>3)continue;
+                string name=c<0?"Result":working.Columns[c];
+                changes.Add(DeskShort(row.Item,40)+" · "+DeskShort(name,35)+"   "+
+                    (before==""?"(empty)":DeskShort(before,50))+" → "+
+                    (after==""?"(empty)":DeskShort(after,50)));
+            }
+            if(count==0)return "No values changed in the last save.";
+            if(count>3)changes.Add("Plus "+(count-3)+" more in the saved files.");
+            return String.Join("\n",changes);
         }
 
         public async Task<string> SaveAsync(){
@@ -252,7 +284,7 @@ partial class Desktop {
             try{
                 string folder=await Task.Run(delegate{return UpdateFiles.Save(parent,topic,snapshot);});
                 if(closed || owner.closing || owner.sessionLocked)return folder;
-                owner.RememberUpdate(title,snapshot);
+                owner.RememberUpdate(title,snapshot,DescribeEdits());
                 owner.DeskSay("Revised update saved",folder+"\nThe email is a text draft. Nothing was sent.");
                 if(!owner.testing){
                     try{using(Process.Start(new ProcessStartInfo(folder){UseShellExecute=true})){}}
@@ -362,7 +394,8 @@ partial class Desktop {
                 throw new InvalidOperationException("The revised update did not regenerate all three files with the new figure");
             if(File.ReadAllText(file)!=data || loaded.Rows[0].Cells[0]!="85%")
                 throw new InvalidOperationException("The revision editor changed the original file or source table");
-            if(!editor.Cleared || recentUpdate==null || recentUpdate.Rows[0].Cells[0]!="92%")
+            if(!editor.Cleared || recentUpdate==null || recentUpdate.Rows[0].Cells[0]!="92%" ||
+                recentEdits==null || !recentEdits.Contains("85% → 92%") || !recentEdits.Contains("Website"))
                 throw new InvalidOperationException("The last update did not reflect the saved correction");
         }finally{
             ClearRecentUpdate();

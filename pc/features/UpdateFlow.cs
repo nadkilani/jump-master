@@ -12,6 +12,8 @@ partial class Desktop {
     Task updateSaveTask;
     DeskSheet.Table recentUpdate;
     string recentUpdateTitle;
+    string recentEdits;
+    FrameworkElement editSummary;
 
     void Init_RecentUpdate(){
         HomeReset+=ClearRecentUpdate;
@@ -19,15 +21,35 @@ partial class Desktop {
     }
 
     void ClearRecentUpdate(){
+        HideEditSummary();
         recentUpdate=null;
         recentUpdateTitle=null;
         if(editRecent!=null)editRecent.Visibility=Visibility.Collapsed;
         if(updateEditor!=null)updateEditor.Window.Close();
     }
 
-    void RememberUpdate(string title,DeskSheet.Table table){
+    void HideEditSummary(){
+        if(editSummary!=null && editSummary==deskProblem)DeskSay(null);
+        editSummary=null;
+        recentEdits=null;
+    }
+
+    void RecallLastUpdate(){
+        OpenDesks();
+        if(recentUpdate==null){
+            DeskSay("Last update","No update saved in this chat yet.");
+            return;
+        }
+        DeskSay("Last update",DeskShort(recentUpdateTitle,70)+"\n"+
+            (recentEdits??"You created this update and haven’t revised it yet."));
+        editSummary=deskProblem;
+    }
+
+    void RememberUpdate(string title,DeskSheet.Table table,string edits=null){
+        HideEditSummary();
         recentUpdateTitle=title;
         recentUpdate=table;
+        recentEdits=edits;
         if(editRecent!=null)editRecent.Visibility=Visibility.Visible;
     }
 

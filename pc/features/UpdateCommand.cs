@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 
-enum UpdateIntent { None, FromFile, FromResearch, Revise }
+enum UpdateIntent { None, FromFile, FromResearch, Revise, Recall, Correct }
 
 // Narrow intent matching and state gate for local update commands.
 // Only explicit phrases match; generic tasks and blocked states never run them.
@@ -19,14 +19,19 @@ static class UpdateCommand {
     static readonly Regex RevisionRequest=new Regex(
         @"\A(?:please )?(?:edit|revise) (?:my |the )?last update(?: please)?[.!?]?\z",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex RecallRequest=new Regex(
+        @"\Awhat (?:changed|did I change) in (?:my|the) last update[.?!]?\z",
+        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 
     public static UpdateIntent Match(string text){
         if(String.IsNullOrWhiteSpace(text))return UpdateIntent.None;
+        if(UpdateCorrection.Matches(text))return UpdateIntent.Correct;
         string clean=String.Join(" ",text.Trim().Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
         if(clean.Length>80)return UpdateIntent.None;
         if(FileRequest.IsMatch(clean))return UpdateIntent.FromFile;
         if(ResearchRequest.IsMatch(clean))return UpdateIntent.FromResearch;
         if(RevisionRequest.IsMatch(clean))return UpdateIntent.Revise;
+        if(RecallRequest.IsMatch(clean))return UpdateIntent.Recall;
         return UpdateIntent.None;
     }
 
@@ -60,6 +65,16 @@ partial class Desktop {
         if(!fromVoice)Prompt.Clear();
         if(intent==UpdateIntent.FromFile)PickUpdateFile(UpdatePickerOwner());
         else if(intent==UpdateIntent.Revise)ReviseLastUpdate();
+        else if(intent==UpdateIntent.Recall)RecallLastUpdate();
+        else if(intent==UpdateIntent.Correct){
+            if(updateEditor!=null){
+                updateEditor.Window.Activate();
+                return true;
+            }
+            OpenDesks();
+            if(recentUpdate==null)DeskSay("Last update","Create an update in this chat first.");
+            else ReviewUpdateCorrection(text,recentUpdateTitle,recentUpdate);
+        }
         else ShowResearchUpdate();
         return true;
     }
@@ -94,6 +109,7 @@ partial class Desktop {
            UpdateCommand.Match("create an update from my research")!=UpdateIntent.FromResearch ||
            UpdateCommand.Match("Create an update from my research.")!=UpdateIntent.FromResearch ||
            UpdateCommand.Match("Edit my last update.")!=UpdateIntent.Revise ||
+           UpdateCommand.Match("What changed in my last update?")!=UpdateIntent.Recall ||
            UpdateCommand.Match("Revise the last update and send it")!=UpdateIntent.None ||
            UpdateCommand.Match("scroll down")!=UpdateIntent.None ||
            UpdateCommand.Match("create an update")!=UpdateIntent.None ||
