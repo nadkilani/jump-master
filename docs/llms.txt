@@ -1,10 +1,11 @@
 # Jump Master
 
-Jump Master (v0.5.17) is a free, MIT-licensed Windows 11 x64 desktop assistant for sub-second Live voice control, parallel headless browser Desks, and native UI Automation. Built on Freefall; no affiliation with OpenAI.
+Jump Master (unsigned preview v0.5.18) is a free, MIT-licensed Windows 11 x64 desktop assistant for Live voice control, parallel headless browser Desks, and native UI Automation. Built on Freefall; no affiliation with OpenAI.
 
 ## Key capabilities
 
-- **Live voice + Flight Deck UI**: 0.7 s voice-to-first-action on Gemini Live and 1.0 s on OpenAI Realtime, 19–31 ms native click dispatch, a 48 px floating pill with the heard words, Mute, Stop, one-click Undo, and Esc twice to stop.
+- **Live voice**. With Follow visual changes enabled, Gemini Live can receive changed pictures up to once a second alongside controls. This can cost more and miss brief changes.
+- **Review results**. Filter the table and tiles to failed jobs and results without full source matches. Copies and exports include all rows. A match only establishes that a value appears on the page.
 - **Parallel Desks**: Run up to 5 isolated headless browsers simultaneously while your mouse and keyboard stay yours, collect structured rows into one table, and export native `.xlsx` spreadsheets and `.pptx` decks without Office.
 - **Five precision modes**: Drive, Background, Guide, Dry run, and Desks.
 - **Bring your own model (or none)**: Gemini Live, OpenAI Realtime, Anthropic, OpenRouter, DeepSeek, local Ollama / LM Studio, or zero-cloud Local commands.
@@ -13,11 +14,11 @@ Jump Master (v0.5.17) is a free, MIT-licensed Windows 11 x64 desktop assistant f
 ## Links
 
 - [Homepage](https://nadkilani.github.io/jump-master/)
-- [Release v0.5.17 downloads & SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/tag/v0.5.17)
+- [Unsigned preview v0.5.18 downloads & SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/tag/v0.5.18)
 - [Jump Master vs OpenAI Skydive](https://nadkilani.github.io/jump-master/openai-skydive-alternative-windows/)
 - [Benchmarks & methodology](https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md)
 - [Desks: parallel browsers into one table](https://nadkilani.github.io/jump-master/desks/)
 - [Desks guide](https://github.com/nadkilani/jump-master/blob/main/pc/DESKS.md)
-- [Full user guide](https://github.com/nadkilani/jump-master/blob/v0.5.17/pc/README.md)
-- [What’s new in v0.5.17](https://nadkilani.github.io/jump-master/in-development/)
+- [Full user guide](https://github.com/nadkilani/jump-master/blob/v0.5.18/pc/README.md)
+- [What’s new in v0.5.18](https://nadkilani.github.io/jump-master/in-development/)
 - [Source code](https://github.com/nadkilani/jump-master)
