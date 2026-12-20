@@ -118,3 +118,27 @@ def test_the_self_test_drives_the_session():
     for needed in ("ReviewAction(", "HearPartial(", "quietAfter=DateTime.UtcNow.AddSeconds", "SessionSwitchReason.SessionLock",
                    "PowerModes.Suspend", "ToggleLive()", "HideCompanion()", "CheckPreview()", "expires=DateTime.UtcNow.AddMilliseconds(-1)"):
         assert needed in text, needed
+
+
+def test_spoken_stop_closes_only_the_watch_open_when_the_phrase_began():
+    text = source(PC / "HandsFree.cs")
+    hear = method(text, "Hear")
+    # The watch is noted when speech starts and read once per final result.
+    assert "phraseWatch=watchWindow;" in re.search(r"SpeechDetected\+=[^\n]*\n[^\n]*", text).group(0)
+    assert "var watch=phraseWatch;phraseWatch=null;" in hear
+    assert "watching=watch!=null && watchWindow==watch" in hear
+    # Stop watching is decided after Classify and Decide, and returns before the switch that
+    # could submit a request, answer a task or start Live. It only closes the watch.
+    stops = re.search(r"if\(Spoken\.StopsWatch\(heard,request,local,watching\)\)\{([^}]*)\}", hear)
+    assert stops and stops.group(1) == "CloseWatch();return;"
+    assert hear.index("Spoken.Decide(") < stops.start() < hear.index("switch(heard)")
+    assert "bool local=cfg.Vendor==7" in hear
+    # The session stop closes the same watch after ending the session, never another one.
+    assert re.search(
+        r"Disconnect\(\"\"\);\s*if\(Spoken\.EndsWatch\(heard,words,local,watching\) && watchWindow==watch\)CloseWatch\(\);",
+        hear,
+    )
+    # Nothing else in the hands-free code closes a watch, and a partial never does.
+    assert text.count("CloseWatch()") == 2
+    assert "CloseWatch" not in method(text, "HearPartial") and "phraseWatch" not in method(text, "HearPartial")
+    assert "CloseWatch" not in source(PC / "Preparation.cs")

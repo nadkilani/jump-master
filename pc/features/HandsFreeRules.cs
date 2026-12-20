@@ -116,6 +116,24 @@ static class Spoken {
         return intent==Address.Uncertain?Heard.Ask:Heard.Submit;
     }
 
+    // ---- the local Watch for a button (ControlWatch.cs), local commands only (cfg.Vendor==7)
+    // heard: what Decide made of the final result. local: the local commands provider.
+    // watching: the watch that was open when the phrase began is still the open one; a watch
+    // opened since then is a replacement and is never closed by this phrase.
+    // "Jump Master stop watching", exactly, cancels that watch instead of becoming a request.
+    // Only where the phrase would otherwise have been submitted: a final result above the
+    // request bar, no playback, listening, nothing running, no review and no typed draft.
+    public const string StopWatching="stop watching";
+    public static bool StopsWatch(Heard heard,string request,bool local,bool watching){
+        return heard==Heard.Submit && local && watching &&
+            String.Equals(request,StopWatching,StringComparison.OrdinalIgnoreCase);
+    }
+    // "Jump Master stop" ends the session and also closes that watch. A stop without the wake
+    // word (said while a task runs) ends the session as before and leaves the watch alone.
+    public static bool EndsWatch(Heard heard,string words,bool local,bool watching){
+        return heard==Heard.End && local && watching && Lead.IsMatch(Clean(words).Trim());
+    }
+
     // A partial result acts only to stop a running task, at once, without waiting for the
     // final result. Nothing else is done from a partial.
     public static bool StopOnPartial(string words,float confidence,bool running){

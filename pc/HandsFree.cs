@@ -12,6 +12,9 @@ using Microsoft.Win32;
 partial class Desktop {
     SpeechRecognitionEngine stream;
     bool live, muted, disconnected, overlap;
+    // The Watch for a button open when the current phrase began (ControlWatch.cs). A spoken
+    // stop closes only this one, never a watch opened while the phrase was being spoken.
+    Window phraseWatch;
     Playback outputMeter;
     DateTime quietAfter;
     readonly DispatcherTimer audioGuard=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(50)};
@@ -133,7 +136,7 @@ partial class Desktop {
     void CloseStream(){
         CancelPreview();audioGuard.Stop();
         if(outputMeter!=null){outputMeter.Dispose();outputMeter=null;}
-        var old=stream;stream=null;
+        var old=stream;stream=null;phraseWatch=null;
         if(old==null)return;
         try{old.RecognizeAsyncCancel();}catch{}
         old.Dispose();audioLevel=0;
@@ -162,7 +165,7 @@ partial class Desktop {
             }else engine.SetInputToDefaultAudioDevice();
             engine.AudioLevelUpdated+=(s,e)=>{if(s==stream)audioLevel=e.AudioLevel;};
             engine.SpeechDetected+=(s,e)=>win.Dispatcher.BeginInvoke(new Action(delegate{
-                if(stream==s){StartPhrase();overlap=DateTime.UtcNow<quietAfter;CheckPlayback();}
+                if(stream==s){StartPhrase();phraseWatch=watchWindow;overlap=DateTime.UtcNow<quietAfter;CheckPlayback();}
             }));
             engine.SpeechHypothesized+=(s,e)=>win.Dispatcher.BeginInvoke(new Action(async delegate{
                 if(stream==s)await HearPartial(e.Result.Text,e.Result.Confidence);
@@ -247,15 +250,23 @@ partial class Desktop {
     }
     async Task Hear(string words,float confidence){
         CancelPreview();
+        var watch=phraseWatch;phraseWatch=null;
         if(!live || muted)return;
         bool listening=ScopeAlive();
         CheckPlayback();
         if(!live)return;
         string request;
         var intent=Spoken.Classify(words,confidence,overlap || DateTime.UtcNow<quietAfter,Busy || reviewing,out request);
-        switch(Spoken.Decide(intent,listening,Busy,reviewing,Prompt.Text.Length>0,liveAnswer!=null)){
+        var heard=Spoken.Decide(intent,listening,Busy,reviewing,Prompt.Text.Length>0,liveAnswer!=null);
+        bool local=cfg.Vendor==7, watching=watch!=null && watchWindow==watch;
+        // Closes the local watch only: no focus change, no request, no Live (Spoken.StopsWatch).
+        if(Spoken.StopsWatch(heard,request,local,watching)){CloseWatch();return;}
+        switch(heard){
             case Heard.Mute: ToggleMute();return;
-            case Heard.End: Disconnect("");return;
+            case Heard.End:
+                Disconnect("");
+                if(Spoken.EndsWatch(heard,words,local,watching) && watchWindow==watch)CloseWatch();
+                return;
             case Heard.Ask:
                 response="Please repeat your request after “Jump Master”, or type it here.";
                 Expand(true);return;

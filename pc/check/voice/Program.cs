@@ -100,6 +100,7 @@ static class Program {
         NothingApproves();
         Preparation();
         Cleaning();
+        WatchStop();
         Console.WriteLine(failures==0?"voice rules: "+checks+" checks passed":"voice rules: "+failures+" of "+checks+" checks failed");
         Environment.Exit(failures==0?0:1);
     }
@@ -256,6 +257,75 @@ static class Program {
         Expect(Spoken.PreviewName("Jump Master scroll down")==null,"no preview for a scroll");
         Expect(Spoken.PreviewName("Jump Master find X")==null,"no preview for one letter");
         Expect(Spoken.PreviewName("Jump Mastering find Export")==null,"no preview inside a word");
+    }
+
+    // "Jump Master stop watching" and "Jump Master stop" against the local Watch for a button.
+    // Each phrase goes through Classify and Decide as in Hear, then StopsWatch and EndsWatch.
+    static Heard Hear(string words,float confidence,bool playback,bool listening,bool busy,bool reviewing,bool draft,out string request){
+        var intent=Spoken.Classify(words,confidence,playback,busy || reviewing,out request);
+        return Spoken.Decide(intent,listening,busy,reviewing,draft,false);
+    }
+    static void WatchStop(){
+        // words, confidence, playback, listening, busy, reviewing, draft, local, watching, closes by stop watching, closes by end
+        var cases=new object[][]{
+            new object[]{"Jump Master stop watching",.9f,false,true,false,false,false,true,true,true,false},
+            new object[]{"Jump Master, stop watching.",.9f,false,true,false,false,false,true,true,true,false},
+            new object[]{"jumpmaster STOP WATCHING",.9f,false,true,false,false,false,true,true,true,false},
+            new object[]{"Hey Jump Master stop watching",.9f,false,true,false,false,false,true,true,true,false},
+            // Not this phrase exactly: a request or unrelated speech, as before
+            new object[]{"Jump Master stop watching please",.9f,false,true,false,false,false,true,true,false,false},
+            new object[]{"Jump Master stop watching the video",.9f,false,true,false,false,false,true,true,false,false},
+            new object[]{"Jump Master watching",.9f,false,true,false,false,false,true,true,false,false},
+            new object[]{"Stop watching",.9f,false,true,false,false,false,true,true,false,false},
+            new object[]{"Stop watching",.9f,false,true,true,false,false,true,true,false,false},
+            new object[]{"She said jump master stop watching",.9f,false,true,false,false,false,true,true,false,false},
+            new object[]{"Jump Masters stop watching",.9f,false,true,false,false,false,true,true,false,false},
+            // Every gate the request path has
+            new object[]{"Jump Master stop watching",.52f,false,true,false,false,false,true,true,false,false},
+            new object[]{"Jump Master stop watching",.9f,true,true,false,false,false,true,true,false,false},
+            new object[]{"Jump Master stop watching",.9f,false,false,false,false,false,true,true,false,false},
+            new object[]{"Jump Master stop watching",.9f,false,true,true,false,false,true,true,false,false},
+            new object[]{"Jump Master stop watching",.9f,false,true,false,true,false,true,true,false,false},
+            new object[]{"Jump Master stop watching",.9f,false,true,false,false,true,true,true,false,false},
+            // Another provider, no watch, or a watch opened since the phrase began
+            new object[]{"Jump Master stop watching",.9f,false,true,false,false,false,false,true,false,false},
+            new object[]{"Jump Master stop watching",.9f,false,true,false,false,false,true,false,false,false},
+            // The session stop closes the watch too, when addressed
+            new object[]{"Jump Master stop",.9f,false,true,false,false,false,true,true,false,true},
+            new object[]{"Jump Master, cancel.",.6f,false,true,false,false,false,true,true,false,true},
+            new object[]{"Jump Master stop",.9f,true,true,false,false,false,true,true,false,true},
+            new object[]{"Jump Master stop",.9f,false,true,true,true,false,true,true,false,true},
+            new object[]{"Jump Master stop",.9f,false,true,false,false,false,false,true,false,false},
+            new object[]{"Jump Master stop",.9f,false,true,false,false,false,true,false,false,false},
+            new object[]{"Jump Master stop",.9f,false,false,false,false,false,true,true,false,false},
+            new object[]{"Jump Master stop",.4f,false,true,false,false,false,true,true,false,false},
+            // A stop without the wake word ends a running task and leaves the watch
+            new object[]{"Stop.",.9f,false,true,true,false,false,true,true,false,false},
+            new object[]{"Stop Jump Master",.9f,false,true,true,false,false,true,true,false,false},
+            new object[]{"Stop the music",.9f,false,true,true,false,false,true,true,false,false},
+            new object[]{"Jump Master mute",.9f,false,true,false,false,false,true,true,false,false},
+            new object[]{"Jump Master stop the timer",.9f,false,true,false,false,false,true,true,false,false},
+        };
+        foreach(var c in cases){
+            string request;
+            var heard=Hear((string)c[0],(float)c[1],(bool)c[2],(bool)c[3],(bool)c[4],(bool)c[5],(bool)c[6],out request);
+            bool local=(bool)c[7], watching=(bool)c[8];
+            bool stops=Spoken.StopsWatch(heard,request,local,watching), ends=Spoken.EndsWatch(heard,(string)c[0],local,watching);
+            string label="watch \""+c[0]+"\" conf "+c[1]+" playback "+c[2]+" listening "+c[3]+" busy "+c[4]+" reviewing "+c[5]+
+                " draft "+c[6]+" local "+local+" watching "+watching+" ("+heard+")";
+            Expect(stops==(bool)c[9],label+": stop watching "+stops);
+            Expect(ends==(bool)c[10],label+": closes on end "+ends);
+            // Stop watching is taken instead of a submit and never with an end; it never runs a request.
+            if(stops)Expect(heard==Heard.Submit && !ends,label+": stop watching outside a submit");
+            if(ends)Expect(heard==Heard.End,label+": watch closed outside an end");
+        }
+        // Without the watch rules the phrase is still an ordinary request, so another provider
+        // and a session with no watch keep today's behaviour.
+        string r;
+        Expect(Hear("Jump Master stop watching",.9f,false,true,false,false,false,out r)==Heard.Submit && r=="stop watching","stop watching is a request otherwise");
+        Expect(!Spoken.StopsWatch(Heard.Answer,"stop watching",true,true),"an answer to a running task never stops a watch");
+        Expect(!Spoken.StopsWatch(Heard.Ask,"",true,true) && !Spoken.EndsWatch(Heard.Mute,"Jump Master mute",true,true),"ask and mute leave the watch");
+        Expect(!Spoken.StopOnPartial("jump master stop watching",.9f,true),"a partial never stops a watch");
     }
 
     static void Cleaning(){
