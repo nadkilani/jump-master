@@ -140,3 +140,21 @@ def test_read_after_app_switch_forgets_everything():
             assert not a.changes.labels
 
     asyncio.run(run())
+
+
+def test_unsettled_frame_cannot_read_or_replace_a_hint_and_a_new_crop_clears_it():
+    async def run():
+        async with sharing() as a:
+            f = a.s.ring.newest()
+            f.meta.update(client_ts=1, meta_received=True, region=[0, 0, f.width, f.height])
+            await table(a, status("Export failed"))
+            f.meta["meta_received"] = False
+            await table(a, status("Export completed"))
+            assert not (await a.tool_recent_changes())["ok"]
+            f.meta["meta_received"] = True
+            assert (await a.tool_recent_changes())["status_hints"][0]["label"] == "export_failed"
+            f.meta["region"][0] = 100
+            assert not (await a.tool_recent_changes())["ok"]
+            assert not a.changes.labels
+
+    asyncio.run(run())

@@ -29,12 +29,13 @@ from PIL import Image, ImageChops
 
 from .. import draw
 from ..audio.utterance import is_stop
+from ..capture.ring import META_GRACE_S
 from ..commands import POINTER, VERB_ALIASES, VERBS, Command, Rejected, element_name, element_role, parse_line, quote
 from ..decide.base import Question
 from ..elements import NOT_ANSWERING_REASON
 from ..types import Frame, ToolSpec
 from .base import PER_MINUTE, LiveBackend, LiveEvent, Usage
-from .changes import ChangeMemory, view
+from .changes import ChangeMemory, pending_metadata, view
 from . import resolve
 from .resolve import (
     AX_POLL_S,
@@ -1182,7 +1183,10 @@ class LiveAgent:
             asyncio.create_task(self._audio()),
         ]
         if self.changes is not None:
-            self.loops.append(asyncio.create_task(self._observe_changes(self.s.ring.seq)))
+            # Use the same buffered opening picture as the provider as our baseline.
+            seed = self.s.ring.newest()
+            after = seed.seq - 1 if seed is not None else self.s.ring.seq
+            self.loops.append(asyncio.create_task(self._observe_changes(after)))
         if self.lists_ok:
             self._list_wake.set()  # one list as soon as elements are known
             self.loops.append(asyncio.create_task(self._lists()))
@@ -1342,10 +1346,19 @@ class LiveAgent:
             if frame is None:
                 continue
             seq = frame.seq
-            if self.frame_held(frame) or self._held() or not self._visual_changes():
+            if pending_metadata(frame):
+                await self.s.ring.wait_for(
+                    lambda f, target=frame: f is target and not pending_metadata(f), timeout=META_GRACE_S
+                )
+                if pending_metadata(frame):
+                    continue
+            if self.closed or self.frame_held(frame) or self._held() or not self._visual_changes():
                 memory.clear()
                 continue
-            if memory.scope != view(frame):
+            if self.s.clock.now() - frame.t >= memory.seconds:
+                continue
+            scope = view(frame)
+            if memory.scope != scope:
                 memory.clear()
             if not frame.changed and memory.thumb is not None:
                 memory.observe(frame, memory.thumb, None)
@@ -1359,6 +1372,7 @@ class LiveAgent:
                 or self._held()
                 or seen is None
                 or seen[1] != size
+                or view(frame) != scope
             ):
                 memory.clear()
                 continue
@@ -1372,13 +1386,15 @@ class LiveAgent:
             return None
         frame = self.s.ring.newest()
         app = getattr(self.s, "target_app", None)
-        return (view(frame), app) if frame is not None and app else None
+        return (view(frame), app) if frame is not None and app and not pending_metadata(frame) else None
 
     async def tool_recent_changes(self) -> dict:
         memory = self.changes
         if memory is None or self.closed or not self._visual_changes():
             return {"ok": False, "error": "Visual change history is off."}
         frame = self.s.ring.newest()
+        if frame is not None and pending_metadata(frame) and not self._held():
+            return {"ok": False, "error": "Waiting for the current view."}
         wrong_app = memory.app is not None and self._label_context() != (memory.scope, memory.app)
         if frame is None or self._held() or view(frame) != memory.scope or wrong_app:
             memory.clear()
