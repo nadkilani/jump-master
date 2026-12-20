@@ -1,0 +1,2 @@
+# The ready trace is checked byte for byte; a CRLF checkout on Windows changes byte 171.
+*.json text eol=lf
