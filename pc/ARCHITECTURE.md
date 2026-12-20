@@ -35,6 +35,14 @@ target checks still apply. If the accessibility tree has changed ahead of the pi
 can take one scheduled frame early and delay the next one to cover it. It uses the same capture and masking
 path as every other frame.
 
+For two named outcomes, Live can use `wait @"Preview" unless @"Export failed" 30`.
+The first read must show the app before the requested control appears. The failure
+label wins if both are visible. A standalone watch shows the result in the app
+and blocks further actions and delegation until the user speaks or types again.
+In Background a conditional watch must stand alone. Some apps bring themselves
+forward even on an accessibility press. Drive can include an authorized follow-up
+in the same batch. This watches exact visible names and cannot certify file contents.
+
 ## The control protocol
 
 UI to worker, on stdin: the first line is the request, every later line is one JSON object `{"op": "<name>", ...}`. The worker ignores (and logs to stderr) unknown ops, malformed lines and handlers that fail.

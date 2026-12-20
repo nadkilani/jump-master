@@ -120,6 +120,7 @@ CHECK_LINE = (
 TOOL_NAMES = frozenset({"act", "find", "check", "say", "task", "draw"})
 WAITING = 'Waiting for "{target}" to appear. Say "never mind" to stop.'
 WAITING_CHANGE = 'Watching the screen for a change. Say "never mind" to stop.'
+ALERT_ONLY = "Notification only. Wait for a new request before taking any action."
 ACT_WAITED = (
     "{target} is on screen now. The act had no line after the wait, so nothing was clicked: "
     "if the user asked for a click, send it now."
@@ -597,6 +598,7 @@ WAIT_FOR_POLL_S = AX_POLL_S  # the elements are read again at least this often
 _WAIT_WORD = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?wait\s+(?=[@#\"'\u201c])", re.I)
 _WAIT_ANY = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?wait\b", re.I)
 _WAIT_SECONDS = re.compile(r"(\d{1,6}(?:\.\d+)?)\s*(?:s|secs?|seconds?)?", re.I)
+_WAIT_UNLESS = re.compile(r"unless\s+", re.I)
 WAIT_FOR_USAGE = 'wait for a target as wait @"OK" 30 or wait #12 30 (the seconds are optional)'
 # `wait change 30`: until the screen list changes, whatever changes.
 _WAIT_CHANGE = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?wait\s+(?:for\s+)?(?:a\s+)?changes?\b\s*(.*?)`*\s*$", re.I)
@@ -610,9 +612,18 @@ class WaitFor:
     number: int | None  # #12
     seconds: float
     change: bool = False  # `wait change`: any change of the screen list
+    unless: str | None = None
     confirmed: dict | None = field(default=None, compare=False, repr=False)
     deadline: float = field(default=0, compare=False, repr=False)
     frame_seq: int | None = field(default=None, compare=False, repr=False)
+
+    def blocked(self, elements: list[dict]) -> str | None:
+        if self.unless and any(
+            isinstance(c, dict) and not c.get("side") and element_name(c).casefold() == self.unless.casefold()
+            for c in elements
+        ):
+            return f"The app showed {quote(self.unless)}. I stopped the wait. Report this outcome and do not retry."
+        return None
 
     async def verify(self, r: Resolver, targets: list[Found | None], click: bool, retry: bool) -> str | None:
         """Check the condition and intended click against the shared app before dispatch."""
@@ -638,6 +649,8 @@ class WaitFor:
             fresh = list(table.elements.values())
         else:
             fresh = await r.refresh() or []
+        if reason := self.blocked(fresh):
+            return reason
         if not self.unique(self.confirmed, fresh):
             return "the watched target changed or disappeared"
         if click and (
@@ -714,6 +727,15 @@ def wait_for_line(line: str) -> WaitFor | str | None:
     if px is not None or ref is not None:
         return f"bad line {line!r}: {WAIT_FOR_USAGE}"
     tail = text[t.end() :].strip()
+    unless = None
+    if branch := _WAIT_UNLESS.match(tail):
+        other = TARGET.match(tail, branch.end())
+        if not other or not (other[1] or other[2]) or not (desc or single):
+            return 'Use two exact names, for example wait @"Preview" unless @"Export failed" 30'
+        unless = (re.sub(r"\\(.)", r"\1", other[1]) if other[1] else other[2]).strip()
+        if not unless or len(unless) > 160 or not unless.isprintable():
+            return "Invalid alternate outcome name"
+        tail = tail[other.end() :].strip()
     seconds = WAIT_FOR_DEFAULT_S
     if tail:
         s = _WAIT_SECONDS.fullmatch(tail)
@@ -724,7 +746,9 @@ def wait_for_line(line: str) -> WaitFor | str | None:
         text = re.sub(r"\\(.)", r"\1", desc) if desc is not None else single
         if not text.strip():
             return f"bad line {line!r}: {WAIT_FOR_USAGE}"
-        return WaitFor(text.strip(), None, seconds)
+        if unless and (unless.casefold() == text.strip().casefold() or not text.isprintable()):
+            return "Use two distinct visible names for a conditional wait"
+        return WaitFor(text.strip(), None, seconds, unless=unless)
     return WaitFor(None, int(quoted_n or n or at_n), seconds)
 
 
@@ -1208,6 +1232,18 @@ class LiveAgent:
             out_of_view=self.resolver is not None and self.resolver.lists_out_of_view,
             pictures=not self._frames_by_list(),
         )
+        if (
+            resolve.LIVE_WAIT_FOR
+            and getattr(self.s, "owner", False) is True
+            and getattr(self.s, "target_app", None)
+            and getattr(self.s, "platform", None) == "windows"
+        ):
+            prompt += (
+                '\nWhen waiting for a new control with a known failure label in the shared app, use exact names. '
+                'For example, wait @"Preview" unless @"Export failed" 30. In Background or when asked to '
+                'notify, send this line alone. It shows the outcome and stops. Do not click or retry. '
+                'In Drive only, you may follow it in the same act with a click the user explicitly requested.'
+            )
         if self._visual_changes():
             prompt += (
                 " Compare recent pictures when asked what changed. Some changes between pictures may be missing."
@@ -1975,6 +2011,9 @@ class LiveAgent:
         """A typed request: a user turn for the model. Its time is where the
         request's timings start."""
         self.user_inputs += 1
+        signal = getattr(self.resolver, "wait_signal", None)
+        if signal is not None:
+            signal.set()  # A typed change of plan also wakes a pending app wait.
         if getattr(self, "_call_turn_ended", False):
             self._new_request_after_call = True
         self._utterance_open = False
@@ -2438,6 +2477,7 @@ class LiveAgent:
 
     async def tool_act(self, lines: list[str] | str = ()) -> dict:
         denials = self._denials_at_queue()
+        request_input = self.user_inputs
         if isinstance(lines, str):
             lines = [l for l in lines.splitlines() if l.strip()]
         lines = [_scroll_words(_ESCAPED_ONLY.sub(_unescape, str(l))) for l in lines]
@@ -2467,6 +2507,7 @@ class LiveAgent:
         bad = next((w for w in waits if isinstance(w, str)), None)
         if bad is not None:
             return {"ok": False, "done": done, "error": bad}
+        conditional = any(w is not None and w.unless for w in waits)
         if await self._spoke_again():
             self.spoke_again += 1
             self.trace.append({"t": round(self.s.clock.now(), 3), "spoke_again": list(batch)})
@@ -2474,6 +2515,17 @@ class LiveAgent:
         async with self.act_lock:
             if self.denials != denials:
                 return {"ok": False, "done": done, "error": QUEUED_AFTER_DENY}
+            if getattr(self, "_alert_only_input", None) in (request_input, self.user_inputs):
+                return {"ok": False, "done": [], "error": ALERT_ONLY}
+            if conditional:
+                if request_input != self.user_inputs:
+                    return {"ok": False, "done": [], "error": SPOKE_AGAIN}
+                if len(batch) != 1 and getattr(self.s, "mode", None) != "drive":
+                    return {
+                        "ok": False,
+                        "done": [],
+                        "error": "Use the conditional wait alone. Clicking can bring the shared app to the front.",
+                    }
             last = self._last_act
             nav = all(_NAV_LINE.match(line) for line in key)
             lines = {k for k in key if not _PLAIN_WAIT.match(k)}
@@ -2576,6 +2628,8 @@ class LiveAgent:
                                 return {"ok": False, "done": done, "error": err}
                             done.append(f"{line.strip()} (ok: changed after {time.perf_counter() - waited:.1f} s)")
                             continue
+                        if waits[i].unless and len(batch) == 1:
+                            self._alert_only_input = self.user_inputs
                         err = await self._wait_for(waits[i], batch[i + 1 :])
                         if err:
                             return {"ok": False, "done": done, "error": err}
@@ -2782,6 +2836,8 @@ class LiveAgent:
             self._watched_at = self._change_told = self.user_inputs
             return {"ok": True, "done": done, "screen_changes": changed, "note": ACT_CHANGED}
         if waits and waits[-1] is not None:
+            if waits[-1].unless:
+                return {"ok": True, "done": done, "note": "The app status was shown. " + ALERT_ONLY}
             # A wait with nothing after it (1 of 20 tries): the model then
             # told the user the dialog never appeared. Say what happened.
             return {"ok": True, "done": done, "note": ACT_WAITED.format(target=waits[-1].label)}
@@ -2995,6 +3051,9 @@ class LiveAgent:
         r = self.resolver
         if r is None:
             return f"{w.label} cannot be looked for: the screen's elements are not read here; nothing after the wait ran"
+        if w.unless and r.wait_signal is None:
+            return "Conditional waits require one shared Windows app with event monitoring. No action ran."
+        utterance = self.user_inputs
         entry = None
         number = w.number if w.number is not None else self._list_number(w.desc or "")
         if number is not None:
@@ -3022,12 +3081,21 @@ class LiveAgent:
             elements = r.known(fresh_s=0) if previous is not None and not scoped else None
             if elements is None:
                 elements = await r.refresh()
-            if scoped and (r.wait_closed or self.closed or self.heard_stop or time.perf_counter() > deadline):
+            if scoped and (
+                r.wait_closed or self.closed or self.heard_stop or self.user_inputs != utterance
+                or time.perf_counter() > deadline
+            ):
                 return "the app watch stopped or expired before the target was confirmed"
             shown = [c for c in elements or () if isinstance(c, dict) and not c.get("side")]
+            if reason := w.blocked(shown):
+                if not after:
+                    await self.s.emit("say", text=f"The app showed {quote(w.unless)}.")
+                return reason
+            if w.unless and not shown:
+                return "I lost sight of the shared app and stopped the wait."
             if entry is not None:
                 hit = next((c for c in shown if confirm_same(entry, c)), None)
-            elif scoped and after:
+            elif scoped and (after or w.unless):
                 if rn is not None:
                     hit = by_role_and_name(*rn, shown)
                 else:
@@ -3043,6 +3111,10 @@ class LiveAgent:
                 m = match_ax(wanted, shown)
                 hit = m[0] if m is not None and not weak_row(wanted, m[0]) else None
             if hit is not None:
+                if w.unless and not told:
+                    return "The target was already visible. I could not verify a new result."
+                if w.unless and not after:
+                    await self.s.emit("say", text=f"The app showed {quote(element_name(hit)[:160])}.")
                 if scoped and after:
                     if not w.unique(hit, shown):
                         return "the watched target is ambiguous or unavailable"
@@ -3062,7 +3134,7 @@ class LiveAgent:
                 # to end it; without this the wait is invisible.
                 told = True
                 await self.s.emit("say", text=WAITING.format(target=wanted[:60]))
-            await r._wait_for_retry(wanted, previous, min(WAIT_FOR_POLL_S, remaining), seq)
+            await r._wait_for_retry(None if w.unless else wanted, previous, min(WAIT_FOR_POLL_S, remaining), seq)
         self.trace.append({"t": round(self.s.clock.now(), 3), "wait_timed_out": label, "s": w.seconds})
         verbs = set()
         for line in after:
@@ -3133,6 +3205,7 @@ class LiveAgent:
             return "the screen cannot be watched here: its elements are not read; nothing after the wait ran", ""
         screen = r.screen
         store = r.elements
+        utterance = self.user_inputs
 
         async def read() -> list[dict] | None:
             if r.wait_signal is not None:
@@ -3162,7 +3235,8 @@ class LiveAgent:
             seq = r.ring.seq if r.ring is not None else 0
             elements = await read()
             if r.wait_signal is not None and (
-                r.wait_closed or self.closed or self.heard_stop or time.perf_counter() > deadline
+                r.wait_closed or self.closed or self.heard_stop or self.user_inputs != utterance
+                or time.perf_counter() > deadline
             ):
                 return "the app watch stopped or expired before a change was confirmed", ""
             changes = ScreenList.changed_lines(before, listed(elements)) if elements is not None else []
@@ -3246,6 +3320,8 @@ class LiveAgent:
 
     async def tool_task(self, op: str = "status", text: str = "") -> dict:
         s = self.s
+        if op in {"add", "delegate"} and getattr(self, "_alert_only_input", None) == self.user_inputs:
+            return {"ok": False, "error": ALERT_ONLY}
         if op == "delegate":
             if not text.strip():
                 return {"ok": False, "error": "delegate needs text"}

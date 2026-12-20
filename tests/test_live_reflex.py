@@ -23,6 +23,7 @@ finally:
 
 def watch(monkeypatch, a, *, app="Fixture", owner=True):
     a.s.owner = owner
+    a.s.mode = "drive"
     ctx = SimpleNamespace(state={}, request={"app": app, "identity": "23-456"})
     s = live._state(ctx)
     s["agent"] = a
@@ -150,3 +151,123 @@ def test_same_frame_table_verifies_click_and_new_input_cancels(monkeypatch, inte
 def test_bad_process_id_cannot_open_a_desktop_hook():
     for identity in (None, "", "0-12", "4294967296-12", "23-0", "23-1junk"):
         assert win_wake.start(identity, lambda: None) is None
+
+
+CONDITIONAL = 'wait @"OK" unless @"Export failed" 10'
+FAILURE = dict(NAME, role="text", title="Export failed")
+
+
+@pytest.mark.parametrize("appears", [[FAILURE], [FAILURE, OK], [OK], [OK, dict(FAILURE, side="below")]])
+def test_conditional_wait_stops_on_failure_even_with_a_success_button(monkeypatch, appears):
+    elements = [NAME]
+    a, _, act = agent(elements)
+    _, start = watch(monkeypatch, a)
+
+    def waiting(*args, **kwargs):
+        elements.extend(appears)
+        start.call_args.args[1]()
+
+    a.s.emit.side_effect = waiting
+    out = asyncio.run(asyncio.wait_for(a.tool_act([CONDITIONAL, 'click @"OK"']), 1))
+    if FAILURE in appears:
+        assert not out["ok"] and "Export failed" in out["error"]
+        act.assert_not_called()
+    else:
+        assert out["ok"], out
+        assert sent(act) == ["click 640 412"]
+
+
+def test_failure_during_resolution_stops_the_click(monkeypatch):
+    elements = [NAME]
+    a, _, act = agent(elements)
+    _, start = watch(monkeypatch, a)
+    resolve = a._resolve_line
+
+    def waiting(*args, **kwargs):
+        elements.append(OK)
+        start.call_args.args[1]()
+
+    async def late_error(*args, **kwargs):
+        result = await resolve(*args, **kwargs)
+        elements.append(FAILURE)
+        return result
+
+    a._resolve_line = late_error
+    a.s.emit.side_effect = waiting
+    out = asyncio.run(a.tool_act([CONDITIONAL, 'click @"OK"']))
+    assert not out["ok"] and "Export failed" in out["error"]
+    act.assert_not_called()
+
+
+def test_typed_correction_ends_old_watch_and_notification_only_never_clicks(monkeypatch):
+    elements = [NAME]
+    a, _, act = agent(elements)
+    _, start = watch(monkeypatch, a)
+
+    async def run():
+        armed = asyncio.Event()
+        a.s.emit.side_effect = lambda *args, **kwargs: armed.set()
+        first = asyncio.create_task(a.tool_act([CONDITIONAL, 'click @"OK"']))
+        await asyncio.wait_for(armed.wait(), 1)
+        await a.request_text("Just tell me when it finishes.")
+        assert not (await asyncio.wait_for(first, 1))["ok"]
+        armed.clear()
+        second = asyncio.create_task(a.tool_act([CONDITIONAL]))
+        await asyncio.wait_for(armed.wait(), 1)
+        elements.append(OK)
+        start.call_args.args[1]()
+        assert (await asyncio.wait_for(second, 1))["ok"]
+        act.assert_not_called()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("initial", [[], [OK], [FAILURE]])
+def test_conditional_wait_needs_a_visible_baseline_and_a_new_result(monkeypatch, initial):
+    a, _, act = agent(initial)
+    watch(monkeypatch, a)
+    result = asyncio.run(a.tool_act([CONDITIONAL, 'click @"OK"']))
+    assert not result["ok"]
+    act.assert_not_called()
+
+
+@pytest.mark.parametrize("line", [CONDITIONAL, 'wait @"OK" unless @"ok"', 'wait @"OK" unless #4', 'wait #4 unless @"X"'])
+def test_no_conditional_action_without_an_app_watch(line):
+    a, _, act = agent([OK])
+    a.s.mode = "drive"
+    out = asyncio.run(a.tool_act([line, 'click @"OK"']))
+    assert not out["ok"]
+    act.assert_not_called()
+
+
+@pytest.mark.parametrize("outcome", [OK, FAILURE])
+def test_background_notification_blocks_click_or_delegate_until_next_request(monkeypatch, outcome):
+    elements = [NAME]
+    a, _, act = agent(elements)
+    _, start = watch(monkeypatch, a)
+    a.s.mode = "background"
+    alerts = []
+
+    def waiting(*args, **kwargs):
+        if len(elements) == 1:
+            elements.append(outcome)
+            start.call_args.args[1]()
+        else:
+            alerts.append(kwargs["text"])
+
+    async def run():
+        assert not (await a.tool_act([CONDITIONAL, 'click @"OK"']))["ok"]
+        out = await a.tool_act([CONDITIONAL])
+        assert out["ok"] == (outcome == OK)
+        if out["ok"]:
+            assert live_agent.ALERT_ONLY in out["note"]
+        assert alerts == [f'The app showed "{outcome["title"]}".']
+        assert (await a.tool_act(['click @"OK"']))["error"] == live_agent.ALERT_ONLY
+        assert (await a.tool_task("delegate", "click OK"))["error"] == live_agent.ALERT_ONLY
+        act.assert_not_called()
+        await a.request_text("Now press Escape.")
+        assert (await a.tool_act(["press escape"]))["ok"]
+        assert sent(act) == ["press escape"]
+
+    a.s.emit.side_effect = waiting
+    asyncio.run(run())
