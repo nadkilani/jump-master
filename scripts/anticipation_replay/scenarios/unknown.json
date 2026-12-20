@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "scenario": "unknown",
+  "scope": "book-a",
+  "deadline_ms": 5000,
+  "events": [
+    {"t_ms": 0, "scope": "book-a", "state": "working"},
+    {"t_ms": 850, "scope": "book-a", "state": "unknown"},
+    {"t_ms": 1100, "scope": "book-a", "state": "ready"}
+  ]
+}

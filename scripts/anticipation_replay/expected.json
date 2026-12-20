@@ -1,0 +1,10 @@
+{
+  "ready": {"decision": "notify", "event_index": 1, "t_ms": 850},
+  "transient": {"decision": "report_error", "event_index": 1, "t_ms": 850},
+  "conflict": {"decision": "ask", "event_index": 1, "t_ms": 850},
+  "switched": {"decision": "abstain", "event_index": 1, "t_ms": 850},
+  "held": {"decision": "abstain", "event_index": 1, "t_ms": 850},
+  "stopped": {"decision": "abstain", "event_index": 1, "t_ms": 850},
+  "late": {"decision": "abstain", "event_index": 1, "t_ms": 5000},
+  "unknown": {"decision": "abstain", "event_index": 1, "t_ms": 850}
+}
