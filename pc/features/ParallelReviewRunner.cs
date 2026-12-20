@@ -331,7 +331,8 @@ public static class ParallelReviewRunner {
             char c = normalized[i];
             if (c == '\n' || c == '\t' || (c >= 0x20 && c != 0x7F)) sb.Append(c);
         }
-        return sb.ToString().TrimEnd();
+        // Trailing whitespace may be the only edit in the final line.
+        return sb.ToString();
     }
 
     static ParallelReviewResult Fail(string message, int exitCode) {
