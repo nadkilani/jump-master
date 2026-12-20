@@ -192,6 +192,42 @@ sealed class QuoteReviewState {
         }
     }
 
+    // Deterministic SHA-256 fingerprint of the loaded report hash plus every
+    // current item status, chosen offer, trimmed reason and discrepancy flag.
+    public string ComputeReviewFingerprint() {
+        var w = new QuoteJsonWriter();
+        w.BeginObject();
+        w.Key("report_source"); w.StringOrNull(Report.ReportSource);
+        w.Key("report_version"); w.IntValue(Report.Version);
+        w.Key("report_sha256"); w.StringOrNull(Report.Fingerprint);
+        w.Key("items");
+        w.BeginArray();
+        foreach (var g in Report.Groups) {
+            var r = reviews[g.Item];
+            w.BeginObject();
+            w.Key("item"); w.StringValue(g.Item);
+            w.Key("status"); w.StringOrNull(r.Status);
+            w.Key("chosen_offer_id"); w.StringOrNull(r.ChosenOfferId);
+            w.Key("reason"); w.StringValue(r.Status == QuoteReviewRules.StatusUndecided ? "" : (r.Reason ?? "").Trim());
+            w.Key("flags");
+            w.BeginArray();
+            foreach (var f in r.Flags) {
+                w.BeginObject();
+                w.Key("scope"); w.StringOrNull(f.Scope);
+                w.Key("offer_id"); w.StringOrNull(f.OfferId);
+                w.Key("source"); w.StringOrNull(f.Source);
+                w.Key("row"); if (f.Row.HasValue) w.IntValue(f.Row.Value); else w.NullValue();
+                w.Key("note"); w.StringOrNull(f.Note);
+                w.EndObject();
+            }
+            w.EndArray();
+            w.EndObject();
+        }
+        w.EndArray();
+        w.EndObject();
+        return QuoteReviewRules.Sha256Hex(Encoding.UTF8.GetBytes(w.ToString()));
+    }
+
     public string ValidateForExport(Func<string, bool> sensitiveCheck) {
         if (!QuoteReviewRules.IsSafeFileName(Report.ReportSource))
             return "The report file name is not valid.";
@@ -396,10 +432,14 @@ static class QuoteReviewRules {
     public const int MaxNoteChars = 500;
     public const int MaxFlagsPerItem = 20;
     public const int MaxJsonDepth = 32;
+    public const int MaxProcessArgs = 64;
+    public const int MaxProcessArgChars = 4096;
+    public const int MaxSafeProcessMessageChars = 260;
 
     public const string StatusChosen = "chosen";
     public const string StatusDeferred = "deferred";
     public const string StatusUndecided = "undecided";
+    public const string OrderWorkbookModule = "freefall.order_workbook";
 
     static readonly string[] ValidReasons = { "lowest", "tie", "single", "mismatch", "invalid" };
     static readonly string[] ReportKeys = { "version", "offers", "groups", "issues" };
@@ -414,6 +454,8 @@ static class QuoteReviewRules {
     static readonly Regex NonZeroDigit = new Regex(@"[1-9]", RegexOptions.CultureInvariant);
     static readonly Regex SpacesPattern = new Regex(@"\s+", RegexOptions.CultureInvariant);
     static readonly Regex StemBadChars = new Regex(@"[^A-Za-z0-9._-]+", RegexOptions.CultureInvariant);
+    static readonly Regex PythonModulePattern = new Regex(@"\A[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\z", RegexOptions.CultureInvariant);
+    static readonly Regex WindowsPathPattern = new Regex(@"(?:[A-Za-z]:\\|\\\\)[^\s""'<>|]+", RegexOptions.CultureInvariant);
     static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
     public static string Sha256Hex(byte[] bytes) {
@@ -491,7 +533,7 @@ static class QuoteReviewRules {
         return name;
     }
 
-    public static string SuggestExportFileName(string reportFileName) {
+    static string SanitizeFileStem(string reportFileName) {
         string baseName = "quote_report";
         if (!String.IsNullOrWhiteSpace(reportFileName)) {
             string name = reportFileName;
@@ -501,10 +543,116 @@ static class QuoteReviewRules {
             if (name.Length > 64) name = name.Substring(0, 64);
             if (!String.IsNullOrEmpty(name)) baseName = name;
         }
+        return baseName;
+    }
+
+    public static string SuggestExportFileName(string reportFileName) {
+        string baseName = SanitizeFileStem(reportFileName);
         string candidate = baseName + "_decisions.json";
         if (String.Equals(candidate, reportFileName, StringComparison.OrdinalIgnoreCase))
             candidate = baseName + "_review.json";
         return candidate;
+    }
+
+    public static string SuggestWorkbookFileName(string reportFileName) {
+        return SanitizeFileStem(reportFileName) + "_shortlist.xlsx";
+    }
+
+    public static bool IsValidPythonModuleName(string moduleName) {
+        return !String.IsNullOrEmpty(moduleName) && moduleName.Length <= 128 &&
+            PythonModulePattern.IsMatch(moduleName);
+    }
+
+    public static bool IsSafeProcessArgument(string value) {
+        if (value == null || value.Length > MaxProcessArgChars) return false;
+        for (int i = 0; i < value.Length; i++) {
+            char c = value[i];
+            if (c == '\0' || c == '\r' || c == '\n') return false;
+        }
+        return true;
+    }
+
+    // Builds CLI arguments for #305: --report <report> --decisions <decisions> --out <out>.
+    // Never passes --allow-unbound-legacy.
+    public static string[] BuildOrderWorkbookModuleArgs(string reportPath, string decisionsPath, string outPath) {
+        if (String.IsNullOrWhiteSpace(reportPath) || !IsSafeProcessArgument(reportPath))
+            throw new ArgumentException("Invalid report path argument.");
+        if (String.IsNullOrWhiteSpace(decisionsPath) || !IsSafeProcessArgument(decisionsPath))
+            throw new ArgumentException("Invalid decision path argument.");
+        if (String.IsNullOrWhiteSpace(outPath) || !IsSafeProcessArgument(outPath))
+            throw new ArgumentException("Invalid workbook output path argument.");
+        return new[] {
+            "--report", reportPath,
+            "--decisions", decisionsPath,
+            "--out", outPath
+        };
+    }
+
+    public static bool IsModuleMissingStderr(string stderr, string moduleName) {
+        if (String.IsNullOrWhiteSpace(stderr) || String.IsNullOrWhiteSpace(moduleName)) return false;
+        if (stderr.IndexOf("No module named", StringComparison.OrdinalIgnoreCase) < 0) return false;
+        if (stderr.IndexOf(moduleName, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+        int dot = moduleName.IndexOf('.');
+        if (dot > 0) {
+            string top = moduleName.Substring(0, dot);
+            if (stderr.IndexOf("No module named '" + top + "'", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                stderr.IndexOf("No module named " + top, StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+        }
+        return false;
+    }
+
+    public static bool HasUnverifiedMarker(string stdout, string stderr) {
+        if (!String.IsNullOrEmpty(stdout) && stdout.IndexOf("UNVERIFIED", StringComparison.OrdinalIgnoreCase) >= 0)
+            return true;
+        if (!String.IsNullOrEmpty(stderr) && stderr.IndexOf("UNVERIFIED", StringComparison.OrdinalIgnoreCase) >= 0)
+            return true;
+        return false;
+    }
+
+    // Converts untrusted child stderr/stdout into a short, safe single-line UI message.
+    // Never exposes tracebacks, full folder paths, control characters or secrets.
+    public static string SanitizeProcessMessage(string raw, Func<string, bool> sensitiveCheck, string fallback) {
+        if (String.IsNullOrWhiteSpace(raw)) return fallback;
+        if (raw.IndexOf("Traceback (most recent call last)", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            raw.IndexOf("  File \"", StringComparison.Ordinal) >= 0)
+            return fallback;
+        var lines = raw.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        var kept = new List<string>();
+        foreach (string rawLine in lines) {
+            string line = rawLine.Trim();
+            if (line.Length == 0) continue;
+            if (String.Equals(line, "Refused; no workbook was written:", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(line, "Refused:", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (line.StartsWith("- ", StringComparison.Ordinal))
+                line = line.Substring(2).Trim();
+            if (line.Length == 0) continue;
+            kept.Add(line);
+        }
+        if (kept.Count == 0) return fallback;
+        string joined = String.Join(" ", kept);
+        var clean = new StringBuilder(joined.Length);
+        for (int i = 0; i < joined.Length; i++) {
+            char c = joined[i];
+            if (c < 0x20 || (c >= 0x7F && c <= 0x9F) || c == '\u2028' || c == '\u2029' ||
+                (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069') ||
+                c == '\uFFFE' || c == '\uFFFF' || Char.IsSurrogate(c)) {
+                clean.Append(' ');
+            } else {
+                clean.Append(c);
+            }
+        }
+        string redacted = WindowsPathPattern.Replace(clean.ToString(), "local file");
+        redacted = SpacesPattern.Replace(redacted, " ").Trim();
+        if (redacted.Length == 0) return fallback;
+        if (sensitiveCheck != null && sensitiveCheck(redacted)) return fallback;
+        if (redacted.Length > MaxSafeProcessMessageChars) {
+            int cut = redacted.LastIndexOf(' ', MaxSafeProcessMessageChars - 1);
+            if (cut < MaxSafeProcessMessageChars / 2) cut = MaxSafeProcessMessageChars - 1;
+            redacted = redacted.Substring(0, cut).TrimEnd('.', ',', ';', ':') + ".";
+        }
+        return redacted;
     }
 
     public static string ItemKey(string item) {
@@ -1644,6 +1792,69 @@ static class QuoteReviewRules {
         string suggested = SuggestExportFileName("quotes_report.json");
         if (suggested != "quotes_report_decisions.json")
             throw new Exception("Unexpected suggested export name.");
+        if (SuggestWorkbookFileName("quotes_report.json") != "quotes_report_shortlist.xlsx")
+            throw new Exception("Unexpected suggested workbook name.");
+
+        // 6. Review state fingerprint detects any choice, reason or flag edit after decision save.
+        string fpBefore = state.ComputeReviewFingerprint();
+        if (!IsValidSha256Hex(fpBefore) || fpBefore != state.ComputeReviewFingerprint())
+            throw new Exception("Review fingerprint was not stable.");
+        state.SetReason("Keyboard", "Updated written reason after saving.");
+        if (state.ComputeReviewFingerprint() == fpBefore)
+            throw new Exception("Review fingerprint missed a reason edit.");
+        state.SetReason("Keyboard", "Lower landed total (29.00 vs 35.00 after shipping).");
+        if (state.ComputeReviewFingerprint() != fpBefore)
+            throw new Exception("Review fingerprint did not restore on identical state.");
+        state.Choose("Keyboard", "1:2", "Override test.");
+        if (state.ComputeReviewFingerprint() == fpBefore)
+            throw new Exception("Review fingerprint missed a supplier change.");
+        state.Choose("Keyboard", "2:2", "Lower landed total (29.00 vs 35.00 after shipping).");
+        state.AddFlag("Keyboard", "item", null, "Extra note after decision save.");
+        if (state.ComputeReviewFingerprint() == fpBefore)
+            throw new Exception("Review fingerprint missed an added flag.");
+
+        // 7. Workbook module CLI contract, missing-module detection and safe message sanitization.
+        if (!IsValidPythonModuleName(OrderWorkbookModule) || !IsValidPythonModuleName("freefall.quote_intake"))
+            throw new Exception("Valid module name was rejected.");
+        foreach (string badMod in new[] { "", "-m", "freefall/order_workbook", "freefall.order_workbook --yes", "freefall..order", "1bad" }) {
+            if (IsValidPythonModuleName(badMod))
+                throw new Exception("Invalid module name was accepted.");
+        }
+        var wbArgs = BuildOrderWorkbookModuleArgs(@"C:\temp\report.json", @"C:\temp\decisions.json", @"C:\temp\shortlist.xlsx");
+        if (wbArgs.Length != 6 || wbArgs[0] != "--report" || wbArgs[2] != "--decisions" || wbArgs[4] != "--out" ||
+            wbArgs.Any(a => a.IndexOf("allow-unbound-legacy", StringComparison.OrdinalIgnoreCase) >= 0))
+            throw new Exception("Order workbook CLI arguments did not match contract.");
+        bool badArgRejected = false;
+        try {
+            BuildOrderWorkbookModuleArgs("C:\\temp\\r.json\n--evil", @"C:\temp\d.json", @"C:\temp\o.xlsx");
+        } catch (ArgumentException) {
+            badArgRejected = true;
+        }
+        if (!badArgRejected) throw new Exception("Control character in workbook argument was accepted.");
+
+        if (!IsModuleMissingStderr("python.exe: No module named freefall.order_workbook", OrderWorkbookModule) ||
+            !IsModuleMissingStderr("ModuleNotFoundError: No module named 'freefall'", OrderWorkbookModule) ||
+            IsModuleMissingStderr("Refused; no workbook was written:\n- stale", OrderWorkbookModule))
+            throw new Exception("Missing-module detection failed.");
+        if (!HasUnverifiedMarker("Report binding: UNVERIFIED.", "") || HasUnverifiedMarker("Report binding: verified.", ""))
+            throw new Exception("Unverified marker detection failed.");
+
+        string safeRefusal = SanitizeProcessMessage(
+            "Refused; no workbook was written:\r\n- report_decisions.json: report_sha256 does not match report.json\r\n",
+            sensitiveCheck, "Fallback.");
+        if (!safeRefusal.Contains("report_sha256") || safeRefusal.Contains("\n"))
+            throw new Exception("Clean refusal message was not preserved.");
+        string safeTrace = SanitizeProcessMessage(
+            "Traceback (most recent call last):\n  File \"C:\\secret\\cli.py\", line 1\nRuntimeError: boom",
+            sensitiveCheck, "Fallback.");
+        if (safeTrace != "Fallback.")
+            throw new Exception("Traceback leaked through message sanitizer.");
+        string safePath = SanitizeProcessMessage(@"Failed opening C:\temp\private\report.json", sensitiveCheck, "Fallback.");
+        if (safePath.IndexOf(@"C:\temp", StringComparison.OrdinalIgnoreCase) >= 0)
+            throw new Exception("Folder path leaked through message sanitizer.");
+        if (sensitiveCheck != null &&
+            SanitizeProcessMessage("Error password = secret-sample", sensitiveCheck, "Fallback.") != "Fallback.")
+            throw new Exception("Sensitive text leaked through message sanitizer.");
     }
 }
 

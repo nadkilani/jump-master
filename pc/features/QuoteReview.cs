@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -15,8 +16,9 @@ using Microsoft.Win32;
 // report path. Loads a bounded local JSON report only on explicit selection,
 // never performs price arithmetic, never auto-approves, verifies freshness
 // against the original report before saving, offers an explicit Compare and
-// reload revision workflow when stale, and exports a new decision JSON carrying
-// report_sha256 without overwriting existing files.
+// reload revision workflow when stale, exports a new decision JSON carrying
+// report_sha256 without overwriting existing files, and exports a new verified
+// Excel shortlist through the bundled offline runtime without opening a shell.
 
 sealed class QuoteReportSnapshot {
     public string Path;
@@ -25,24 +27,36 @@ sealed class QuoteReportSnapshot {
     public string Sha256;
 }
 
+sealed class QuoteDecisionSnapshot {
+    public string Path;
+    public string FileName;
+    public string Identity;
+    public string Sha256;
+    public string ReportPath;
+    public string ReportIdentity;
+    public string ReportSha256;
+    public string ReviewFingerprint;
+}
+
 static class QuoteReportFiles {
     static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false, true);
 
-    // Local fixed-drive .json path only: canonical path, no ADS, no UNC,
-    // no reparse points anywhere in the folder chain.
-    public static void ValidateJsonPath(string path, bool creating) {
+    // Local fixed-drive path only: canonical path, no ADS, no UNC, no control
+    // bytes, exact expected extension and no reparse points in the folder chain.
+    static void ValidateLocalPath(string path, string expectedExtension, string kindLabel, bool creating) {
         if (String.IsNullOrEmpty(path) || path.Length < 4 || path[1] != ':' || path[2] != '\\' ||
-            path.IndexOf(':', 2) >= 0 || !String.Equals(Path.GetFullPath(path), path, StringComparison.Ordinal) ||
-            !String.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase) ||
+            path.IndexOf(':', 2) >= 0 || !QuoteReviewRules.IsSafeProcessArgument(path) ||
+            !String.Equals(Path.GetFullPath(path), path, StringComparison.Ordinal) ||
+            !String.Equals(Path.GetExtension(path), expectedExtension, StringComparison.OrdinalIgnoreCase) ||
             new DriveInfo(Path.GetPathRoot(path)).DriveType != DriveType.Fixed)
-            throw new IOException("Choose a local JSON file on a fixed drive.");
+            throw new IOException("Choose a local " + kindLabel + " file on a fixed drive.");
         string start = creating ? Path.GetDirectoryName(path) : path;
         if (String.IsNullOrEmpty(start))
-            throw new IOException("Choose a local JSON file on a fixed drive.");
+            throw new IOException("Choose a local " + kindLabel + " file on a fixed drive.");
         if (creating && !Directory.Exists(start))
             throw new IOException("Choose an existing local folder on a fixed drive.");
         if (!creating && !File.Exists(path))
-            throw new IOException("The selected report file was not found.");
+            throw new IOException("The selected " + kindLabel + " file was not found.");
         for (string p = start; p != null; p = Path.GetDirectoryName(p)) {
             if ((File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)
                 throw new IOException("Linked files and folders are not allowed.");
@@ -50,7 +64,30 @@ static class QuoteReportFiles {
         if (!creating) {
             var attr = File.GetAttributes(path);
             if ((attr & (FileAttributes.Offline | FileAttributes.Directory | FileAttributes.System)) != 0)
-                throw new IOException("Choose a readable local JSON file.");
+                throw new IOException("Choose a readable local " + kindLabel + " file.");
+        }
+    }
+
+    public static void ValidateJsonPath(string path, bool creating) {
+        ValidateLocalPath(path, ".json", "JSON", creating);
+    }
+
+    public static void ValidateWorkbookPath(string path, bool creating) {
+        ValidateLocalPath(path, ".xlsx", "Excel workbook", creating);
+        if (creating && (File.Exists(path) || Directory.Exists(path)))
+            throw new IOException("Choose a new Excel workbook file name. Existing files are never overwritten.");
+    }
+
+    public static bool VerifyWorkbookOutput(string path) {
+        if (String.IsNullOrEmpty(path)) return false;
+        try {
+            ValidateWorkbookPath(path, false);
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                LocalText.Identity(stream, path);
+                return stream.CanSeek && stream.Length > 0;
+            }
+        } catch (Exception) {
+            return false;
         }
     }
 
@@ -90,7 +127,7 @@ static class QuoteReportFiles {
         }
     }
 
-    public static void SaveDecisionRecord(string destPath, QuoteReportSnapshot source, string decisionJson) {
+    public static QuoteDecisionSnapshot SaveDecisionRecord(string destPath, QuoteReportSnapshot source, string decisionJson, string reviewFingerprint = null) {
         if (source == null || String.IsNullOrEmpty(source.Path))
             throw new InvalidOperationException("Open a report before exporting.");
         if (!QuoteReviewRules.IsValidSha256Hex(source.Sha256))
@@ -111,14 +148,86 @@ static class QuoteReportFiles {
         if (bytes.Length == 0 || bytes.Length > QuoteReviewRules.MaxReportBytes)
             throw new IOException("The decision record could not be encoded within the file size limit.");
         // CreateNew guarantees no existing file can be overwritten.
+        string savedIdentity;
         using (var file = new FileStream(destPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None)) {
-            LocalText.Identity(file, destPath);
+            savedIdentity = LocalText.Identity(file, destPath);
             file.Write(bytes, 0, bytes.Length);
             file.Flush(true);
             byte[] readBack = LocalText.Bytes(file, QuoteReviewRules.MaxReportBytes);
             if (!readBack.SequenceEqual(bytes))
                 throw new IOException("Could not verify the saved decision file.");
         }
+        return new QuoteDecisionSnapshot {
+            Path = destPath,
+            FileName = Path.GetFileName(destPath),
+            Identity = savedIdentity,
+            Sha256 = QuoteReviewRules.Sha256Hex(bytes),
+            ReportPath = source.Path,
+            ReportIdentity = source.Identity,
+            ReportSha256 = source.Sha256,
+            ReviewFingerprint = reviewFingerprint
+        };
+    }
+
+    // Re-verifies that the saved decision JSON still matches the active report
+    // snapshot, current in-memory choices and exact file bytes/handle on disk.
+    public static bool VerifyDecisionFresh(
+        QuoteDecisionSnapshot saved,
+        QuoteReportSnapshot report,
+        QuoteReviewState state,
+        Func<string, bool> sensitiveCheck,
+        out string problem,
+        out bool fileBroken) {
+        problem = null;
+        fileBroken = false;
+        if (saved == null || String.IsNullOrEmpty(saved.Path) || report == null || state == null) {
+            problem = "Export a decision JSON first before creating an Excel workbook.";
+            return false;
+        }
+        if (!String.Equals(saved.ReportPath, report.Path, StringComparison.Ordinal) ||
+            !String.Equals(saved.ReportIdentity, report.Identity, StringComparison.Ordinal) ||
+            !String.Equals(saved.ReportSha256, report.Sha256, StringComparison.Ordinal)) {
+            fileBroken = true;
+            problem = "The saved decision JSON belongs to an earlier report. Export a new decision JSON first.";
+            return false;
+        }
+        string validationError = state.ValidateForExport(sensitiveCheck);
+        if (validationError != null) {
+            problem = validationError;
+            return false;
+        }
+        if (String.IsNullOrEmpty(saved.ReviewFingerprint) ||
+            !String.Equals(state.ComputeReviewFingerprint(), saved.ReviewFingerprint, StringComparison.Ordinal)) {
+            problem = "Your review changed after the decision JSON was saved. Export a new decision JSON before creating an Excel workbook.";
+            return false;
+        }
+        try {
+            ValidateJsonPath(saved.Path, false);
+            using (var stream = new FileStream(saved.Path, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                string currentIdentity = LocalText.Identity(stream, saved.Path);
+                if (!String.Equals(currentIdentity, saved.Identity, StringComparison.Ordinal)) {
+                    fileBroken = true;
+                    problem = "The saved decision JSON changed on disk. Export a new decision JSON before creating an Excel workbook. Nothing was exported.";
+                    return false;
+                }
+                if (!stream.CanSeek || stream.Length > QuoteReviewRules.MaxReportBytes) {
+                    fileBroken = true;
+                    problem = "The saved decision JSON changed on disk. Export a new decision JSON before creating an Excel workbook. Nothing was exported.";
+                    return false;
+                }
+                byte[] currentBytes = LocalText.Bytes(stream, QuoteReviewRules.MaxReportBytes);
+                if (!QuoteReviewRules.IsFreshBytes(saved.Sha256, currentBytes)) {
+                    fileBroken = true;
+                    problem = "The saved decision JSON changed on disk. Export a new decision JSON before creating an Excel workbook. Nothing was exported.";
+                    return false;
+                }
+            }
+        } catch (Exception) {
+            fileBroken = true;
+            problem = "The saved decision JSON is missing or unreadable on disk. Export a new decision JSON before creating an Excel workbook. Nothing was exported.";
+            return false;
+        }
+        return true;
     }
 }
 
@@ -135,8 +244,11 @@ partial class Desktop {
     Window quoteReviewWindow;
     Func<string, bool> quoteReviewLoadPath;
     Func<string, bool> quoteReviewExportPath;
+    Func<string, Task<bool>> quoteReviewExportWorkbookPath;
+    Action quoteReviewCancelWorkbookExport;
     Func<QuoteReviewState> quoteReviewGetState;
     Func<QuoteReportSnapshot> quoteReviewGetSnapshot;
+    Func<QuotePythonRequest, CancellationToken, Task<QuotePythonResult>> quoteReviewRunPython;
 
     void Init_QuoteReview() {
         AddTrayItem("Review supplier quotes", delegate { OpenQuoteReview(); });
@@ -189,9 +301,13 @@ partial class Desktop {
         page.SourceInitialized += delegate { Chrome(page); };
 
         QuoteReportSnapshot snapshot = null;
+        QuoteDecisionSnapshot savedDecision = null;
         QuoteReviewState state = null;
         PendingQuoteRevision pendingRevision = null;
         bool staleDetected = false;
+        bool exportingWorkbook = false;
+        bool windowClosed = false;
+        CancellationTokenSource exportCts = null;
         CheckBox preserveUntouchedBox = null;
         string selectedItem = null;
         bool syncingInputs = false;
@@ -212,6 +328,8 @@ partial class Desktop {
         Button openButton = null;
         Button compareReloadButton = null;
         Button exportButton = null;
+        Button workbookButton = null;
+        Button cancelExportButton = null;
 
         var summaryLine = Ui.FactLine("Choose a local quote report JSON file to review. Nothing is ordered, sent or uploaded.");
         summaryLine.Margin = Theme.NoteGap;
@@ -226,7 +344,7 @@ partial class Desktop {
         var closeButton = Ui.Plain("Close", "Close supplier quote review", delegate { page.Close(); });
         DockPanel.SetDock(closeButton, Dock.Right);
         footerDock.Children.Add(closeButton);
-        var footerNote = Ui.Note("Local review only. Export checks the original report before saving a new decision JSON. Nothing is ordered, sent or uploaded.");
+        var footerNote = Ui.Note("Local review only. Save a decision JSON first, then export a new verified Excel workbook. Nothing is ordered, sent or uploaded.");
         footerNote.Margin = Theme.NoBorder;
         footerDock.Children.Add(footerNote);
         footer.Child = footerDock;
@@ -295,6 +413,14 @@ partial class Desktop {
             notice.Visibility = Show(!String.IsNullOrEmpty(notice.Text));
         };
 
+        Func<bool> hasCurrentSavedDecision = delegate {
+            return state != null && snapshot != null && savedDecision != null && !staleDetected &&
+                String.Equals(savedDecision.ReportPath, snapshot.Path, StringComparison.Ordinal) &&
+                String.Equals(savedDecision.ReportIdentity, snapshot.Identity, StringComparison.Ordinal) &&
+                String.Equals(savedDecision.ReportSha256, snapshot.Sha256, StringComparison.Ordinal) &&
+                String.Equals(savedDecision.ReviewFingerprint, state.ComputeReviewFingerprint(), StringComparison.Ordinal);
+        };
+
         Action refreshSummary = null;
         Action renderItems = null;
         Action renderDetail = null;
@@ -303,15 +429,24 @@ partial class Desktop {
         refreshSummary = delegate {
             bool hasReport = state != null && snapshot != null;
             bool comparing = hasReport && pendingRevision != null;
+            bool canWorkbook = hasReport && !comparing && !exportingWorkbook && hasCurrentSavedDecision();
             Ui.Role(openButton, hasReport ? Ui.RoleSecondary : Ui.RolePrimary);
-            openButton.IsEnabled = !comparing;
+            openButton.IsEnabled = !comparing && !exportingWorkbook;
             compareReloadButton.Visibility = Show(hasReport && !comparing);
-            Ui.Role(compareReloadButton, hasReport && staleDetected ? Ui.RolePrimary : Ui.RoleSecondary);
+            compareReloadButton.IsEnabled = hasReport && !comparing && !exportingWorkbook;
+            Ui.Role(compareReloadButton, hasReport && !exportingWorkbook && staleDetected ? Ui.RolePrimary : Ui.RoleSecondary);
             exportButton.Visibility = Show(hasReport && !comparing);
-            exportButton.IsEnabled = hasReport && !staleDetected && !comparing;
-            Ui.Role(exportButton, hasReport && !staleDetected && !comparing ? Ui.RolePrimary : Ui.RoleSecondary);
+            exportButton.IsEnabled = hasReport && !staleDetected && !comparing && !exportingWorkbook;
+            Ui.Role(exportButton, hasReport && !staleDetected && !comparing && !exportingWorkbook && !canWorkbook ? Ui.RolePrimary : Ui.RoleSecondary);
+            workbookButton.Visibility = Show(hasReport && !comparing);
+            workbookButton.IsEnabled = canWorkbook;
+            Ui.Role(workbookButton, canWorkbook ? Ui.RolePrimary : Ui.RoleSecondary);
+            cancelExportButton.Visibility = Show(exportingWorkbook);
+            cancelExportButton.IsEnabled = exportingWorkbook;
+            Ui.Role(cancelExportButton, exportingWorkbook ? Ui.RolePrimary : Ui.RoleSecondary);
             emptyPanel.Visibility = Show(!hasReport);
             workspace.Visibility = Show(hasReport && !comparing);
+            workspace.IsEnabled = !exportingWorkbook;
             revisionScroll.Visibility = Show(comparing);
             if (!hasReport) {
                 summaryLine.Text = "Choose a local quote report JSON file to review. Nothing is ordered, sent or uploaded.";
@@ -323,7 +458,9 @@ partial class Desktop {
             summaryLine.Text = Ui.Facts(
                 snapshot.FileName,
                 "SHA-256 " + QuoteReviewRules.ShortHash(snapshot.Sha256),
+                exportingWorkbook ? "Exporting Excel workbook" : null,
                 staleDetected ? "Stale · export blocked" : null,
+                canWorkbook ? "Decision saved · " + savedDecision.FileName : null,
                 tg + (tg == 1 ? " item" : " items"),
                 ch + " chosen",
                 df + " deferred",
@@ -552,8 +689,9 @@ partial class Desktop {
             syncingInputs = false;
             reasonBox.IsEnabled = review.Status != QuoteReviewRules.StatusUndecided;
             reasonBox.TextChanged += delegate {
-                if (syncingInputs) return;
+                if (syncingInputs || exportingWorkbook) return;
                 state.SetReason(group.Item, reasonBox.Text);
+                refreshSummary();
             };
             var reasonNote = Ui.Note(review.Status == QuoteReviewRules.StatusUndecided
                 ? "Choose a supplier or defer this item before entering a written reason."
@@ -808,6 +946,7 @@ partial class Desktop {
                 var nextState = QuoteReviewRules.ApplyRevision(state, pendingRevision.Comparison, keepUntouched);
                 int keptCount = keepUntouched ? pendingRevision.Comparison.PreservableItemCount : 0;
                 snapshot = pendingRevision.Snapshot;
+                savedDecision = null;
                 state = nextState;
                 staleDetected = false;
                 pendingRevision = null;
@@ -841,11 +980,13 @@ partial class Desktop {
         };
 
         Func<string, bool> loadFromPath = path => {
+            if (exportingWorkbook || windowClosed) return false;
             try {
                 QuoteReportSnapshot loadedSnapshot;
                 var loadedReport = QuoteReportFiles.LoadReport(path, out loadedSnapshot);
                 // Always start clean on initial load or opening a new report file.
                 snapshot = loadedSnapshot;
+                savedDecision = null;
                 state = new QuoteReviewState(loadedReport);
                 pendingRevision = null;
                 staleDetected = false;
@@ -875,7 +1016,7 @@ partial class Desktop {
         };
 
         Action startCompareAndReload = delegate {
-            if (snapshot == null || state == null) return;
+            if (snapshot == null || state == null || exportingWorkbook || windowClosed) return;
             try {
                 QuoteReportSnapshot revisedSnapshot;
                 var revisedReport = QuoteReportFiles.LoadReport(snapshot.Path, out revisedSnapshot);
@@ -910,9 +1051,10 @@ partial class Desktop {
         };
 
         Func<string, bool> exportDecision = directDestPath => {
-            if (state == null || snapshot == null || pendingRevision != null) return false;
+            if (state == null || snapshot == null || pendingRevision != null || exportingWorkbook || windowClosed) return false;
             if (!QuoteReportFiles.VerifyFresh(snapshot)) {
                 staleDetected = true;
+                savedDecision = null;
                 refreshSummary();
                 setNotice("The report file changed on disk since it was loaded. Export is blocked. Choose compare and reload to inspect changes. Nothing was saved.");
                 return false;
@@ -940,14 +1082,16 @@ partial class Desktop {
                 destPath = save.FileName;
             }
             try {
+                string reviewFp = state.ComputeReviewFingerprint();
                 string exportedJson = state.ExportDecisionJson(DateTime.UtcNow, SensitiveText);
-                QuoteReportFiles.SaveDecisionRecord(destPath, snapshot, exportedJson);
+                savedDecision = QuoteReportFiles.SaveDecisionRecord(destPath, snapshot, exportedJson, reviewFp);
                 staleDetected = false;
                 refreshSummary();
-                setNotice("Saved " + Path.GetFileName(destPath) + ". Nothing was ordered, sent or uploaded.");
+                setNotice("Saved " + savedDecision.FileName + ". Choose export Excel workbook to create a verified shortlist. Nothing was ordered, sent or uploaded.");
                 return true;
             } catch (QuoteReportStaleException problem) {
                 staleDetected = true;
+                savedDecision = null;
                 refreshSummary();
                 setNotice(problem.Message);
                 return false;
@@ -966,12 +1110,178 @@ partial class Desktop {
             }
         };
 
+        Action cancelWorkbookExport = delegate {
+            var cts = exportCts;
+            if (cts != null) {
+                try { cts.Cancel(); } catch (ObjectDisposedException) { }
+            }
+        };
+
+        Func<bool> verifyInputsBeforeWorkbook = delegate {
+            if (state == null || snapshot == null || pendingRevision != null) return false;
+            if (!QuoteReportFiles.VerifyFresh(snapshot)) {
+                staleDetected = true;
+                savedDecision = null;
+                refreshSummary();
+                setNotice("The report file changed on disk since it was loaded. Export is blocked. Choose compare and reload to inspect changes. Nothing was exported.");
+                return false;
+            }
+            string decisionProblem;
+            bool fileBroken;
+            if (!QuoteReportFiles.VerifyDecisionFresh(savedDecision, snapshot, state, SensitiveText, out decisionProblem, out fileBroken)) {
+                if (fileBroken) savedDecision = null;
+                refreshSummary();
+                setNotice(decisionProblem);
+                return false;
+            }
+            return true;
+        };
+
+        Func<string, Task<bool>> exportWorkbookAsync = async delegate(string directDestPath) {
+            if (exportingWorkbook || windowClosed || state == null || snapshot == null || pendingRevision != null) return false;
+            if (!verifyInputsBeforeWorkbook()) return false;
+
+            string destPath = directDestPath;
+            if (destPath == null) {
+                var save = new SaveFileDialog {
+                    Title = "Save a new verified Excel workbook",
+                    Filter = "Excel workbook (*.xlsx)|*.xlsx",
+                    DefaultExt = ".xlsx",
+                    AddExtension = true,
+                    FileName = QuoteReviewRules.SuggestWorkbookFileName(snapshot.FileName),
+                    OverwritePrompt = false
+                };
+                try {
+                    string dir = Path.GetDirectoryName(savedDecision.Path);
+                    if (!String.IsNullOrEmpty(dir) && Directory.Exists(dir)) save.InitialDirectory = dir;
+                } catch (Exception) { }
+                if (save.ShowDialog(page) != true) return false;
+                destPath = save.FileName;
+            }
+
+            if (windowClosed || exportingWorkbook) return false;
+            try {
+                QuoteReportFiles.ValidateWorkbookPath(destPath, true);
+                if (String.Equals(Path.GetFullPath(destPath), Path.GetFullPath(snapshot.Path), StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(Path.GetFullPath(destPath), Path.GetFullPath(savedDecision.Path), StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Choose a new Excel workbook file name.");
+            } catch (IOException problem) {
+                string msg = problem.Message ?? "";
+                setNotice(msg.IndexOf('\\') >= 0 || msg.IndexOf(':') >= 0 || String.IsNullOrWhiteSpace(msg)
+                    ? "Choose a new local Excel workbook file on a fixed drive. Existing files are never overwritten."
+                    : msg);
+                return false;
+            } catch (UnauthorizedAccessException) {
+                setNotice("Jump Master cannot write to that folder. Choose another local folder on a fixed drive.");
+                return false;
+            } catch (Exception) {
+                setNotice("Choose a new local Excel workbook file on a fixed drive.");
+                return false;
+            }
+
+            // Re-check report, choices and saved decision file immediately before starting Python.
+            if (!verifyInputsBeforeWorkbook()) return false;
+
+            var activeSnapshot = snapshot;
+            var activeDecision = savedDecision;
+            string outPath = destPath;
+            string outName = Path.GetFileName(outPath);
+            QuotePythonRequest request;
+            try {
+                request = new QuotePythonRequest {
+                    ModuleName = QuoteReviewRules.OrderWorkbookModule,
+                    Arguments = QuoteReviewRules.BuildOrderWorkbookModuleArgs(activeSnapshot.Path, activeDecision.Path, outPath),
+                    TimeoutMs = QuotePythonRunner.DefaultTimeoutMs
+                };
+            } catch (ArgumentException) {
+                setNotice("Could not build safe arguments for the Excel workbook exporter.");
+                return false;
+            }
+
+            exportingWorkbook = true;
+            var cts = new CancellationTokenSource();
+            exportCts = cts;
+            setNotice("Exporting verified Excel workbook " + outName + ".");
+            refreshSummary();
+
+            QuotePythonResult result = null;
+            try {
+                var runner = quoteReviewRunPython;
+                if (runner != null)
+                    result = await runner(request, cts.Token);
+                else
+                    result = await QuotePythonRunner.RunAsync(Root, request, cts.Token);
+            } catch (OperationCanceledException) {
+                result = new QuotePythonResult { Outcome = QuotePythonOutcome.Canceled, ExitCode = -1, StdOut = "", StdErr = "" };
+            } catch (Exception) {
+                result = new QuotePythonResult { Outcome = QuotePythonOutcome.StartFailed, ExitCode = -1, StdOut = "", StdErr = "" };
+            } finally {
+                if (ReferenceEquals(exportCts, cts)) exportCts = null;
+                cts.Dispose();
+                exportingWorkbook = false;
+                if (!windowClosed) refreshSummary();
+            }
+
+            if (windowClosed || result == null) return false;
+
+            if (result.Outcome == QuotePythonOutcome.Succeeded) {
+                if (QuoteReviewRules.HasUnverifiedMarker(result.StdOut, result.StdErr) ||
+                    !QuoteReportFiles.VerifyWorkbookOutput(outPath)) {
+                    setNotice("The Excel workbook could not be verified after export. Do not use it; export again to a new file.");
+                    return false;
+                }
+                setNotice("Saved verified Excel workbook " + outName + ". Nothing was opened, ordered, sent or uploaded.");
+                return true;
+            }
+            if (result.Outcome == QuotePythonOutcome.ModuleMissing) {
+                setNotice("The Excel workbook exporter is not installed in this build yet. Your saved decision JSON is still ready once the exporter module is included.");
+                return false;
+            }
+            if (result.Outcome == QuotePythonOutcome.RuntimeMissing) {
+                setNotice("The bundled runtime was not found. Reinstall or rebuild Jump Master before exporting an Excel workbook.");
+                return false;
+            }
+            if (result.Outcome == QuotePythonOutcome.Canceled) {
+                setNotice("Excel workbook export was canceled. Nothing was opened or sent.");
+                return false;
+            }
+            if (result.Outcome == QuotePythonOutcome.TimedOut) {
+                setNotice("Excel workbook export timed out. Nothing was opened or sent.");
+                return false;
+            }
+            if (result.Outcome == QuotePythonOutcome.Refused) {
+                if (!QuoteReportFiles.VerifyFresh(activeSnapshot)) {
+                    staleDetected = true;
+                    savedDecision = null;
+                    refreshSummary();
+                } else if (ReferenceEquals(savedDecision, activeDecision)) {
+                    string unusedProblem;
+                    bool broken;
+                    if (!QuoteReportFiles.VerifyDecisionFresh(activeDecision, activeSnapshot, state, SensitiveText, out unusedProblem, out broken) && broken) {
+                        savedDecision = null;
+                        refreshSummary();
+                    }
+                }
+                string safeDetail = QuoteReviewRules.SanitizeProcessMessage(
+                    result.StdErr,
+                    SensitiveText,
+                    "The workbook exporter refused these files. Save a fresh decision JSON and try again.");
+                setNotice("Excel workbook export refused: " + safeDetail);
+                return false;
+            }
+            setNotice("Could not start the bundled runtime to export the Excel workbook.");
+            return false;
+        };
+
         quoteReviewLoadPath = loadFromPath;
         quoteReviewExportPath = exportDecision;
+        quoteReviewExportWorkbookPath = exportWorkbookAsync;
+        quoteReviewCancelWorkbookExport = cancelWorkbookExport;
         quoteReviewGetState = delegate { return state; };
         quoteReviewGetSnapshot = delegate { return snapshot; };
 
         openButton = Ui.Primary("Open report JSON", "Choose a local quote report JSON file", delegate {
+            if (exportingWorkbook) return;
             var picker = new OpenFileDialog {
                 Title = "Choose a quote report JSON file",
                 Filter = "Quote report JSON (*.json)|*.json",
@@ -991,11 +1301,29 @@ partial class Desktop {
         exportButton = Ui.Secondary("Export decision JSON", "Save a new quote decision JSON file", delegate {
             exportDecision(null);
         });
+        exportButton.Margin = Theme.After;
         exportButton.Visibility = Visibility.Collapsed;
+
+        workbookButton = Ui.Secondary("Export Excel workbook", "Save a new verified Excel workbook from the current decision JSON", async delegate {
+            try {
+                await exportWorkbookAsync(null);
+            } catch (Exception) {
+                if (!windowClosed) setNotice("Could not export the Excel workbook.");
+            }
+        });
+        workbookButton.Visibility = Visibility.Collapsed;
+
+        cancelExportButton = Ui.Secondary("Cancel export", "Cancel the running Excel workbook export", delegate {
+            cancelWorkbookExport();
+        });
+        cancelExportButton.Margin = Theme.Before;
+        cancelExportButton.Visibility = Visibility.Collapsed;
 
         actions.Children.Add(openButton);
         actions.Children.Add(compareReloadButton);
         actions.Children.Add(exportButton);
+        actions.Children.Add(workbookButton);
+        actions.Children.Add(cancelExportButton);
 
         topBar.Children.Add(actions);
         topBar.Children.Add(Ui.Text("Review supplier quotes", Theme.SayLarge, Token.Ink));
@@ -1019,7 +1347,9 @@ partial class Desktop {
         page.PreviewKeyDown += (s, e) => {
             if (e.Key == Key.Escape) {
                 e.Handled = true;
-                if (pendingRevision != null) {
+                if (exportingWorkbook) {
+                    cancelWorkbookExport();
+                } else if (pendingRevision != null) {
                     pendingRevision = null;
                     setNotice("Reload canceled. Your current review was kept unchanged.");
                     refreshSummary();
@@ -1030,11 +1360,19 @@ partial class Desktop {
                 }
             }
         };
+        page.Closing += delegate {
+            windowClosed = true;
+            cancelWorkbookExport();
+        };
         page.Closed += delegate {
+            windowClosed = true;
+            cancelWorkbookExport();
             if (quoteReviewWindow == page) {
                 quoteReviewWindow = null;
                 quoteReviewLoadPath = null;
                 quoteReviewExportPath = null;
+                quoteReviewExportWorkbookPath = null;
+                quoteReviewCancelWorkbookExport = null;
                 quoteReviewGetState = null;
                 quoteReviewGetSnapshot = null;
             }
@@ -1049,10 +1387,11 @@ partial class Desktop {
         if (!trayItems.Any(t => t.Item1 == "Review supplier quotes"))
             throw new Exception("Quote review tray item missing.");
 
-        // 2. Run pure portable contract, revision, tie, stale-bytes, privacy and invalid-input checks.
+        // 2. Run pure portable contract, revision, tie, stale-bytes, privacy, quoting and invalid-input checks.
         QuoteReviewRules.RunSelfTests(SensitiveText);
+        QuotePythonRunner.RunProcessSelfTests();
 
-        // 2b. Verify path guard rejects UNC paths, ADS and non-JSON extensions.
+        // 2b. Verify path guards reject UNC paths, ADS and wrong extensions.
         foreach (string badPath in new[] { @"\\server\share\report.json", @"C:\temp\report.txt", @"C:\temp\report.json:ads" }) {
             bool rejected = false;
             try {
@@ -1060,16 +1399,32 @@ partial class Desktop {
             } catch (IOException) {
                 rejected = true;
             }
-            if (!rejected) throw new Exception("Path guard accepted an unsafe path.");
+            if (!rejected) throw new Exception("Path guard accepted an unsafe JSON path.");
+        }
+        foreach (string badXlsx in new[] { @"\\server\share\out.xlsx", @"C:\temp\out.json", @"C:\temp\out.xlsx:ads" }) {
+            bool rejected = false;
+            try {
+                QuoteReportFiles.ValidateWorkbookPath(badXlsx, true);
+            } catch (IOException) {
+                rejected = true;
+            }
+            if (!rejected) throw new Exception("Path guard accepted an unsafe workbook path.");
         }
 
-        // 3. Exercise real local file loading, native revision workflow, report_sha256 export, no-overwrite and stale blocking.
+        // 3. Exercise real local file loading, native revision workflow, report_sha256 export, no-overwrite, stale blocking and workbook export.
         var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "JumpQuote-" + Guid.NewGuid().ToString("N")));
+        var spacedDir = Directory.CreateDirectory(Path.Combine(root.FullName, "sub folder"));
         string reportPath = Path.Combine(root.FullName, "synthetic_quotes_report.json");
         string decisionPath = Path.Combine(root.FullName, "synthetic_quotes_report_decisions.json");
+        string decisionTamperPath = Path.Combine(root.FullName, "synthetic_quotes_report_decisions_tamper.json");
         string staleDestPath = Path.Combine(root.FullName, "synthetic_quotes_report_stale.json");
         string revisedDecisionPath = Path.Combine(root.FullName, "synthetic_quotes_report_decisions_v2.json");
+        string workbookPath = Path.Combine(spacedDir.FullName, "synthetic_shortlist.xlsx");
+        string workbookFailPath = Path.Combine(spacedDir.FullName, "synthetic_shortlist_fail.xlsx");
+        string workbookCancelPath = Path.Combine(spacedDir.FullName, "synthetic_shortlist_cancel.xlsx");
+        string workbookClosePath = Path.Combine(spacedDir.FullName, "synthetic_shortlist_close.xlsx");
         var utf8NoBom = new UTF8Encoding(false, true);
+        var previousRunner = quoteReviewRunPython;
         try {
             string reportJson = QuoteReviewRules.BuildSyntheticExampleReportJson();
             File.WriteAllText(reportPath, reportJson, utf8NoBom);
@@ -1081,6 +1436,18 @@ partial class Desktop {
             await Settle();
             if (FindAll<Button>(quoteReviewWindow).Count(b => b.IsVisible && Ui.Filled(b)) != 1)
                 throw new Exception("Quote review window did not have strictly one filled button on load.");
+
+            // Before saving a decision JSON, Export Excel workbook must be disabled and refuse without starting Python.
+            int runnerCalls = 0;
+            quoteReviewRunPython = delegate(QuotePythonRequest req, CancellationToken ct) {
+                runnerCalls++;
+                return Task.FromResult(new QuotePythonResult { Outcome = QuotePythonOutcome.ModuleMissing, ExitCode = 1, StdOut = "", StdErr = "No module named freefall.order_workbook" });
+            };
+            var initialWbBtn = FindAll<Button>(quoteReviewWindow).FirstOrDefault(b => b.IsVisible && (b.Content as string) == "Export Excel workbook");
+            if (initialWbBtn == null || initialWbBtn.IsEnabled)
+                throw new Exception("Workbook export button must be disabled before decision JSON is saved.");
+            if (await quoteReviewExportWorkbookPath(workbookPath) || runnerCalls != 0)
+                throw new Exception("Workbook export ran before decision JSON was saved.");
 
             // Pick supplier B (2:2) explicitly on Keyboard and enter a written reason.
             var chooseB = FindAll<Button>(quoteReviewWindow).FirstOrDefault(b => b.IsVisible && (AutomationProperties.GetName(b) ?? "").Contains("2:2"));
@@ -1107,12 +1474,138 @@ partial class Desktop {
             // Export decision #1 through the native window export flow.
             if (!quoteReviewExportPath(decisionPath) || !File.Exists(decisionPath))
                 throw new Exception("Native quote review export did not write decision JSON.");
+            await Settle();
             string firstDecisionText = File.ReadAllText(decisionPath, utf8NoBom);
             var firstDecisionObj = (Dictionary<string, object>)QuoteJsonParser.Parse(firstDecisionText, QuoteReviewRules.MaxJsonDepth);
             if ((long)firstDecisionObj["version"] != 1 ||
                 (string)firstDecisionObj["report_sha256"] != initialHash ||
                 firstDecisionText.IndexOf(root.FullName, StringComparison.OrdinalIgnoreCase) >= 0)
                 throw new Exception("Initial exported decision JSON failed contract or privacy check.");
+
+            // After decision JSON is saved, Export Excel workbook becomes the one filled primary action.
+            var wbBtn = FindAll<Button>(quoteReviewWindow).FirstOrDefault(b => b.IsVisible && (b.Content as string) == "Export Excel workbook");
+            if (wbBtn == null || !wbBtn.IsEnabled || !Ui.Filled(wbBtn) ||
+                FindAll<Button>(quoteReviewWindow).Count(b => b.IsVisible && Ui.Filled(b)) != 1)
+                throw new Exception("Saved decision state did not promote workbook export as the single primary action.");
+
+            // 3a-ii. Offline workbook export happy path (spaced output path, exact CLI contract, no legacy flag).
+            QuotePythonRequest capturedReq = null;
+            quoteReviewRunPython = delegate(QuotePythonRequest req, CancellationToken ct) {
+                runnerCalls++;
+                capturedReq = req;
+                File.WriteAllBytes(req.Arguments[5], new byte[] { 0x50, 0x4B, 0x03, 0x04, 0x00 });
+                return Task.FromResult(new QuotePythonResult {
+                    Outcome = QuotePythonOutcome.Succeeded,
+                    ExitCode = 0,
+                    StdOut = "Wrote synthetic_shortlist.xlsx: 2 chosen, 0 deferred, 0 undecided, 0 flags. Report binding: verified (report_sha256 matches). Nothing was ordered or sent.",
+                    StdErr = "",
+                    CommandLine = QuotePythonRunner.BuildQuotedArguments(req.ModuleName, req.Arguments)
+                });
+            };
+            if (!(await quoteReviewExportWorkbookPath(workbookPath)) || !File.Exists(workbookPath) || capturedReq == null)
+                throw new Exception("Offline workbook export happy path failed.");
+            string quotedCmd = QuotePythonRunner.BuildQuotedArguments(capturedReq.ModuleName, capturedReq.Arguments);
+            if (capturedReq.ModuleName != QuoteReviewRules.OrderWorkbookModule ||
+                capturedReq.Arguments.Length != 6 ||
+                capturedReq.Arguments[0] != "--report" || capturedReq.Arguments[1] != reportPath ||
+                capturedReq.Arguments[2] != "--decisions" || capturedReq.Arguments[3] != decisionPath ||
+                capturedReq.Arguments[4] != "--out" || capturedReq.Arguments[5] != workbookPath ||
+                !quotedCmd.Contains("\"" + workbookPath + "\"") ||
+                quotedCmd.IndexOf("allow-unbound-legacy", StringComparison.OrdinalIgnoreCase) >= 0)
+                throw new Exception("Workbook export arguments or quoting did not match contract.");
+
+            // No overwrite: exporting again to the existing .xlsx must fail before calling runner.
+            int callsBeforeOverwrite = runnerCalls;
+            if (await quoteReviewExportWorkbookPath(workbookPath) || runnerCalls != callsBeforeOverwrite)
+                throw new Exception("Existing workbook path was not rejected before running exporter.");
+
+            // Graceful failure when module is missing in standalone PR.
+            quoteReviewRunPython = delegate(QuotePythonRequest req, CancellationToken ct) {
+                runnerCalls++;
+                return Task.FromResult(new QuotePythonResult {
+                    Outcome = QuotePythonOutcome.ModuleMissing,
+                    ExitCode = 1,
+                    StdOut = "",
+                    StdErr = "python.exe: No module named freefall.order_workbook"
+                });
+            };
+            if (await quoteReviewExportWorkbookPath(workbookFailPath) || File.Exists(workbookFailPath))
+                throw new Exception("Missing module result did not fail gracefully.");
+
+            // Safe error sanitization when exporter refuses with traceback or folder paths.
+            quoteReviewRunPython = delegate(QuotePythonRequest req, CancellationToken ct) {
+                runnerCalls++;
+                return Task.FromResult(new QuotePythonResult {
+                    Outcome = QuotePythonOutcome.Refused,
+                    ExitCode = 1,
+                    StdOut = "",
+                    StdErr = "Traceback (most recent call last):\n  File \"" + reportPath + "\", line 1\nRuntimeError: bad"
+                });
+            };
+            if (await quoteReviewExportWorkbookPath(workbookFailPath) || File.Exists(workbookFailPath))
+                throw new Exception("Refused workbook export did not fail cleanly.");
+            var refusalTexts = FindAll<TextBlock>(quoteReviewWindow).Where(t => t.IsVisible).Select(t => t.Text ?? "").ToList();
+            if (refusalTexts.Any(t => t.IndexOf(root.FullName, StringComparison.OrdinalIgnoreCase) >= 0 || t.Contains("Traceback")))
+                throw new Exception("Refusal notice leaked a folder path or traceback.");
+
+            // Busy guard and explicit Cancel export handling.
+            var startedTcs = new TaskCompletionSource<bool>();
+            var canceledTcs = new TaskCompletionSource<bool>();
+            int busyCalls = 0;
+            quoteReviewRunPython = async delegate(QuotePythonRequest req, CancellationToken ct) {
+                busyCalls++;
+                startedTcs.TrySetResult(true);
+                using (ct.Register(delegate { canceledTcs.TrySetResult(true); })) {
+                    await canceledTcs.Task;
+                }
+                return new QuotePythonResult { Outcome = QuotePythonOutcome.Canceled, ExitCode = -1, StdOut = "", StdErr = "" };
+            };
+            var runningExport = quoteReviewExportWorkbookPath(workbookCancelPath);
+            await startedTcs.Task;
+            await Settle();
+            var cancelExportBtn = FindAll<Button>(quoteReviewWindow).FirstOrDefault(b => b.IsVisible && (b.Content as string) == "Cancel export");
+            if (cancelExportBtn == null || !Ui.Filled(cancelExportBtn) ||
+                FindAll<Button>(quoteReviewWindow).Count(b => b.IsVisible && Ui.Filled(b)) != 1)
+                throw new Exception("Busy workbook export did not show cancel export as the single filled button.");
+            if (await quoteReviewExportWorkbookPath(workbookFailPath) || busyCalls != 1)
+                throw new Exception("Concurrent workbook export was not blocked while busy.");
+            cancelExportBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (await runningExport || File.Exists(workbookCancelPath))
+                throw new Exception("Canceled workbook export did not return false.");
+            await Settle();
+
+            // Stale in-memory edit: changing a reason after saving must disable workbook export and refuse before calling runner.
+            int callsBeforeEdit = runnerCalls;
+            quoteReviewRunPython = delegate(QuotePythonRequest req, CancellationToken ct) {
+                runnerCalls++;
+                return Task.FromResult(new QuotePythonResult { Outcome = QuotePythonOutcome.Succeeded, ExitCode = 0, StdOut = "", StdErr = "" });
+            };
+            mouseReasonBox = FindAll<TextBox>(quoteReviewWindow).FirstOrDefault(t => t.IsVisible && AutomationProperties.GetName(t) == "Decision reason");
+            mouseReasonBox.Text = "Updated reason after saving decision JSON.";
+            await Settle();
+            wbBtn = FindAll<Button>(quoteReviewWindow).FirstOrDefault(b => b.IsVisible && (b.Content as string) == "Export Excel workbook");
+            if (wbBtn == null || wbBtn.IsEnabled ||
+                FindAll<Button>(quoteReviewWindow).Count(b => b.IsVisible && Ui.Filled(b)) != 1)
+                throw new Exception("Editing a reason did not disable workbook export and restore decision export as primary.");
+            if (await quoteReviewExportWorkbookPath(workbookFailPath) || runnerCalls != callsBeforeEdit)
+                throw new Exception("Workbook export ran after in-memory choices changed.");
+
+            // Save a fresh decision JSON, then tamper with that saved decision file on disk: must refuse before calling runner.
+            if (!quoteReviewExportPath(decisionTamperPath) || !File.Exists(decisionTamperPath))
+                throw new Exception("Second decision save for tamper check failed.");
+            File.AppendAllText(decisionTamperPath, " ", utf8NoBom);
+            if (await quoteReviewExportWorkbookPath(workbookFailPath) || runnerCalls != callsBeforeEdit)
+                throw new Exception("Tampered decision file on disk was not rejected before running exporter.");
+            await Settle();
+
+            // Restore original Mouse reason and save a fresh decision JSON before testing stale-report blocking.
+            mouseReasonBox = FindAll<TextBox>(quoteReviewWindow).FirstOrDefault(t => t.IsVisible && AutomationProperties.GetName(t) == "Decision reason");
+            mouseReasonBox.Text = "Ships together with supplier B order.";
+            await Settle();
+            string preStaleDecisionPath = Path.Combine(root.FullName, "synthetic_quotes_report_decisions_prestale.json");
+            if (!quoteReviewExportPath(preStaleDecisionPath) || !File.Exists(preStaleDecisionPath))
+                throw new Exception("Pre-stale decision save failed.");
+            await Settle();
 
             // No overwrite: saving again to the existing file or overwriting the source report must fail.
             var initialSnapshot = quoteReviewGetSnapshot();
@@ -1137,7 +1630,9 @@ partial class Desktop {
             File.WriteAllText(reportPath, revisedJson, utf8NoBom);
             string revisedHash = QuoteReviewRules.Sha256Hex(File.ReadAllBytes(reportPath));
 
-            // Attempting to export when stale must block saving and promote Compare and reload.
+            // Attempting to export workbook or decision when stale must block and promote Compare and reload.
+            if (await quoteReviewExportWorkbookPath(workbookFailPath) || runnerCalls != callsBeforeEdit)
+                throw new Exception("Stale report workbook export was not blocked before running exporter.");
             if (quoteReviewExportPath(staleDestPath) || File.Exists(staleDestPath))
                 throw new Exception("Stale native export was not blocked.");
             bool directStaleBlocked = false;
@@ -1151,8 +1646,9 @@ partial class Desktop {
             await Settle();
             var exportBtn = FindAll<Button>(quoteReviewWindow).FirstOrDefault(b => b.IsVisible && (b.Content as string) == "Export decision JSON");
             var compareBtn = FindAll<Button>(quoteReviewWindow).FirstOrDefault(b => b.IsVisible && (b.Content as string) == "Compare and reload");
-            if (exportBtn == null || exportBtn.IsEnabled || compareBtn == null || !Ui.Filled(compareBtn))
-                throw new Exception("Stale state did not disable export and promote compare and reload.");
+            wbBtn = FindAll<Button>(quoteReviewWindow).FirstOrDefault(b => b.IsVisible && (b.Content as string) == "Export Excel workbook");
+            if (exportBtn == null || exportBtn.IsEnabled || wbBtn == null || wbBtn.IsEnabled || compareBtn == null || !Ui.Filled(compareBtn))
+                throw new Exception("Stale state did not disable exports and promote compare and reload.");
             if (FindAll<Button>(quoteReviewWindow).Count(b => b.IsVisible && Ui.Filled(b)) != 1)
                 throw new Exception("Stale quote review window did not have strictly one filled button.");
 
@@ -1228,13 +1724,29 @@ partial class Desktop {
                 (string)revisedDecisionObj["report_sha256"] != revisedHash ||
                 (string)revisedDecisionObj["report_sha256"] == initialHash)
                 throw new Exception("Revised decision JSON did not record updated report_sha256.");
-        } finally {
+
+            // 3g. Closing the window while workbook export is running cancels cleanly without throwing.
+            var closeStartedTcs = new TaskCompletionSource<bool>();
+            var closeCanceledTcs = new TaskCompletionSource<bool>();
+            quoteReviewRunPython = async delegate(QuotePythonRequest req, CancellationToken ct) {
+                closeStartedTcs.TrySetResult(true);
+                using (ct.Register(delegate { closeCanceledTcs.TrySetResult(true); })) {
+                    await closeCanceledTcs.Task;
+                }
+                return new QuotePythonResult { Outcome = QuotePythonOutcome.Canceled, ExitCode = -1, StdOut = "", StdErr = "" };
+            };
+            var closeExportTask = quoteReviewExportWorkbookPath(workbookClosePath);
+            await closeStartedTcs.Task;
             CloseQuoteReview();
-            if (File.Exists(decisionPath)) File.Delete(decisionPath);
-            if (File.Exists(staleDestPath)) File.Delete(staleDestPath);
-            if (File.Exists(revisedDecisionPath)) File.Delete(revisedDecisionPath);
-            if (File.Exists(reportPath)) File.Delete(reportPath);
-            if (Directory.Exists(root.FullName)) root.Delete();
+            await closeCanceledTcs.Task;
+            if (await closeExportTask)
+                throw new Exception("Workbook export succeeded after window closed.");
+        } finally {
+            quoteReviewRunPython = previousRunner;
+            CloseQuoteReview();
+            try {
+                if (Directory.Exists(root.FullName)) Directory.Delete(root.FullName, true);
+            } catch (IOException) { }
         }
     }
 }
