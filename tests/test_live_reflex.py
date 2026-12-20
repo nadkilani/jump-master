@@ -157,6 +157,48 @@ CONDITIONAL = 'wait @"OK" unless @"Export failed" 10'
 FAILURE = dict(NAME, role="text", title="Export failed")
 
 
+@pytest.mark.parametrize("where", ["button", "other", "late", "replacement", "notification"])
+def test_prepared_response_cannot_transfer_to_a_different_dialog(monkeypatch, where):
+    elements = [NAME]
+    a, _, act = agent(elements)
+    _, start = watch(monkeypatch, a)
+    resolve = a._resolve_line
+    alerts = []
+
+    def waiting(*args, **kwargs):
+        if len(elements) != 1:
+            alerts.append(kwargs["text"])
+            return
+        elements.append(dict(OK))
+        if where in {"button", "notification"}:
+            elements[-1].update(layer="dialog", dialog="Unexpected question")
+        elif where == "other":
+            elements.append(dict(NAME, title="Another question", layer="sheet"))
+        elif where == "replacement":
+            elements[-1].update(layer="dialog", dialog="First question")
+        start.call_args.args[1]()
+
+    async def late(*args, **kwargs):
+        result = await resolve(*args, **kwargs)
+        if where in {"late", "replacement"}:
+            elements[-1].update(layer="dialog", dialog="Different question")
+        return result
+
+    a._resolve_line = late
+    a.s.emit.side_effect = waiting
+    lines = ['wait @"OK" 10' if where == "replacement" else CONDITIONAL]
+    if where != "notification":
+        lines.append('click @"OK"')
+    result = asyncio.run(asyncio.wait_for(a.tool_act(lines), 1))
+    act.assert_not_called()
+    assert not result["ok"]
+    if where != "replacement":
+        assert asyncio.run(a.tool_act(['click @"OK"']))["error"] == live_agent.ALERT_ONLY
+        act.assert_not_called()
+    if where == "notification":
+        assert alerts == [live_agent.WATCH_OBSCURED]
+
+
 @pytest.mark.parametrize("appears", [[FAILURE], [FAILURE, OK], [OK], [OK, dict(FAILURE, side="below")]])
 def test_conditional_wait_stops_on_failure_even_with_a_success_button(monkeypatch, appears):
     elements = [NAME]

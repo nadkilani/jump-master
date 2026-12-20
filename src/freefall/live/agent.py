@@ -31,7 +31,7 @@ from .. import draw
 from ..audio.utterance import is_stop
 from ..commands import POINTER, VERB_ALIASES, VERBS, Command, Rejected, element_name, element_role, parse_line, quote
 from ..decide.base import Question
-from ..elements import NOT_ANSWERING_REASON
+from ..elements import LAYERS, NOT_ANSWERING_REASON
 from ..types import Frame, ToolSpec
 from .base import PER_MINUTE, LiveBackend, LiveEvent, Usage
 from . import resolve
@@ -121,6 +121,7 @@ TOOL_NAMES = frozenset({"act", "find", "check", "say", "task", "draw"})
 WAITING = 'Waiting for "{target}" to appear. Say "never mind" to stop.'
 WAITING_CHANGE = 'Watching the screen for a change. Say "never mind" to stop.'
 ALERT_ONLY = "Notification only. Wait for a new request before taking any action."
+WATCH_OBSCURED = "A dialog or menu is open in the shared app. I stopped watching so you can review it."
 ACT_WAITED = (
     "{target} is on screen now. The act had no line after the wait, so nothing was clicked: "
     "if the user asked for a click, send it now."
@@ -623,6 +624,10 @@ class WaitFor:
             for c in elements
         ):
             return f"The app showed {quote(self.unless)}. I stopped the wait. Report this outcome and do not retry."
+        # A conditional watch anticipates two named outcomes. A button on
+        # a new prompt (or behind it) can have the same label and bounds.
+        if self.unless and any(isinstance(c, dict) and not c.get("side") and c.get("layer") in LAYERS for c in elements):
+            return WATCH_OBSCURED
         return None
 
     async def verify(self, r: Resolver, targets: list[Found | None], click: bool, retry: bool) -> str | None:
@@ -683,7 +688,7 @@ class WaitFor:
             and len(matches) == 1
             and matches[0].get("enabled") is not False
             and not matches[0].get("disabled")
-            and matches[0].get("id") == target.get("id")
+            and all(matches[0].get(key) == target.get(key) for key in ("id", "layer", "dialog"))
             and rect_of(target) is not None
             and rect_of(matches[0]) == rect_of(target)
         )
@@ -2632,6 +2637,8 @@ class LiveAgent:
                             self._alert_only_input = self.user_inputs
                         err = await self._wait_for(waits[i], batch[i + 1 :])
                         if err:
+                            if waits[i].unless:
+                                self._alert_only_input = request_input
                             return {"ok": False, "done": done, "error": err}
                         waited = time.perf_counter() - waited
                         done.append(f"{line.strip()} (ok: on screen after {waited:.1f} s)")
@@ -2706,6 +2713,8 @@ class LiveAgent:
                             # never silently transfer the original wait to a replacement.
                             err = await armed.verify(r, self._resolved_targets, bool(click_m), bool(attempt))
                             if err:
+                                if armed.unless:
+                                    self._alert_only_input = request_input
                                 return {"ok": False, "done": done, "error": err}
                             if (
                                 r.wait_closed
@@ -3095,7 +3104,8 @@ class LiveAgent:
                 return "I lost sight of the shared app and stopped the wait."
             if reason := w.blocked(shown):
                 if not after:
-                    await self.s.emit("say", text=f"The app showed {quote(w.unless)}.")
+                    text = reason if reason == WATCH_OBSCURED else f"The app showed {quote(w.unless)}."
+                    await self.s.emit("say", text=text)
                 return reason
             if entry is not None:
                 hit = next((c for c in shown if confirm_same(entry, c)), None)
