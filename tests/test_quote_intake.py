@@ -147,6 +147,7 @@ def make_xlsx(sheets: dict[str, dict[int, list[object]]], *, formula_at: str | N
     with zipfile.ZipFile(buf, "w") as zf:
         for name, text in parts.items():
             info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.create_system = 3  # Match the checked-in ZIP host (Unix) even when generated on Windows.
             info.compress_type = zipfile.ZIP_DEFLATED
             zf.writestr(info, text)
     return buf.getvalue()
