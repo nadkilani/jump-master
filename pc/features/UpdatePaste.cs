@@ -152,6 +152,7 @@ partial class Desktop {
             DeskSheet.Table table;
             try{
                 table=UpdateInput.LoadPasted(paste.Text);
+                table.LocalOrigin=loadedFromExcel==null?"From pasted cells":sourceEdited?"Edited after import from Excel":"From selected Excel cells";
                 if(loadedFromExcel!=null)
                     foreach(var row in table.Rows)row.Outcome=sourceEdited?"Edited after import from Excel":"From selected Excel cells";
             }catch(InvalidDataException e){

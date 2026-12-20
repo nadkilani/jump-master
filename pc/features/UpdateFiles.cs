@@ -11,7 +11,7 @@ static class UpdateFiles {
         if(table.Rows.Count==0)throw new ArgumentException("There are no results to save.","table");
         parent=Path.GetFullPath(parent);
         topic=Line(topic);
-        if(topic=="")topic=table.FromFile?"File summary":"Research update";
+        if(topic=="")topic=table.CombinedFrom!=null?"Combined update":table.FromFile?"File summary":"Research update";
         var when=DateTime.Now;
         string name=Regex.Replace(DeskFiles.FileName(topic,when,""),"^Desks ","Update ").TrimEnd();
         string stage=Path.Combine(parent,".saving-"+Guid.NewGuid().ToString("N"));
@@ -46,12 +46,13 @@ static class UpdateFiles {
     }
 
     static string Draft(string topic,DeskSheet.Table table){
+        if(table.CombinedFrom!=null)return CombinedDraft(topic,table);
         var finished=table.Rows.Where(r=>r.Finished).ToList();
         int left=table.Rows.Count-finished.Count;
         var mail=new StringBuilder();
         mail.AppendLine("Subject: "+Line(topic,96)).AppendLine().AppendLine("Hi,").AppendLine();
         if(table.FromFile)
-            mail.AppendLine("Here's a summary of the "+table.Rows.Count+(table.Rows.Count==1?" row":" rows")+" in the source file.");
+            mail.AppendLine("Here's a summary of the "+table.Rows.Count+(table.Rows.Count==1?" row":" rows")+" in the table.");
         else
             mail.AppendLine("Jump Master finished "+finished.Count+" of "+table.Rows.Count+
                 (table.Rows.Count==1?" item.":" items."));
@@ -76,5 +77,29 @@ static class UpdateFiles {
         }
         return mail.AppendLine().AppendLine(table.FromFile?"Please let me know if any of the entries need updating.":
             "Please check the results against the original sources before using them.").ToString();
+    }
+
+    // Every figure that differs, whole and with both sources: the reader decides, not the draft.
+    static string CombinedDraft(string topic,DeskSheet.Table table){
+        var mail=new StringBuilder();
+        mail.AppendLine("Subject: "+Line(topic,96)).AppendLine().AppendLine("Hi,").AppendLine();
+        mail.AppendLine("This update combines "+Line(table.CombinedFrom)+" with finished Jump Master browser research: "+
+            table.Rows.Count+(table.Rows.Count==1?" item.":" items."));
+        mail.AppendLine();
+        if(table.Review.Count==0){
+            mail.AppendLine("No differences found among the figures available from both sources.");
+            foreach(var row in table.Rows.Take(4)){
+                var values=table.Columns.Zip(row.Cells,(c,v)=>String.IsNullOrWhiteSpace(v)?"":Line(c)+" "+Line(v))
+                    .Where(x=>x!="").Take(3);
+                mail.AppendLine("- "+Line(row.Item)+" — "+String.Join(" | ",values)+" ("+Line(row.Outcome)+")");
+            }
+        }
+        else{
+            mail.AppendLine("Needs review \u2013 "+table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+
+                ". Both values are kept; neither has been chosen.");
+            foreach(var line in table.Review)mail.AppendLine("- "+Line(line));
+        }
+        return mail.AppendLine().AppendLine("The workbook lists every item with both sources. "+
+            "Please check the figures against their sources before using them.").ToString();
     }
 }

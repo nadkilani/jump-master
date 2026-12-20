@@ -28,6 +28,11 @@ static class DeskSheet {
         public string[] Columns=new string[0];
         public string ItemHeading="Item";
         public bool FromFile=false;
+        public string LocalOrigin="From the selected file";
+        // A local table and finished research combined (pc/features/UpdateCombine.cs). Review holds
+        // every figure the two give differently, in full: both are kept and nothing picks a winner.
+        public string CombinedFrom;
+        public readonly List<string> Review=new List<string>();
         public readonly List<Row> Rows=new List<Row>();
         // The table as rows of text, header first: what a spreadsheet gets.
         public List<string[]> Flat(){
@@ -317,7 +322,14 @@ static class DeskFiles {
         var about=new List<string[]>{
             new[]{"Task",task??""},new[]{"Made",when.ToString("yyyy-MM-dd HH:mm")},new[]{"By",table.FromFile?"Jump Master":"Jump Master desks"},
             new[]{"Rows",table.FromFile?table.Rows.Count.ToString():table.Rows.Count+" ("+table.Rows.Count(r=>r.Finished)+" finished)"},
-            new[]{"Note",table.FromFile?"From the selected file. Values are stored as text.":Caution}};
+            new[]{"Note",table.FromFile?table.LocalOrigin+". Values are stored as text.":Caution}};
+        if(table.CombinedFrom!=null){
+            about[2][1]="Jump Master: "+table.CombinedFrom+" and browser research";
+            about[3][1]=table.Rows.Count.ToString();
+            about[4][1]="Values are stored as text and compared as written. "+Caution;
+            about.Add(new[]{"Review",table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+". Both are kept."});
+            foreach(var line in table.Review)about.Add(new[]{"",line});
+        }
         Write(path,delegate(Package file){
             var book=Add(file,"/xl/workbook.xml",SheetType+"sheet.main+xml",Head+"<workbook xmlns=\""+SheetMain+"\" xmlns:r=\""+Rel+"\">"+
                 "<bookViews><workbookView/></bookViews><sheets><sheet name=\"Comparison\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"About\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
@@ -400,7 +412,9 @@ static class DeskFiles {
             Box(2,"Title",Edge,1700000,wide,2300000,Para(Short(task,180),task!=null && task.Length>90?30:40,true,Ink))+
             Box(3,"Facts",Edge,4150000,wide,700000,Para(count+(finished<table.Rows.Count?", "+finished+" finished":"")+
                 (table.Columns.Length>0?". Compared: "+Short(String.Join(", ",table.Columns),140):""),18,false,Soft))+
-            Box(4,"Note",Edge,5650000,wide,700000,Para(table.FromFile?"From the selected file · "+when.ToString("yyyy-MM-dd"):
+            Box(4,"Note",Edge,5650000,wide,700000,Para(table.CombinedFrom!=null?"Combined from "+Short(table.CombinedFrom,60)+" and browser research on "+when.ToString("yyyy-MM-dd")+". "+
+                (table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+" and both are shown for review."):
+                table.FromFile?table.LocalOrigin+" · "+when.ToString("yyyy-MM-dd"):
                 "Researched by Jump Master desks on "+when.ToString("yyyy-MM-dd")+". "+Caution,12,false,Soft))));
         // The comparison: the item and up to TableColumns facts on a slide, TableRows rows on a slide.
         var groups=new List<int[]>();

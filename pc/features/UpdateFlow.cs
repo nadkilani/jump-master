@@ -6,7 +6,8 @@ using System.Windows;
 using System.Windows.Controls;
 
 partial class Desktop {
-    Button deskUpdate,deskImport,editRecent;
+    Button deskUpdate,deskImport,editRecent,deskCombine;
+    DeskSheet.Table recentResearch;
     bool savingUpdate;
     Func<Window,string> updateFilePicker;
     Task updateSaveTask;
@@ -23,6 +24,7 @@ partial class Desktop {
     void ClearRecentUpdate(){
         HideEditSummary();
         recentUpdate=null;
+        recentResearch=null;
         recentUpdateTitle=null;
         if(editRecent!=null)editRecent.Visibility=Visibility.Collapsed;
         if(updateEditor!=null)updateEditor.Window.Close();
@@ -45,10 +47,11 @@ partial class Desktop {
         editSummary=deskProblem;
     }
 
-    void RememberUpdate(string title,DeskSheet.Table table,string edits=null){
+    void RememberUpdate(string title,DeskSheet.Table table,string edits=null,DeskSheet.Table research=null){
         HideEditSummary();
         recentUpdateTitle=title;
         recentUpdate=table;
+        recentResearch=research;
         recentEdits=edits;
         if(editRecent!=null)editRecent.Visibility=Visibility.Visible;
     }
@@ -103,6 +106,7 @@ partial class Desktop {
     void SetUpdateButtons(bool enabled){
         if(deskImport!=null)deskImport.IsEnabled=enabled;
         if(deskUpdate!=null)deskUpdate.IsEnabled=enabled;
+        if(deskCombine!=null)deskCombine.IsEnabled=enabled;
         if(editRecent!=null)editRecent.IsEnabled=enabled;
     }
 

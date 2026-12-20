@@ -16,7 +16,7 @@ static class UpdateRevision {
         if(source==null)throw new ArgumentNullException("source");
         var copy=new DeskSheet.Table{
             ItemHeading=String.IsNullOrEmpty(source.ItemHeading)?"Item":source.ItemHeading,
-            FromFile=source.FromFile,
+            FromFile=source.FromFile,LocalOrigin=source.LocalOrigin,
             Columns=(source.Columns??new string[0]).ToArray()
         };
         foreach(var row in source.Rows){
@@ -97,6 +97,7 @@ partial class Desktop {
 
         readonly Desktop owner;
         readonly string title;
+        readonly DeskSheet.Table research;
         readonly List<CellInput> inputs=new List<CellInput>();
         readonly TextBlock status;
         readonly Button saveButton, cancelButton;
@@ -110,6 +111,7 @@ partial class Desktop {
         public UpdateEditorDialog(Desktop host,string updateTitle,DeskSheet.Table source){
             owner=host;
             working=UpdateRevision.Clone(source);
+            if(source==host.recentUpdate)research=host.recentResearch;
             title=UpdateRevision.DisplayTitle(updateTitle,working);
 
             bool wide=working.Columns.Length>=3;
@@ -132,7 +134,8 @@ partial class Desktop {
             DeskPlace(pane,Ui.Text("Revise update",Theme.SayLarge,Token.Ink),Theme.NoBorder);
             string rows=working.Rows.Count==1?"1 row":working.Rows.Count+" rows";
             DeskPlace(pane,Ui.FactLine(title,rows,"Original files stay unchanged"),Theme.NoteGap);
-            DeskPlace(pane,Ui.Note("Edit any value below, then save to create a new workbook, slides and email draft. Sources and notes stay intact."),Theme.NoteGap);
+            DeskPlace(pane,Ui.Note(research==null?"Edit the table and save a new workbook, slides and email draft.":
+                "Edit your figures. Review them against the same research before saving."),Theme.NoteGap);
 
             var grid=BuildTableGrid();
             var scroll=new ScrollViewer{
@@ -269,7 +272,7 @@ partial class Desktop {
         }
 
         public async Task<string> SaveAsync(){
-            if(saving || closed || working==null)return null;
+            if(saving || closed || working==null || owner.reviewing || owner.sessionLocked)return null;
             saving=true;
             saveButton.IsEnabled=false;
             cancelButton.IsEnabled=false;
@@ -281,9 +284,15 @@ partial class Desktop {
             string parent=owner.deskOutFolder??JumpMasterDocuments();
             string topic=title;
             try{
-                string folder=await Task.Run(delegate{return UpdateFiles.Save(parent,topic,snapshot);});
+                var output=snapshot;
+                if(research!=null){
+                    output=UpdateCombine.Combine(snapshot,title,research);
+                    if(!owner.ReviewCombined(output,Window) || closed || owner.sessionLocked)
+                        throw new OperationCanceledException();
+                }
+                string folder=await Task.Run(delegate{return UpdateFiles.Save(parent,topic,output);});
                 if(closed || owner.closing || owner.sessionLocked)return folder;
-                owner.RememberUpdate(title,snapshot,DescribeEdits());
+                owner.RememberUpdate(title,snapshot,DescribeEdits(),research);
                 owner.DeskSay("Revised update saved",folder+"\nThe email is a text draft. Nothing was sent.");
                 if(!owner.testing){
                     try{using(Process.Start(new ProcessStartInfo(folder){UseShellExecute=true})){}}
@@ -292,9 +301,10 @@ partial class Desktop {
                 }
                 Window.Close();
                 return folder;
-            }catch(Exception){
+            }catch(Exception error){
                 if(!closed){
-                    status.Text="Could not save the revised update. Check the folder and try again.";
+                    status.Text=error is OperationCanceledException?"Nothing saved.":error is InvalidDataException?error.Message:
+                        "Could not save the revised update. Check the folder and try again.";
                     saveButton.IsEnabled=true;
                     cancelButton.IsEnabled=true;
                     foreach(var field in inputs)field.Box.IsEnabled=true;
