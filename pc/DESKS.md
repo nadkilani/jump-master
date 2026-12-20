@@ -84,11 +84,15 @@ boxes for you to read and change. No desk starts from a plan by itself.
 - **Create update** turns finished research into an Excel workbook, PowerPoint slides
   and an email draft. It opens the new folder under Documents → Jump Master.
   Read and edit Draft.txt before copying it into your mail app. Nothing is sent.
-- Already have the data? Choose **Create update from file** in Desks. Pick a local
+- Already have the data? Choose **Create update…** then **From a CSV or TSV file…** in Desks. Pick a local
   UTF-8 CSV or TSV with headings, up to 20 rows and 32,000 characters. Put the item
   name first, followed by one to six facts. You can add Source and Notes columns.
   For a project update, try Project, Owner, Progress and Next step. This path works
   without a model key. The workbook keeps the values as text.
+- Select a table with headings in Excel. Type **Create an update from Excel**
+  in Jump Master, then choose **Use Excel selection**. You can also paste cells
+  into the box. Review the displayed values and choose **Create update**.
+  Your open workbook stays unchanged.
 - Type **Create an update from a file** in the task box, or say **Jump Master,
   create an update from a file** with Hands Free on. You choose the file.
   **Create an update from my research** opens Desks for review before you save.

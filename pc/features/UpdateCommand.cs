@@ -5,13 +5,16 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 
-enum UpdateIntent { None, FromFile, FromResearch, Revise, Recall, Correct }
+enum UpdateIntent { None, FromFile, FromResearch, FromCells, Revise, Recall, Correct }
 
 // Narrow intent matching and state gate for local update commands.
 // Only explicit phrases match; generic tasks and blocked states never run them.
 static class UpdateCommand {
     static readonly Regex FileRequest=new Regex(
         @"\A(?:please )?create (?:an )?update from (?:a )?file(?: please)?[.!?]?\z",
+        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex CellsRequest=new Regex(
+        @"\A(?:please )?create (?:an )?update from (?:Excel|pasted cells|(?:my )?spreadsheet cells)(?: please)?[.!?]?\z",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly Regex ResearchRequest=new Regex(
         @"\A(?:please )?create (?:an )?update from (?:my )?research(?: please)?[.!?]?\z",
@@ -29,6 +32,7 @@ static class UpdateCommand {
         string clean=String.Join(" ",text.Trim().Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
         if(clean.Length>80)return UpdateIntent.None;
         if(FileRequest.IsMatch(clean))return UpdateIntent.FromFile;
+        if(CellsRequest.IsMatch(clean))return UpdateIntent.FromCells;
         if(ResearchRequest.IsMatch(clean))return UpdateIntent.FromResearch;
         if(RevisionRequest.IsMatch(clean))return UpdateIntent.Revise;
         if(RecallRequest.IsMatch(clean))return UpdateIntent.Recall;
@@ -64,6 +68,7 @@ partial class Desktop {
             return true;
         if(!fromVoice)Prompt.Clear();
         if(intent==UpdateIntent.FromFile)PickUpdateFile(UpdatePickerOwner());
+        else if(intent==UpdateIntent.FromCells)OpenUpdatePaste();
         else if(intent==UpdateIntent.Revise)ReviseLastUpdate();
         else if(intent==UpdateIntent.Recall)RecallLastUpdate();
         else if(intent==UpdateIntent.Correct){
@@ -109,6 +114,8 @@ partial class Desktop {
            UpdateCommand.Match("create an update from my research")!=UpdateIntent.FromResearch ||
            UpdateCommand.Match("Create an update from my research.")!=UpdateIntent.FromResearch ||
            UpdateCommand.Match("Edit my last update.")!=UpdateIntent.Revise ||
+           UpdateCommand.Match("Create an update from Excel.")!=UpdateIntent.FromCells ||
+           UpdateCommand.Match("Create an update from Excel and send it")!=UpdateIntent.None ||
            UpdateCommand.Match("What changed in my last update?")!=UpdateIntent.Recall ||
            UpdateCommand.Match("Revise the last update and send it")!=UpdateIntent.None ||
            UpdateCommand.Match("scroll down")!=UpdateIntent.None ||

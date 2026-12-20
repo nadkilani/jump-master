@@ -261,15 +261,13 @@ partial class Desktop {
         deskClear=Ui.Plain("Clear list","Remove the desks that ended",DesksClear);
         deskUpdate=Ui.Secondary("Create update","Save a workbook, slides and an email draft from the results",delegate{CreateDeskUpdate(null);});
         deskUpdate.Margin=Theme.After;
-        deskImport=Ui.Secondary("Create update from file…","Choose a CSV or TSV to make a workbook, slides and an email draft",PickUpdateFile);
+        deskImport=Ui.Secondary("Create update…","Choose a file or spreadsheet cells for your update",ShowUpdateSources);
         deskImport.Margin=Theme.After;
-        deskRevise=Ui.Secondary("Edit a file…","Edit a CSV or TSV before saving an update",PickUpdateToEdit);
-        deskRevise.Margin=Theme.After;
         editRecent=Ui.Secondary("Edit last update","Revise the last update in this chat",ReviseLastUpdate);
         editRecent.Margin=Theme.After;
         editRecent.Visibility=Show(recentUpdate!=null);
         var actions=new WrapPanel();
-        foreach(var b in new[]{deskStart,deskPlan,deskImport,deskRevise,editRecent,deskStopAll,deskUpdate,deskSave,deskDeck,deskCopy,deskNew,deskClear})actions.Children.Add(b);
+        foreach(var b in new[]{deskStart,deskPlan,deskImport,editRecent,deskStopAll,deskUpdate,deskSave,deskDeck,deskCopy,deskNew,deskClear})actions.Children.Add(b);
         DeskPlace(pane,actions,Theme.Above);
         deskReviewOnly=Ui.Toggle("Show only results to review");
         deskReviewOnly.Click+=delegate{DesksShow();};
@@ -351,7 +349,6 @@ partial class Desktop {
         deskClosing.Visibility=Show(busy);
         deskSave.Visibility=deskDeck.Visibility=deskCopy.Visibility=Show(results);
         deskImport.Visibility=Show(!busy && !done);
-        deskRevise.Visibility=Show(!busy);
         deskUpdate.Visibility=Show(done);
         Ui.Role(deskSave,done?Ui.RolePrimary:Ui.RoleSecondary);
         deskNew.Visibility=Show(done);

@@ -63,7 +63,23 @@ partial class Desktop {
         OpenUpdateEditor(recentUpdateTitle,recentUpdate);
     }
 
-    void PickUpdateFile(){PickUpdateFile(deskWindow);}
+    void ShowUpdateSources(){
+        if(savingUpdate || reviewing || closing || sessionLocked)return;
+        var menu=new ContextMenu{
+            PlacementTarget=deskImport,
+            Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom
+        };
+        var file=new MenuItem{Header="From a CSV or TSV file…"};
+        file.Click+=delegate{PickUpdateFile(deskWindow);};
+        var cells=new MenuItem{Header="From Excel or pasted cells…"};
+        cells.Click+=delegate{OpenUpdatePaste();};
+        var edit=new MenuItem{Header="Edit a file first…"};
+        edit.Click+=delegate{PickUpdateToEdit();};
+        menu.Items.Add(file);
+        menu.Items.Add(cells);
+        menu.Items.Add(edit);
+        menu.IsOpen=true;
+    }
 
     void PickUpdateFile(Window owner){
         if(savingUpdate || reviewing || closing || sessionLocked)return;
@@ -88,7 +104,6 @@ partial class Desktop {
         if(deskImport!=null)deskImport.IsEnabled=enabled;
         if(deskUpdate!=null)deskUpdate.IsEnabled=enabled;
         if(editRecent!=null)editRecent.IsEnabled=enabled;
-        if(deskRevise!=null)deskRevise.IsEnabled=enabled;
     }
 
     void ReportUpdate(Window view,string label,string text,bool error){

@@ -50,7 +50,6 @@ static class UpdateRevision {
 }
 
 partial class Desktop {
-    Button deskRevise;
     UpdateEditorDialog updateEditor;
 
     void PickUpdateToEdit(){
