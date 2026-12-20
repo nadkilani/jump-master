@@ -119,6 +119,8 @@ h3 { font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -.015e
 .count { margin-bottom: 28px }
 .count strong { display: block; font-size: clamp(120px, 30vw, 280px); line-height: .9; font-weight: 600; letter-spacing: -.05em; color: var(--night-ink) }
 .count span { display: block; margin-top: 10px; font-size: clamp(21px, 2.6vw, 28px); font-weight: 600; letter-spacing: -.02em; color: var(--night-ink-2) }
+.count.day strong { color: var(--ink) }
+.count.day span { color: var(--ink-2) }
 .stage .clip { width: 100%; border-radius: 18px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08) }
 .stage .meta { text-align: center; margin-top: 14px }
 
