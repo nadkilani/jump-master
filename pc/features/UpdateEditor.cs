@@ -114,9 +114,11 @@ partial class Desktop {
             if(source==host.recentUpdate)research=host.recentResearch;
             title=UpdateRevision.DisplayTitle(updateTitle,working);
 
+            bool aiDraft=working.LocalOrigin==LiveDraftOrigin;
+            string heading=aiDraft?"Review live draft":"Revise update";
             bool wide=working.Columns.Length>=3;
             Window=new Window{
-                Title="Revise update",
+                Title=heading,
                 Width=Math.Min(wide?Theme.DeskWidth:Theme.PageWidth,SystemParameters.WorkArea.Width),
                 Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
                 MinWidth=Theme.PageWidth,
@@ -131,10 +133,12 @@ partial class Desktop {
             owner.DeskStyle(Window);
 
             var pane=new Grid{Margin=Theme.WindowPad};
-            DeskPlace(pane,Ui.Text("Revise update",Theme.SayLarge,Token.Ink),Theme.NoBorder);
+            DeskPlace(pane,Ui.Text(heading,Theme.SayLarge,Token.Ink),Theme.NoBorder);
             string rows=working.Rows.Count==1?"1 row":working.Rows.Count+" rows";
-            DeskPlace(pane,Ui.FactLine(title,rows,"Original files stay unchanged"),Theme.NoteGap);
-            DeskPlace(pane,Ui.Note(research==null?"Edit the table and save a new workbook, slides and email draft.":
+            DeskPlace(pane,aiDraft?Ui.FactLine(LiveDraftOrigin,rows,"Unsaved"):
+                Ui.FactLine(title,rows,"Original files stay unchanged"),Theme.NoteGap);
+            DeskPlace(pane,Ui.Note(aiDraft?"Check the figures before saving a workbook, slides and an unsent email draft.":
+                research==null?"Edit the table and save a new workbook, slides and email draft.":
                 "Edit your figures. Review them against the same research before saving."),Theme.NoteGap);
 
             var grid=BuildTableGrid();
@@ -148,9 +152,10 @@ partial class Desktop {
             status=Ui.Note("");
             DeskPlace(pane,status,Theme.NoteGap);
 
-            saveButton=Ui.Primary("Save revised update","Save revised workbook, slides and email draft",delegate{var ignored=SaveAsync();});
+            saveButton=Ui.Primary(aiDraft?"Save update":"Save revised update",
+                aiDraft?"Save workbook, slides and email draft":"Save revised workbook, slides and email draft",delegate{var ignored=SaveAsync();});
             saveButton.Margin=Theme.After;
-            cancelButton=Ui.Secondary("Cancel","Discard changes and close",delegate{if(!saving)Window.Close();});
+            cancelButton=Ui.Secondary(aiDraft?"Discard":"Cancel","Discard changes and close",delegate{if(!saving)Window.Close();});
             cancelButton.IsCancel=true;
             var actions=new StackPanel{Orientation=Orientation.Horizontal};
             actions.Children.Add(saveButton);

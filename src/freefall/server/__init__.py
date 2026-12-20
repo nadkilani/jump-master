@@ -90,6 +90,8 @@ class Hub:
     def __init__(self, cfg, owner_token=None):
         self.cfg = cfg
         self.sessions = set()
+        # Local host callbacks, never declared by a network message or a model.
+        self.live_tools = ()
         # A session that proves this token in session.create is the app that
         # started the brain: it may set the user's settings (Drive,
         # confirmations, the Live provider). A brain started with a token
@@ -149,6 +151,8 @@ class Hub:
                 return
             s.owner = proof is not None
             s.owner_proof = proof
+            if s.owner:
+                s.host_live_tools = self.live_tools
             await s.create(first["data"])
             self.sessions.add(s)
             async for msg in ws:
