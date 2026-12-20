@@ -108,6 +108,20 @@ def test_review_preserves_blank_lines_and_explains_ending_changes(tmp_path):
     assert review.request(encode(left, right))["review"].count("(blank)") == 2
 
 
+def test_display_distinguishes_blank_markers_and_trailing_spaces(tmp_path):
+    lines = ["", "(blank)", '"(blank)"', "Heading", "Heading  ", "Heading\t", '"Heading  "']
+    displays = []
+    for line in lines:
+        left, right = pair(tmp_path, "old\n", line + "\n")
+        report = review.request(encode(left, right))["review"]
+        displays.append(report.split("After · line 1\n")[1])
+    assert len(set(displays)) == len(lines)
+    assert displays[0] == "(blank)"
+    assert displays[3] == "Heading"
+    for i in (1, 2, 4, 5, 6):
+        assert json.loads(displays[i]) == lines[i]
+
+
 @pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085"])
 def test_review_uses_editor_line_numbers(tmp_path, separator):
     prefix = f"one{separator}two\r\nthree\r"

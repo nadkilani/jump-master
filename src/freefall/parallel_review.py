@@ -100,6 +100,15 @@ def _read(ctx: Context) -> dict:
     return {"snapshot": snapshot, "text": text}
 
 
+def _display_line(line: str) -> str:
+    """Quote ambiguous lines, including literal quotes, so each display is reversible."""
+    if not line:
+        return "(blank)"
+    if line == "(blank)" or line.startswith('"') or line[-1].isspace():
+        return json.dumps(line, ensure_ascii=False)
+    return line
+
+
 def _revisions(before: str, after: str) -> str:
     # Match editor line numbers. Only CRLF, CR and LF start a new line.
     old = list(io.StringIO(before, newline=""))
@@ -139,7 +148,7 @@ def _revisions(before: str, after: str) -> str:
         else:
             for label, number, lines in (("Before", i + 1, left), ("After", start + 1, right)):
                 if lines:
-                    body = "\n".join(line or "(blank)" for line in lines)
+                    body = "\n".join(_display_line(line) for line in lines)
                     sections.append(f"{label} · line {number}\n{body}")
     return "\n\n".join(sections)
 
