@@ -17,17 +17,29 @@ sealed class ControlWakeGate {
     public bool Scanning{get{return scanning;}}
     public bool Pending{get{return pending;}}
     public void Wake(){pending=true;}
+    static long Add(long a,long b){
+        if(b>0 && a>Int64.MaxValue-b)return Int64.MaxValue;
+        if(b<0 && a<Int64.MinValue-b)return Int64.MinValue;
+        return a+b;
+    }
+    public int DelayMs(long now){
+        if(scanning || !pending)return -1;
+        long deadline=next<earliest?next:earliest;
+        if(now>=deadline)return 0;
+        ulong wait=unchecked((ulong)deadline-(ulong)now);
+        return wait>=(ulong)Int32.MaxValue?Int32.MaxValue:(int)wait;
+    }
     public bool Take(long now){
         if(scanning)return false;
         if(now<next && !(pending && now>=earliest))return false;
         scanning=true;
         pending=false;
-        next=now+every;
+        next=Add(now,every);
         return true;
     }
     public void Done(long now){
         scanning=false;
-        earliest=now+gap;
+        earliest=Add(now,gap);
     }
 }
 
