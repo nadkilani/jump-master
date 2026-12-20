@@ -204,12 +204,19 @@
   .offers-table th { font-size: 12px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
   .offers-table th.num, .offers-table td.num { text-align: right; white-space: nowrap; }
   .offers-table tr.is-chosen { background: var(--raised); }
+  .offers-table tr.is-missing { color: var(--ink-soft); }
   .supplier-cell { display: flex; flex-direction: column; gap: 2px; min-width: 112px; }
   .supplier-name { font-weight: 600; word-break: break-word; }
   .offer-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); }
   .tag-strong { color: var(--ink); font-weight: 600; }
   .tag-flagged { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
   .total-value { font-weight: 600; }
+  .compare-cell { display: flex; flex-direction: column; gap: 3px; min-width: 148px; }
+  .compare-breakdown { font-size: 12px; color: var(--ink-soft); }
+  .compare-block + .compare-block { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .change-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+  .change-item { display: flex; align-items: baseline; gap: 6px; }
+  .rail-footer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .source-link-btn {
     background: transparent; border: 0; padding: 2px 0; color: var(--ink);
     text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
@@ -263,7 +270,9 @@
     .offers-table td::before { content: attr(data-label); font-size: 12px; font-weight: 600; color: var(--ink-soft); text-align: left; flex-shrink: 0; }
     .offers-table td.cell-supplier { display: block; text-align: left; padding-bottom: 8px; }
     .offers-table td.cell-supplier::before, .offers-table td.cell-actions::before { content: none; }
+    .offers-table td.cell-stacked { flex-direction: column; align-items: flex-start; text-align: left; gap: 4px; padding: 6px 0; }
     .offers-table td.cell-actions, .row-actions { justify-content: flex-start; padding-top: 8px; flex-wrap: wrap; }
+    .compare-cell { min-width: 0; width: 100%; }
     .source-link-btn { white-space: normal; word-break: break-word; }
     .kv-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
     .modal-backdrop { padding: 0; align-items: flex-end; }
@@ -281,8 +290,13 @@
     </div>
     <div class="topbar-actions">
       <input id="report-file-input" class="sr-only" type="file" accept=".json,application/json">
-      <button id="btn-open-report" type="button" class="btn btn-secondary hidden">Open report JSON</button>
-      <button id="btn-load-example" type="button" class="btn btn-plain hidden">Load example</button>
+      <input id="prior-file-input" class="sr-only" type="file" accept=".json,application/json">
+      <input id="updated-file-input" class="sr-only" type="file" accept=".json,application/json">
+      <button id="btn-open-report" type="button" class="btn btn-secondary btn-compact hidden">Open report JSON</button>
+      <button id="btn-load-updated" type="button" class="btn btn-secondary btn-compact hidden">Load update</button>
+      <button id="btn-open-prior" type="button" class="btn btn-plain btn-compact hidden">Compare prior</button>
+      <button id="btn-clear-prior" type="button" class="btn btn-plain btn-compact hidden">Clear prior</button>
+      <button id="btn-load-example" type="button" class="btn btn-plain btn-compact hidden">Load example</button>
       <button id="btn-export-decisions" type="button" class="btn btn-primary hidden">Export decision JSON</button>
     </div>
   </header>
@@ -301,7 +315,7 @@
   <section id="status-banner" class="notice-row hidden" role="status" aria-live="polite">
     <div class="notice-content">
       <div class="notice-header">
-        <span class="notice-label">Saved</span>
+        <span id="status-label" class="notice-label">Saved</span>
         <span id="status-summary"></span>
       </div>
     </div>
@@ -311,10 +325,11 @@
   <main id="main-content" tabindex="-1">
     <section id="empty-view" class="empty-view" aria-labelledby="empty-heading">
       <h2 id="empty-heading" class="empty-heading">Review supplier quotes</h2>
-      <p class="empty-say">Open a local v1 quote report JSON to compare landed costs, inspect source rows, flag discrepancies, and export a decision record.</p>
+      <p class="empty-say">Open a local v1 quote report JSON to compare landed costs, inspect source rows, compare yesterday against today, and export a decision record.</p>
       <div class="empty-actions">
         <button id="btn-empty-open" type="button" class="btn btn-primary">Open report JSON</button>
         <button id="btn-empty-example" type="button" class="btn btn-secondary">Load example</button>
+        <button id="btn-empty-renewal" type="button" class="btn btn-secondary">Load renewal example</button>
       </div>
       <p class="empty-note">Offline only. Files stay in this tab, with no uploads, browser storage, or price recalculation.</p>
     </section>
@@ -330,7 +345,10 @@
         </div>
         <ul id="item-list" class="rail-list" aria-label="Quoted items"></ul>
         <div class="rail-footer">
-          <button id="btn-view-issues" type="button" class="btn btn-secondary btn-compact" aria-pressed="false">Report issues</button>
+          <div class="rail-footer-actions">
+            <button id="btn-view-issues" type="button" class="btn btn-secondary btn-compact" aria-pressed="false">Report issues</button>
+            <button id="btn-view-removed" type="button" class="btn btn-secondary btn-compact hidden" aria-pressed="false">Removed items</button>
+          </div>
           <span id="rail-summary" class="fact-line figure"></span>
         </div>
       </aside>
@@ -387,10 +405,64 @@
     ]
   };
 
+  const RENEWAL_EXAMPLE_YESTERDAY = {
+    version: 1,
+    offers: [
+      { id: "1:2", supplier: "A", item: "USB-C Dock", quantity: 2, unit_price: "64.00", currency: "USD", shipping: "10.00", tax: "4.00", total: "142.00", source: "yday_a.csv", row: 2 },
+      { id: "2:2", supplier: "B", item: "USB-C Dock", quantity: 2, unit_price: "62.00", currency: "USD", shipping: "6.50", tax: "4.00", total: "134.50", source: "yday_b.csv", row: 2 },
+      { id: "3:2", supplier: "C", item: "USB-C Dock", quantity: 2, unit_price: "65.00", currency: "USD", shipping: "5.00", tax: "4.00", total: "139.00", source: "yday_c.csv", row: 2 },
+      { id: "1:3", supplier: "A", item: "27-inch Monitor", quantity: 1, unit_price: "285.00", currency: "USD", shipping: "18.00", tax: "15.00", total: "318.00", source: "yday_a.csv", row: 3 },
+      { id: "2:3", supplier: "B", item: "27-inch Monitor", quantity: 1, unit_price: "295.00", currency: "USD", shipping: "0.00", tax: "15.00", total: "310.00", source: "yday_b.csv", row: 3 },
+      { id: "1:4", supplier: "A", item: "Ergonomic Chair", quantity: 4, unit_price: "210.00", currency: "USD", shipping: "45.00", tax: "35.00", total: "920.00", source: "yday_a.csv", row: 4 },
+      { id: "3:3", supplier: "C", item: "Ergonomic Chair", quantity: 4, unit_price: "220.00", currency: "USD", shipping: "40.00", tax: "35.00", total: "955.00", source: "yday_c.csv", row: 3 },
+      { id: "1:5", supplier: "A", item: "Keyboard", quantity: 2, unit_price: "12.50", currency: "USD", shipping: "3.00", tax: "1.00", total: "29.00", source: "yday_a.csv", row: 5 },
+      { id: "3:4", supplier: "C", item: "Keyboard", quantity: 2, unit_price: "13.50", currency: "USD", shipping: "3.00", tax: "1.00", total: "31.00", source: "yday_c.csv", row: 4 },
+      { id: "1:6", supplier: "A", item: "Desk Lamp", quantity: 2, unit_price: "35.00", currency: "USD", shipping: "6.00", tax: "4.00", total: "80.00", source: "yday_a.csv", row: 6 }
+    ],
+    groups: [
+      { item: "USB-C Dock", ids: ["1:2", "2:2", "3:2"], winner: "2:2", reason: "lowest" },
+      { item: "27-inch Monitor", ids: ["1:3", "2:3"], winner: "2:3", reason: "lowest" },
+      { item: "Ergonomic Chair", ids: ["1:4", "3:3"], winner: "1:4", reason: "lowest" },
+      { item: "Keyboard", ids: ["1:5", "3:4"], winner: "1:5", reason: "lowest" },
+      { item: "Desk Lamp", ids: ["1:6"], winner: null, reason: "single" }
+    ],
+    issues: [{ source: "yday_b.csv", row: 4, message: "Missing tax" }]
+  };
+
+  const RENEWAL_EXAMPLE_TODAY = {
+    version: 1,
+    offers: [
+      { id: "1:4", supplier: "C", item: "USB-C Dock", quantity: 2, unit_price: "65.00", currency: "USD", shipping: "5.00", tax: "4.00", total: "139.00", source: "today_c.csv", row: 4 },
+      { id: "2:5", supplier: "B", item: "USB-C Dock", quantity: 2, unit_price: "60.00", currency: "USD", shipping: "22.00", tax: "4.00", total: "146.00", source: "today_b.csv", row: 5 },
+      { id: "3:3", supplier: "A", item: "USB-C Dock", quantity: 2, unit_price: "64.00", currency: "USD", shipping: "10.00", tax: "4.00", total: "142.00", source: "today_a.csv", row: 3 },
+      { id: "3:4", supplier: "A", item: "27-inch Monitor", quantity: 1, unit_price: "285.00", currency: "USD", shipping: "18.00", tax: "15.00", total: "318.00", source: "today_a.csv", row: 4 },
+      { id: "3:5", supplier: "A", item: "Ergonomic Chair", quantity: 6, unit_price: "210.00", currency: "USD", shipping: "45.00", tax: "52.50", total: "1357.50", source: "today_a.csv", row: 5 },
+      { id: "1:5", supplier: "C", item: "Ergonomic Chair", quantity: 4, unit_price: "195.00", currency: "EUR", shipping: "40.00", tax: "30.00", total: "850.00", source: "today_c.csv", row: 5 },
+      { id: "4:2", supplier: "D", item: "Ergonomic Chair", quantity: 4, unit_price: "215.00", currency: "USD", shipping: "30.00", tax: "34.00", total: "924.00", source: "today_d.csv", row: 2 },
+      { id: "1:2", supplier: "C", item: "Keyboard", quantity: 2, unit_price: "13.50", currency: "USD", shipping: "3.00", tax: "1.00", total: "31.00", source: "today_c.csv", row: 2 },
+      { id: "3:2", supplier: "A", item: "Keyboard", quantity: 2, unit_price: "12.50", currency: "USD", shipping: "3.00", tax: "1.00", total: "29.00", source: "today_a.csv", row: 2 },
+      { id: "3:6", supplier: "A", item: "Desk Lamp", quantity: 2, unit_price: "35.00", currency: "USD", shipping: "6.00", tax: "4.00", total: "80.00", source: "today_a.csv", row: 6 },
+      { id: "3:7", supplier: "A", item: "Desk Lamp", quantity: 2, unit_price: "32.00", currency: "USD", shipping: "12.00", tax: "4.00", total: "80.00", source: "today_a.csv", row: 7 }
+    ],
+    groups: [
+      { item: "USB-C Dock", ids: ["1:4", "2:5", "3:3"], winner: "1:4", reason: "lowest" },
+      { item: "27-inch Monitor", ids: ["3:4"], winner: null, reason: "single" },
+      { item: "Ergonomic Chair", ids: ["3:5", "1:5", "4:2"], winner: null, reason: "mismatch" },
+      { item: "Keyboard", ids: ["1:2", "3:2"], winner: "3:2", reason: "lowest" },
+      { item: "Desk Lamp", ids: ["3:6", "3:7"], winner: null, reason: "tie" }
+    ],
+    issues: [{ source: "today_b.csv", row: 6, message: "Missing 27-inch Monitor offer in supplier B file" }]
+  };
+
   const state = {
     report: null,
     reportFileName: "",
     offersById: new Map(),
+    priorReport: null,
+    priorReportFileName: "",
+    priorOffersById: new Map(),
+    invalidatedPriorDecisions: new Map(),
+    renewalDiff: null,
     decisionsByItem: new Map(),
     flagsByItem: new Map(),
     flagCounter: 0,
@@ -408,16 +480,23 @@
   const dom = {
     headerFacts: $("header-facts"),
     fileInput: $("report-file-input"),
+    priorFileInput: $("prior-file-input"),
+    updatedFileInput: $("updated-file-input"),
     btnOpenReport: $("btn-open-report"),
+    btnLoadUpdated: $("btn-load-updated"),
+    btnOpenPrior: $("btn-open-prior"),
+    btnClearPrior: $("btn-clear-prior"),
     btnLoadExample: $("btn-load-example"),
     btnExportDecisions: $("btn-export-decisions"),
     btnEmptyOpen: $("btn-empty-open"),
     btnEmptyExample: $("btn-empty-example"),
+    btnEmptyRenewal: $("btn-empty-renewal"),
     problemBanner: $("problem-banner"),
     problemSummary: $("problem-summary"),
     problemDetails: $("problem-details"),
     btnDismissProblem: $("btn-dismiss-problem"),
     statusBanner: $("status-banner"),
+    statusLabel: $("status-label"),
     statusSummary: $("status-summary"),
     btnDismissStatus: $("btn-dismiss-status"),
     emptyView: $("empty-view"),
@@ -426,6 +505,7 @@
     filterBar: $("filter-bar"),
     itemList: $("item-list"),
     btnViewIssues: $("btn-view-issues"),
+    btnViewRemoved: $("btn-view-removed"),
     railSummary: $("rail-summary"),
     detailPane: $("detail-pane"),
     inspectorBackdrop: $("inspector-backdrop"),
@@ -597,7 +677,12 @@
   }
 
   const clearProblem = () => { dom.problemBanner.classList.add("hidden"); dom.problemSummary.textContent = ""; clearNode(dom.problemDetails); };
-  const showStatus = (msg) => { dom.statusSummary.textContent = msg; dom.statusBanner.classList.remove("hidden"); dom.problemBanner.classList.add("hidden"); };
+  const showStatus = (msg, label = "Saved") => {
+    dom.statusLabel.textContent = label;
+    dom.statusSummary.textContent = msg;
+    dom.statusBanner.classList.remove("hidden");
+    dom.problemBanner.classList.add("hidden");
+  };
   const clearStatus = () => { dom.statusBanner.classList.add("hidden"); dom.statusSummary.textContent = ""; };
 
   function getDecision(item) {
@@ -612,9 +697,306 @@
     return list;
   }
 
+  const normLabel = (s) => s.trim().replace(/\s+/g, " ").toLowerCase();
   const isDisputed = (grp) => grp.reason !== "lowest" || getFlags(grp.item).length > 0;
   const reasonLabel = (r) => ({ lowest: "Calculated lowest", tie: "Tie", single: "Single offer", mismatch: "Mismatch", invalid: "Invalid" }[r] || "Invalid");
   const decisionLabel = (d) => ({ chosen: "Chosen", deferred: "Deferred", undecided: "Undecided" }[d.status] || "Undecided");
+
+  function snapshotRecordedDecisions() {
+    const snap = new Map();
+    if (!state.report) return snap;
+    for (const grp of state.report.groups) {
+      const dec = state.decisionsByItem.get(grp.item);
+      if (!dec || dec.status === "undecided") continue;
+      const chosen = dec.status === "chosen" ? state.offersById.get(dec.offerId) : null;
+      snap.set(grp.item, {
+        status: dec.status,
+        supplier: chosen ? chosen.supplier : null,
+        offerId: chosen ? chosen.id : null,
+        total: chosen ? chosen.total : null,
+        currency: chosen ? chosen.currency : null,
+        source: chosen ? chosen.source : null,
+        row: chosen ? chosen.row : null,
+        reason: dec.reason.trim(),
+        priorReportFileName: state.reportFileName
+      });
+    }
+    return snap;
+  }
+
+  function formatInvalidatedPriorSummary(inv) {
+    const reasonSuffix = inv.reason ? ` (prior reason: "${inv.reason}")` : "";
+    if (inv.status === "chosen") {
+      return `Previously chose ${inv.supplier} (${inv.total} ${inv.currency}, ${inv.source} row ${inv.row})${reasonSuffix}. Invalidated on report update and not carried forward.`;
+    }
+    return `Previously deferred${reasonSuffix}. Invalidated on report update and not carried forward.`;
+  }
+
+  function offerEvidenceList(offers) {
+    return offers.map((o) => `${o.source} row ${o.row}`).join(", ");
+  }
+
+  function groupOffersBySupplier(group, offersById) {
+    const bySup = new Map();
+    if (!group) return bySup;
+    for (const id of group.ids) {
+      const offer = offersById.get(id);
+      if (!offer) continue;
+      let list = bySup.get(offer.supplier);
+      if (!list) { list = []; bySup.set(offer.supplier, list); }
+      list.push(offer);
+    }
+    return bySup;
+  }
+
+  function computeRenewalDiff() {
+    if (!state.report || !state.priorReport) return null;
+    const priorGroupsByItem = new Map();
+    const priorItemsByNorm = new Map();
+    for (const pg of state.priorReport.groups) {
+      priorGroupsByItem.set(pg.item, pg);
+      const nk = normLabel(pg.item);
+      let arr = priorItemsByNorm.get(nk);
+      if (!arr) { arr = []; priorItemsByNorm.set(nk, arr); }
+      arr.push(pg.item);
+    }
+    const currentGroupsByItem = new Map();
+    const currentItemsByNorm = new Map();
+    for (const cg of state.report.groups) {
+      currentGroupsByItem.set(cg.item, cg);
+      const nk = normLabel(cg.item);
+      let arr = currentItemsByNorm.get(nk);
+      if (!arr) { arr = []; currentItemsByNorm.set(nk, arr); }
+      arr.push(cg.item);
+    }
+
+    const byItem = new Map();
+    for (const cg of state.report.groups) {
+      const pg = priorGroupsByItem.get(cg.item) || null;
+      const invPrior = state.invalidatedPriorDecisions.get(cg.item) || null;
+      const events = [];
+      const supplierRows = [];
+
+      if (invPrior) {
+        events.push({ kind: "prior_invalidated", title: "Prior decision invalidated", detail: formatInvalidatedPriorSummary(invPrior) });
+      }
+
+      const curNormItems = currentItemsByNorm.get(normLabel(cg.item)) || [];
+      if (curNormItems.length > 1) {
+        events.push({ kind: "ambiguity", title: "Ambiguous item label", detail: `Multiple item labels in current report match when ignoring case or spacing: ${curNormItems.join(", ")}.` });
+      }
+      if (!pg) {
+        const nearPrior = (priorItemsByNorm.get(normLabel(cg.item)) || []).filter((x) => x !== cg.item);
+        if (nearPrior.length) {
+          events.push({ kind: "ambiguity", title: "Ambiguous item label", detail: `No exact match in ${state.priorReportFileName}; similar prior label found: ${nearPrior.join(", ")}.` });
+        } else {
+          events.push({ kind: "new_item", title: "New item", detail: `Item appears in ${state.reportFileName} and was not present in ${state.priorReportFileName}.` });
+        }
+      } else {
+        const priorNormItems = priorItemsByNorm.get(normLabel(pg.item)) || [];
+        if (priorNormItems.length > 1) {
+          events.push({ kind: "ambiguity", title: "Ambiguous item label", detail: `Multiple item labels in ${state.priorReportFileName} match when ignoring case or spacing: ${priorNormItems.join(", ")}.` });
+        }
+      }
+
+      const priorBySup = groupOffersBySupplier(pg, state.priorOffersById);
+      const curBySup = groupOffersBySupplier(cg, state.offersById);
+
+      // Detect case/spacing supplier label collisions within or across reports.
+      const supNormMap = new Map();
+      const registerSupNorm = (sup, where) => {
+        const nk = normLabel(sup);
+        let rec = supNormMap.get(nk);
+        if (!rec) { rec = { prior: new Set(), current: new Set() }; supNormMap.set(nk, rec); }
+        rec[where].add(sup);
+      };
+      for (const sup of priorBySup.keys()) registerSupNorm(sup, "prior");
+      for (const sup of curBySup.keys()) registerSupNorm(sup, "current");
+      for (const rec of supNormMap.values()) {
+        const allDistinct = new Set(Array.from(rec.prior).concat(Array.from(rec.current)));
+        if (allDistinct.size > 1) {
+          const labels = Array.from(allDistinct).join(", ");
+          events.push({ kind: "ambiguity", title: "Ambiguous supplier label", detail: `Supplier labels differ only by case or spacing (${labels}). Verify before choosing.` });
+        }
+      }
+
+      // Winner / dispute changes compared by supplier name (never volatile offer ID).
+      if (pg) {
+        const pWin = pg.reason === "lowest" && pg.winner ? state.priorOffersById.get(pg.winner) : null;
+        const cWin = cg.reason === "lowest" && cg.winner ? state.offersById.get(cg.winner) : null;
+        if (pWin && cWin) {
+          if (pWin.supplier !== cWin.supplier) {
+            events.push({
+              kind: "winner_changed",
+              title: "Calculated winner changed",
+              detail: `Changed from ${pWin.supplier} (${pWin.total} ${pWin.currency}, ${pWin.source} row ${pWin.row}) to ${cWin.supplier} (${cWin.total} ${cWin.currency}, ${cWin.source} row ${cWin.row}).`
+            });
+          }
+        } else if (pWin && !cWin) {
+          events.push({
+            kind: "new_dispute",
+            title: "New dispute",
+            detail: `Was Calculated lowest (${pWin.supplier}, ${pWin.total} ${pWin.currency}, ${pWin.source} row ${pWin.row}); now ${reasonLabel(cg.reason)} with no calculated winner.`
+          });
+        } else if (!pWin && cWin) {
+          events.push({
+            kind: "winner_changed",
+            title: "Calculated winner appeared",
+            detail: `Was ${reasonLabel(pg.reason)} (no calculated winner); now Calculated lowest: ${cWin.supplier} (${cWin.total} ${cWin.currency}, ${cWin.source} row ${cWin.row}).`
+          });
+        } else if (pg.reason !== cg.reason) {
+          events.push({
+            kind: "new_dispute",
+            title: "Dispute status changed",
+            detail: `Changed from ${reasonLabel(pg.reason)} to ${reasonLabel(cg.reason)} (still no calculated winner).`
+          });
+        }
+      }
+
+      const orderedSuppliers = [];
+      for (const s of curBySup.keys()) orderedSuppliers.push(s);
+      for (const s of priorBySup.keys()) { if (!curBySup.has(s)) orderedSuppliers.push(s); }
+
+      for (const sup of orderedSuppliers) {
+        const oldList = priorBySup.get(sup) || [];
+        const newList = curBySup.get(sup) || [];
+
+        if (oldList.length > 1 || newList.length > 1) {
+          const detail = `${sup} has ${plural(oldList.length, "prior offer", "prior offers")}${oldList.length ? ` (${offerEvidenceList(oldList)})` : ""} and ${plural(newList.length, "current offer", "current offers")}${newList.length ? ` (${offerEvidenceList(newList)})` : ""}. Duplicate rows are not paired automatically.`;
+          events.push({ kind: "ambiguity", title: "Ambiguous duplicate supplier rows", detail });
+          if (newList.length) {
+            for (const curOffer of newList) {
+              supplierRows.push({
+                supplier: sup,
+                kind: "ambiguous",
+                priorOffers: oldList,
+                currentOffer: curOffer,
+                changeTags: [oldList.length ? `Ambiguous (${oldList.length} prior vs ${newList.length} current)` : `New supplier · Duplicate (${newList.length} rows)`]
+              });
+            }
+          } else {
+            for (const oldOffer of oldList) {
+              supplierRows.push({
+                supplier: sup,
+                kind: "missing",
+                priorOffers: [oldOffer],
+                currentOffer: null,
+                changeTags: ["Missing today", `Duplicate in prior (${oldList.length} rows)`]
+              });
+            }
+          }
+          continue;
+        }
+
+        if (oldList.length === 1 && newList.length === 0) {
+          const oldO = oldList[0];
+          events.push({
+            kind: "missing_supplier",
+            title: "Missing supplier",
+            detail: `${sup} disappeared from current report (was ${oldO.total} ${oldO.currency} in ${oldO.source} row ${oldO.row}).`
+          });
+          supplierRows.push({ supplier: sup, kind: "missing", priorOffers: oldList, currentOffer: null, changeTags: ["Missing today"] });
+          continue;
+        }
+
+        if (oldList.length === 0 && newList.length === 1) {
+          const newO = newList[0];
+          if (pg) {
+            events.push({
+              kind: "new_supplier",
+              title: "New supplier",
+              detail: `${sup} added in current report (${newO.total} ${newO.currency} in ${newO.source} row ${newO.row}).`
+            });
+          }
+          supplierRows.push({ supplier: sup, kind: "added", priorOffers: [], currentOffer: newO, changeTags: ["New supplier"] });
+          continue;
+        }
+
+        // Clean 1-to-1 match by (item, supplier).
+        const oldO = oldList[0];
+        const newO = newList[0];
+        const tags = [];
+        const qtyChanged = oldO.quantity !== newO.quantity;
+        const curChanged = oldO.currency !== newO.currency;
+        const unitChanged = oldO.unit_price !== newO.unit_price;
+        const shipChanged = oldO.shipping !== newO.shipping;
+        const taxChanged = oldO.tax !== newO.tax;
+        const totalChanged = oldO.total !== newO.total;
+
+        if (qtyChanged) tags.push(`Quantity ${oldO.quantity} to ${newO.quantity}`);
+        if (curChanged) tags.push(`Currency ${oldO.currency} to ${newO.currency}`);
+        if (unitChanged) tags.push(`Unit price ${oldO.unit_price} to ${newO.unit_price}`);
+        if (shipChanged) tags.push(`Shipping ${oldO.shipping} to ${newO.shipping}`);
+        if (taxChanged) tags.push(`Tax ${oldO.tax} to ${newO.tax}`);
+        if (totalChanged) tags.push(`Total ${oldO.total} ${oldO.currency} to ${newO.total} ${newO.currency}`);
+
+        if (qtyChanged || curChanged) {
+          const parts = [];
+          if (qtyChanged) parts.push(`quantity ${oldO.quantity} to ${newO.quantity}`);
+          if (curChanged) parts.push(`currency ${oldO.currency} to ${newO.currency}`);
+          events.push({
+            kind: "qty_currency_changed",
+            title: "Quantity or currency changed",
+            detail: `${sup}: ${parts.join(", ")} (${oldO.source} row ${oldO.row} vs ${newO.source} row ${newO.row}).`
+          });
+        }
+        if (unitChanged || shipChanged || taxChanged || totalChanged) {
+          const parts = [];
+          if (unitChanged) parts.push(`unit price ${oldO.unit_price} to ${newO.unit_price}`);
+          if (shipChanged) parts.push(`shipping ${oldO.shipping} to ${newO.shipping}`);
+          if (taxChanged) parts.push(`tax ${oldO.tax} to ${newO.tax}`);
+          if (totalChanged) parts.push(`total ${oldO.total} ${oldO.currency} to ${newO.total} ${newO.currency}`);
+          events.push({
+            kind: "terms_changed",
+            title: "Reported terms changed",
+            detail: `${sup}: ${parts.join(", ")} (${oldO.source} row ${oldO.row} vs ${newO.source} row ${newO.row}).`
+          });
+        }
+
+        supplierRows.push({
+          supplier: sup,
+          kind: tags.length ? "changed" : "unchanged",
+          priorOffers: oldList,
+          currentOffer: newO,
+          changeTags: tags.length ? tags : ["No change"]
+        });
+      }
+
+      byItem.set(cg.item, {
+        item: cg.item,
+        priorGroup: pg,
+        invalidatedPrior: invPrior,
+        events,
+        supplierRows,
+        needsRevisit: events.length > 0
+      });
+    }
+
+    const removedItems = [];
+    for (const pg of state.priorReport.groups) {
+      if (!currentGroupsByItem.has(pg.item)) {
+        removedItems.push({
+          item: pg.item,
+          priorGroup: pg,
+          priorOffers: pg.ids.map((id) => state.priorOffersById.get(id)).filter(Boolean),
+          invalidatedPrior: state.invalidatedPriorDecisions.get(pg.item) || null
+        });
+      }
+    }
+
+    let needsRevisitCount = 0;
+    for (const entry of byItem.values()) {
+      if (entry.needsRevisit) needsRevisitCount += 1;
+    }
+
+    return { byItem, removedItems, needsRevisitCount };
+  }
+
+  function itemNeedsRevisit(item) {
+    if (!state.renewalDiff) return false;
+    const entry = state.renewalDiff.byItem.get(item);
+    return Boolean(entry && entry.needsRevisit);
+  }
 
   function reasonExplanation(group) {
     if (group.reason === "lowest") {
@@ -635,7 +1017,7 @@
 
   function countSummary() {
     const groups = state.report ? state.report.groups : [];
-    let chosen = 0, deferred = 0, undecided = 0, disputed = 0, flaggedItems = 0, totalFlags = 0;
+    let chosen = 0, deferred = 0, undecided = 0, disputed = 0, flaggedItems = 0, totalFlags = 0, revisit = 0;
     for (const grp of groups) {
       const dec = getDecision(grp.item);
       const flags = getFlags(grp.item);
@@ -644,10 +1026,13 @@
       else undecided += 1;
       if (isDisputed(grp)) disputed += 1;
       if (flags.length) { flaggedItems += 1; totalFlags += flags.length; }
+      if (itemNeedsRevisit(grp.item)) revisit += 1;
     }
     return {
       totalGroups: groups.length, chosen, deferred, undecided, decided: chosen + deferred,
-      disputed, flaggedItems, totalFlags, issues: state.report ? state.report.issues.length : 0
+      disputed, flaggedItems, totalFlags, revisit,
+      removed: state.renewalDiff ? state.renewalDiff.removedItems.length : 0,
+      issues: state.report ? state.report.issues.length : 0
     };
   }
 
@@ -655,16 +1040,24 @@
     if (!query) return true;
     const q = query.toLowerCase();
     if (group.item.toLowerCase().includes(q) || group.reason.toLowerCase().includes(q)) return true;
-    return group.ids.some((id) => {
+    const curHit = group.ids.some((id) => {
       const o = state.offersById.get(id);
       return o && [o.supplier, o.source, o.id, o.currency].some((v) => v.toLowerCase().includes(q));
     });
+    if (curHit) return true;
+    const diffEntry = state.renewalDiff ? state.renewalDiff.byItem.get(group.item) : null;
+    if (!diffEntry) return false;
+    return diffEntry.supplierRows.some((sr) =>
+      sr.supplier.toLowerCase().includes(q) ||
+      sr.priorOffers.some((po) => po.source.toLowerCase().includes(q) || po.currency.toLowerCase().includes(q))
+    );
   }
 
   function getFilteredGroups() {
     if (!state.report) return [];
     return state.report.groups.filter((grp) => {
       const dec = getDecision(grp.item);
+      if (state.filter === "revisit" && !itemNeedsRevisit(grp.item)) return false;
       if (state.filter === "unresolved" && dec.status !== "undecided") return false;
       if (state.filter === "disputed" && !isDisputed(grp)) return false;
       if (state.filter === "flagged" && getFlags(grp.item).length === 0) return false;
@@ -674,9 +1067,15 @@
   }
 
   function loadValidatedReport(validated, fileName) {
+    const priorDecs = snapshotRecordedDecisions();
     state.report = validated.report;
     state.reportFileName = bareFileName(fileName);
     state.offersById = validated.offersById;
+    state.priorReport = null;
+    state.priorReportFileName = "";
+    state.priorOffersById = new Map();
+    state.invalidatedPriorDecisions = new Map();
+    state.renewalDiff = null;
     state.decisionsByItem = new Map();
     state.flagsByItem = new Map();
     state.flagCounter = 0;
@@ -692,10 +1091,109 @@
     clearStatus();
     closeInspector(false);
     renderAll();
+    if (priorDecs.size > 0) {
+      showStatus(`Loaded ${state.reportFileName}. ${plural(priorDecs.size, "prior decision was", "prior decisions were")} invalidated and not carried forward.`, "Updated");
+    }
     announce(`Loaded ${state.reportFileName} with ${plural(state.report.groups.length, "item", "items")}.`);
   }
 
-  function loadFromJsonText(text, fileName) {
+  function loadPriorValidatedReport(validated, fileName) {
+    if (!state.report) {
+      loadValidatedReport(validated, fileName);
+      return;
+    }
+    state.priorReport = validated.report;
+    state.priorReportFileName = bareFileName(fileName);
+    state.priorOffersById = validated.offersById;
+    state.renewalDiff = computeRenewalDiff();
+    state.search = "";
+    dom.searchInput.value = "";
+    if (state.renewalDiff.needsRevisitCount > 0) {
+      state.filter = "revisit";
+      const firstRevisit = state.report.groups.find((g) => itemNeedsRevisit(g.item));
+      if (firstRevisit) { state.activeView = "item"; state.selectedItem = firstRevisit.item; }
+    } else {
+      state.filter = "all";
+    }
+    clearProblem();
+    closeInspector(false);
+    renderAll();
+    showStatus(`Comparing ${state.reportFileName} against ${state.priorReportFileName}. ${plural(state.renewalDiff.needsRevisitCount, "item needs", "items need")} revisit.`, "Compared");
+    announce(`Compared ${state.reportFileName} against ${state.priorReportFileName}.`);
+  }
+
+  function loadUpdatedValidatedReport(validated, fileName) {
+    if (!state.report) {
+      loadValidatedReport(validated, fileName);
+      return;
+    }
+    const invalidated = snapshotRecordedDecisions();
+    state.priorReport = state.report;
+    state.priorReportFileName = state.reportFileName;
+    state.priorOffersById = state.offersById;
+    state.invalidatedPriorDecisions = invalidated;
+    state.report = validated.report;
+    state.reportFileName = bareFileName(fileName);
+    state.offersById = validated.offersById;
+    state.decisionsByItem = new Map();
+    state.flagsByItem = new Map();
+    state.flagCounter = 0;
+    state.search = "";
+    state.flagDraftTarget = "__item__";
+    state.flagDraftNote = "";
+    state.flagError = "";
+    dom.searchInput.value = "";
+    state.renewalDiff = computeRenewalDiff();
+    if (state.renewalDiff.needsRevisitCount > 0) {
+      state.filter = "revisit";
+      const firstRevisit = state.report.groups.find((g) => itemNeedsRevisit(g.item));
+      state.activeView = firstRevisit ? "item" : (state.report.groups.length ? "item" : "issues");
+      state.selectedItem = firstRevisit ? firstRevisit.item : (state.report.groups[0] ? state.report.groups[0].item : null);
+    } else {
+      state.filter = "all";
+      state.activeView = state.report.groups.length ? "item" : "issues";
+      state.selectedItem = state.report.groups[0] ? state.report.groups[0].item : null;
+    }
+    clearProblem();
+    closeInspector(false);
+    renderAll();
+    const invMsg = invalidated.size > 0
+      ? ` ${plural(invalidated.size, "prior decision was", "prior decisions were")} invalidated and not carried forward.`
+      : "";
+    showStatus(`Updated to ${state.reportFileName} (prior: ${state.priorReportFileName}). ${plural(state.renewalDiff.needsRevisitCount, "item needs", "items need")} revisit.${invMsg}`, "Updated");
+    announce(`Loaded updated report ${state.reportFileName}.`);
+  }
+
+  function clearPriorComparison() {
+    state.priorReport = null;
+    state.priorReportFileName = "";
+    state.priorOffersById = new Map();
+    state.invalidatedPriorDecisions = new Map();
+    state.renewalDiff = null;
+    if (state.filter === "revisit") state.filter = "all";
+    if (state.activeView === "removed") state.activeView = state.report && state.report.groups.length ? "item" : "issues";
+    clearStatus();
+    closeInspector(false);
+    renderAll();
+    announce("Cleared prior report comparison.");
+  }
+
+  function loadRenewalExample() {
+    const vPrior = validateReport(RENEWAL_EXAMPLE_YESTERDAY);
+    const vToday = validateReport(RENEWAL_EXAMPLE_TODAY);
+    if (!vPrior.ok || !vToday.ok) return;
+    // Simulate a buyer having chosen yesterday's winner (B on USB-C Dock) before today's update arrives.
+    state.report = vPrior.report;
+    state.reportFileName = "renewal_yesterday.json";
+    state.offersById = vPrior.offersById;
+    state.decisionsByItem = new Map([
+      ["USB-C Dock", { status: "chosen", offerId: "2:2", reason: "Confirmed yesterday's lowest landed total" }]
+    ]);
+    state.flagsByItem = new Map();
+    loadUpdatedValidatedReport(vToday, "renewal_today.json");
+  }
+
+  function loadFromJsonText(text, fileName, mode = "replace") {
     const safeName = bareFileName(fileName);
     let parsed;
     try { parsed = JSON.parse(text); } catch (err) {
@@ -707,10 +1205,12 @@
       showProblem(`${safeName} does not match quote report contract v1. Fix the report file or open another file.`, result.errors);
       return;
     }
-    loadValidatedReport(result, safeName);
+    if (mode === "prior") loadPriorValidatedReport(result, safeName);
+    else if (mode === "updated") loadUpdatedValidatedReport(result, safeName);
+    else loadValidatedReport(result, safeName);
   }
 
-  function handleFileObject(file) {
+  function handleFileObject(file, mode = "replace") {
     if (!file) return;
     const safeName = bareFileName(file.name);
     if (file.size > LIMITS.fileBytes) {
@@ -723,7 +1223,7 @@
         showProblem(`Could not read ${safeName} as UTF-8 text. Open a UTF-8 JSON report file.`);
         return;
       }
-      loadFromJsonText(reader.result, safeName);
+      loadFromJsonText(reader.result, safeName, mode);
     };
     reader.onerror = () => showProblem(`Could not read ${safeName} from disk. Check file permissions and try again.`);
     reader.readAsText(file, "UTF-8");
@@ -733,29 +1233,41 @@
     if (!state.report) {
       dom.headerFacts.textContent = "No report loaded";
       dom.btnOpenReport.classList.add("hidden");
+      dom.btnLoadUpdated.classList.add("hidden");
+      dom.btnOpenPrior.classList.add("hidden");
+      dom.btnClearPrior.classList.add("hidden");
       dom.btnLoadExample.classList.add("hidden");
       dom.btnExportDecisions.classList.add("hidden");
       return;
     }
     const c = countSummary();
-    const facts = [state.reportFileName, plural(c.totalGroups, "item", "items"), `${c.undecided} unresolved`, plural(c.issues, "report issue", "report issues")];
+    const nameFact = state.priorReport ? `${state.reportFileName} vs ${state.priorReportFileName}` : state.reportFileName;
+    const facts = [nameFact, plural(c.totalGroups, "item", "items")];
+    if (state.priorReport) facts.push(`${c.revisit} need revisit`);
+    if (c.removed > 0) facts.push(plural(c.removed, "removed item", "removed items"));
+    facts.push(`${c.undecided} unresolved`, plural(c.issues, "report issue", "report issues"));
     if (c.totalFlags > 0) facts.push(plural(c.totalFlags, "flag", "flags"));
     dom.headerFacts.textContent = facts.join(" · ");
     dom.btnOpenReport.classList.remove("hidden");
-    dom.btnLoadExample.classList.remove("hidden");
+    dom.btnLoadUpdated.classList.remove("hidden");
+    dom.btnOpenPrior.classList.remove("hidden");
+    dom.btnOpenPrior.textContent = state.priorReport ? "Change prior" : "Compare prior";
+    dom.btnClearPrior.classList.toggle("hidden", !state.priorReport);
+    dom.btnLoadExample.classList.add("hidden");
     dom.btnExportDecisions.classList.remove("hidden");
   }
 
   function renderRail() {
     clearNode(dom.filterBar);
     const c = countSummary();
-    const defs = [
-      ["all", `All (${c.totalGroups})`],
+    const defs = [["all", `All (${c.totalGroups})`]];
+    if (state.priorReport) defs.push(["revisit", `Needs revisit (${c.revisit})`]);
+    defs.push(
       ["unresolved", `Unresolved (${c.undecided})`],
       ["disputed", `Disputed (${c.disputed})`],
       ["flagged", `Flagged (${c.flaggedItems})`],
       ["decided", `Decided (${c.decided})`]
-    ];
+    );
     for (const [id, label] of defs) {
       const btn = el("button", "filter-btn figure", label);
       btn.type = "button";
@@ -769,6 +1281,9 @@
     const filtered = getFilteredGroups();
     dom.btnViewIssues.textContent = `Report issues (${c.issues})`;
     dom.btnViewIssues.setAttribute("aria-pressed", String(state.activeView === "issues"));
+    dom.btnViewRemoved.textContent = `Removed items (${c.removed})`;
+    dom.btnViewRemoved.classList.toggle("hidden", c.removed === 0);
+    dom.btnViewRemoved.setAttribute("aria-pressed", String(state.activeView === "removed"));
     dom.railSummary.textContent = `${c.decided} of ${c.totalGroups} decided`;
 
     if (!filtered.length) {
@@ -779,6 +1294,7 @@
     for (const grp of filtered) {
       const dec = getDecision(grp.item);
       const flags = getFlags(grp.item);
+      const revisit = itemNeedsRevisit(grp.item);
       const li = el("li", "rail-item");
       const btn = el("button", "rail-item-btn");
       btn.type = "button";
@@ -790,8 +1306,9 @@
       btn.appendChild(top);
 
       const meta = el("div", "rail-item-meta");
-      if ((grp.reason !== "lowest" || flags.length > 0) && dec.status === "undecided") meta.appendChild(signalDot());
+      if ((grp.reason !== "lowest" || flags.length > 0 || revisit) && dec.status === "undecided") meta.appendChild(signalDot());
       const parts = [reasonLabel(grp.reason), decisionLabel(dec)];
+      if (revisit) parts.push("Revisit");
       if (flags.length > 0) parts.push(plural(flags.length, "flag", "flags"));
       meta.appendChild(el("span", "figure", parts.join(" · ")));
       btn.appendChild(meta);
@@ -819,20 +1336,82 @@
 
     if (!state.report.issues.length) {
       sec.appendChild(el("p", "section-note", "No report issues were listed in this file."));
+    } else {
+      const list = el("ul", "ruled-list");
+      for (const issue of state.report.issues) {
+        const row = el("li", "ruled-row");
+        const main = el("div", "ruled-row-main");
+        const loc = issue.row === null ? `${issue.source} · file level` : `${issue.source} · row ${issue.row}`;
+        main.append(el("div", "ruled-row-title figure", loc), el("div", "ruled-row-body", issue.message));
+        const inspectBtn = el("button", "btn btn-secondary btn-compact", "Inspect source");
+        inspectBtn.type = "button";
+        inspectBtn.addEventListener("click", () => openInspector({ kind: "issue", issue, reportScope: "current" }, inspectBtn));
+        row.append(main, inspectBtn);
+        list.appendChild(row);
+      }
+      sec.appendChild(list);
+    }
+    dom.detailPane.appendChild(sec);
+
+    if (state.priorReport && state.priorReport.issues.length) {
+      const pSec = el("section", "section");
+      const pHead = el("div", "section-head");
+      pHead.append(el("h3", "section-title", `Prior report issues (${state.priorReportFileName})`), el("span", "fact-line figure", plural(state.priorReport.issues.length, "issue", "issues")));
+      pSec.appendChild(pHead);
+      const pList = el("ul", "ruled-list");
+      for (const issue of state.priorReport.issues) {
+        const row = el("li", "ruled-row");
+        const main = el("div", "ruled-row-main");
+        const loc = issue.row === null ? `${issue.source} · file level` : `${issue.source} · row ${issue.row}`;
+        main.append(el("div", "ruled-row-title figure", loc), el("div", "ruled-row-body", issue.message));
+        const inspectBtn = el("button", "btn btn-secondary btn-compact", "Inspect source");
+        inspectBtn.type = "button";
+        inspectBtn.addEventListener("click", () => openInspector({ kind: "issue", issue, reportScope: "prior" }, inspectBtn));
+        row.append(main, inspectBtn);
+        pList.appendChild(row);
+      }
+      pSec.appendChild(pList);
+      dom.detailPane.appendChild(pSec);
+    }
+  }
+
+  function renderRemovedView() {
+    clearNode(dom.detailPane);
+    const removed = state.renewalDiff ? state.renewalDiff.removedItems : [];
+    const sec = el("section", "section");
+    const head = el("div", "section-head");
+    head.append(el("h2", "item-heading", "Removed items"), el("span", "fact-line figure", plural(removed.length, "item", "items")));
+    sec.appendChild(head);
+    sec.appendChild(el("p", "section-note", `Present in ${state.priorReportFileName} and missing from ${state.reportFileName}. Not included in current decision export.`));
+
+    if (!removed.length) {
+      sec.appendChild(el("p", "summary-col-detail", "No items were removed between the prior and current reports."));
       dom.detailPane.appendChild(sec);
       return;
     }
 
     const list = el("ul", "ruled-list");
-    for (const issue of state.report.issues) {
+    for (const rem of removed) {
       const row = el("li", "ruled-row");
       const main = el("div", "ruled-row-main");
-      const loc = issue.row === null ? `${issue.source} · file level` : `${issue.source} · row ${issue.row}`;
-      main.append(el("div", "ruled-row-title figure", loc), el("div", "ruled-row-body", issue.message));
-      const inspectBtn = el("button", "btn btn-secondary btn-compact", "Inspect source");
-      inspectBtn.type = "button";
-      inspectBtn.addEventListener("click", () => openInspector({ kind: "issue", issue }, inspectBtn));
-      row.append(main, inspectBtn);
+      const title = el("div", "ruled-row-title");
+      title.append(signalDot(), el("span", "", rem.item));
+      main.appendChild(title);
+      if (rem.invalidatedPrior) {
+        main.appendChild(el("div", "ruled-row-body", formatInvalidatedPriorSummary(rem.invalidatedPrior)));
+      }
+      const offerSummary = rem.priorOffers.length
+        ? rem.priorOffers.map((o) => `${o.supplier}: ${o.total} ${o.currency} (${o.source} row ${o.row})`).join(" · ")
+        : "No valid offers in prior report";
+      main.appendChild(el("div", "summary-col-detail figure", `Prior status: ${reasonLabel(rem.priorGroup.reason)} · ${offerSummary}`));
+      row.appendChild(main);
+      if (rem.priorOffers.length) {
+        const firstOffer = rem.priorOffers[0];
+        const btn = el("button", "btn btn-secondary btn-compact", "Inspect prior source");
+        btn.type = "button";
+        btn.addEventListener("click", () => openInspector({ kind: "offer", offer: firstOffer, group: rem.priorGroup, reportScope: "prior" }, btn));
+        row.appendChild(btn);
+      }
       list.appendChild(row);
     }
     sec.appendChild(list);
@@ -879,13 +1458,175 @@
     headerSec.appendChild(sepGrid);
     dom.detailPane.appendChild(headerSec);
 
+    const diffEntry = state.renewalDiff ? state.renewalDiff.byItem.get(group.item) : null;
+    if (diffEntry) {
+      const renSec = el("section", "section");
+      renSec.id = "renewal-changes-section";
+      const renHead = el("div", "section-head");
+      renHead.append(
+        el("h3", "section-title", "Renewal changes"),
+        el("span", "fact-line figure", diffEntry.needsRevisit ? `${plural(diffEntry.events.length, "change", "changes")} · Revisit` : `Unchanged vs ${state.priorReportFileName}`)
+      );
+      renSec.appendChild(renHead);
+      if (!diffEntry.events.length) {
+        renSec.appendChild(el("p", "summary-col-detail", `No offer, winner, or supplier changes compared with ${state.priorReportFileName}.`));
+      } else {
+        const evList = el("ul", "ruled-list");
+        for (const ev of diffEntry.events) {
+          const row = el("li", "ruled-row");
+          const main = el("div", "ruled-row-main");
+          const title = el("div", "ruled-row-title");
+          title.append(signalDot(), el("span", "", ev.title));
+          main.append(title, el("div", "ruled-row-body figure", ev.detail));
+          row.appendChild(main);
+          evList.appendChild(row);
+        }
+        renSec.appendChild(evList);
+      }
+      dom.detailPane.appendChild(renSec);
+    }
+
     // 2. Landed cost comparison
     const offersSec = el("section", "section");
     const offersHead = el("div", "section-head");
     offersHead.append(el("h3", "section-title", "Landed cost comparison"), el("p", "section-note", "Shipping and tax are whole-line amounts from the report JSON."));
     offersSec.appendChild(offersHead);
 
-    if (!group.ids.length) {
+    const buildCompareBlock = (offer, groupObj, scope) => {
+      const box = el("div", "compare-block");
+      box.appendChild(el("div", "total-value figure", `${offer.total} ${offer.currency}`));
+      box.appendChild(el("div", "compare-breakdown figure", `Qty ${offer.quantity} · Unit ${offer.unit_price} · Ship ${offer.shipping} · Tax ${offer.tax}`));
+      const srcBtn = el("button", "source-link-btn figure", `${offer.source} : row ${offer.row}`);
+      srcBtn.type = "button";
+      srcBtn.setAttribute("aria-label", `Inspect ${scope} source ${offer.source} row ${offer.row} for ${offer.supplier}`);
+      srcBtn.addEventListener("click", () => openInspector({ kind: "offer", offer, group: groupObj, reportScope: scope }, srcBtn));
+      box.appendChild(srcBtn);
+      return box;
+    };
+
+    if (diffEntry) {
+      if (!diffEntry.supplierRows.length) {
+        offersSec.appendChild(el("p", "summary-col-detail", "No valid offers were included in either report for this item. Inspect report issues or defer this item."));
+      } else {
+        const tableWrap = el("div", "table-wrap");
+        const table = el("table", "offers-table");
+        const thead = document.createElement("thead");
+        const hRow = document.createElement("tr");
+        for (const [label, num] of [["Supplier", false], [`Prior (${state.priorReportFileName})`, false], [`Current (${state.reportFileName})`, false], ["Changes", false], ["Review", true]]) {
+          const th = el("th", num ? "num" : "", label);
+          th.scope = "col";
+          hRow.appendChild(th);
+        }
+        thead.appendChild(hRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        for (const sr of diffEntry.supplierRows) {
+          const offer = sr.currentOffer;
+          const isCalcWinner = Boolean(offer && group.reason === "lowest" && group.winner === offer.id);
+          const isChosen = Boolean(offer && decision.status === "chosen" && decision.offerId === offer.id);
+          const offerFlags = offer ? flags.filter((f) => f.scope === "offer" && f.offerId === offer.id) : [];
+
+          const tr = document.createElement("tr");
+          if (isChosen) tr.className = "is-chosen";
+          else if (sr.kind === "missing") tr.className = "is-missing";
+          if (offer) tr.dataset.offerId = offer.id;
+          tr.dataset.supplier = sr.supplier;
+          tr.dataset.renewalKind = sr.kind;
+
+          const tdSup = el("td", "cell-supplier");
+          const supWrap = el("div", "supplier-cell");
+          supWrap.appendChild(el("span", "supplier-name", sr.supplier));
+          const tags = el("div", "offer-tags figure");
+          if (offer) tags.appendChild(el("span", "", `ID ${offer.id}`));
+          if (isCalcWinner) tags.appendChild(el("span", "tag-strong", "Calculated lowest"));
+          if (isChosen) tags.appendChild(el("span", "tag-strong", "Your choice"));
+          if (sr.kind === "missing") tags.appendChild(el("span", "tag-strong", "Missing today"));
+          if (sr.kind === "added") tags.appendChild(el("span", "tag-strong", "New supplier"));
+          if (sr.kind === "ambiguous") tags.appendChild(el("span", "tag-strong", "Ambiguous"));
+          if (offerFlags.length) {
+            const flTag = el("span", "tag-flagged");
+            flTag.append(signalDot(), el("span", "", plural(offerFlags.length, "flag", "flags")));
+            tags.appendChild(flTag);
+          }
+          supWrap.appendChild(tags);
+          tdSup.appendChild(supWrap);
+          tr.appendChild(tdSup);
+
+          const tdPrior = el("td", "cell-stacked");
+          tdPrior.dataset.label = "Prior total";
+          const priorWrap = el("div", "compare-cell");
+          if (!sr.priorOffers.length) {
+            priorWrap.appendChild(el("span", "compare-breakdown", "Not in prior report"));
+          } else {
+            for (const po of sr.priorOffers) {
+              priorWrap.appendChild(buildCompareBlock(po, diffEntry.priorGroup || group, "prior"));
+            }
+          }
+          tdPrior.appendChild(priorWrap);
+          tr.appendChild(tdPrior);
+
+          const tdCur = el("td", "cell-stacked");
+          tdCur.dataset.label = "Current total";
+          const curWrap = el("div", "compare-cell");
+          if (!offer) {
+            curWrap.appendChild(el("span", "compare-breakdown", "Missing from current report"));
+          } else {
+            curWrap.appendChild(buildCompareBlock(offer, group, "current"));
+          }
+          tdCur.appendChild(curWrap);
+          tr.appendChild(tdCur);
+
+          const tdChg = el("td", "cell-stacked");
+          tdChg.dataset.label = "Changes";
+          const chgList = el("ul", "change-list figure");
+          for (const tag of sr.changeTags) {
+            const li = el("li", "change-item");
+            if (sr.kind !== "unchanged") li.appendChild(signalDot());
+            li.appendChild(el("span", "", tag));
+            chgList.appendChild(li);
+          }
+          tdChg.appendChild(chgList);
+          tr.appendChild(tdChg);
+
+          const tdAct = el("td", "num cell-actions");
+          const actWrap = el("div", "row-actions");
+          if (!offer) {
+            actWrap.appendChild(el("span", "compare-breakdown", "Unavailable"));
+          } else {
+            const chooseBtn = el("button", "btn btn-secondary btn-compact", isChosen ? "Chosen" : "Choose offer");
+            chooseBtn.type = "button";
+            chooseBtn.setAttribute("aria-pressed", String(isChosen));
+            chooseBtn.setAttribute("aria-label", `${isChosen ? "Chosen" : "Choose"} offer ${offer.id} from ${offer.supplier}`);
+            chooseBtn.addEventListener("click", () => {
+              decision.status = "chosen";
+              decision.offerId = offer.id;
+              clearProblem(); clearStatus(); renderHeader(); renderRail(); renderDetail();
+              const f = $("decision-reason-input");
+              if (f) f.focus();
+              announce(`Selected offer ${offer.id} from ${offer.supplier} for ${group.item}.`);
+            });
+            const flagBtn = el("button", "btn btn-plain btn-compact", "Flag");
+            flagBtn.type = "button";
+            flagBtn.setAttribute("aria-label", `Flag discrepancy on offer ${offer.id} from ${offer.supplier}`);
+            flagBtn.addEventListener("click", () => {
+              state.flagDraftTarget = offer.id;
+              state.flagError = "";
+              renderDetail();
+              const n = $("flag-note-input");
+              if (n) n.focus();
+            });
+            actWrap.append(chooseBtn, flagBtn);
+          }
+          tdAct.appendChild(actWrap);
+          tr.appendChild(tdAct);
+          tbody.appendChild(tr);
+        }
+        table.appendChild(tbody);
+        tableWrap.appendChild(table);
+        offersSec.appendChild(tableWrap);
+      }
+    } else if (!group.ids.length) {
       offersSec.appendChild(el("p", "summary-col-detail", "No valid offers were included for this item. Inspect report issues or defer this item."));
     } else {
       const tableWrap = el("div", "table-wrap");
@@ -945,7 +1686,7 @@
         const srcBtn = el("button", "source-link-btn figure", `${offer.source} : row ${offer.row}`);
         srcBtn.type = "button";
         srcBtn.setAttribute("aria-label", `Inspect source ${offer.source} row ${offer.row} for ${offer.supplier}`);
-        srcBtn.addEventListener("click", () => openInspector({ kind: "offer", offer, group }, srcBtn));
+        srcBtn.addEventListener("click", () => openInspector({ kind: "offer", offer, group, reportScope: "current" }, srcBtn));
         tdSrc.appendChild(srcBtn);
         tr.appendChild(tdSrc);
 
@@ -1139,6 +1880,7 @@
   function renderDetail() {
     if (!state.report) { clearNode(dom.detailPane); return; }
     if (state.activeView === "issues") { renderIssuesView(); return; }
+    if (state.activeView === "removed") { renderRemovedView(); return; }
     let group = state.report.groups.find((g) => g.item === state.selectedItem) || null;
     if (!group) {
       const next = getFilteredGroups()[0] || state.report.groups[0] || null;
@@ -1166,8 +1908,15 @@
     state.inspectorReturnFocus = triggerEl || document.activeElement;
     clearNode(dom.inspectorBody);
     const kv = el("ul", "kv-list");
+    const isPrior = ctx.reportScope === "prior" && Boolean(state.priorReport);
+    const reportObj = isPrior ? state.priorReport : state.report;
+    const reportName = isPrior ? state.priorReportFileName : state.reportFileName;
     const sourceName = ctx.kind === "offer" ? ctx.offer.source : ctx.issue.source;
     const targetRow = ctx.kind === "offer" ? ctx.offer.row : ctx.issue.row;
+
+    if (state.priorReport) {
+      addKvRow(kv, "Report", `${isPrior ? "Prior" : "Current"} (${reportName})`, false);
+    }
 
     if (ctx.kind === "offer") {
       const { offer: o, group: g } = ctx;
@@ -1189,7 +1938,7 @@
     }
     dom.inspectorBody.appendChild(kv);
 
-    const sameFile = state.report.issues.filter((i) => i.source === sourceName);
+    const sameFile = reportObj.issues.filter((i) => i.source === sourceName);
     if (sameFile.length) {
       const sec = el("div", "section");
       sec.appendChild(el("h3", "section-title", `Report issues in ${sourceName}`));
@@ -1206,7 +1955,7 @@
       dom.inspectorBody.appendChild(sec);
     }
 
-    if (ctx.kind === "offer") {
+    if (ctx.kind === "offer" && !isPrior) {
       const linked = getFlags(ctx.group.item).filter((f) => f.scope === "item" || f.offerId === ctx.offer.id);
       if (linked.length) {
         const sec = el("div", "section");
@@ -1273,26 +2022,32 @@
 
     if (missing.length) return { ok: false, missing };
     const c = countSummary();
-    return {
-      ok: true,
-      record: {
-        version: 1,
-        record_type: "quote_decision_record",
-        exported_at: new Date().toISOString(),
-        report_source: state.reportFileName,
-        report_version: state.report.version,
-        summary: {
-          total_groups: c.totalGroups,
-          chosen_count: c.chosen,
-          deferred_count: c.deferred,
-          undecided_count: c.undecided,
-          discrepancy_flag_count: c.totalFlags,
-          report_issue_count: c.issues
-        },
-        decisions,
-        report_issues: state.report.issues.map(({ source, row, message }) => ({ source, row, message }))
-      }
+    const record = {
+      version: 1,
+      record_type: "quote_decision_record",
+      exported_at: new Date().toISOString(),
+      report_source: state.reportFileName,
+      report_version: state.report.version,
+      summary: {
+        total_groups: c.totalGroups,
+        chosen_count: c.chosen,
+        deferred_count: c.deferred,
+        undecided_count: c.undecided,
+        discrepancy_flag_count: c.totalFlags,
+        report_issue_count: c.issues
+      },
+      decisions,
+      report_issues: state.report.issues.map(({ source, row, message }) => ({ source, row, message }))
     };
+    if (state.priorReport && state.renewalDiff) {
+      record.renewal = {
+        prior_report_source: state.priorReportFileName,
+        needs_revisit_count: state.renewalDiff.needsRevisitCount,
+        removed_items: state.renewalDiff.removedItems.map((r) => r.item),
+        invalidated_prior_decision_count: state.invalidatedPriorDecisions.size
+      };
+    }
+    return { ok: true, record };
   }
 
   function safeExportFileName(reportFileName) {
@@ -1326,22 +2081,29 @@
     a.click();
     document.body.removeChild(a);
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showStatus(`Exported ${fileName} locally.`);
+    showStatus(`Exported ${fileName} locally.`, "Saved");
     announce(`Exported ${fileName}.`);
   }
 
-  const triggerFilePicker = () => { dom.fileInput.value = ""; dom.fileInput.click(); };
+  const triggerInput = (inputEl) => { inputEl.value = ""; inputEl.click(); };
   const loadBuiltInExample = () => { const v = validateReport(EXAMPLE_REPORT); if (v.ok) loadValidatedReport(v, "example_report.json"); };
 
-  dom.btnOpenReport.addEventListener("click", triggerFilePicker);
-  dom.btnEmptyOpen.addEventListener("click", triggerFilePicker);
-  dom.fileInput.addEventListener("change", () => { if (dom.fileInput.files && dom.fileInput.files.length) handleFileObject(dom.fileInput.files[0]); });
+  dom.btnOpenReport.addEventListener("click", () => triggerInput(dom.fileInput));
+  dom.btnEmptyOpen.addEventListener("click", () => triggerInput(dom.fileInput));
+  dom.btnLoadUpdated.addEventListener("click", () => triggerInput(dom.updatedFileInput));
+  dom.btnOpenPrior.addEventListener("click", () => triggerInput(dom.priorFileInput));
+  dom.btnClearPrior.addEventListener("click", clearPriorComparison);
+  dom.fileInput.addEventListener("change", () => { if (dom.fileInput.files && dom.fileInput.files.length) handleFileObject(dom.fileInput.files[0], "replace"); });
+  dom.priorFileInput.addEventListener("change", () => { if (dom.priorFileInput.files && dom.priorFileInput.files.length) handleFileObject(dom.priorFileInput.files[0], "prior"); });
+  dom.updatedFileInput.addEventListener("change", () => { if (dom.updatedFileInput.files && dom.updatedFileInput.files.length) handleFileObject(dom.updatedFileInput.files[0], "updated"); });
   dom.btnLoadExample.addEventListener("click", loadBuiltInExample);
   dom.btnEmptyExample.addEventListener("click", loadBuiltInExample);
+  dom.btnEmptyRenewal.addEventListener("click", loadRenewalExample);
   dom.btnExportDecisions.addEventListener("click", exportDecisionRecord);
   dom.btnDismissProblem.addEventListener("click", clearProblem);
   dom.btnDismissStatus.addEventListener("click", clearStatus);
   dom.btnViewIssues.addEventListener("click", () => { state.activeView = "issues"; renderRail(); renderDetail(); });
+  dom.btnViewRemoved.addEventListener("click", () => { state.activeView = "removed"; renderRail(); renderDetail(); });
   dom.searchInput.addEventListener("input", () => { state.search = dom.searchInput.value.trim(); renderRail(); });
   dom.searchInput.addEventListener("keydown", (evt) => {
     if (evt.key === "Escape" && dom.searchInput.value) { evt.preventDefault(); dom.searchInput.value = ""; state.search = ""; renderRail(); }

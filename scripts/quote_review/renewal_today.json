@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "offers": [
+    {
+      "id": "1:4",
+      "supplier": "C",
+      "item": "USB-C Dock",
+      "quantity": 2,
+      "unit_price": "65.00",
+      "currency": "USD",
+      "shipping": "5.00",
+      "tax": "4.00",
+      "total": "139.00",
+      "source": "today_c.csv",
+      "row": 4
+    },
+    {
+      "id": "2:5",
+      "supplier": "B",
+      "item": "USB-C Dock",
+      "quantity": 2,
+      "unit_price": "60.00",
+      "currency": "USD",
+      "shipping": "22.00",
+      "tax": "4.00",
+      "total": "146.00",
+      "source": "today_b.csv",
+      "row": 5
+    },
+    {
+      "id": "3:3",
+      "supplier": "A",
+      "item": "USB-C Dock",
+      "quantity": 2,
+      "unit_price": "64.00",
+      "currency": "USD",
+      "shipping": "10.00",
+      "tax": "4.00",
+      "total": "142.00",
+      "source": "today_a.csv",
+      "row": 3
+    },
+    {
+      "id": "3:4",
+      "supplier": "A",
+      "item": "27-inch Monitor",
+      "quantity": 1,
+      "unit_price": "285.00",
+      "currency": "USD",
+      "shipping": "18.00",
+      "tax": "15.00",
+      "total": "318.00",
+      "source": "today_a.csv",
+      "row": 4
+    },
+    {
+      "id": "3:5",
+      "supplier": "A",
+      "item": "Ergonomic Chair",
+      "quantity": 6,
+      "unit_price": "210.00",
+      "currency": "USD",
+      "shipping": "45.00",
+      "tax": "52.50",
+      "total": "1357.50",
+      "source": "today_a.csv",
+      "row": 5
+    },
+    {
+      "id": "1:5",
+      "supplier": "C",
+      "item": "Ergonomic Chair",
+      "quantity": 4,
+      "unit_price": "195.00",
+      "currency": "EUR",
+      "shipping": "40.00",
+      "tax": "30.00",
+      "total": "850.00",
+      "source": "today_c.csv",
+      "row": 5
+    },
+    {
+      "id": "4:2",
+      "supplier": "D",
+      "item": "Ergonomic Chair",
+      "quantity": 4,
+      "unit_price": "215.00",
+      "currency": "USD",
+      "shipping": "30.00",
+      "tax": "34.00",
+      "total": "924.00",
+      "source": "today_d.csv",
+      "row": 2
+    },
+    {
+      "id": "1:2",
+      "supplier": "C",
+      "item": "Keyboard",
+      "quantity": 2,
+      "unit_price": "13.50",
+      "currency": "USD",
+      "shipping": "3.00",
+      "tax": "1.00",
+      "total": "31.00",
+      "source": "today_c.csv",
+      "row": 2
+    },
+    {
+      "id": "3:2",
+      "supplier": "A",
+      "item": "Keyboard",
+      "quantity": 2,
+      "unit_price": "12.50",
+      "currency": "USD",
+      "shipping": "3.00",
+      "tax": "1.00",
+      "total": "29.00",
+      "source": "today_a.csv",
+      "row": 2
+    },
+    {
+      "id": "3:6",
+      "supplier": "A",
+      "item": "Desk Lamp",
+      "quantity": 2,
+      "unit_price": "35.00",
+      "currency": "USD",
+      "shipping": "6.00",
+      "tax": "4.00",
+      "total": "80.00",
+      "source": "today_a.csv",
+      "row": 6
+    },
+    {
+      "id": "3:7",
+      "supplier": "A",
+      "item": "Desk Lamp",
+      "quantity": 2,
+      "unit_price": "32.00",
+      "currency": "USD",
+      "shipping": "12.00",
+      "tax": "4.00",
+      "total": "80.00",
+      "source": "today_a.csv",
+      "row": 7
+    }
+  ],
+  "groups": [
+    {
+      "item": "USB-C Dock",
+      "ids": ["1:4", "2:5", "3:3"],
+      "winner": "1:4",
+      "reason": "lowest"
+    },
+    {
+      "item": "27-inch Monitor",
+      "ids": ["3:4"],
+      "winner": null,
+      "reason": "single"
+    },
+    {
+      "item": "Ergonomic Chair",
+      "ids": ["3:5", "1:5", "4:2"],
+      "winner": null,
+      "reason": "mismatch"
+    },
+    {
+      "item": "Keyboard",
+      "ids": ["1:2", "3:2"],
+      "winner": "3:2",
+      "reason": "lowest"
+    },
+    {
+      "item": "Desk Lamp",
+      "ids": ["3:6", "3:7"],
+      "winner": null,
+      "reason": "tie"
+    }
+  ],
+  "issues": [
+    {
+      "source": "today_b.csv",
+      "row": 6,
+      "message": "Missing 27-inch Monitor offer in supplier B file"
+    }
+  ]
+}
