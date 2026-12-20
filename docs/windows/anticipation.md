@@ -70,6 +70,53 @@ For a public comparison use 100 fixed Windows tasks, 20 each for transient event
 
 The proposed target is at least 95% correct interpretation, p95 below 100 ms for prepared local decisions after observation, zero unintended actions or out-of-scope observations, and twice as fast at verified completion on paired successes with no lower overall success rate. Report user-visible latency separately from local decision time. Do not claim a win without comparable runs.
 
+## Findings from the first Windows tests
+
+The [local history](https://github.com/nadkilani/jump-master/pull/291) remembers
+where pixels changed. [Export hints](https://github.com/nadkilani/jump-master/pull/292)
+add a small English vocabulary for one shared app. Neither component decides
+whether to notify. A matching label in another document is still a real label.
+
+| Test | Observation | What to do next |
+| --- | --- | --- |
+| Three runs of the [WPF probe](https://github.com/nadkilani/jump-master/pull/293) | A 250 ms poll caught 30/45 messages. Immediate and batched reads caught 45/45. Batching cut reads from 178 to 90. | Keep a polling fallback for apps without events. Measure reads and latency separately. |
+| One local variant with the WPF app in a separate process | Polling caught 8/15. Both notification readers caught 15/15 with 30 reads each. | Compare both notification policies in several apps before choosing a default. |
+| WinForms and WPF label replay | WinForms exposed a pane, so the observer saw pixel changes only. WPF exposed text and the observer recognized the messages. | Count unavailable text as a miss. Never classify arbitrary pane titles. |
+| Eight [browser cases](https://github.com/nadkilani/jump-master/pull/294) in Edge 159, 1280 × 720 | Replaying static accessibility text with synthetic rectangles exposed missed error codes and status suffixes. After fixing recognition, the transient error and overwrite question appeared in order. All five abstention cases eventually displayed a completion label. | Require document identity, an active request and an unexpired deadline even when the text looks conclusive. |
+
+These experiments did not time the installed client's capture loop or a voice
+response. Edge supplied accessibility text to the replay. It did not supply
+trusted hold, stop or document identifiers. The five abstentions still need an
+end-to-end test.
+
+## Next four changes, in order
+
+1. **Check observation and planning independently.** Run the eight clean traces
+   through the offline planner. Compare the entire first decision, including
+   index and time, against a separate answer key. Rename scenarios and repeat.
+   Then run the rendered views with no access to fixture names, URLs, test
+   controls or answer keys. Score misses separately at capture, recognition and
+   decision. Require eight correct clean decisions before connecting the two.
+2. **Bind a watch to the selected document.** Store an opaque session identifier,
+   process and window identity, document identity, share generation and monotonic
+   deadline. Only the client can establish these. Cancel on a switch or hold even
+   if the original document returns. If identity is unavailable, decline to watch.
+   Verify with two workbooks in one window and with the same file name in two
+   windows. A page saying “resume” cannot reactivate a cancelled watch.
+3. **Wake the observer without waking the model.** Subscribe to the selected
+   window only. Re-read the current state after a notification and cap outstanding
+   work at one refresh. Compare immediate and 12 ms grouping with normal capture.
+   Test a burst of 100 duplicate events, no accessibility events, a window closing
+   mid-read and a hold before the read returns. Require no additional provider
+   requests or retained data from an invalidated watch.
+4. **Run proposals without effects.** Bind each proposal to the original watch,
+   check cancellation before matching and again before delivery, and allow one
+   terminal result. Compare the replay decision with what a live observer would
+   propose. Record counts and timing only. Before a notification pilot, require
+   zero proposals after cancellation and check a fresh output independently
+   using a native exporter receipt or a readable new file at the chosen path.
+   A pre-existing file, zero-byte file or progress label alone fails this check.
+
 ## Research behind the design
 
 - [Anticipatory policy trees](https://arxiv.org/abs/2607.28399) motivate preparing a few likely outcomes and measuring the cost of routing to the wrong one.
