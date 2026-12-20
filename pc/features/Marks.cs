@@ -74,7 +74,7 @@ partial class Desktop {
         overlayTimer.Tick+=delegate{TrackOverlays();};
         if(!testing){
             Microsoft.Win32.SessionSwitchEventHandler locked=(s,e)=>win.Dispatcher.BeginInvoke(new Action(delegate{
-                if(e.Reason==Microsoft.Win32.SessionSwitchReason.SessionLock)sessionLocked=true;
+                if(e.Reason==Microsoft.Win32.SessionSwitchReason.SessionLock){sessionLocked=true;CloseWatch();}
                 else if(e.Reason==Microsoft.Win32.SessionSwitchReason.SessionUnlock)sessionLocked=false;
                 else return;
                 TrackOverlays();
