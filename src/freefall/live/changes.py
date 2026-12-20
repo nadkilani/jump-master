@@ -5,9 +5,22 @@ from collections import deque
 from ..types import Frame
 
 
+def pending_metadata(frame: Frame) -> bool:
+    # Client JPEGs arrive with a provisional display. Local frames are complete.
+    return "client_ts" in frame.meta and not frame.meta.get("meta_received")
+
+
 def view(frame: Frame) -> tuple:
     display = frame.display.display_id if frame.display else frame.meta.get("display")
-    return display, frame.width, frame.height, frame.meta.get("hold_generation", 0)
+    area = frame.meta.get("region")
+    crop = None
+    if area is not None:
+        # Do not retain arbitrary metadata. An invalid crop cannot match another frame.
+        if isinstance(area, list) and len(area) == 4 and all(type(v) in (int, float) for v in area):
+            crop = tuple(area)
+        else:
+            crop = object()
+    return display, frame.width, frame.height, crop, frame.meta.get("hold_generation", 0)
 
 
 def region(size: tuple[int, int], box: tuple[int, int, int, int]) -> str:

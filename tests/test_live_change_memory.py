@@ -102,6 +102,55 @@ def test_default_session_has_no_history_or_query():
     asyncio.run(run())
 
 
+def test_first_flash_uses_the_buffered_opening_picture_without_replaying_earlier_history():
+    async def run():
+        s, _ = local_session()
+        s.cfg.live_visual_changes = True
+        s.ring.push(capture(s.clock.now(), True))
+        s.ring.push(capture(s.clock.now()))
+        await s.live_start()
+        try:
+            a = s.live
+            s.ring.push(capture(s.clock.now(), True))
+            s.ring.push(capture(s.clock.now()))
+            await until(lambda: len(a.changes.events) >= 2)
+            assert [area for _, area in a.changes.events] == ["top left", "top left"]
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_delayed_monitor_metadata_preserves_history_but_a_moving_crop_resets_it():
+    async def run():
+        s, _ = local_session()
+        s.cfg.live_visual_changes = True
+        await s.live_start()
+        a = s.live
+
+        async def push(flash, x):
+            f = capture(s.clock.now(), flash, display=1)
+            f.meta["client_ts"] = 1
+            s.ring.push(f)
+            await asyncio.sleep(0.005)
+            assert not (await a.tool_recent_changes())["ok"]
+            f.meta.update(display=2, region=[x, 0, 180, 120], meta_received=True)
+            s.ring.notify()
+            await until(lambda: a.changes.last == f.t)
+
+        try:
+            await push(False, 200)
+            await push(True, 200)
+            await push(False, 200)
+            assert len((await a.tool_recent_changes())["changes"]) == 2
+            await push(True, 220)
+            assert (await a.tool_recent_changes())["changes"] == []
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
 def test_hold_during_comparison_invalidates_the_inflight_result(monkeypatch):
     async def run():
         s, _ = local_session()
