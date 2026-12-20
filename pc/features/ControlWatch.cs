@@ -90,11 +90,17 @@ partial class Desktop {
         var clock=new Stopwatch();
         var cancel=new CancellationTokenSource();
         var token=cancel.Token;
+        // Scans every 1.5 s, or sooner after the app says something changed (ControlWake.cs).
+        var gate=new ControlWakeGate(1500,250);
+        ControlWake wake=null;
+        Action unwake=delegate{if(wake!=null){wake.Dispose();wake=null;}};
+        Action scan=null;
         var start=Ui.Primary("Start watch","Watch for this button",delegate{
             if(String.IsNullOrWhiteSpace(input.Text) || !CanWatch(id))return;
             input.IsEnabled=false;
             clock.Start();
             timer.Start();
+            wake=ControlWake.Start(Int32.Parse(id.Split('-')[0]),delegate{gate.Wake();scan();});
             status.Text="Watching for up to two minutes.";
         });
         start.IsEnabled=false;
@@ -103,10 +109,9 @@ partial class Desktop {
         var close=Ui.Plain("Stop","Stop watching and close",CloseWatch);
         panel.Children.Add(start);
         panel.Children.Add(close);
-        bool scanning=false;
-        long nextScan=0;
         Action<string> finish=message=>{
             timer.Stop();
+            unwake();
             cancel.Cancel();
             status.Text=message;
             close.Content="Close";
@@ -120,23 +125,27 @@ partial class Desktop {
             finish("Two minutes elapsed. Watching stopped.");
             return true;
         };
-        timer.Tick+=async delegate{
-            if(expired() || scanning)return;
-            int remaining=120-(int)clock.Elapsed.TotalSeconds;
-            status.Text="Watching locally. Seconds left: "+remaining;
-            if(clock.ElapsedMilliseconds<nextScan)return;
-            nextScan=clock.ElapsedMilliseconds+1500;
-            scanning=true;
+        // Only on the dispatcher, from the timer or a wake. The gate keeps one scan
+        // at a time and serves a wake that came during it when the scan ends.
+        scan=async delegate{
+            if(expired() || !gate.Take(clock.ElapsedMilliseconds))return;
             string label=input.Text.Trim();
             int count=await Task.Run(()=>WatchMatches(id,label,token));
-            scanning=false;
+            gate.Done(clock.ElapsedMilliseconds);
             if(expired())return;
             string message=WatchResult(count);
-            if(message!=null)finish(message);
+            if(message!=null){finish(message);return;}
+            if(gate.Pending)scan();
+        };
+        timer.Tick+=delegate{
+            if(expired() || gate.Scanning)return;
+            int remaining=120-(int)clock.Elapsed.TotalSeconds;
+            status.Text="Watching locally. Seconds left: "+remaining;
+            scan();
         };
         dialog.Content=panel;
         dialog.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){e.Handled=true;CloseWatch();}};
-        dialog.Closed+=delegate{timer.Stop();cancel.Cancel();cancel.Dispose();watchWindow=null;};
+        dialog.Closed+=delegate{timer.Stop();unwake();cancel.Cancel();cancel.Dispose();watchWindow=null;};
         dialog.Loaded+=delegate{input.Focus();};
         dialog.ShowDialog();
     }
@@ -144,7 +153,8 @@ partial class Desktop {
     Task Check_ControlWatch(){
         if(WatchResult(0)!=null || WatchResult(1)==WatchResult(2) || WatchResult(-1)==null ||
            WatchMatches("0-0","Test",CancellationToken.None)!=-1 ||
-           WatchMatches("0-0","Test",new CancellationToken(true))!=-1)
+           WatchMatches("0-0","Test",new CancellationToken(true))!=-1 ||
+           ControlWake.Start(0,delegate{})!=null)
             throw new Exception("A watch accepted a missing app or ambiguous control");
         return Task.FromResult(true);
     }
