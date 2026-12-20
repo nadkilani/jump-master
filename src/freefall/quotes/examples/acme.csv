@@ -1,0 +1,4 @@
+supplier,item,quantity,unit_price,currency,shipping,tax
+Acme,Keyboard,2,12.50,USD,3.00,1.00
+Acme,Mouse,10,4.00,USD,0.00,2.40
+Acme,Monitor,1,180.00,USD,0.00,14.40
