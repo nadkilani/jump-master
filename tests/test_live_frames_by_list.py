@@ -94,6 +94,16 @@ def test_visual_changes_ignore_noise_but_keep_a_small_indicator_and_resize():
     assert changed() == (0, 0, 640, 360)
 
 
+def test_visual_changes_preserve_a_small_status_light_on_a_4k_view():
+    area = (444, 120, 452, 128)
+    screen = Image.new("RGB", (3840, 2160), "white")
+    screen.paste("red", area)
+    before = agent_mod.visual_thumb(screen)
+    screen.paste((0, 130, 0), area)
+    after = agent_mod.visual_thumb(screen)
+    assert agent_mod.diff_thumbs(before, screen.size, after, screen.size)[1] is not None
+
+
 def test_with_the_switch_on_every_changed_frame_goes_as_before(monkeypatch):
     monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", True)
 
