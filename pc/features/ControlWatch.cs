@@ -26,6 +26,9 @@ partial class Desktop {
         var choice=new MenuItem{Header="Watch for a button",IsEnabled=CanWatch(identity)};
         choice.Click+=delegate{OpenWatch(identity);};
         menu.Items.Add(choice);
+        var status=new MenuItem{Header="Watch for a status",IsEnabled=CanWatch(identity)};
+        status.Click+=delegate{OpenStatusMemory(identity);};
+        menu.Items.Add(status);
         menu.Items.Add(new Separator());
     }
     bool CanWatch(string id){
