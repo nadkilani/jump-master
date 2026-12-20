@@ -133,13 +133,13 @@ pub fn window_owner_pid(pid: u32, root: &RawWindow) -> u32 {
     if pid == root.pid { owner(root).0 } else { pid }
 }
 
+fn has_area(bounds: [i32; 4]) -> bool {
+    bounds[2] > bounds[0] && bounds[3] > bounds[1]
+}
+
 impl RawWindow {
     pub fn on_screen(&self) -> bool {
-        self.visible
-            && !self.cloaked
-            && !self.iconic
-            && self.bounds[2] > self.bounds[0]
-            && self.bounds[3] > self.bounds[1]
+        self.visible && !self.cloaked && !self.iconic && has_area(self.bounds)
     }
     pub fn rect(&self) -> [f64; 4] {
         let [l, t, r, b] = self.bounds;
@@ -178,6 +178,79 @@ pub fn paint_order(windows: &[(isize, WindowInfo)], binding: TargetBinding) -> V
         .filter(|(_, w)| w.owner == binding && w.on_screen)
         .map(|(h, w)| (*h, w.rect))
         .collect()
+}
+
+/// Lazy per-window queries for [`target_tree_windows`], so invisible and
+/// unrelated windows are filtered out before DWM, bounds, child-window or
+/// process-time queries run.
+pub trait WindowQuery {
+    fn is_visible(&mut self, hwnd: isize) -> bool;
+    fn is_iconic(&mut self, hwnd: isize) -> bool;
+    fn class_name(&mut self, hwnd: isize) -> String;
+    fn pid(&mut self, hwnd: isize) -> u32;
+    fn is_cloaked(&mut self, hwnd: isize) -> bool;
+    fn is_frame_host(&mut self, pid: u32) -> bool;
+    fn hosted(&mut self, hwnd: isize) -> Vec<(String, u32, isize)>;
+    fn bounds(&mut self, hwnd: isize) -> [i32; 4];
+    fn start_time(&mut self, pid: u32) -> Option<u64>;
+}
+
+/// The bound target's on-screen top-level windows for UI Automation, bottom
+/// first as `(hwnd, uia_root)`.
+///
+/// Matches `paint_order(&window_infos(raws, start_time), target)` paired with
+/// each window's UI Automation root from [`owner`], while skipping DWM,
+/// bounds, Store frame child and process-time queries on invisible or
+/// unrelated windows.
+pub fn target_tree_windows(
+    hwnds: &[isize],
+    target: TargetBinding,
+    query: &mut impl WindowQuery,
+) -> Vec<(isize, isize)> {
+    let mut out = Vec::new();
+    for &hwnd in hwnds.iter().rev() {
+        if !query.is_visible(hwnd) || query.is_iconic(hwnd) {
+            continue;
+        }
+        let class = query.class_name(hwnd);
+        if is_shell_window(&class) {
+            continue;
+        }
+        let pid = query.pid(hwnd);
+        let is_frame = class == FRAME_HOST_CLASS;
+        if pid != target.pid && !is_frame {
+            continue;
+        }
+        if query.is_cloaked(hwnd) {
+            continue;
+        }
+        let (owner_pid, root) = if is_frame {
+            let frame_host = query.is_frame_host(pid);
+            let hosted = if frame_host { query.hosted(hwnd) } else { Vec::new() };
+            let raw = RawWindow {
+                hwnd,
+                pid,
+                class,
+                hosted,
+                frame_host,
+                ..Default::default()
+            };
+            owner(&raw)
+        } else {
+            (pid, hwnd)
+        };
+        if owner_pid != target.pid {
+            continue;
+        }
+        if !has_area(query.bounds(hwnd)) {
+            continue;
+        }
+        if query.start_time(owner_pid) != Some(target.start_time) {
+            continue;
+        }
+        out.push((hwnd, root));
+    }
+    out
 }
 
 /// The target's topmost on-screen window containing `(x, y)` (global
@@ -1171,6 +1244,392 @@ mod tests {
         let e = find_target(&list, "pid:2", &terminal_image).unwrap_err();
         assert!(e.contains("cannot share Windows Terminal"), "{e}");
         assert_eq!(find_target(&list, "pid:1", &terminal_image).unwrap(), first);
+    }
+
+    /// Reference implementation of the old `ax::WinAx::tree` discovery path:
+    /// full `window_infos` + `paint_order` + `owner` resolution.
+    fn old_tree_windows(
+        raws: &[RawWindow],
+        target: TargetBinding,
+        start_time: &dyn Fn(u32) -> Option<u64>,
+    ) -> Vec<(isize, isize)> {
+        paint_order(&window_infos(raws, start_time), target)
+            .into_iter()
+            .filter_map(|(hwnd, _)| {
+                let w = raws.iter().find(|r| r.hwnd == hwnd)?;
+                let (pid, root) = owner(w);
+                (pid == target.pid).then_some((hwnd, root))
+            })
+            .collect()
+    }
+
+    struct CountingQuery<'a> {
+        raws: &'a [RawWindow],
+        start: &'a dyn Fn(u32) -> Option<u64>,
+        visible: Vec<isize>,
+        iconic: Vec<isize>,
+        class_name: Vec<isize>,
+        pid: Vec<isize>,
+        cloaked: Vec<isize>,
+        frame_host: Vec<u32>,
+        hosted: Vec<isize>,
+        bounds: Vec<isize>,
+        start_time: Vec<u32>,
+    }
+
+    impl<'a> CountingQuery<'a> {
+        fn new(raws: &'a [RawWindow], start: &'a dyn Fn(u32) -> Option<u64>) -> Self {
+            Self {
+                raws,
+                start,
+                visible: Vec::new(),
+                iconic: Vec::new(),
+                class_name: Vec::new(),
+                pid: Vec::new(),
+                cloaked: Vec::new(),
+                frame_host: Vec::new(),
+                hosted: Vec::new(),
+                bounds: Vec::new(),
+                start_time: Vec::new(),
+            }
+        }
+
+        fn find(&self, hwnd: isize) -> &RawWindow {
+            self.raws.iter().find(|w| w.hwnd == hwnd).expect("hwnd in snapshot")
+        }
+    }
+
+    impl WindowQuery for CountingQuery<'_> {
+        fn is_visible(&mut self, hwnd: isize) -> bool {
+            self.visible.push(hwnd);
+            self.find(hwnd).visible
+        }
+
+        fn is_iconic(&mut self, hwnd: isize) -> bool {
+            self.iconic.push(hwnd);
+            self.find(hwnd).iconic
+        }
+
+        fn class_name(&mut self, hwnd: isize) -> String {
+            self.class_name.push(hwnd);
+            self.find(hwnd).class.clone()
+        }
+
+        fn pid(&mut self, hwnd: isize) -> u32 {
+            self.pid.push(hwnd);
+            self.find(hwnd).pid
+        }
+
+        fn is_cloaked(&mut self, hwnd: isize) -> bool {
+            self.cloaked.push(hwnd);
+            self.find(hwnd).cloaked
+        }
+
+        fn is_frame_host(&mut self, pid: u32) -> bool {
+            self.frame_host.push(pid);
+            self.raws.iter().any(|w| w.pid == pid && w.frame_host)
+        }
+
+        fn hosted(&mut self, hwnd: isize) -> Vec<(String, u32, isize)> {
+            self.hosted.push(hwnd);
+            self.find(hwnd).hosted.clone()
+        }
+
+        fn bounds(&mut self, hwnd: isize) -> [i32; 4] {
+            self.bounds.push(hwnd);
+            self.find(hwnd).bounds
+        }
+
+        fn start_time(&mut self, pid: u32) -> Option<u64> {
+            self.start_time.push(pid);
+            (self.start)(pid)
+        }
+    }
+
+    #[test]
+    fn target_tree_windows_matches_paint_order_with_mixed_owners_and_skips_unrelated_work() {
+        let target = TargetBinding {
+            pid: 10,
+            start_time: 1000,
+        };
+        let mut hidden_other = raw(1, 20, [0, 0, 400, 300]);
+        hidden_other.visible = false;
+        let mut hidden_target = raw(2, 10, [0, 0, 400, 300]);
+        hidden_target.visible = false;
+        let mut minimized_other = raw(3, 21, [0, 0, 400, 300]);
+        minimized_other.iconic = true;
+        let mut minimized_target = raw(4, 10, [0, 0, 400, 300]);
+        minimized_target.iconic = true;
+        let shell_target = RawWindow {
+            class: "Shell_TrayWnd".into(),
+            ..raw(5, 10, [0, 0, 1920, 48])
+        };
+        let shell_other = RawWindow {
+            class: "Progman".into(),
+            ..raw(6, 22, [0, 0, 1920, 1080])
+        };
+        let other_top = RawWindow {
+            class: "Chrome_WidgetWin_1".into(),
+            ..raw(7, 23, [0, 0, 800, 600])
+        };
+        let target_popup = RawWindow {
+            class: "#32768".into(),
+            tool: true,
+            ..raw(8, 10, [100, 100, 260, 220])
+        };
+        let mut cloaked_target = raw(9, 10, [0, 0, 400, 300]);
+        cloaked_target.cloaked = true;
+        let zero_area_target = raw(10, 10, [50, 50, 50, 200]);
+        let inverted_target = raw(11, 10, [200, 200, 100, 100]);
+        let other_mid = RawWindow {
+            class: "Notepad".into(),
+            ..raw(12, 24, [10, 10, 500, 500])
+        };
+        let target_main = RawWindow {
+            class: "CabinetWClass".into(),
+            ..raw(13, 10, [20, 20, 900, 700])
+        };
+
+        // Topmost first, as EnumWindows produces them.
+        let raws = [
+            hidden_other,
+            other_top,
+            shell_target,
+            target_popup,
+            minimized_other,
+            cloaked_target,
+            zero_area_target,
+            other_mid,
+            hidden_target,
+            minimized_target,
+            inverted_target,
+            target_main,
+            shell_other,
+        ];
+        let hwnds: Vec<isize> = raws.iter().map(|w| w.hwnd).collect();
+        let start = |pid: u32| Some(pid as u64 * 100);
+
+        let old = old_tree_windows(&raws, target, &start);
+        let mut query = CountingQuery::new(&raws, &start);
+        let new = target_tree_windows(&hwnds, target, &mut query);
+
+        assert_eq!(new, old);
+        assert_eq!(
+            new,
+            vec![(13, 13), (8, 8)],
+            "bottom first, tool popup kept, shell dropped"
+        );
+
+        // Hidden windows stop at is_visible.
+        assert!(!query.iconic.contains(&1));
+        assert!(!query.iconic.contains(&2));
+        // Minimized windows stop at is_iconic.
+        assert!(!query.class_name.contains(&3));
+        assert!(!query.class_name.contains(&4));
+        // Shell windows stop before pid/DWM/bounds/start_time.
+        assert!(!query.pid.contains(&5));
+        assert!(!query.pid.contains(&6));
+        // Unrelated visible ordinary windows never touch DWM, bounds, frame host or start_time.
+        for unrelated in [1, 3, 6, 7, 12] {
+            assert!(!query.cloaked.contains(&unrelated), "cloaked queried on {unrelated}");
+            assert!(!query.bounds.contains(&unrelated), "bounds queried on {unrelated}");
+        }
+        assert!(query.frame_host.is_empty());
+        assert!(query.hosted.is_empty());
+        // Cloaked target window skips bounds; zero-area and inverted target windows skip start_time.
+        assert!(!query.bounds.contains(&9));
+        assert_eq!(query.bounds, vec![13, 11, 10, 8]);
+        assert_eq!(
+            query.start_time,
+            vec![10, 10],
+            "start_time only for on-screen target windows"
+        );
+    }
+
+    #[test]
+    fn target_tree_windows_matches_hosted_store_frames_imposters_and_suspended() {
+        let host_pid = 500;
+        let imposter_pid = 600;
+        let app_a = TargetBinding {
+            pid: 42,
+            start_time: 4200,
+        };
+        let app_b = TargetBinding {
+            pid: 43,
+            start_time: 4300,
+        };
+        let imposter_target = TargetBinding {
+            pid: imposter_pid,
+            start_time: 60000,
+        };
+        let host_target = TargetBinding {
+            pid: host_pid,
+            start_time: 50000,
+        };
+
+        let store_frame = |hwnd, hosted: Vec<(String, u32, isize)>| RawWindow {
+            class: FRAME_HOST_CLASS.into(),
+            frame_host: true,
+            hosted,
+            ..raw(hwnd, host_pid, [0, 0, 500, 400])
+        };
+
+        let mut hidden_frame = store_frame(1, vec![(CORE_WINDOW_CLASS.into(), 42, 101)]);
+        hidden_frame.visible = false;
+        let mut cloaked_frame = store_frame(2, vec![(CORE_WINDOW_CLASS.into(), 42, 102)]);
+        cloaked_frame.cloaked = true;
+        let other_store_frame = store_frame(3, vec![(CORE_WINDOW_CLASS.into(), 43, 103)]);
+        // Multiple children: titlebar, host-pid CoreWindow (ignored), then app A's CoreWindow.
+        let app_a_frame_top = store_frame(
+            4,
+            vec![
+                ("ApplicationFrameTitleBarWindow".into(), host_pid, 1040),
+                (CORE_WINDOW_CLASS.into(), host_pid, 1041),
+                (CORE_WINDOW_CLASS.into(), 42, 104),
+                (CORE_WINDOW_CLASS.into(), 43, 1042),
+            ],
+        );
+        let imposter_frame = RawWindow {
+            class: FRAME_HOST_CLASS.into(),
+            frame_host: false,
+            hosted: vec![(CORE_WINDOW_CLASS.into(), 42, 105)],
+            ..raw(5, imposter_pid, [0, 0, 300, 300])
+        };
+        let suspended_frame = store_frame(6, vec![("ApplicationFrameTitleBarWindow".into(), host_pid, 1060)]);
+        let app_a_classic = RawWindow {
+            class: "AppDialog".into(),
+            ..raw(7, 42, [10, 10, 210, 210])
+        };
+        let app_a_frame_bottom = store_frame(8, vec![(CORE_WINDOW_CLASS.into(), 42, 108)]);
+        let unrelated = RawWindow {
+            class: "OtherApp".into(),
+            ..raw(9, 99, [0, 0, 800, 600])
+        };
+
+        let raws = [
+            hidden_frame,
+            cloaked_frame,
+            other_store_frame,
+            app_a_frame_top,
+            imposter_frame,
+            suspended_frame,
+            app_a_classic,
+            app_a_frame_bottom,
+            unrelated,
+        ];
+        let hwnds: Vec<isize> = raws.iter().map(|w| w.hwnd).collect();
+        let start = |pid: u32| Some(pid as u64 * 100);
+
+        for target in [app_a, app_b, imposter_target, host_target] {
+            let old = old_tree_windows(&raws, target, &start);
+            let mut query = CountingQuery::new(&raws, &start);
+            let new = target_tree_windows(&hwnds, target, &mut query);
+            assert_eq!(new, old, "parity mismatch for {target:?}");
+
+            // Hidden and cloaked Store frames never run image_path or EnumChildWindows.
+            assert!(!query.hosted.contains(&1));
+            assert!(!query.hosted.contains(&2));
+            // Imposter frame (frame_host: false) never runs EnumChildWindows.
+            assert!(!query.hosted.contains(&5));
+            // Unrelated ordinary window never touches DWM, bounds or start_time.
+            assert!(!query.cloaked.contains(&9));
+            assert!(!query.bounds.contains(&9));
+            assert!(!query.start_time.contains(&99));
+        }
+
+        // Verify concrete outputs and call savings for Store app A.
+        let mut query = CountingQuery::new(&raws, &start);
+        let got = target_tree_windows(&hwnds, app_a, &mut query);
+        assert_eq!(got, vec![(8, 108), (7, 7), (4, 104)]);
+        assert!(!query.bounds.contains(&3), "other Store app frame skips bounds");
+        assert!(!query.bounds.contains(&5), "imposter frame skips bounds");
+        assert!(!query.bounds.contains(&6), "suspended frame skips bounds");
+        assert_eq!(query.start_time, vec![42, 42, 42]);
+
+        // Verify frame host sees only the uncloaked suspended frame, never attributed frames.
+        let mut host_query = CountingQuery::new(&raws, &start);
+        assert_eq!(target_tree_windows(&hwnds, host_target, &mut host_query), vec![(6, 6)]);
+    }
+
+    #[test]
+    fn target_tree_windows_matches_on_pid_reuse_and_failed_checks() {
+        let target = TargetBinding {
+            pid: 42,
+            start_time: 1000,
+        };
+        let store_frame = RawWindow {
+            class: FRAME_HOST_CLASS.into(),
+            frame_host: true,
+            hosted: vec![(CORE_WINDOW_CLASS.into(), 42, 201)],
+            ..raw(2, 500, [0, 0, 500, 400])
+        };
+        let raws = [
+            raw(1, 42, [0, 0, 400, 300]),
+            store_frame,
+            raw(3, 43, [0, 0, 400, 300]),
+            // Failed bounds query -> [0, 0, 0, 0].
+            raw(4, 42, [0, 0, 0, 0]),
+            // Failed pid query -> 0.
+            raw(5, 0, [0, 0, 400, 300]),
+            // Failed class name query -> "".
+            RawWindow {
+                class: String::new(),
+                ..raw(6, 42, [0, 0, 100, 100])
+            },
+            // Failed image_path -> frame_host false.
+            RawWindow {
+                class: FRAME_HOST_CLASS.into(),
+                frame_host: false,
+                hosted: vec![(CORE_WINDOW_CLASS.into(), 42, 701)],
+                ..raw(7, 501, [0, 0, 400, 300])
+            },
+            // Failed EnumChildWindows -> hosted empty.
+            RawWindow {
+                class: FRAME_HOST_CLASS.into(),
+                frame_host: true,
+                hosted: Vec::new(),
+                ..raw(8, 500, [0, 0, 400, 300])
+            },
+        ];
+        let hwnds: Vec<isize> = raws.iter().map(|w| w.hwnd).collect();
+
+        // 1. Healthy target: matches classic window, Store frame, and empty-class window; drops failed checks.
+        let healthy = |pid: u32| Some(if pid == 42 || pid == 43 { 1000 } else { 5000 });
+        let mut q = CountingQuery::new(&raws, &healthy);
+        assert_eq!(
+            target_tree_windows(&hwnds, target, &mut q),
+            old_tree_windows(&raws, target, &healthy)
+        );
+        assert_eq!(
+            target_tree_windows(&hwnds, target, &mut CountingQuery::new(&raws, &healthy)),
+            vec![(6, 6), (2, 201), (1, 1)]
+        );
+        assert!(
+            !q.start_time.contains(&43),
+            "other pid with same start time never queried"
+        );
+
+        // 2. PID reuse: pid 42 now has a different creation time -> nothing matches.
+        let reused = |pid: u32| Some(if pid == 42 { 2000 } else { 1000 });
+        assert_eq!(
+            target_tree_windows(&hwnds, target, &mut CountingQuery::new(&raws, &reused)),
+            old_tree_windows(&raws, target, &reused)
+        );
+        assert!(target_tree_windows(&hwnds, target, &mut CountingQuery::new(&raws, &reused)).is_empty());
+
+        // 3. Failed start_time (exited process or OpenProcess/GetProcessTimes error) -> nothing matches.
+        let failed = |_pid: u32| None;
+        assert_eq!(
+            target_tree_windows(&hwnds, target, &mut CountingQuery::new(&raws, &failed)),
+            old_tree_windows(&raws, target, &failed)
+        );
+        assert!(target_tree_windows(&hwnds, target, &mut CountingQuery::new(&raws, &failed)).is_empty());
+
+        // 4. Failed EnumWindows (empty hwnd list) -> nothing matches.
+        assert_eq!(
+            target_tree_windows(&[], target, &mut CountingQuery::new(&raws, &healthy)),
+            old_tree_windows(&[], target, &healthy)
+        );
     }
 }
 

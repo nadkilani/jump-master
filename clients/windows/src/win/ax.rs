@@ -593,13 +593,7 @@ impl Accessibility for WinAx {
         // Only the target's own top-level windows: no other process is read.
         // A Store app is read from its CoreWindow: the frame around it
         // belongs to the frame host, and to_ax drops other processes' nodes.
-        let windows: Vec<(isize, isize)> = winlist::paint_order(&probe::windows(), target)
-            .into_iter()
-            .filter_map(|(hwnd, _)| {
-                let (pid, root) = probe::owner_of(probe::hwnd(hwnd));
-                (pid == target.pid).then_some((hwnd, root))
-            })
-            .collect();
+        let windows = probe::target_tree_windows(target);
         // A target Windows calls not responding: the session sends an
         // empty table for this frame.
         let note = self.noting;

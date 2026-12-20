@@ -100,14 +100,18 @@ unsafe extern "system" fn collect(h: HWND, lparam: LPARAM) -> BOOL {
     BOOL(1)
 }
 
-/// Every top-level window, topmost first.
-pub fn raw_windows() -> Vec<RawWindow> {
+fn top_level_hwnds() -> Vec<HWND> {
     let mut hwnds: Vec<HWND> = Vec::new();
     // SAFETY: the callback only pushes into `hwnds`, which outlives the call.
     if unsafe { EnumWindows(Some(collect), LPARAM(&mut hwnds as *mut Vec<HWND> as isize)) }.is_err() {
         return Vec::new();
     }
-    hwnds.into_iter().map(raw_window).collect()
+    hwnds
+}
+
+/// Every top-level window, topmost first.
+pub fn raw_windows() -> Vec<RawWindow> {
+    top_level_hwnds().into_iter().map(raw_window).collect()
 }
 
 /// One window by handle, for a foreground window [`raw_windows`] does not
@@ -181,13 +185,17 @@ fn frame_host(pid: u32, class: &str) -> bool {
     class == winlist::FRAME_HOST_CLASS && image_path(pid).is_some_and(|p| winlist::is_frame_host_image(&p))
 }
 
-fn raw_window(h: HWND) -> RawWindow {
+fn is_cloaked(h: HWND) -> bool {
+    let mut cloaked = 0u32;
+    // SAFETY: read-only query on a window handle; a stale handle fails harmlessly.
+    unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut c_void, 4) }.is_ok()
+        && cloaked != 0
+}
+
+fn window_bounds(h: HWND) -> [i32; 4] {
+    let mut r = RECT::default();
     // SAFETY: read-only queries on a window handle; a stale handle fails harmlessly.
     unsafe {
-        let mut cloaked = 0u32;
-        let cloaked =
-            DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut c_void, 4).is_ok() && cloaked != 0;
-        let mut r = RECT::default();
         if DwmGetWindowAttribute(
             h,
             DWMWA_EXTENDED_FRAME_BOUNDS,
@@ -198,6 +206,15 @@ fn raw_window(h: HWND) -> RawWindow {
         {
             let _ = GetWindowRect(h, &mut r);
         }
+    }
+    [r.left, r.top, r.right, r.bottom]
+}
+
+fn raw_window(h: HWND) -> RawWindow {
+    let cloaked = is_cloaked(h);
+    let bounds = window_bounds(h);
+    // SAFETY: read-only queries on a window handle; a stale handle fails harmlessly.
+    unsafe {
         let ex = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32;
         let class = class_name(h);
         let pid = pid_of(h);
@@ -211,7 +228,7 @@ fn raw_window(h: HWND) -> RawWindow {
             cloaked,
             iconic: IsIconic(h).as_bool(),
             tool: ex & WS_EX_TOOLWINDOW.0 != 0 && ex & WS_EX_APPWINDOW.0 == 0,
-            bounds: [r.left, r.top, r.right, r.bottom],
+            bounds,
         }
     }
 }
@@ -219,6 +236,56 @@ fn raw_window(h: HWND) -> RawWindow {
 /// Visible top-level windows with their app instance, topmost first.
 pub fn windows() -> Vec<(isize, WindowInfo)> {
     winlist::window_infos(&raw_windows(), &start_time)
+}
+
+struct WinWindowQuery;
+
+impl winlist::WindowQuery for WinWindowQuery {
+    fn is_visible(&mut self, h: isize) -> bool {
+        // SAFETY: read-only query on a window handle; a stale handle yields false.
+        unsafe { IsWindowVisible(hwnd(h)) }.as_bool()
+    }
+
+    fn is_iconic(&mut self, h: isize) -> bool {
+        // SAFETY: read-only query on a window handle; a stale handle yields false.
+        unsafe { IsIconic(hwnd(h)) }.as_bool()
+    }
+
+    fn class_name(&mut self, h: isize) -> String {
+        class_name(hwnd(h))
+    }
+
+    fn pid(&mut self, h: isize) -> u32 {
+        pid_of(hwnd(h))
+    }
+
+    fn is_cloaked(&mut self, h: isize) -> bool {
+        is_cloaked(hwnd(h))
+    }
+
+    fn is_frame_host(&mut self, pid: u32) -> bool {
+        frame_host(pid, winlist::FRAME_HOST_CLASS)
+    }
+
+    fn hosted(&mut self, h: isize) -> Vec<(String, u32, isize)> {
+        hosted(hwnd(h), winlist::FRAME_HOST_CLASS)
+    }
+
+    fn bounds(&mut self, h: isize) -> [i32; 4] {
+        window_bounds(hwnd(h))
+    }
+
+    fn start_time(&mut self, pid: u32) -> Option<u64> {
+        start_time(pid)
+    }
+}
+
+/// The bound target's on-screen top-level windows for UI Automation, bottom
+/// first as `(hwnd, uia_root)`, filtering out invisible and unrelated windows
+/// before DWM, bounds, Store frame child or process-time queries run.
+pub fn target_tree_windows(target: TargetBinding) -> Vec<(isize, isize)> {
+    let hwnds: Vec<isize> = top_level_hwnds().into_iter().map(|h| h.0 as isize).collect();
+    winlist::target_tree_windows(&hwnds, target, &mut WinWindowQuery)
 }
 
 /// The real process probe for the frame guard.
@@ -281,5 +348,42 @@ mod tests {
             assert_eq!(owner_of(hwnd(w.hwnd)), (w.pid, w.hwnd));
             assert_eq!(window_owner_pid(hwnd(w.hwnd)), w.pid);
         }
+    }
+
+    #[test]
+    fn target_tree_windows_matches_own_process_and_rejects_reused_or_exited() {
+        let me = std::process::id();
+        let t = start_time(me).expect("own start time");
+        let own = TargetBinding { pid: me, start_time: t };
+        let expected: Vec<(isize, isize)> = winlist::paint_order(&windows(), own)
+            .into_iter()
+            .filter_map(|(h, _)| {
+                let (pid, root) = owner_of(hwnd(h));
+                (pid == own.pid).then_some((h, root))
+            })
+            .collect();
+        assert_eq!(target_tree_windows(own), expected);
+        assert!(
+            target_tree_windows(TargetBinding {
+                pid: me,
+                start_time: t.wrapping_add(1),
+            })
+            .is_empty(),
+            "reused pid (wrong start time) must match nothing"
+        );
+        assert!(
+            target_tree_windows(TargetBinding { pid: 0, start_time: 1 }).is_empty(),
+            "invalid pid 0 must match nothing"
+        );
+        let mut child = std::process::Command::new("cmd")
+            .args(["/C", "exit 0"])
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        child.wait().unwrap();
+        assert!(
+            target_tree_windows(TargetBinding { pid, start_time: 1 }).is_empty(),
+            "exited process must match nothing"
+        );
     }
 }
