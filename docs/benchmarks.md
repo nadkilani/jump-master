@@ -96,4 +96,4 @@ The same code got 294 of 300 on the 30 short requests, with a median of 0.68 sec
 - OpenAI Realtime. These runs were on Gemini Live only.
 - A comparison with Skydive. OpenAI published ratios against its own earlier product, not times.
 
-The new cells, the recordings and the raw runs are not on the [`bench/live`](https://github.com/nadkilani/jump-master/tree/bench/live) branch yet.
+The new cells, the recordings and the raw runs are in [round 20](https://github.com/nadkilani/jump-master/tree/bench/live/benchmarks/live-gemini/round20) on the `bench/live` branch.
