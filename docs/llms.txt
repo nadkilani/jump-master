@@ -1,6 +1,6 @@
 # Jump Master
 
-Jump Master (v0.5.16) is a free, MIT-licensed Windows 11 x64 desktop assistant for sub-second Live voice control, parallel headless browser Desks, and native UI Automation. Built on Freefall; no affiliation with OpenAI.
+Jump Master (v0.5.17) is a free, MIT-licensed Windows 11 x64 desktop assistant for sub-second Live voice control, parallel headless browser Desks, and native UI Automation. Built on Freefall; no affiliation with OpenAI.
 
 ## Key capabilities
 
@@ -13,11 +13,11 @@ Jump Master (v0.5.16) is a free, MIT-licensed Windows 11 x64 desktop assistant f
 ## Links
 
 - [Homepage](https://nadkilani.github.io/jump-master/)
-- [Release v0.5.16 downloads & SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/tag/v0.5.16)
+- [Release v0.5.17 downloads & SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/tag/v0.5.17)
 - [Jump Master vs OpenAI Skydive](https://nadkilani.github.io/jump-master/openai-skydive-alternative-windows/)
 - [Benchmarks & methodology](https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md)
 - [Desks: parallel browsers into one table](https://nadkilani.github.io/jump-master/desks/)
 - [Desks guide](https://github.com/nadkilani/jump-master/blob/main/pc/DESKS.md)
-- [Full user guide](https://github.com/nadkilani/jump-master/blob/v0.5.16/pc/README.md)
-- [What’s new in v0.5.16](https://nadkilani.github.io/jump-master/in-development/)
+- [Full user guide](https://github.com/nadkilani/jump-master/blob/v0.5.17/pc/README.md)
+- [What’s new in v0.5.17](https://nadkilani.github.io/jump-master/in-development/)
 - [Source code](https://github.com/nadkilani/jump-master)
