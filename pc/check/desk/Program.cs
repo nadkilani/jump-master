@@ -374,6 +374,11 @@ static class Program {
         // Seen with a real model: "$15 per user/month" given for a plan whose page said $10, and
         // counted as found because the page also said "15 pipelines". An amount is looked for with
         // its sign; a number given bare is found with or without one.
+        string movements=" "+DeskProof.Flat("Change \u221212% Amount -$80 Growth +9% Range 10-15")+" ";
+        Expect(DeskProof.OnPage("12%",movements)==false && DeskProof.OnPage("-12%",movements)==true &&
+            DeskProof.OnPage("-9%",movements)==false && DeskProof.OnPage("9%",movements)==true &&
+            DeskProof.OnPage("$80",movements)==false && DeskProof.OnPage("$-80",movements)==true &&
+            DeskProof.OnPage("-80",movements)==true && DeskProof.OnPage("15",movements)==true,"direction matters: "+movements);
         string prices=" "+DeskProof.Flat("Basic\n$10 per user/month\nBusiness\n$16 per user/month\nReleases\n15 pipelines\nStandard\n$\n8.48 per seat\nPremium $5USD\nSave 20% a year\nPro US$7 or 12 \u20AC")+" ";
         Expect(DeskProof.OnPage("$15 per user/month",prices)==false && DeskProof.OnPage("$15",prices)==false && DeskProof.OnPage("$10 per user/month",prices)==true &&
             DeskProof.OnPage("15 pipelines",prices)==true && DeskProof.OnPage("10 per user",prices)==true,"an amount is found with its sign, never as a bare number elsewhere: "+prices);
