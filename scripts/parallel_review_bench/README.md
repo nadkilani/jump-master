@@ -123,6 +123,54 @@ only if it is correct for one of the two versions.
 | 83-96 | Malformed CSV |
 | 97-100 | Malformed requests |
 
+## Scoring what the desktop showed
+
+`prb_desktop.py` lets an external Windows harness score the review the WPF app showed, against
+the same generated truth. It starts no process and takes no user input.
+
+- `create_case(case_id, folder, seed=316)` writes the case's two files into `folder`, which must
+  be an existing, empty, absolute folder, and returns `{"workflow", "left", "right"}` with the
+  two paths. Only 58 stable cases are offered: the reviews and account conflicts in 1-44 and
+  65-82 (`case_ids()` lists them). Anything else raises `ValueError`.
+- `score_case(case_id, review, refused, seed=316)` returns `{"ok": bool, "why": code}`, with no
+  path or file text. `refused` must be a bool. With `refused=False`, `review` is the review text
+  exactly as in the reply's `review`; with `refused=True`, it is the error text exactly as in the
+  reply's `error`. No newline or whitespace is normalised. A refusal passes only for an account
+  conflict whose generated files really hold different per-account totals, and only with the
+  conflict message.
+
+| `why` | Meaning |
+| --- | --- |
+| `ok` | Correct |
+| `bad_argument`, `empty` | `refused` not a bool, `review` not a str, or blank text |
+| `unknown_error` | Refused with text that is not one of the worker's fixed messages |
+| `false_refusal`, `wrong_reason`, `no_mismatch` | A refusal where a review was due, the wrong message, or no real mismatch |
+| `error_as_review`, `accepted_invalid` | A fixed message passed as a review, or a review of a conflict |
+| oracle codes | `not_a_patch`, `unreadable`, `false_change`, `wrong_amount` and the rest above |
+
+```python
+import sys, tempfile
+
+sys.path.insert(0, r"scripts\parallel_review_bench")
+from prb_desktop import case_ids, create_case, score_case
+
+for case_id in case_ids():
+    with tempfile.TemporaryDirectory() as folder:
+        case = create_case(case_id, folder)
+        text, refused = ...  # select case["left"] and case["right"] in the app; read what it shows
+    print(case_id, score_case(case_id, text, refused))
+```
+
+`desktop_example.py` runs that loop with `freefall.parallel_review.request` in process standing in
+for the app. With this checkout's older worker it gets 51 of 58; with `4a159e7` on the import
+path it gets 58 of 58:
+
+```bash
+python3 scripts/parallel_review_bench/desktop_example.py
+mkdir /tmp/w && git archive 4a159e7 src | tar -x -C /tmp/w
+PYTHONPATH=/tmp/w/src python3 scripts/parallel_review_bench/desktop_example.py
+```
+
 ## The scoreboard
 
 `pass`, `fail`, `outcomes`, `by_expectation` and `failures` (id, category, reason) come first.

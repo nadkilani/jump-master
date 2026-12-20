@@ -13,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT / "scripts" / "parallel_review_bench"
-MODULES = ("prb_cases", "prb_oracle", "prb_run")
+MODULES = ("prb_cases", "prb_oracle", "prb_run", "prb_desktop")
 
 
 @pytest.fixture(scope="module")
@@ -343,3 +343,106 @@ def test_bad_arguments(bench):
             bench["cli"].main(argv)
         assert exc.value.code == 2
 
+
+# The desktop contract: create_case and score_case for an external Windows harness.
+CONFLICT = "The amounts by account do not match. Check the ledger and summary."
+BAD_CSV = "Check the CSV headers, amounts in cents and TOTAL row."
+
+
+def test_desktop_offers_only_stable_reviews_and_conflicts(bench):
+    desk = bench["prb_desktop"]
+    expected = [i for i in range(1, 45) if i not in (6, 7, 8, 10)] + list(range(65, 83))
+    assert desk.case_ids() == expected and desk.case_ids(317) == expected
+    cases = {c.id: c for c in bench["prb_cases"].build_cases(316)}
+    for i in expected:
+        assert cases[i].expect == "review" or cases[i].codes == ("conflict",)
+        if cases[i].codes:
+            assert desk._conflict(cases[i])  # per-account totals differ, grand total equal
+
+
+def test_desktop_create_case_writes_the_generated_files(bench, tmp_path):
+    desk = bench["prb_desktop"]
+    cases = {c.id: c for c in bench["prb_cases"].build_cases(316)}
+    for cid in (1, 4, 44, 69):
+        folder = tmp_path / f"case {cid}"
+        folder.mkdir()
+        made = desk.create_case(cid, folder)
+        assert made.keys() == {"workflow", "left", "right"} and made["workflow"] == cases[cid].workflow
+        assert Path(made["left"]).parent == folder and Path(made["right"]).parent == folder
+        assert Path(made["left"]).read_bytes() == cases[cid].left
+        assert Path(made["right"]).read_bytes() == cases[cid].right
+        with pytest.raises(ValueError):
+            desk.create_case(cid, folder)  # no longer empty
+    (tmp_path / "file").write_bytes(b"")
+    for folder in (tmp_path / "missing", tmp_path / "file", Path("relative")):
+        with pytest.raises(ValueError):
+            desk.create_case(1, folder)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    for cid in (0, 6, 7, 8, 10, 45, 58, 61, 64, 83, 96, 100, 101, True, "1", 1.0):
+        with pytest.raises(ValueError):
+            desk.create_case(cid, empty)
+    with pytest.raises(ValueError):
+        desk.create_case(1, empty, seed="316")
+    assert list(empty.iterdir()) == []
+
+
+def _lines(data: bytes) -> list[str]:
+    return data.decode("utf-8").split("\n")
+
+
+def test_desktop_score_case_accepts_correct_answers(bench):
+    desk = bench["prb_desktop"]
+    cases = {c.id: c for c in bench["prb_cases"].build_cases(316)}
+    old, new = _lines(cases[1].left), _lines(cases[1].right)
+    edit = f"1 changed section\n\nBefore · line 4\n{old[3]}\n\nAfter · line 4\n{new[3]}"
+    totals = cases[2].truth
+    export = f"Totals match · {sum(totals.values()) / 100:,.2f}\n\n" + "\n".join(
+        f"{k}    {v / 100:,.2f}" for k, v in totals.items()
+    )
+    for cid, text, refused in (
+        (1, edit, False),
+        (3, "Both documents have the same text.", False),
+        (2, export, False),
+        (4, CONFLICT, True),
+        (82, CONFLICT, True),
+    ):
+        result = desk.score_case(cid, text, refused)
+        assert result == {"ok": True, "why": "ok"}, cid
+
+
+def test_desktop_score_case_is_strict_and_compact(bench, monkeypatch):
+    desk = bench["prb_desktop"]
+    cases = {c.id: c for c in bench["prb_cases"].build_cases(316)}
+    old, new = _lines(cases[1].left), _lines(cases[1].right)
+    edit = f"1 changed section\n\nBefore · line 4\n{old[3]}\n\nAfter · line 4\n{new[3]}"
+    for cid, text, refused, why in (
+        (1, "", False, "empty"),
+        (1, " \n", False, "empty"),
+        (4, "", True, "empty"),
+        (1, edit, 0, "bad_argument"),
+        (1, edit, None, "bad_argument"),
+        (4, CONFLICT, "yes", "bad_argument"),
+        (1, None, False, "bad_argument"),
+        (1, edit.encode(), False, "bad_argument"),
+        (1, CONFLICT, True, "false_refusal"),  # no expected mismatch in a text case
+        (2, CONFLICT, True, "false_refusal"),  # an agreeing export
+        (4, BAD_CSV, True, "wrong_reason"),
+        (4, "Totals do not match.", True, "unknown_error"),  # invented message
+        (4, CONFLICT + "\n", True, "unknown_error"),
+        (4, "Totals match · 0.00\n\n", False, "accepted_invalid"),
+        (1, CONFLICT, False, "error_as_review"),
+        (1, edit.replace("line 4", "line 3"), False, "not_a_patch"),
+        (1, edit.replace("\n", "\r\n"), False, "unreadable"),
+        (1, edit + "\n", False, "not_a_patch"),
+        (3, edit, False, "false_change"),
+    ):
+        result = desk.score_case(cid, text, refused)
+        assert result == {"ok": False, "why": why}, (cid, why)
+        assert json.loads(json.dumps(result)) == result
+    for cid in (6, 45, 61, 100, True):
+        with pytest.raises(ValueError):
+            desk.score_case(cid, CONFLICT, True)
+    case = desk._case(4, 316)
+    monkeypatch.setattr(case, "right", case.left)  # a conflict case whose files agree
+    assert desk.score_case(4, CONFLICT, True) == {"ok": False, "why": "no_mismatch"}
