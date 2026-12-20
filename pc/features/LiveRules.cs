@@ -36,11 +36,12 @@ static class LiveRules {
     // ---- the request
     // A Live session: no task text, the `live` field and its key. The rest
     // (mode, scope, model service) is the same request as a typed task.
-    public static void AddLive(Dictionary<string,object> request,int provider,string model,bool speak,string key,int silenceMs=0,bool semantic=false){
+    public static void AddLive(Dictionary<string,object> request,int provider,string model,bool speak,string key,int silenceMs=0,bool semantic=false,bool visual=false){
         var live=new Dictionary<string,object>{{"provider",Providers[ProviderIndex(provider)]},{"speak",speak}};
         if(!String.IsNullOrWhiteSpace(model))live["model"]=model.Trim();
         if(semantic && provider==2)live["semantic_turns"]=true;
         else if(silenceMs>0)live["silence_ms"]=silenceMs;
+        if(visual && provider==0)live["visual_changes"]=true;
         request["live"]=live;
         request["live_key"]=key??"";
         request["task"]="";

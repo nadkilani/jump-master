@@ -260,6 +260,12 @@ static class LiveRuleChecks {
         LiveRules.AddLive(r,0,"",false,"k",700,true);
         live=(Dictionary<string,object>)r["live"];
         expect(!live.ContainsKey("semantic_turns") && (int)live["silence_ms"]==700,"Gemini keeps its pause");
+        expect(!live.ContainsKey("visual_changes"),"pictures alongside controls start off");
+        foreach(int service in new[]{0,1,2}){
+            LiveRules.AddLive(r,service,"",false,"k",400,false,true);
+            live=(Dictionary<string,object>)r["live"];
+            expect(live.ContainsKey("visual_changes")==(service==0),"only Gemini Live can follow visual changes");
+        }
         var whole=new Dictionary<string,object>();
         LiveRules.AddScope(whole,"",false,false);
         expect(whole.ContainsKey("whole") && (bool)whole["whole"],"the whole desktop sends whole");

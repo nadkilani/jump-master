@@ -66,6 +66,7 @@ partial class Desktop {
         public int LiveProvider;              // LiveRules.Providers: 0 Gemini live
         public string LiveKey="";             // "" uses the saved Gemini or OpenAI key
         public bool LiveSpeak=true, LiveHeadphones;
+        public bool LiveVisualChanges;
         public int LiveSilence=1;             // LiveRules.SilenceMs: 1 Balanced (400 ms) unless chosen
         public bool LiveSemantic;
     }
@@ -111,7 +112,7 @@ partial class Desktop {
 
     ComboBox liveProviderBox, liveSilenceBox;
     PasswordBox liveKeyBox;
-    CheckBox liveSpeakBox, liveHeadphonesBox, liveSemanticBox;
+    CheckBox liveVisualBox, liveSpeakBox, liveHeadphonesBox, liveSemanticBox;
     TextBlock liveKeyWhy;
     Button liveHome, liveBar, liveMuteBar;   // liveHome is Go, the home screen's Start Live and End
 
@@ -126,6 +127,7 @@ partial class Desktop {
 
     string LiveName{get{return LiveRules.ProviderNames[LiveRules.ProviderIndex(cfg.LiveProvider)];}}
     string LiveKeyNow{get{return LiveRules.KeyFor(cfg.LiveProvider,cfg.LiveKey,cfg.Keys);}}
+    bool LivePictures{get{return cfg.LiveProvider==0 && cfg.LiveVisualChanges;}}
     bool LiveReady{get{return LiveKeyNow!="";}}
 
     void Init_Live(){
@@ -133,12 +135,15 @@ partial class Desktop {
             liveProviderBox=Ui.Choice("Live model service",LiveRules.ProviderNames);
             liveKeyBox=Ui.SecretField("Live key",1024);
             liveSpeakBox=Ui.Toggle("Speak replies");
+            liveVisualBox=Ui.Toggle("Follow visual changes");
+            var visual=Ui.Rows(liveVisualBox,Ui.Note("Gemini gets pictures of changes in the area you share, even between turns. This can cost more and slow replies."));
             liveKeyWhy=Ui.Note(LiveRules.KeyNeeded);
             Ui.Paint(liveKeyWhy,TextBlock.ForegroundProperty,Token.Ink);
             liveKeyWhy.Visibility=Visibility.Collapsed;
             int keyVendor=-1;
             liveProviderBox.SelectionChanged+=delegate{
                 int next=liveProviderBox.SelectedIndex;
+                visual.Visibility=Show(next==0);
                 UpdateTurnChoice();
                 int vendor=next<0?-1:LiveRules.KeyVendor[next];
                 if(vendor!=keyVendor){
@@ -149,16 +154,18 @@ partial class Desktop {
             };
             var key=Ui.Field("Live key",liveKeyBox,Ui.Note("Switching between Gemini and OpenAI clears this field. Leave it empty to use the selected service’s saved key."));
             key.Children.Add(liveKeyWhy);
-            return Ui.Rows(Ui.Field("Live model service",liveProviderBox),key,liveSpeakBox);
+            return Ui.Rows(Ui.Field("Live model service",liveProviderBox),key,liveSpeakBox,visual);
         },delegate(Profile p){
             liveProviderBox.SelectedIndex=LiveRules.ProviderIndex(p.LiveProvider);
             liveKeyBox.Password=p.LiveKey??"";
             liveSpeakBox.IsChecked=p.LiveSpeak;
+            liveVisualBox.IsChecked=p.LiveVisualChanges;
             liveKeyWhy.Visibility=Visibility.Collapsed;
         },delegate(Profile p){
             p.LiveProvider=Math.Max(0,liveProviderBox.SelectedIndex);
             p.LiveKey=liveKeyBox.Password.Trim();
             p.LiveSpeak=liveSpeakBox.IsChecked==true;
+            p.LiveVisualChanges=liveVisualBox.IsChecked==true;
         },null);
         // When a turn ends and who may talk over whom: behind More settings (SettingsMore.cs).
         // After Live voice in order, so the service is loaded before the turn choice reads it.
@@ -184,7 +191,7 @@ partial class Desktop {
 
         AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> request){
             if(plan.Mode==3)request["avoid_toolbar"]=true;
-            if(plan.Live)LiveRules.AddLive(request,cfg.LiveProvider,"",cfg.LiveSpeak,LiveKeyNow,LiveRules.SilenceValue(cfg.LiveSilence),cfg.LiveSemantic);
+            if(plan.Live)LiveRules.AddLive(request,cfg.LiveProvider,"",cfg.LiveSpeak,LiveKeyNow,LiveRules.SilenceValue(cfg.LiveSilence),cfg.LiveSemantic,cfg.LiveVisualChanges);
         });
         // A mode that cannot use the scope says so before anything starts, without a dialog.
         AddRunCheck(delegate(RunPlan plan){return LiveRules.ScopeProblem(plan.Mode,!String.IsNullOrEmpty(plan.App),plan.Vendor);});
@@ -830,7 +837,8 @@ partial class Desktop {
         }finally{
             liveProviderBox.SelectedIndex=priorProvider;liveKeyBox.Password=priorKey;liveKeyWhy.Visibility=priorHint;
         }
-        int vendor=cfg.Vendor;
+        int vendor=cfg.Vendor, priorService=cfg.LiveProvider;
+        bool priorPictures=cfg.LiveVisualChanges;
         identities.Add("123-456");
         try{
             cfg.Vendor=7;
@@ -839,7 +847,14 @@ partial class Desktop {
             int slot=identities.Count-1,planner=LivePlanner();
             expect(planner!=7 && planner!=0,"Live with Local commands names a voice service");
             expect(SharedKeyFor(slot,true,planner)!=SharedKeyFor(slot,false,7),"Local commands consent must not open the microphone");
-        }finally{cfg.Vendor=vendor;identities.RemoveAt(identities.Count-1);}
+            cfg.LiveProvider=0;cfg.LiveVisualChanges=false;
+            string plain=SharedKeyFor(slot,true,planner);
+            cfg.LiveVisualChanges=true;
+            expect(SharedKeyFor(slot,true,planner)!=plain,"following visual changes asks again before sharing");
+        }finally{
+            cfg.Vendor=vendor;cfg.LiveProvider=priorService;cfg.LiveVisualChanges=priorPictures;
+            identities.RemoveAt(identities.Count-1);
+        }
         if(Marshal.SizeOf(typeof(Input))!=40)failures.Add("SendInput's INPUT is "+Marshal.SizeOf(typeof(Input))+" bytes, want 40 on x64");
 
         // The request a Live session sends, through the same hooks as a task.
