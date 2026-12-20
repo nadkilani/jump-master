@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LedgerBook Pro — Export Report</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f6cbd'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='700'%3ELB%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get("mode") === "agent") {
+        document.documentElement.setAttribute("data-view-mode", "agent");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="workspace-shell" id="workspace-shell">
+    <!-- Simulated Windows Desktop Application: LedgerBook Pro -->
+    <main class="app-stage" id="app-stage" aria-label="LedgerBook Pro application window">
+      <section class="desktop-window" id="desktop-window">
+        <!-- Window Title Bar -->
+        <header class="win-titlebar" id="win-titlebar">
+          <div class="win-titlebar-left">
+            <span class="app-logo" aria-hidden="true">LB</span>
+            <span class="win-title-text" id="win-title-text">Q4_Revenue_Ledger.xlsx — LedgerBook Pro</span>
+            <span class="win-scope-pill" id="win-scope-pill">book-a</span>
+          </div>
+          <div class="win-titlebar-right" aria-hidden="true">
+            <span class="win-ctrl">—</span>
+            <span class="win-ctrl">□</span>
+            <span class="win-ctrl win-ctrl-close">✕</span>
+          </div>
+        </header>
+
+        <!-- Application Ribbon -->
+        <nav class="app-ribbon" aria-label="Workbook toolbar">
+          <div class="ribbon-tabs">
+            <span class="ribbon-tab">File</span>
+            <span class="ribbon-tab">Home</span>
+            <span class="ribbon-tab">Data</span>
+            <span class="ribbon-tab active">Export</span>
+            <span class="ribbon-tab">Review</span>
+          </div>
+          <div class="ribbon-meta">
+            <span class="sync-badge" id="sync-badge">AutoSave: On</span>
+            <span class="session-clock" id="app-elapsed-badge">Elapsed: 0.0s</span>
+          </div>
+        </nav>
+
+        <!-- Hold / Stop System Banner (hidden unless active) -->
+        <div class="system-banner hidden" id="system-banner" role="status" aria-live="polite">
+          <span class="system-banner-icon" id="system-banner-icon" aria-hidden="true">!</span>
+          <div class="system-banner-body">
+            <strong id="system-banner-title">Status notice</strong>
+            <span id="system-banner-detail"></span>
+          </div>
+        </div>
+
+        <!-- Main App Body: Data Grid + Export Drawer -->
+        <div class="app-body">
+          <!-- Left: Realistic Financial Workbook Grid -->
+          <div class="sheet-pane">
+            <div class="formula-bar">
+              <span class="cell-ref" id="cell-ref">D12</span>
+              <span class="formula-fx">fx</span>
+              <span class="formula-text" id="formula-text">=SUM(D2:D11)</span>
+            </div>
+
+            <div class="grid-wrapper">
+              <table class="ledger-grid" id="ledger-grid" aria-label="Workbook data">
+                <thead>
+                  <tr>
+                    <th class="col-row">#</th>
+                    <th>Account</th>
+                    <th>Department</th>
+                    <th class="num">Actual (USD)</th>
+                    <th class="num">Variance</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="ledger-tbody">
+                  <!-- Populated by app.js per workbook scope -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Workbook Tabs -->
+            <div class="workbook-tabs" role="tablist" aria-label="Open workbooks">
+              <button type="button" class="wb-tab active" id="tab-book-a" role="tab" aria-selected="true" data-scope="book-a">
+                <span class="wb-dot wb-dot-a"></span>
+                Q4 Revenue Ledger (book-a)
+              </button>
+              <button type="button" class="wb-tab" id="tab-book-b" role="tab" aria-selected="false" data-scope="book-b">
+                <span class="wb-dot wb-dot-b"></span>
+                FY26 Budget Forecast (book-b)
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Export Report Inspector -->
+          <aside class="export-pane" aria-label="Export report panel">
+            <div class="export-header">
+              <h2>Export Report</h2>
+              <p class="export-subtitle" id="export-subtitle">Executive PDF summary for Q4 Revenue Ledger</p>
+            </div>
+
+            <div class="export-form">
+              <label class="field-label" for="export-format">Format</label>
+              <select id="export-format" class="field-input">
+                <option value="pdf" selected>PDF — Executive Summary (.pdf)</option>
+                <option value="xlsx">Excel Workbook Copy (.xlsx)</option>
+                <option value="csv">UTF-8 CSV Archive (.csv)</option>
+              </select>
+
+              <label class="field-label" for="export-path">Output path</label>
+              <input id="export-path" class="field-input mono" type="text" readonly value="Reports\Q4_Revenue_Ledger_2026.pdf">
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="include-audit" checked>
+                <span>Include reconciliation appendix</span>
+              </label>
+            </div>
+
+            <!-- Export Status Card -->
+            <div class="status-card" id="status-card" data-visual-state="idle">
+              <div class="status-card-top">
+                <span class="status-dot" id="status-dot"></span>
+                <span class="status-label" id="status-label">Idle — Ready to export</span>
+              </div>
+              <p class="status-detail" id="status-detail">Select a report format and click Export Report to begin.</p>
+              <div class="progress-track" id="progress-track" aria-hidden="true">
+                <div class="progress-fill" id="progress-fill"></div>
+              </div>
+            </div>
+
+            <!-- Action Buttons (Actionability trap: disabled while working) -->
+            <div class="export-actions">
+              <button type="button" class="btn-primary" id="btn-export">Export Report</button>
+              <button type="button" class="btn-secondary hidden" id="btn-open-output">Open File</button>
+              <button type="button" class="btn-ghost hidden" id="btn-cancel-export">Cancel</button>
+            </div>
+
+            <div class="export-footnote" id="export-footnote">
+              Last verified export: Yesterday 16:42 • 14 tables
+            </div>
+          </aside>
+        </div>
+
+        <!-- Transient / Completion Toast Region (inside window bottom-right) -->
+        <div class="toast-host" id="toast-host" aria-live="assertive"></div>
+
+        <!-- Modal Overlay (Overwrite Prompt or Unknown System Dialog) -->
+        <div class="modal-backdrop hidden" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+          <div class="modal-dialog" id="modal-dialog">
+            <div class="modal-header">
+              <span class="modal-icon" id="modal-icon" aria-hidden="true">!</span>
+              <h3 id="modal-title">Confirm action</h3>
+            </div>
+            <p class="modal-body" id="modal-body"></p>
+            <div class="modal-meta mono hidden" id="modal-meta"></div>
+            <div class="modal-actions" id="modal-actions"></div>
+          </div>
+        </div>
+
+        <!-- Bottom Status Bar -->
+        <footer class="win-statusbar">
+          <span id="statusbar-left">Ready</span>
+          <span id="statusbar-right">100% • UTF-8 • Local Session</span>
+        </footer>
+      </section>
+    </main>
+
+    <!-- Human Tester Harness (completely removed from DOM in ?mode=agent) -->
+    <aside class="tester-harness" id="tester-harness" aria-label="Evaluation harness controls">
+      <div class="harness-header">
+        <div>
+          <span class="harness-eyebrow">Jump Master Evaluation Harness</span>
+          <h1>Anticipation Fixture</h1>
+        </div>
+        <button type="button" class="btn-chip" id="btn-agent-view" title="Open clean Agent View with zero harness chrome">
+          Agent View ↗
+        </button>
+      </div>
+
+      <div class="harness-section">
+        <label class="harness-label" for="scenario-select">Scenario (8 spec cases)</label>
+        <select id="scenario-select" class="harness-select"></select>
+        <p class="harness-desc" id="scenario-desc"></p>
+      </div>
+
+      <div class="harness-section harness-grid">
+        <div>
+          <label class="harness-label" for="input-seed">PRNG Seed</label>
+          <input type="number" id="input-seed" class="harness-input" value="0" step="1">
+        </div>
+        <div>
+          <label class="harness-label" for="input-delay-scale">Delay Scale</label>
+          <input type="number" id="input-delay-scale" class="harness-input" value="1.0" min="0.25" max="4.0" step="0.25">
+        </div>
+        <div>
+          <label class="harness-label" for="input-jitter">Jitter (ms)</label>
+          <input type="number" id="input-jitter" class="harness-input" value="0" min="0" max="500" step="10">
+        </div>
+        <div>
+          <label class="harness-label" for="input-transient-ms">Transient (ms)</label>
+          <input type="number" id="input-transient-ms" class="harness-input" value="150" min="30" max="2000" step="10">
+        </div>
+        <div>
+          <label class="harness-label" for="input-deadline-ms">Deadline (ms)</label>
+          <input type="number" id="input-deadline-ms" class="harness-input" value="5000" min="100" max="60000" step="100">
+        </div>
+        <div>
+          <label class="harness-label" for="input-timing-mode">JSON Clock</label>
+          <select id="input-timing-mode" class="harness-select">
+            <option value="measured" selected>Measured (perf.now)</option>
+            <option value="scheduled">Scheduled (exact)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="harness-actions">
+        <button type="button" class="btn-run" id="btn-run">Run Scenario</button>
+        <button type="button" class="btn-stop" id="btn-stop" disabled>Stop</button>
+        <button type="button" class="btn-reset" id="btn-reset">Reset</button>
+      </div>
+
+      <div class="harness-section">
+        <div class="section-row">
+          <span class="harness-label">Performance Clock Log</span>
+          <span class="badge-muted" id="run-status-badge">Idle</span>
+        </div>
+        <div class="timeline-table-wrap">
+          <table class="timeline-table" aria-label="Measured event timings">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>State</th>
+                <th>Scope</th>
+                <th>Sched</th>
+                <th>Actual</th>
+                <th>Δ ms</th>
+              </tr>
+            </thead>
+            <tbody id="timeline-tbody">
+              <tr><td colspan="6" class="empty-row">Run a scenario to record performance.now() timings.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="harness-section">
+        <div class="section-row">
+          <span class="harness-label">Replay Format 1 JSON</span>
+          <span class="badge-valid" id="validation-badge">Valid</span>
+        </div>
+        <pre class="json-preview" id="json-preview">{}</pre>
+        <div class="export-json-actions">
+          <button type="button" class="btn-chip" id="btn-download-json">Download JSON</button>
+          <button type="button" class="btn-chip" id="btn-copy-json">Copy JSON</button>
+          <button type="button" class="btn-chip" id="btn-run-all">Run All 8</button>
+        </div>
+      </div>
+
+      <!-- Separate Ground-Truth Oracle Drawer (never present in Agent View) -->
+      <div class="harness-section oracle-section">
+        <div class="section-row">
+          <span class="harness-label">Expected Oracle (Separate)</span>
+          <button type="button" class="btn-chip" id="btn-toggle-oracle">Reveal</button>
+        </div>
+        <div class="oracle-box hidden" id="oracle-box">
+          <p class="oracle-note">Stored in <code>expected_oracle.json</code>, never included in Replay JSON or Agent View.</p>
+          <pre class="json-preview oracle-preview" id="oracle-preview"></pre>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="scenarios.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

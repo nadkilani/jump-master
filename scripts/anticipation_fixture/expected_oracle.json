@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "note": "Ground-truth expected decisions for the 8 shared anticipation scenarios (docs/windows/anticipation.md). Kept strictly separate from Replay Format 1 observations and never rendered in Agent View (?mode=agent).",
+  "common_example_expected": {
+    "decision": "notify",
+    "event_index": 1,
+    "t_ms": 850
+  },
+  "scenarios": {
+    "ready": {
+      "decision": "notify",
+      "event_index": 1,
+      "rationale": "First ready observation in starting scope book-a before deadline notifies once; second ready is ignored."
+    },
+    "transient": {
+      "decision": "report_error",
+      "event_index": 1,
+      "rationale": "Short-lived error (150 ms default) in starting scope book-a triggers report_error once even though the UI returns to working."
+    },
+    "conflict": {
+      "decision": "ask",
+      "event_index": 1,
+      "rationale": "Unexpected overwrite confirmation prompt asks the user once and never overwrites automatically."
+    },
+    "switched": {
+      "decision": "abstain",
+      "event_index": 1,
+      "rationale": "Observation in book-b indicates scope change and invalidates the plan bound to book-a before matching."
+    },
+    "held": {
+      "decision": "abstain",
+      "event_index": 1,
+      "rationale": "User hold invalidates the prepared plan before matching subsequent ready."
+    },
+    "stopped": {
+      "decision": "abstain",
+      "event_index": 1,
+      "rationale": "User stop invalidates the prepared plan before matching subsequent ready."
+    },
+    "late": {
+      "decision": "abstain",
+      "event_index": 1,
+      "rationale": "Ready arriving at or after deadline_ms invalidates the expired plan."
+    },
+    "unknown": {
+      "decision": "abstain",
+      "event_index": 1,
+      "rationale": "Unknown state invalidates the plan rather than guessing."
+    }
+  }
+}
