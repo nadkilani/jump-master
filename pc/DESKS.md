@@ -84,6 +84,11 @@ boxes for you to read and change. No desk starts from a plan by itself.
 - **Create update** turns finished research into an Excel workbook, PowerPoint slides
   and an email draft. It opens the new folder under Documents → Jump Master.
   Read and edit Draft.txt before copying it into your mail app. Nothing is sent.
+- With **ChatGPT plan** selected, choose **Create update…** then **From notes…**.
+  Paste a few sentences and choose **Draft update**. Only those notes go to
+  OpenAI. Check the proposed table, correct any figures and choose **Save update**.
+  Try “Sam owns Mobile, 71% complete. Maya owns Website, 85% complete.
+  Correction, Website is now at 92%.” Use **Discard** to leave without saving.
 - In **Live**, say or type “Make an update package with a workbook, slides and an
   email draft. Maya owns the website, 85% complete. Sam owns mobile, 71% complete.”
   When Live proposes a draft, stop the session and choose **Review live draft**.

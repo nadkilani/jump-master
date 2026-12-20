@@ -16,7 +16,10 @@ from freefall_pc.request import CLOUD, LOCAL, configure, control_script  # noqa:
 from freefall_pc.worker import job_guard, main, run  # noqa: E402,F401
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--query"]:  # the settings page asks: no task, no key
+    if sys.argv[1:] == ["--notes"]:  # explicit text-only draft, never a desktop task
+        from freefall_pc.notes import main as notes_main
+        notes_main()
+    elif sys.argv[1:2] == ["--query"]:  # the settings page asks: no task, no key
         from freefall_pc.query import main as query  # noqa: E402
         query(sys.argv[2:])
     elif sys.argv[1:2] == ["--mcp-host"]:  # local MCP (#27): the app's gateway, loopback only

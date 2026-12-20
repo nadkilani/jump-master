@@ -47,7 +47,7 @@ partial class Desktop {
         }
     }
 
-    static DeskSheet.Table ReadLiveDraft(string text){
+    static DeskSheet.Table ReadLiveDraft(string text,string origin=LiveDraftOrigin){
         try{
             var table=UpdateInput.LoadPasted(text);
             // The editor hides reserved Source and Notes fields. Never accept unseen model content.
@@ -55,9 +55,9 @@ partial class Desktop {
                 table.ItemHeading.Any(Char.IsControl) || table.Columns.Any(value=>value.Any(Char.IsControl)))return null;
             foreach(var row in table.Rows){
                 if(row.Item.Any(Char.IsControl) || row.Cells.Any(value=>value.Any(Char.IsControl)))return null;
-                row.Outcome=LiveDraftOrigin;
+                row.Outcome=origin;
             }
-            table.LocalOrigin=LiveDraftOrigin;
+            table.LocalOrigin=origin;
             return table;
         }catch(InvalidDataException){return null;}
     }
@@ -78,15 +78,21 @@ partial class Desktop {
         if(liveDraft==null || liveDraftSession || UpdateCommandBusy() || UpdateCommandReviewing() ||
             savingUpdate || mcpTaskId>0 || sessionLocked)return;
         if(updateEditor!=null){updateEditor.Window.Activate();return;}
-        OpenUpdateEditor("Live draft",liveDraft);
+        OpenDraftEditor("Live draft",liveDraft);
         if(updateEditor==null)return;
-        liveDraftEditor=updateEditor;
-        liveDraftEditor.Window.Closed+=delegate{liveDraftEditor=null;};
         liveDraft=null;
         foreach(var card in liveDraftCards)card.Visibility=Visibility.Collapsed;
     }
 
+    void OpenDraftEditor(string title,DeskSheet.Table table){
+        OpenUpdateEditor(title,table);
+        if(updateEditor==null)return;
+        liveDraftEditor=updateEditor;
+        liveDraftEditor.Window.Closed+=delegate{liveDraftEditor=null;};
+    }
+
     void ClearLiveDraft(){
+        if(updateNotesWindow!=null)updateNotesWindow.Close();
         liveDraftSession=false;
         liveDraft=null;
         foreach(var card in liveDraftCards)card.Visibility=Visibility.Collapsed;

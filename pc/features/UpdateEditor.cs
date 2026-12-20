@@ -114,8 +114,8 @@ partial class Desktop {
             if(source==host.recentUpdate)research=host.recentResearch;
             title=UpdateRevision.DisplayTitle(updateTitle,working);
 
-            bool aiDraft=working.LocalOrigin==LiveDraftOrigin;
-            string heading=aiDraft?"Review live draft":"Revise update";
+            bool aiDraft=working.LocalOrigin==LiveDraftOrigin || working.LocalOrigin==NotesDraftOrigin;
+            string heading=working.LocalOrigin==LiveDraftOrigin?"Review live draft":aiDraft?"Review draft":"Revise update";
             bool wide=working.Columns.Length>=3;
             Window=new Window{
                 Title=heading,
@@ -135,7 +135,7 @@ partial class Desktop {
             var pane=new Grid{Margin=Theme.WindowPad};
             DeskPlace(pane,Ui.Text(heading,Theme.SayLarge,Token.Ink),Theme.NoBorder);
             string rows=working.Rows.Count==1?"1 row":working.Rows.Count+" rows";
-            DeskPlace(pane,aiDraft?Ui.FactLine(LiveDraftOrigin,rows,"Unsaved"):
+            DeskPlace(pane,aiDraft?Ui.FactLine(working.LocalOrigin,rows,"Unsaved"):
                 Ui.FactLine(title,rows,"Original files stay unchanged"),Theme.NoteGap);
             DeskPlace(pane,Ui.Note(aiDraft?"Check the figures before saving a workbook, slides and an unsent email draft.":
                 research==null?"Edit the table and save a new workbook, slides and email draft.":

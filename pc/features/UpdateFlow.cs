@@ -76,10 +76,13 @@ partial class Desktop {
         file.Click+=delegate{PickUpdateFile(deskWindow);};
         var cells=new MenuItem{Header="From Excel or pasted cells…"};
         cells.Click+=delegate{OpenUpdatePaste();};
+        var notes=new MenuItem{Header="From notes…"};
+        notes.Click+=delegate{OpenNotesDraft();};
         var edit=new MenuItem{Header="Edit a file first…"};
         edit.Click+=delegate{PickUpdateToEdit();};
         menu.Items.Add(file);
         menu.Items.Add(cells);
+        menu.Items.Add(notes);
         menu.Items.Add(edit);
         menu.IsOpen=true;
     }

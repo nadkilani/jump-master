@@ -24,6 +24,13 @@ freefall-windows.exe                     one per task (clients/windows, clients/
 
 ## The control protocol
 
+The Desks notes dialog uses a separate text-only worker. After an explicit click,
+`bridge.py --notes` reads one JSON object with a `notes` string from stdin.
+The existing ChatGPT provider must report a ChatGPT account before it receives
+any notes. No desktop session or command executor starts. A single table passes
+the same checks as a Live draft and returns as `result` for review. Closing the
+dialog stops the worker. Saving uses the existing local editor.
+
 UI to worker, on stdin: the first line is the request, every later line is one JSON object `{"op": "<name>", ...}`. The worker ignores (and logs to stderr) unknown ops, malformed lines and handlers that fail.
 
 Worker to UI, on stdout: one JSON object per line with `kind` and `text` and any other fields. The UI ignores kinds nobody registered.
