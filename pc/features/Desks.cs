@@ -259,8 +259,12 @@ partial class Desktop {
         deskNew=Ui.Plain("New task","Show the boxes again. The results stay until a different task starts or you clear the list",delegate{deskEditing=true;DesksShow();deskTask.Focus();});
         deskCopy=Ui.Plain("Copy results","Copy the results as a table",DesksCopy);
         deskClear=Ui.Plain("Clear list","Remove the desks that ended",DesksClear);
-        var actions=new StackPanel{Orientation=Orientation.Horizontal};
-        foreach(var b in new[]{deskStart,deskPlan,deskStopAll,deskSave,deskDeck,deskCopy,deskNew,deskClear})actions.Children.Add(b);
+        deskUpdate=Ui.Secondary("Create update","Save a workbook, slides and an email draft from the results",delegate{CreateDeskUpdate(null);});
+        deskUpdate.Margin=Theme.After;
+        deskImport=Ui.Secondary("Create update from file…","Choose a CSV or TSV to make a workbook, slides and an email draft",PickUpdateFile);
+        deskImport.Margin=Theme.After;
+        var actions=new WrapPanel();
+        foreach(var b in new[]{deskStart,deskPlan,deskImport,deskStopAll,deskUpdate,deskSave,deskDeck,deskCopy,deskNew,deskClear})actions.Children.Add(b);
         DeskPlace(pane,actions,Theme.Above);
         deskReviewOnly=Ui.Toggle("Show only results to review");
         deskReviewOnly.Click+=delegate{DesksShow();};
@@ -272,7 +276,7 @@ partial class Desktop {
 
         deskRows=new WrapPanel{ItemWidth=Theme.DeskTileWidth};
         // The empty list says what desks are for.
-        deskEmpty=Ui.Note("You keep your screen, pointer and keyboard. What the desks find comes back as one table.");
+        deskEmpty=Ui.Note("Start with browser research or choose a CSV or TSV file. Create an update to save a workbook, slides and an email draft together.");
         var list=new StackPanel();
         deskGrid=new Grid{Margin=Theme.Below};deskGridShape=null;
         list.Children.Add(deskEmpty);list.Children.Add(deskGrid);list.Children.Add(deskRows);
@@ -341,6 +345,8 @@ partial class Desktop {
         deskStopAll.Visibility=Show(busy);
         deskClosing.Visibility=Show(busy);
         deskSave.Visibility=deskDeck.Visibility=deskCopy.Visibility=Show(results);
+        deskImport.Visibility=Show(!busy && !done);
+        deskUpdate.Visibility=Show(done);
         Ui.Role(deskSave,done?Ui.RolePrimary:Ui.RoleSecondary);
         deskNew.Visibility=Show(done);
         deskTry.Visibility=Show(!busy && desks.Count==0);

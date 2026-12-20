@@ -81,6 +81,14 @@ boxes for you to read and change. No desk starts from a plan by itself.
   Run it again from its tile."
 - A step that sends, deletes, pays or types into a password field asks first in the desk's
   row and waits 45 seconds. No answer is a no.
+- **Create update** turns finished research into an Excel workbook, PowerPoint slides
+  and an email draft. It opens the new folder under Documents → Jump Master.
+  Read and edit Draft.txt before copying it into your mail app. Nothing is sent.
+- Already have the data? Choose **Create update from file** in Desks. Pick a local
+  UTF-8 CSV or TSV with headings, up to 20 rows and 32,000 characters. Put the item
+  name first, followed by one to six facts. You can add Source and Notes columns.
+  For a project update, try Project, Owner, Progress and Next step. This path works
+  without a model key. The workbook keeps the values as text.
 - **Open spreadsheet** saves the table as a workbook (.xlsx: header frozen, filters on,
   a second sheet that says what the task was and when) and opens it. **Open
   presentation** saves it as slides (.pptx: a title, the comparison as tables, then one
