@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import secrets
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -65,14 +66,10 @@ def _first_problem(run: RunResult) -> str:
     return "ok"
 
 
-def execute(trace: Replay, trace_bytes: bytes, workflow: str, fault: str, workers: int) -> tuple[dict, bytes | None]:
-    """Run one request. Returns the summary and, when one was verified, the review bytes."""
-    build(workflow, "check", trace.scope, trace.scope, fault)  # refuse a bad pairing whatever the trace says
-    decision = replay(trace)
-    summary: dict[str, Any] = {
+def _header(trace: Replay, trace_bytes: bytes, workflow: str, decision: Any) -> dict[str, Any]:
+    return {
         "version": VERSION,
         "workflow": workflow,
-        "fault": fault,
         "trace": {
             "scenario": trace.scenario,
             "scope": trace.scope,
@@ -82,57 +79,67 @@ def execute(trace: Replay, trace_bytes: bytes, workflow: str, fault: str, worker
         "replay": decision.output(),
         "replay_reason": decision.reason,
     }
+
+
+def _passed_through(summary: dict[str, Any], decision: Any) -> None:
+    summary.update(
+        outcome=decision.decision,
+        claimed_output=False,
+        reason=decision.reason,
+        review=None,
+        verified=None,
+        scheduler=None,
+        sandbox_removed=None,
+    )
+
+
+def _schedule(
+    summary: dict[str, Any],
+    workflow: str,
+    tasks: tuple,
+    registry: Any,
+    make_box: Callable[[], Sandbox],
+    budget_ms: int,
+    workers: int,
+) -> tuple[RunResult, bytes | None]:
+    """Run the graph in a fresh box, and hand out the review only if its bytes are the ones checked."""
+    scheduler = Scheduler(registry, workers=workers, budget_s=budget_ms / 1000)
     review: bytes | None = None
-    if decision.decision != "notify":
-        summary.update(
-            outcome=decision.decision,
-            claimed_output=False,
-            reason=decision.reason,
-            review=None,
-            verified=None,
-            scheduler=None,
-            sandbox_removed=None,
-        )
-    else:
-        other = next(s for s in SCOPES if s != trace.scope)
-        tasks = build(workflow, secrets.token_hex(8), trace.scope, other, fault)
-        budget_ms = trace.deadline_ms - decision.t_ms
-        scheduler = Scheduler(REGISTRY, workers=workers, budget_s=budget_ms / 1000)
-        with Sandbox() as box:
-            run = scheduler.run(tasks, box)
-            if run.all_succeeded():
-                review = box.read("review.md")
-                # The bytes handed out are the bytes the checker parsed.
-                if sha256(review) != run.results["review"]["sha256"]:
-                    review = None
-        group = watchers(tasks)
-        overlap_ms = run.overlap_ms(group)
-        ok = review is not None
-        summary.update(
-            outcome="review_ready" if ok else "withheld",
-            claimed_output=ok,
-            reason="verified" if ok else _first_problem(run),
-            review={"sha256": sha256(review), "bytes": len(review)} if review else None,
-            verified=_verified(workflow, run) if ok else None,
-            scheduler={
-                "workers": workers,
-                "budget_ms": budget_ms,
-                "wall_ms": run.wall_ms,
-                "canceled_ms": run.canceled_ms,
-                "max_concurrency": run.max_concurrency(),
-                "overlap": {
-                    "tasks": list(group),
-                    "overlap_ms": overlap_ms,
-                    # The rendezvous only lets the watchers through together.
-                    "proven": run.met(group),
-                },
-                "tasks": [rec.output() for rec in run.records],
+    with make_box() as box:
+        run = scheduler.run(tasks, box)
+        if run.all_succeeded():
+            review = box.read("review.md")
+            # The bytes handed out are the bytes the checker parsed.
+            if sha256(review) != run.results["review"]["sha256"]:
+                review = None
+    group = watchers(tasks)
+    ok = review is not None
+    summary.update(
+        outcome="review_ready" if ok else "withheld",
+        claimed_output=ok,
+        reason="verified" if ok else _first_problem(run),
+        review={"sha256": sha256(review), "bytes": len(review)} if review else None,
+        verified=_verified(workflow, run) if ok else None,
+        scheduler={
+            "workers": workers,
+            "budget_ms": budget_ms,
+            "wall_ms": run.wall_ms,
+            "canceled_ms": run.canceled_ms,
+            "max_concurrency": run.max_concurrency(),
+            "overlap": {
+                "tasks": list(group),
+                "overlap_ms": run.overlap_ms(group),
+                # The rendezvous only lets the watchers through together.
+                "proven": run.met(group),
             },
-            sandbox_removed=box.removed,
-        )
-    want = EXPECTED[decision.decision]
-    if decision.decision == "notify" and fault not in RECOVERABLE:
-        want = "withheld"
+            "tasks": [rec.output() for rec in run.records],
+        },
+        sandbox_removed=box.removed,
+    )
+    return run, review
+
+
+def _judge(summary: dict[str, Any], want: str) -> None:
     summary["expected_outcome"] = want
     summary["accept"] = (
         summary["outcome"] == want
@@ -140,13 +147,38 @@ def execute(trace: Replay, trace_bytes: bytes, workflow: str, fault: str, worker
         and (summary["scheduler"] is None or summary["sandbox_removed"] is True)
         and (want != "review_ready" or summary["scheduler"]["overlap"]["proven"])
     )
+
+
+def execute(trace: Replay, trace_bytes: bytes, workflow: str, fault: str, workers: int) -> tuple[dict, bytes | None]:
+    """Run one request. Returns the summary and, when one was verified, the review bytes."""
+    build(workflow, "check", trace.scope, trace.scope, fault)  # refuse a bad pairing whatever the trace says
+    decision = replay(trace)
+    summary = _header(trace, trace_bytes, workflow, decision)
+    summary["fault"] = fault
+    review: bytes | None = None
+    if decision.decision != "notify":
+        _passed_through(summary, decision)
+    else:
+        other = next(s for s in SCOPES if s != trace.scope)
+        tasks = build(workflow, secrets.token_hex(8), trace.scope, other, fault)
+        budget_ms = trace.deadline_ms - decision.t_ms
+        _, review = _schedule(summary, workflow, tasks, REGISTRY, Sandbox, budget_ms, workers)
+    want = EXPECTED[decision.decision]
+    if decision.decision == "notify" and fault not in RECOVERABLE:
+        want = "withheld"
+    _judge(summary, want)
     return summary, review
 
 
-def run_file(path: Path, workflow: str, fault: str, workers: int) -> tuple[dict, bytes | None]:
+def _read_trace(path: Path) -> tuple[Replay, bytes]:
     trace = load(path)  # refuses anything that is not exactly format 1
     with path.open("rb") as handle:
         data = handle.read()
     if parse(data) != trace:
         raise ReplayError("file changed while it was read")
+    return trace, data
+
+
+def run_file(path: Path, workflow: str, fault: str, workers: int) -> tuple[dict, bytes | None]:
+    trace, data = _read_trace(path)
     return execute(trace, data, workflow, fault, workers)

@@ -55,41 +55,43 @@ def _checked(artifact: str, worker: str, request: str, scope: str) -> Task:
     )
 
 
+def _tail(workflow: str, scope: str) -> list[Task]:
+    """Everything after the two verified inputs."""
+    review = {"scope": scope, "kind": workflow}
+    if workflow == "exports":
+        verified = ("verify-ledger", "verify-summary")
+        return [
+            Task("reconcile", "reconcile", deps=verified),
+            Task("draft", "draft_export_review", deps=(*verified, "reconcile"), params=review),
+            Task("review", "verify_review", deps=(*verified, "draft"), params=review),
+        ]
+    verified = ("verify-rev-1", "verify-rev-2")
+    return [
+        Task("compare", "compare_revisions", deps=verified),
+        Task("check", "check_comparison", deps=("compare", "verify-rev-2")),
+        Task("draft", "draft_revision_review", deps=(*verified, "compare", "check"), params=review),
+        Task("review", "verify_review", deps=(*verified, "check", "draft"), params=review),
+    ]
+
+
+_INPUTS = {
+    "exports": (("ledger", "summary"), "csv", "verify_csv"),
+    "revisions": (("rev-1", "rev-2"), "txt", "verify_text"),
+}
+
+
 def build(workflow: str, request: str, scope: str, other_scope: str, fault: str) -> tuple[Task, ...]:
     if workflow not in _TARGETS:
         raise WorkflowError(f"workflow must be one of {list(WORKFLOWS)}")
     if fault not in _TARGETS[workflow]:
         raise WorkflowError(f"fault {fault!r} does not apply to {workflow}")
     target = _TARGETS[workflow][fault]
-
-    def fault_for(artifact: str) -> str:
-        return fault if artifact == target else "none"
-
-    review = {"scope": scope, "kind": workflow}
-    if workflow == "exports":
-        tasks = []
-        for artifact in ("ledger", "summary"):
-            tasks += _watched(artifact, "csv", request, scope, other_scope, fault_for(artifact))
-            tasks.append(_checked(artifact, "verify_csv", request, scope))
-        verified = ("verify-ledger", "verify-summary")
-        tasks += [
-            Task("reconcile", "reconcile", deps=verified),
-            Task("draft", "draft_export_review", deps=(*verified, "reconcile"), params=review),
-            Task("review", "verify_review", deps=(*verified, "draft"), params=review),
-        ]
-        return tuple(tasks)
+    artifacts, ext, checker = _INPUTS[workflow]
     tasks = []
-    for artifact in ("rev-1", "rev-2"):
-        tasks += _watched(artifact, "txt", request, scope, other_scope, fault_for(artifact))
-        tasks.append(_checked(artifact, "verify_text", request, scope))
-    verified = ("verify-rev-1", "verify-rev-2")
-    tasks += [
-        Task("compare", "compare_revisions", deps=verified),
-        Task("check", "check_comparison", deps=("compare", "verify-rev-2")),
-        Task("draft", "draft_revision_review", deps=(*verified, "compare", "check"), params=review),
-        Task("review", "verify_review", deps=(*verified, "check", "draft"), params=review),
-    ]
-    return tuple(tasks)
+    for artifact in artifacts:
+        tasks += _watched(artifact, ext, request, scope, other_scope, fault if artifact == target else "none")
+        tasks.append(_checked(artifact, checker, request, scope))
+    return tuple(tasks + _tail(workflow, scope))
 
 
 def watchers(tasks: tuple[Task, ...]) -> tuple[str, ...]:
