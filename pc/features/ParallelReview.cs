@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Win32;
 
 // Compare files: native Windows WPF window launched from the Jump Master tray menu.
@@ -94,6 +95,11 @@ partial class Desktop {
 
         var panel = new ParallelReviewPanel(this, view);
         view.Content = panel;
+        view.AllowDrop = true;
+        view.PreviewDragEnter += (s, e) => { panel.HandleDragOver(e); };
+        view.PreviewDragOver += (s, e) => { panel.HandleDragOver(e); };
+        view.PreviewDragLeave += (s, e) => { panel.HandleDragLeave(); };
+        view.PreviewDrop += (s, e) => { panel.HandleDrop(e); };
         view.Activated += delegate { panel.HandleWindowActivated(); };
         view.Deactivated += delegate { panel.HandleWindowDeactivated(); };
         view.StateChanged += delegate { panel.HandleWindowStateChanged(view.WindowState); };
@@ -137,9 +143,11 @@ partial class Desktop {
         readonly Window owner;
         readonly ParallelReviewPairMonitor pairMonitor;
         readonly ComboBox workflowChoice;
+        readonly Border dropCueBorder;
         readonly TextBlock leftSlotLabel, rightSlotLabel;
         readonly TextBlock leftFileText, rightFileText;
         readonly Button leftPickButton, rightPickButton;
+        readonly Button swapButton;
         readonly Button actionButton;
         readonly TextBlock statusText;
         readonly StackPanel problemHost;
@@ -158,13 +166,16 @@ partial class Desktop {
         bool windowActive;
         bool sessionLocked;
         bool closed;
+        bool suppressWorkflowReset;
+        bool dropHighlightActive;
         ParallelReviewFileStamp verifiedLeftStamp;
         ParallelReviewFileStamp verifiedRightStamp;
         string verifiedLeftDisplay = "";
         string verifiedRightDisplay = "";
 
         public bool IsRunning { get { return activeRun != null; } }
-        public bool CanStart { get { return !IsRunning && !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath); } }
+        public bool CanStart { get { return !IsRunning && !sessionLocked && !closed && !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath); } }
+        public bool CanSwap { get { return !IsRunning && !sessionLocked && !closed && (!String.IsNullOrEmpty(leftPath) || !String.IsNullOrEmpty(rightPath)); } }
         public Task ActiveTask { get { return activeTask ?? Task.FromResult(0); } }
         public string Workflow { get { return workflow; } }
         public string StatusSummary { get { return statusText.Text ?? ""; } }
@@ -176,10 +187,21 @@ partial class Desktop {
         public string LeftPathSelected { get { return leftPath; } }
         public string RightPathSelected { get { return rightPath; } }
         public Button ActionButton { get { return actionButton; } }
+        public Button SwapButton { get { return swapButton; } }
+        public Button LeftPickButton { get { return leftPickButton; } }
+        public Button RightPickButton { get { return rightPickButton; } }
         public bool HasProblem { get { return problemHost.Visibility == Visibility.Visible; } }
+        public string ProblemText {
+            get {
+                if (problemHost.Visibility != Visibility.Visible) return "";
+                return String.Join(" ", FindAll<TextBlock>(problemHost).Select(t => t.Text ?? "").Where(t => !String.IsNullOrWhiteSpace(t)));
+            }
+        }
         public bool HasVerifiedResult { get { return hasVerifiedResult; } }
         public bool IsObserving { get { return pairMonitor.IsObserving; } }
         public bool IsPollingActive { get { return pairMonitor.IsPollingActive; } }
+        public bool IsSessionLocked { get { return sessionLocked; } }
+        public bool IsDropHighlightActive { get { return dropHighlightActive; } }
         public int MonitorCheckCount { get { return pairMonitor.CheckCount; } }
         public int ActiveMonitorGeneration { get { return activeMonitorGeneration; } }
 
@@ -188,6 +210,7 @@ partial class Desktop {
             owner = window;
             int pollMs = host.testing ? 60 : ParallelReviewPairMonitor.DefaultPollIntervalMs;
             pairMonitor = new ParallelReviewPairMonitor(OnMonitorPairChanged, pollMs);
+            AllowDrop = true;
             Margin = Theme.WindowPad;
 
             AddRow(Ui.Text("Compare files", Theme.SayLarge, Token.Ink), Theme.NoBorder, GridLength.Auto);
@@ -199,6 +222,7 @@ partial class Desktop {
             });
             workflowChoice.SelectedIndex = 0;
             workflowChoice.SelectionChanged += delegate {
+                if (suppressWorkflowReset) return;
                 string next = workflowChoice.SelectedIndex == 1
                     ? ParallelReviewRunner.WorkflowExports
                     : ParallelReviewRunner.WorkflowRevisions;
@@ -209,23 +233,35 @@ partial class Desktop {
             leftSlotLabel = Ui.Text("Before", Theme.BodyStrong, Token.Ink);
             leftFileText = Ui.Text("No file chosen", Theme.Body, Token.InkSoft);
             leftPickButton = Ui.Secondary("Choose file", "Choose before file", delegate { PickFile(true); });
-            AddRow(BuildFileRow(leftSlotLabel, leftFileText, leftPickButton), Theme.Above, GridLength.Auto);
 
             rightSlotLabel = Ui.Text("After", Theme.BodyStrong, Token.Ink);
             rightFileText = Ui.Text("No file chosen", Theme.Body, Token.InkSoft);
             rightPickButton = Ui.Secondary("Choose file", "Choose after file", delegate { PickFile(false); });
-            AddRow(BuildFileRow(rightSlotLabel, rightFileText, rightPickButton), Theme.NoBorder, GridLength.Auto);
+
+            var fileRows = new StackPanel();
+            fileRows.Children.Add(BuildFileRow(leftSlotLabel, leftFileText, leftPickButton));
+            fileRows.Children.Add(BuildFileRow(rightSlotLabel, rightFileText, rightPickButton));
+            dropCueBorder = new Border {
+                Child = fileRows,
+                BorderThickness = Theme.Hairline,
+                BorderBrush = Brushes.Transparent
+            };
+            AddRow(dropCueBorder, Theme.Above, GridLength.Auto);
 
             actionButton = Ui.Primary("Compare files", "Compare the two selected files", delegate {
                 if (IsRunning) StopComparison();
                 else TriggerCompare();
             });
+            swapButton = Ui.Secondary("Swap files", "Swap before and after files", delegate { SwapFiles(); });
+            swapButton.Margin = Theme.Before;
             statusText = Ui.FactLine("");
             statusText.Margin = Theme.Before;
             statusText.VerticalAlignment = VerticalAlignment.Center;
             var actionBar = new DockPanel();
             DockPanel.SetDock(actionButton, Dock.Left);
+            DockPanel.SetDock(swapButton, Dock.Left);
             actionBar.Children.Add(actionButton);
+            actionBar.Children.Add(swapButton);
             actionBar.Children.Add(statusText);
             AddRow(actionBar, Theme.Above, GridLength.Auto);
 
@@ -239,7 +275,7 @@ partial class Desktop {
             DockPanel.SetDock(reviewFacts, Dock.Top);
             reviewPane.Children.Add(reviewFacts);
 
-            emptyNote = Ui.Note("Select two local files to review the changes.");
+            emptyNote = Ui.Note("Drop two local .txt or .csv files here, or choose each file above.");
             DockPanel.SetDock(emptyNote, Dock.Top);
             reviewPane.Children.Add(emptyNote);
 
@@ -314,25 +350,146 @@ partial class Desktop {
 
         public void HandleWindowDeactivated() {
             windowActive = false;
+            SetDropHighlight(false);
             pairMonitor.SetActive(false);
         }
 
         public void HandleWindowStateChanged(WindowState state) {
             if (state == WindowState.Minimized) {
                 windowActive = false;
+                SetDropHighlight(false);
                 pairMonitor.SetActive(false);
             } else if (owner.IsActive) {
                 HandleWindowActivated();
             }
         }
 
+        void SetDropHighlight(bool active) {
+            if (dropHighlightActive == active) return;
+            dropHighlightActive = active;
+            if (active) {
+                Ui.Paint(dropCueBorder, Border.BorderBrushProperty, Token.Edge);
+            } else {
+                dropCueBorder.ClearValue(Border.BorderBrushProperty);
+                dropCueBorder.BorderBrush = Brushes.Transparent;
+            }
+        }
+
+        static string[] ExtractFileDropPaths(IDataObject data) {
+            if (data == null) return null;
+            try {
+                if (!data.GetDataPresent(DataFormats.FileDrop, false)) return null;
+                return data.GetData(DataFormats.FileDrop, false) as string[];
+            } catch (Exception) {
+                return null;
+            }
+        }
+
+        public void HandleDragOver(DragEventArgs e) {
+            if (e == null) return;
+            e.Handled = true;
+            e.Effects = EvaluateDragData(e.Data);
+        }
+
+        public void HandleDragLeave() {
+            SetDropHighlight(false);
+        }
+
+        public void HandleDrop(DragEventArgs e) {
+            SetDropHighlight(false);
+            if (e == null) return;
+            e.Handled = true;
+            HandleDropData(e.Data);
+        }
+
+        internal DragDropEffects EvaluateDragData(IDataObject data) {
+            string[] paths = ExtractFileDropPaths(data);
+            ParallelReviewIntakeDecision decision = ParallelReviewIntake.EvaluateDrop(
+                paths,
+                IsRunning,
+                sessionLocked || closed || host.closing);
+            if (decision.Accepted) {
+                SetDropHighlight(true);
+                return DragDropEffects.Copy;
+            }
+            SetDropHighlight(false);
+            return DragDropEffects.None;
+        }
+
+        internal ParallelReviewIntakeDecision HandleDropData(IDataObject data) {
+            return TryApplyDroppedPaths(ExtractFileDropPaths(data));
+        }
+
+        public ParallelReviewIntakeDecision TryApplyDroppedPaths(string[] paths) {
+            SetDropHighlight(false);
+            ParallelReviewIntakeDecision decision = ParallelReviewIntake.EvaluateDrop(
+                paths,
+                IsRunning,
+                sessionLocked || closed || host.closing);
+
+            if (closed || host.closing) return decision;
+
+            if (!decision.Accepted) {
+                // While busy or session-locked, reject without interrupting the active run or mutating state.
+                if (decision.Reason == ParallelReviewIntakeRejectReason.Busy ||
+                    decision.Reason == ParallelReviewIntakeRejectReason.SessionLocked) {
+                    return decision;
+                }
+                // Idle & unlocked rejected drop: clear any prior pair and stale result so an accidental
+                // Compare or Ctrl+Enter cannot run the wrong pair.
+                leftPath = "";
+                rightPath = "";
+                UpdateLabels();
+                ShowProblem(decision.Error);
+                statusText.Text = "";
+                UpdateActionState();
+                return decision;
+            }
+
+            workflow = decision.Workflow;
+            int idx = workflow == ParallelReviewRunner.WorkflowExports ? 1 : 0;
+            if (workflowChoice.SelectedIndex != idx) {
+                suppressWorkflowReset = true;
+                try { workflowChoice.SelectedIndex = idx; }
+                finally { suppressWorkflowReset = false; }
+            }
+            leftPath = decision.LeftPath;
+            rightPath = decision.RightPath;
+            ClearStaleOutput();
+            UpdateLabels();
+            statusText.Text = "Pair ready";
+            UpdateActionState();
+            return decision;
+        }
+
+        public bool SwapFiles() {
+            if (IsRunning || sessionLocked || closed || host.closing) return false;
+            if (String.IsNullOrEmpty(leftPath) && String.IsNullOrEmpty(rightPath)) return false;
+
+            string previousLeft = leftPath;
+            leftPath = rightPath;
+            rightPath = previousLeft;
+            ClearStaleOutput();
+            UpdateLabels();
+            if (!String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath)) {
+                statusText.Text = "Order swapped";
+            }
+            UpdateActionState();
+            return true;
+        }
+
         public void SelectWorkflow(string nextWorkflow) {
             if (!ParallelReviewRunner.IsValidWorkflow(nextWorkflow)) return;
+            if (sessionLocked || closed || host.closing) return;
             if (IsRunning) StopComparison();
             if (workflow == nextWorkflow) return;
             workflow = nextWorkflow;
             int idx = workflow == ParallelReviewRunner.WorkflowExports ? 1 : 0;
-            if (workflowChoice.SelectedIndex != idx) workflowChoice.SelectedIndex = idx;
+            if (workflowChoice.SelectedIndex != idx) {
+                suppressWorkflowReset = true;
+                try { workflowChoice.SelectedIndex = idx; }
+                finally { suppressWorkflowReset = false; }
+            }
             leftPath = "";
             rightPath = "";
             ClearStaleOutput();
@@ -359,7 +516,7 @@ partial class Desktop {
         }
 
         void PickFile(bool isLeft) {
-            if (IsRunning) return;
+            if (IsRunning || sessionLocked || closed || host.closing) return;
             bool revisions = workflow == ParallelReviewRunner.WorkflowRevisions;
             string slotTitle = isLeft
                 ? (revisions ? "Choose before file" : "Choose ledger file")
@@ -383,6 +540,9 @@ partial class Desktop {
             rightSlotLabel.Text = rightTitle;
             AutomationProperties.SetName(leftPickButton, revisions ? "Choose before file" : "Choose ledger file");
             AutomationProperties.SetName(rightPickButton, revisions ? "Choose after file" : "Choose summary file");
+            string swapName = revisions ? "Swap before and after files" : "Swap ledger and summary files";
+            AutomationProperties.SetName(swapButton, swapName);
+            swapButton.ToolTip = swapName;
 
             string leftDisplay = ParallelReviewRunner.DisplayName(leftPath, rightPath);
             string rightDisplay = ParallelReviewRunner.DisplayName(rightPath, leftPath);
@@ -402,12 +562,12 @@ partial class Desktop {
             if (!String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath)) {
                 return "Both files are selected. Compare files when you are ready.";
             }
-            return "Select two local files to review the changes.";
+            return "Drop two local .txt or .csv files here, or choose each file above.";
         }
 
         string BuildProblemGuidance(string message) {
             bool bothSelected = !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath);
-            if (!bothSelected) return "Select two local files to review the changes.";
+            if (!bothSelected) return "Drop two local .txt or .csv files here, or choose each file above.";
 
             string lower = (message ?? "").ToLowerInvariant();
             if (workflow == ParallelReviewRunner.WorkflowExports &&
@@ -577,19 +737,21 @@ partial class Desktop {
 
         void UpdateActionState() {
             bool running = IsRunning;
-            workflowChoice.IsEnabled = !running;
-            leftPickButton.IsEnabled = !running;
-            rightPickButton.IsEnabled = !running;
+            bool interactive = !running && !sessionLocked && !closed;
+            workflowChoice.IsEnabled = interactive;
+            leftPickButton.IsEnabled = interactive;
+            rightPickButton.IsEnabled = interactive;
+            swapButton.IsEnabled = interactive && (!String.IsNullOrEmpty(leftPath) || !String.IsNullOrEmpty(rightPath));
             if (running) {
                 Ui.Role(actionButton, Ui.RoleLive);
                 actionButton.Content = "Stop";
                 AutomationProperties.SetName(actionButton, "Stop comparison");
-                actionButton.IsEnabled = true;
+                actionButton.IsEnabled = !closed;
             } else {
                 Ui.Role(actionButton, Ui.RolePrimary);
                 actionButton.Content = "Compare files";
                 AutomationProperties.SetName(actionButton, "Compare the two selected files");
-                actionButton.IsEnabled = !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath);
+                actionButton.IsEnabled = interactive && !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath);
             }
         }
 
@@ -598,7 +760,7 @@ partial class Desktop {
         }
 
         public async Task RunComparisonAsync() {
-            if (IsRunning || closed || host.closing) return;
+            if (IsRunning || sessionLocked || closed || host.closing) return;
             ClearStaleOutput();
 
             string currentWorkflow = workflow;
@@ -689,14 +851,20 @@ partial class Desktop {
 
         public void CancelForSessionLock() {
             sessionLocked = true;
+            SetDropHighlight(false);
             StopMonitoring();
-            if (!IsRunning) return;
-            CancelInternal("Comparison stopped because this PC locked.");
+            if (IsRunning) {
+                CancelInternal("Comparison stopped because this PC locked.");
+            } else if (!closed && !host.closing) {
+                UpdateActionState();
+            }
         }
 
         public void ResumeAfterSessionUnlock() {
             sessionLocked = false;
-            if (closed || host.closing || !windowActive || owner.WindowState == WindowState.Minimized) return;
+            if (closed || host.closing) return;
+            UpdateActionState();
+            if (!windowActive || owner.WindowState == WindowState.Minimized) return;
             if (hasVerifiedResult && verifiedLeftStamp != null && verifiedRightStamp != null &&
                 !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath)) {
                 StartMonitoring(leftPath, rightPath, verifiedLeftStamp, verifiedRightStamp);
@@ -707,6 +875,7 @@ partial class Desktop {
         public void CancelForClose() {
             closed = true;
             runEpoch++;
+            SetDropHighlight(false);
             StopMonitoring();
             pairMonitor.Dispose();
             hasVerifiedResult = false;
@@ -987,11 +1156,19 @@ partial class Desktop {
             if (!parallelReviewPanel.HasVerifiedResult || String.IsNullOrEmpty(parallelReviewPanel.ReviewText))
                 throw new Exception("Stale monitor callback cleared a newer verified result");
 
-            // 10. Session lock stops observing even when idle with a verified result.
+            // 10. Session lock stops observing and rejects drops, swap, and compare while locked.
             HandleParallelReviewSessionSwitch(SessionSwitchReason.SessionLock);
-            if (parallelReviewPanel.IsObserving)
-                throw new Exception("Session lock did not stop file observation");
+            if (parallelReviewPanel.IsObserving || parallelReviewPanel.CanStart || parallelReviewPanel.CanSwap ||
+                parallelReviewPanel.ActionButton.IsEnabled || parallelReviewPanel.SwapButton.IsEnabled)
+                throw new Exception("Session lock did not stop observation and disable controls");
+            var lockedDrop = parallelReviewPanel.TryApplyDroppedPaths(new[] { beforeFile, afterFile });
+            if (lockedDrop.Accepted || lockedDrop.Reason != ParallelReviewIntakeRejectReason.SessionLocked ||
+                parallelReviewPanel.SwapFiles() ||
+                parallelReviewPanel.EvaluateDragData(new DataObject(DataFormats.FileDrop, new[] { beforeFile, afterFile })) != DragDropEffects.None)
+                throw new Exception("Session lock did not reject file drop and swap");
             HandleParallelReviewSessionSwitch(SessionSwitchReason.SessionUnlock);
+            if (!parallelReviewPanel.CanStart || !parallelReviewPanel.CanSwap)
+                throw new Exception("Resuming after lock did not re-enable controls");
 
             // 11. Unverified reply or raw error must never claim success or render raw details.
             parallelReviewExecutor = delegate(string wf, string l, string r, CancellationToken ct) {
@@ -1035,14 +1212,162 @@ partial class Desktop {
                 parallelReviewPanel.RightPathSelected != summaryFile ||
                 !parallelReviewPanel.CanStart ||
                 !parallelReviewPanel.ActionButton.IsEnabled ||
-                parallelReviewPanel.NoticeText.Contains("Select two local files") ||
+                parallelReviewPanel.NoticeText.Contains("Drop two local") ||
                 !parallelReviewPanel.NoticeText.Contains("Both files stay selected") ||
                 !parallelReviewPanel.NoticeText.Contains("mismatch") ||
                 parallelReviewPanel.IsObserving)
                 throw new Exception("Exports amount mismatch did not keep both files selected with relevant guidance");
+
+            // 12b. Pair drop ordering, preserved pickers, stale badge invalidation, keyboard swap, and invalid-pair rejection.
+            string draftTwoFile = Path.Combine(tempRoot, "draft_2.txt");
+            string draftTenFile = Path.Combine(tempRoot, "draft_10.txt");
+            string disallowedFile = Path.Combine(tempRoot, "notes.tmp");
+            File.WriteAllText(draftTwoFile, "v2\n", utf8);
+            File.WriteAllText(draftTenFile, "v10\n", utf8);
+            File.WriteAllText(disallowedFile, "tmp\n", utf8);
+
+            // Deterministic order independent of drag array order (revisions v1/v2, natural numbers, exports ledger/summary).
+            var revOrderDrop = ParallelReviewIntake.EvaluateDrop(new[] { afterFile, beforeFile }, false, false);
+            if (!revOrderDrop.Accepted || revOrderDrop.Workflow != ParallelReviewRunner.WorkflowRevisions ||
+                revOrderDrop.LeftPath != beforeFile || revOrderDrop.RightPath != afterFile)
+                throw new Exception("Pair drop did not order revision files into before and after");
+            var natOrderDrop = ParallelReviewIntake.EvaluateDrop(new[] { draftTenFile, draftTwoFile }, false, false);
+            if (!natOrderDrop.Accepted || natOrderDrop.LeftPath != draftTwoFile || natOrderDrop.RightPath != draftTenFile)
+                throw new Exception("Pair drop did not apply natural numeric ordering");
+            var expOrderDrop = ParallelReviewIntake.EvaluateDrop(new[] { summaryFile, ledgerFile }, false, false);
+            if (!expOrderDrop.Accepted || expOrderDrop.Workflow != ParallelReviewRunner.WorkflowExports ||
+                expOrderDrop.LeftPath != ledgerFile || expOrderDrop.RightPath != summaryFile || !expOrderDrop.OrderInferred)
+                throw new Exception("Pair drop did not order export files into ledger and summary");
+
+            // Non-file drag data and invalid drops are rejected cleanly on drag-over.
+            if (parallelReviewPanel.EvaluateDragData(new DataObject(DataFormats.Text, "plain text")) != DragDropEffects.None ||
+                parallelReviewPanel.IsDropHighlightActive)
+                throw new Exception("Non-file drag data was accepted on drag-over");
+            var validRevData = new DataObject(DataFormats.FileDrop, new[] { afterFile, beforeFile });
+            if (parallelReviewPanel.EvaluateDragData(validRevData) != DragDropEffects.Copy ||
+                !parallelReviewPanel.IsDropHighlightActive)
+                throw new Exception("Valid file pair was not accepted on drag-over");
+            parallelReviewPanel.HandleDragLeave();
+            if (parallelReviewPanel.IsDropHighlightActive)
+                throw new Exception("Drag leave did not clear drop highlight");
+
+            // Dropping a reversed .txt pair switches workflow, sets before/after order, preserves pickers/labels, and does not auto-run.
+            int intakeCalls = 0;
+            string lastRunWorkflow = "";
+            string lastRunLeft = "";
+            string lastRunRight = "";
+            parallelReviewExecutor = delegate(string wf, string l, string r, CancellationToken ct) {
+                intakeCalls++;
+                lastRunWorkflow = wf;
+                lastRunLeft = l;
+                lastRunRight = r;
+                return Task.FromResult(new ParallelReviewResult {
+                    Ok = true,
+                    Parallel = true,
+                    Verified = true,
+                    ExitCode = 0,
+                    Review = "Compared " + ParallelReviewRunner.DisplayName(l, r) + " to " + ParallelReviewRunner.DisplayName(r, l)
+                });
+            };
+            var appliedRev = parallelReviewPanel.HandleDropData(validRevData);
+            if (!appliedRev.Accepted || parallelReviewPanel.Workflow != ParallelReviewRunner.WorkflowRevisions ||
+                parallelReviewPanel.LeftPathSelected != beforeFile || parallelReviewPanel.RightPathSelected != afterFile ||
+                parallelReviewPanel.LeftShown != "v1 / notes.txt" || parallelReviewPanel.RightShown != "v2 / notes.txt" ||
+                AutomationProperties.GetName(parallelReviewPanel.LeftPickButton) != "Choose before file" ||
+                AutomationProperties.GetName(parallelReviewPanel.RightPickButton) != "Choose after file" ||
+                AutomationProperties.GetName(parallelReviewPanel.SwapButton) != "Swap before and after files" ||
+                intakeCalls != 0)
+                throw new Exception("Valid revision pair drop did not populate ordered slots cleanly without auto-running");
+
+            // Explicit Compare produces a verified badge; dropping a valid exports pair clears the stale badge without auto-running.
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (!parallelReviewPanel.HasVerifiedResult || !parallelReviewPanel.ReviewFactsText.Contains("Verified in parallel") || intakeCalls != 1)
+                throw new Exception("Explicit comparison after pair drop did not produce a verified badge");
+
+            var appliedExp = parallelReviewPanel.HandleDropData(new DataObject(DataFormats.FileDrop, new[] { summaryFile, ledgerFile }));
+            if (!appliedExp.Accepted || parallelReviewPanel.Workflow != ParallelReviewRunner.WorkflowExports ||
+                parallelReviewPanel.LeftPathSelected != ledgerFile || parallelReviewPanel.RightPathSelected != summaryFile ||
+                AutomationProperties.GetName(parallelReviewPanel.LeftPickButton) != "Choose ledger file" ||
+                AutomationProperties.GetName(parallelReviewPanel.RightPickButton) != "Choose summary file" ||
+                AutomationProperties.GetName(parallelReviewPanel.SwapButton) != "Swap ledger and summary files" ||
+                parallelReviewPanel.HasVerifiedResult || !String.IsNullOrEmpty(parallelReviewPanel.ReviewFactsText) ||
+                !String.IsNullOrEmpty(parallelReviewPanel.ReviewText) || parallelReviewPanel.IsObserving || intakeCalls != 1)
+                throw new Exception("Valid exports pair drop did not clear stale verified badge and switch workflow without auto-running");
+
+            // Explicit Compare produces verified exports badge; keyboard Swap flips slots, clears stale badge, and runs swapped order on explicit Compare.
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (!parallelReviewPanel.HasVerifiedResult || !parallelReviewPanel.ReviewFactsText.Contains("Verified in parallel") || intakeCalls != 2 ||
+                lastRunWorkflow != ParallelReviewRunner.WorkflowExports || lastRunLeft != ledgerFile || lastRunRight != summaryFile)
+                throw new Exception("Explicit exports comparison did not verify dropped order");
+
+            if (!parallelReviewPanel.SwapButton.IsVisible || !parallelReviewPanel.SwapButton.IsEnabled ||
+                !parallelReviewPanel.SwapButton.Focusable || !parallelReviewPanel.SwapButton.IsTabStop)
+                throw new Exception("Swap button is not visible and keyboard focusable");
+            int swapFilled = FindAll<Button>(parallelReviewWindow).Count(b => b.IsVisible && Ui.Filled(b));
+            if (swapFilled != 1)
+                throw new Exception("Compare files window changed filled button count to " + swapFilled);
+
+            FocusManager.SetFocusedElement(parallelReviewWindow, parallelReviewPanel.SwapButton);
+            parallelReviewPanel.SwapButton.Focus();
+            var swapSource = PresentationSource.FromVisual(parallelReviewWindow);
+            parallelReviewPanel.SwapButton.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, swapSource, 0, Key.Enter) {
+                RoutedEvent = UIElement.KeyDownEvent
+            });
+            await Settle();
+            if (parallelReviewPanel.LeftPathSelected != summaryFile || parallelReviewPanel.RightPathSelected != ledgerFile ||
+                parallelReviewPanel.LeftShown != "summary.csv" || parallelReviewPanel.RightShown != "ledger.csv" ||
+                parallelReviewPanel.HasVerifiedResult || !String.IsNullOrEmpty(parallelReviewPanel.ReviewFactsText) ||
+                !String.IsNullOrEmpty(parallelReviewPanel.ReviewText) || parallelReviewPanel.IsObserving || intakeCalls != 2)
+                throw new Exception("Keyboard swap did not flip slots and clear stale verified badge without auto-running");
+
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (!parallelReviewPanel.HasVerifiedResult || intakeCalls != 3 ||
+                lastRunLeft != summaryFile || lastRunRight != ledgerFile)
+                throw new Exception("Explicit comparison after keyboard swap did not use swapped file order");
+
+            // Invalid drops clear stale verified badge and prevent accidental wrong-pair runs.
+            var invalidDrops = new[] {
+                new[] { beforeFile },
+                new[] { beforeFile, afterFile, draftTwoFile },
+                new[] { dirA, beforeFile },
+                new[] { @"\\server\share\a.txt", beforeFile },
+                new[] { beforeFile, ledgerFile },
+                new[] { beforeFile, disallowedFile },
+                new[] { beforeFile, beforeFile }
+            };
+            for (int i = 0; i < invalidDrops.Length; i++) {
+                parallelReviewPanel.HandleDropData(new DataObject(DataFormats.FileDrop, new[] { beforeFile, afterFile }));
+                parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await parallelReviewPanel.ActiveTask;
+                await Settle();
+                int callsBeforeBad = intakeCalls;
+
+                var badDecision = parallelReviewPanel.TryApplyDroppedPaths(invalidDrops[i]);
+                if (badDecision.Accepted || parallelReviewPanel.HasVerifiedResult ||
+                    !String.IsNullOrEmpty(parallelReviewPanel.ReviewFactsText) ||
+                    !String.IsNullOrEmpty(parallelReviewPanel.ReviewText) ||
+                    !parallelReviewPanel.HasProblem ||
+                    parallelReviewPanel.ProblemText.Contains(tempRoot) ||
+                    !String.IsNullOrEmpty(parallelReviewPanel.LeftPathSelected) ||
+                    !String.IsNullOrEmpty(parallelReviewPanel.RightPathSelected) ||
+                    parallelReviewPanel.CanStart || parallelReviewPanel.ActionButton.IsEnabled ||
+                    parallelReviewPanel.SwapButton.IsEnabled || parallelReviewPanel.IsObserving)
+                    throw new Exception("Invalid drop case " + i + " did not clear stale state and block accidental runs");
+
+                await parallelReviewPanel.RunComparisonAsync();
+                if (intakeCalls != callsBeforeBad)
+                    throw new Exception("Rejected drop case " + i + " allowed an accidental comparison run");
+            }
+
             parallelReviewPanel.SelectWorkflow("revisions");
 
-            // 13. Acceptance #2: cancel a second comparison cleanly and stop observing.
+            // 13. Acceptance #2: cancel a second comparison cleanly, reject drop/swap while busy, and stop observing.
             parallelReviewPanel.SetFilesForCheck(beforeFile, afterFile);
             bool cancelObserved = false;
             var started = new TaskCompletionSource<bool>();
@@ -1054,8 +1379,14 @@ partial class Desktop {
             };
             parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await started.Task;
-            if (!parallelReviewPanel.IsRunning || (parallelReviewPanel.ActionButton.Tag as string) != Ui.RoleLive)
-                throw new Exception("Running comparison did not switch primary button to Stop");
+            if (!parallelReviewPanel.IsRunning || (parallelReviewPanel.ActionButton.Tag as string) != Ui.RoleLive ||
+                parallelReviewPanel.SwapButton.IsEnabled || parallelReviewPanel.SwapFiles())
+                throw new Exception("Running comparison did not switch primary button to Stop and disable swap");
+            var busyDrop = parallelReviewPanel.TryApplyDroppedPaths(new[] { ledgerFile, summaryFile });
+            if (busyDrop.Accepted || busyDrop.Reason != ParallelReviewIntakeRejectReason.Busy ||
+                parallelReviewPanel.EvaluateDragData(new DataObject(DataFormats.FileDrop, new[] { ledgerFile, summaryFile })) != DragDropEffects.None ||
+                parallelReviewPanel.LeftPathSelected != beforeFile || parallelReviewPanel.RightPathSelected != afterFile)
+                throw new Exception("Busy comparison did not reject dropped pair cleanly without interrupting the run");
             parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await parallelReviewPanel.ActiveTask;
             await Settle();
