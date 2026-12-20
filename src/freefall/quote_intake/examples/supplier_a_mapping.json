@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "kind": "quote_column_mapping",
+  "columns": {
+    "supplier": "Vendor name",
+    "item": "Item",
+    "quantity": "Qty",
+    "unit_price": "Unit cost",
+    "currency": "Cur",
+    "shipping": "Delivery",
+    "tax": "VAT"
+  }
+}

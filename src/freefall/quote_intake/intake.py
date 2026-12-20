@@ -1,18 +1,21 @@
-"""Supplier file to quote report: import (#304), compare (#299) in memory, translate rows, publish.
+"""Supplier files to one quote report: import (#304), compare (#299) once, translate rows, publish.
 
-One supplier CSV or one named ``.xlsx`` sheet goes through the quote import layer
-(:func:`freefall.quote_import.import_quotes`), which checks every row against the
-saved column mapping and remembers the source row of each canonical row. The
-canonical CSV stays in memory and goes to the quotes engine
-(:func:`freefall.quotes.compare_sources`) as one :class:`~freefall.quotes.Source`.
-The engine numbers rows by canonical CSV line; every line it names (offer ids and
-rows, group ids, winners, issue rows) is translated back to the supplier file's own
-row, so the report points at what the person can open. Anything the translation
-cannot place on exactly one source row is refused.
+Each input is one supplier CSV or one named ``.xlsx`` sheet with its own saved
+column mapping. Each goes through the quote import layer
+(:func:`freefall.quote_import.import_quotes`), which checks every row and
+remembers the source row of each canonical row. The canonical CSVs stay in
+memory and go to the quotes engine (:func:`freefall.quotes.compare_sources`) in
+one call, one :class:`~freefall.quotes.Source` per input, in the order given, so
+input *n* is ordinal *n* in offer ids (``"n:ROW"``). The engine numbers rows by
+canonical CSV line; every line it names (offer ids and rows, group ids, winners,
+issue rows) is translated back to that input's own row, so the report points at
+what the person can open. Anything the translation cannot place on exactly one
+row of exactly one input is refused.
 
 The report is quote report v1 exactly, with the engine's own rendering, so the
-same input always gives the same bytes. It is published only as a new file, after
-both inputs are read again and found unchanged.
+same inputs in the same order always give the same bytes. It is published only
+as a new file, after every input and every profile is read again and found
+unchanged.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ import hashlib
 import json
 import os
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -45,8 +48,10 @@ OFFER_KEYS = (
 )
 GROUP_KEYS = ("item", "ids", "winner", "reason")
 ISSUE_KEYS = ("source", "row", "message")
-# The one input's number in offer ids ("ordinal:row"): a single file is always 1.
-ORDINAL = 1
+# Bounds on one run as a whole; each file is also bounded by the import layer (10 MB, 50,000 rows).
+MAX_INPUTS = 20
+MAX_TOTAL_BYTES = 40 * 1024 * 1024
+MAX_TOTAL_ROWS = 50_000
 
 
 class QuoteIntakeError(QuoteImportError):
@@ -67,13 +72,30 @@ class Engine:
 
 
 @dataclass(frozen=True)
-class Intake:
-    """A checked report, not yet written, and what it was made from."""
+class Block:
+    """One input as given: its mapping profile, the supplier file and, for .xlsx, the sheet."""
 
+    profile: str | os.PathLike[str]
+    input: str | os.PathLike[str]
+    sheet: str | None = None
+
+
+@dataclass(frozen=True)
+class Part:
+    """One input after checking: what was given, what was read, and the hash of the profile bytes used."""
+
+    block: Block
     conversion: Conversion
+    profile_sha256: str
+
+
+@dataclass(frozen=True)
+class Intake:
+    """A checked report, not yet written, and the inputs it was made from, in order (ordinal 1 first)."""
+
+    parts: tuple[Part, ...]
     report: dict[str, Any]
     data: bytes
-    profile_sha256: str
 
     @property
     def sha256(self) -> str:
@@ -119,21 +141,90 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _label(blocks: Sequence[Block], ordinal: int) -> str:
+    """How a problem names its input: nothing for one input, "Input 2 (B.xlsx): " for several."""
+    if len(blocks) == 1:
+        return ""
+    return f"Input {ordinal} ({file_name(os.fspath(blocks[ordinal - 1].input))}): "
+
+
+def _preflight(blocks: Sequence[Block]) -> None:
+    """Checks that need no file content: count, distinct base names, sizes. Raises with every problem found."""
+    if not blocks:
+        raise QuoteIntakeError(["Give at least one supplier file."])
+    if len(blocks) > MAX_INPUTS:
+        raise QuoteIntakeError([f"{len(blocks)} supplier files were given; at most {MAX_INPUTS} go in one report."])
+    problems = []
+    seen: dict[str, int] = {}
+    for ordinal, block in enumerate(blocks, start=1):
+        # The report names an input by base name only, so two inputs must not share one (case ignored, as on Windows).
+        key = file_name(os.fspath(block.input)).casefold()
+        if key in seen:
+            problems.append(
+                f"Inputs {seen[key]} and {ordinal} have the same file name, "
+                f"{file_name(os.fspath(block.input))}, so the report could not tell them apart. "
+                "Rename one copy."
+            )
+        seen.setdefault(key, ordinal)
+    total = 0
+    for block in blocks:
+        try:
+            total += os.stat(block.input).st_size if os.path.isfile(block.input) else 0
+        except OSError:
+            pass  # the import names a missing or unreadable file
+    if total > MAX_TOTAL_BYTES:
+        problems.append(f"The supplier files add up to more than {MAX_TOTAL_BYTES // (1024 * 1024)} MB.")
+    if problems:
+        raise QuoteIntakeError(problems)
+
+
+def _import(block: Block) -> Part:
+    profile_bytes = _read(block.profile, MAX_PROFILE_BYTES, "Profile")
+    conversion = import_quotes(block.profile, block.input, block.sheet)
+    # The mapping used must be the one in the bytes hashed here, which are checked again before publishing.
+    if parse_profile(profile_bytes) != conversion.profile:
+        raise QuoteIntakeError([f"Profile {file_name(os.fspath(block.profile))} changed while it was being read."])
+    return Part(block, conversion, _sha(profile_bytes))
+
+
+def make_reports(blocks: Sequence[Block], engine: Engine | None = None) -> Intake:
+    """Check every input, then compare them all in one engine call. Writes nothing.
+
+    Every input is imported even when an earlier one fails, so one error lists the
+    problems of all of them. Raises QuoteImportError (or QuoteIntakeError).
+    """
+    blocks = tuple(blocks)
+    engine = engine or load_engine()
+    _preflight(blocks)
+    parts: list[Part] = []
+    if len(blocks) == 1:
+        parts.append(_import(blocks[0]))  # one input: the import layer's error, unchanged
+    else:
+        problems: list[str] = []
+        for ordinal, block in enumerate(blocks, start=1):
+            try:
+                parts.append(_import(block))
+            except QuoteImportError as exc:
+                problems.extend(_label(blocks, ordinal) + p for p in exc.problems)
+        if problems:
+            raise QuoteIntakeError(problems)
+    rows = sum(len(p.conversion.rows) for p in parts)
+    if rows > MAX_TOTAL_ROWS:
+        raise QuoteIntakeError(
+            [f"The supplier files hold {rows} quote rows; at most {MAX_TOTAL_ROWS} go in one report."]
+        )
+    report = translate([p.conversion for p in parts], engine)
+    return Intake(tuple(parts), report, render(report))
+
+
 def make_report(
     profile_path: str | os.PathLike[str],
     input_path: str | os.PathLike[str],
     sheet: str | None = None,
     engine: Engine | None = None,
 ) -> Intake:
-    """Import, compare and translate. Writes nothing; raises QuoteImportError (or QuoteIntakeError)."""
-    engine = engine or load_engine()
-    profile_bytes = _read(profile_path, MAX_PROFILE_BYTES, "Profile")
-    conversion = import_quotes(profile_path, input_path, sheet)
-    # The mapping used must be the one in the bytes hashed here, which are checked again before publishing.
-    if parse_profile(profile_bytes) != conversion.profile:
-        raise QuoteIntakeError([f"Profile {file_name(os.fspath(profile_path))} changed while it was being read."])
-    report = translate(conversion, engine)
-    return Intake(conversion, report, render(report), _sha(profile_bytes))
+    """One input: :func:`make_reports` with a single :class:`Block`."""
+    return make_reports([Block(profile_path, input_path, sheet)], engine)
 
 
 def _row_map(conversion: Conversion) -> dict[int, int]:
@@ -149,9 +240,9 @@ def _row_map(conversion: Conversion) -> dict[int, int]:
     return lines
 
 
-def _fail(conversion: Conversion, what: str) -> QuoteIntakeError:
+def _fail(names: Sequence[str], what: str) -> QuoteIntakeError:
     return QuoteIntakeError(
-        [f"The quotes engine's report for {conversion.source} cannot be traced to source rows: {what}."]
+        [f"The quotes engine's report for {', '.join(names)} cannot be traced to source rows: {what}."]
     )
 
 
@@ -159,70 +250,87 @@ def _exact(value: Any, keys: tuple[str, ...]) -> bool:
     return isinstance(value, dict) and tuple(value) == keys
 
 
-def translate(conversion: Conversion, engine: Engine) -> dict[str, Any]:
-    """Run the engine on the canonical CSV in memory and rewrite its lines as source rows."""
-    name = conversion.source
-    canonical = conversion.csv_text()
-    if canonical.count("\n") != len(conversion.rows) + 1:
-        raise _fail(conversion, "a canonical row spans more than one line")
-    lines = _row_map(conversion)
-    report = engine.compare_sources([engine.source(name, data=canonical.encode("utf-8"))])
+def translate(conversions: Sequence[Conversion], engine: Engine) -> dict[str, Any]:
+    """Run the engine once on all canonical CSVs in memory and rewrite its lines as each input's own rows.
+
+    Input *n* (1-based, in the order given) is the engine's ordinal *n*. Offers must
+    come back in input order and row order, each naming its input's file and a line
+    that is one imported row of that input, with that row's values.
+    """
+    names = [c.source for c in conversions]
+    if len({n.casefold() for n in names}) != len(names):
+        raise QuoteIntakeError(["Two inputs have the same file name, so the report could not tell them apart."])
+    ordinal_of = {name: k for k, name in enumerate(names, start=1)}
+    maps = []
+    sources = []
+    for conversion in conversions:
+        canonical = conversion.csv_text()
+        if canonical.count("\n") != len(conversion.rows) + 1:
+            raise _fail([conversion.source], "a canonical row spans more than one line")
+        maps.append(_row_map(conversion))
+        sources.append(engine.source(conversion.source, data=canonical.encode("utf-8")))
+    report = engine.compare_sources(sources)
     if not _exact(report, REPORT_KEYS) or report["version"] != REPORT_VERSION:
-        raise _fail(conversion, "it is not quote report version 1")
+        raise _fail(names, "it is not quote report version 1")
     if not all(isinstance(report[k], list) for k in REPORT_KEYS[1:]):
-        raise _fail(conversion, "it is not quote report version 1")
+        raise _fail(names, "it is not quote report version 1")
 
     ids: dict[str, str] = {}
     offers = []
+    last: tuple[int, int] = (0, 0)
     for offer in report["offers"]:
-        if not _exact(offer, OFFER_KEYS) or offer["source"] != name:
-            raise _fail(conversion, "an offer has unexpected fields or another file name")
-        line = offer["row"]
-        if type(line) is not int or line == 1 or line not in lines or offer["id"] != f"{ORDINAL}:{line}":
-            raise _fail(conversion, "an offer names a line that is not one quote row")
-        expected = conversion.rows[line - 2].values
-        got = tuple(str(offer[k]) for k in CANONICAL)
-        if got != expected:
-            raise _fail(conversion, f"the offer on line {line} does not hold that row's values")
-        new_id = f"{ORDINAL}:{lines[line]}"
+        if not _exact(offer, OFFER_KEYS) or offer["source"] not in ordinal_of:
+            raise _fail(names, "an offer has unexpected fields or names a file that is not an input")
+        k = ordinal_of[offer["source"]]
+        lines, line = maps[k - 1], offer["row"]
+        if type(line) is not int or line == 1 or line not in lines or offer["id"] != f"{k}:{line}":
+            raise _fail(names, f"an offer for input {k} names a line that is not one of its quote rows")
         if offer["id"] in ids:
-            raise _fail(conversion, f"line {line} has two offers")
+            raise _fail(names, f"input {k} line {line} has two offers")
+        if (k, line) < last:
+            raise _fail(names, "offers are not in input and row order")
+        last = (k, line)
+        expected = conversions[k - 1].rows[line - 2].values
+        if tuple(str(offer[c]) for c in CANONICAL) != expected:
+            raise _fail(names, f"the offer on input {k} line {line} does not hold that row's values")
+        new_id = f"{k}:{lines[line]}"
         ids[offer["id"]] = new_id
         offers.append({**offer, "id": new_id, "row": lines[line]})
-    if len(offers) != len(conversion.rows):
-        raise _fail(conversion, f"{len(conversion.rows)} rows were imported but {len(offers)} offers came back")
+    imported = sum(len(c.rows) for c in conversions)
+    if len(offers) != imported:
+        raise _fail(names, f"{imported} rows were imported but {len(offers)} offers came back")
 
     groups = []
     grouped: list[str] = []
     for group in report["groups"]:
         if not _exact(group, GROUP_KEYS) or not isinstance(group["ids"], list):
-            raise _fail(conversion, "a group has unexpected fields")
+            raise _fail(names, "a group has unexpected fields")
         if any(i not in ids for i in group["ids"]):
-            raise _fail(conversion, "a group names an offer that is not in the report")
+            raise _fail(names, "a group names an offer that is not in the report")
         winner = group["winner"]
         if winner is not None and winner not in group["ids"]:
-            raise _fail(conversion, "a group's winner is not one of its offers")
+            raise _fail(names, "a group's winner is not one of its offers")
         grouped.extend(group["ids"])
         groups.append(
             {**group, "ids": [ids[i] for i in group["ids"]], "winner": None if winner is None else ids[winner]}
         )
     if sorted(grouped) != sorted(ids):
-        raise _fail(conversion, "an offer is in no group or in more than one")
+        raise _fail(names, "an offer is in no group or in more than one")
 
     issues = []
     for issue in report["issues"]:
-        if not _exact(issue, ISSUE_KEYS) or issue["source"] != name:
-            raise _fail(conversion, "an issue has unexpected fields or another file name")
-        row = issue["row"]
-        if row is not None and (type(row) is not int or row not in lines):
-            raise _fail(conversion, "an issue names a line that is not one source row")
-        issues.append({**issue, "row": None if row is None else lines[row]})
+        if not _exact(issue, ISSUE_KEYS) or issue["source"] not in ordinal_of:
+            raise _fail(names, "an issue has unexpected fields or names a file that is not an input")
+        k, row = ordinal_of[issue["source"]], issue["row"]
+        if row is not None and (type(row) is not int or row not in maps[k - 1]):
+            raise _fail(names, f"an issue for input {k} names a line that is not one of its rows")
+        issues.append({**issue, "row": None if row is None else maps[k - 1][row]})
 
     return {"version": REPORT_VERSION, "offers": offers, "groups": groups, "issues": issues}
 
 
 def check_out(out: str | os.PathLike[str], *inputs: str | os.PathLike[str]) -> None:
-    """Refuse an output path that is not a new .json file in an existing folder."""
+    """Refuse an output path that is not a new .json file in an existing folder, or that is an input."""
     path = os.fspath(out)
     name = file_name(path)
     if not name.lower().endswith(".json"):
@@ -236,12 +344,28 @@ def check_out(out: str | os.PathLike[str], *inputs: str | os.PathLike[str]) -> N
             raise QuoteIntakeError([f"{name} is one of the inputs. Choose a new name."])
 
 
-def _unchanged(intake: Intake, profile_path: str | os.PathLike[str], input_path: str | os.PathLike[str]) -> None:
+def paths_of(blocks: Sequence[Block]) -> list[str | os.PathLike[str]]:
+    """Every profile and supplier file given, for :func:`check_out`."""
+    return [p for b in blocks for p in (b.profile, b.input)]
+
+
+def _unchanged(intake: Intake) -> None:
+    """Read every input and every profile again; all must be the bytes that were checked."""
     problems = []
-    if _sha(_read(input_path, MAX_FILE_BYTES, "Supplier file")) != intake.conversion.sha256:
-        problems.append(f"{intake.conversion.source} changed after it was checked.")
-    if _sha(_read(profile_path, MAX_PROFILE_BYTES, "Profile")) != intake.profile_sha256:
-        problems.append(f"Profile {file_name(os.fspath(profile_path))} changed after it was checked.")
+    for ordinal, part in enumerate(intake.parts, start=1):
+        label = _label([p.block for p in intake.parts], ordinal)
+        try:
+            if _sha(_read(part.block.input, MAX_FILE_BYTES, "Supplier file")) != part.conversion.sha256:
+                problems.append(f"{label}{part.conversion.source} changed after it was checked.")
+        except QuoteIntakeError as exc:
+            problems.extend(label + p for p in exc.problems)
+        try:
+            if _sha(_read(part.block.profile, MAX_PROFILE_BYTES, "Profile")) != part.profile_sha256:
+                problems.append(
+                    f"{label}Profile {file_name(os.fspath(part.block.profile))} changed after it was checked."
+                )
+        except QuoteIntakeError as exc:
+            problems.extend(label + p for p in exc.problems)
     if problems:
         raise QuoteIntakeError([*problems, "Run the import again so the report matches the files."])
 
@@ -254,22 +378,17 @@ def _place(temp: str, out: str) -> None:
         os.link(temp, out)  # raises FileExistsError when out exists
 
 
-def publish(
-    intake: Intake,
-    out: str | os.PathLike[str],
-    profile_path: str | os.PathLike[str],
-    input_path: str | os.PathLike[str],
-) -> None:
+def publish(intake: Intake, out: str | os.PathLike[str]) -> None:
     """Write the report as a new file, or nothing.
 
     The bytes go to a new hidden file beside ``out`` (exclusive create), are
-    flushed and read back, then both inputs are read again and must be the
-    bytes that were checked. Only then is the file given its name, by an
+    flushed and read back, then every input and profile is read again and must
+    be the bytes that were checked. Only then is the file given its name, by an
     operation that fails if the name exists. Any failure or cancellation
     before that removes only this run's temporary file.
     """
     path = os.fspath(out)
-    check_out(path, profile_path, input_path)
+    check_out(path, *paths_of([p.block for p in intake.parts]))
     folder = os.path.dirname(os.path.abspath(path))
     temp = os.path.join(folder, f".{file_name(path)}.{secrets.token_hex(8)}.partial")
     created = False
@@ -281,7 +400,7 @@ def publish(
             os.fsync(fh.fileno())
         if _read(temp, len(intake.data), "Report") != intake.data:
             raise QuoteIntakeError(["The report did not read back as written. Nothing was kept."])
-        _unchanged(intake, profile_path, input_path)
+        _unchanged(intake)
         try:
             _place(temp, path)
         except FileExistsError:

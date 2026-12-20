@@ -177,14 +177,32 @@ class FakeSource:
 
 
 def stand_in_report(sources: list[FakeSource]) -> dict:
-    (src,) = sources
+    offers = []
+    for ordinal, src in enumerate(sources, start=1):
+        offers.extend(stand_in_offers(ordinal, src))
+    ids = [o["id"] for o in offers]
+    # Issues on the first input's last canonical line (3 for two rows) and on no line.
+    first = sources[0]
+    issues = [
+        {"source": first.name, "row": first.data.decode().count("\n"), "message": "stand-in issue"},
+        {"source": first.name, "row": None, "message": "x"},
+    ]
+    return {
+        "version": 1,
+        "offers": offers,
+        "groups": [{"item": "Keyboard", "ids": ids, "winner": None, "reason": "tie"}],
+        "issues": issues,
+    }
+
+
+def stand_in_offers(ordinal: int, src: FakeSource) -> list[dict]:
     lines = src.data.decode().splitlines()
     offers = []
     for line_no, line in enumerate(lines[1:], start=2):
         s, item, q, p, c, sh, t = line.split(",")
         offers.append(
             {
-                "id": f"1:{line_no}",
+                "id": f"{ordinal}:{line_no}",
                 "supplier": s,
                 "item": item,
                 "quantity": int(q),
@@ -197,17 +215,7 @@ def stand_in_report(sources: list[FakeSource]) -> dict:
                 "row": line_no,
             }
         )
-    ids = [o["id"] for o in offers]
-    issues = [
-        {"source": src.name, "row": 3, "message": "stand-in issue"},
-        {"source": src.name, "row": None, "message": "x"},
-    ]
-    return {
-        "version": 1,
-        "offers": offers,
-        "groups": [{"item": "Keyboard", "ids": ids, "winner": None, "reason": "tie"}],
-        "issues": issues,
-    }
+    return offers
 
 
 def stand_in(edit=None) -> Engine:
@@ -346,7 +354,7 @@ def test_an_engine_with_another_report_version_is_refused(fake_quotes):
 
 
 def test_every_engine_line_is_translated_to_the_source_row():
-    report = translate(conversion_of(MULTILINE, "m.csv"), stand_in())
+    report = translate([conversion_of(MULTILINE, "m.csv")], stand_in())
     assert [(o["id"], o["row"]) for o in report["offers"]] == [("1:2", 2), ("1:4", 4)]
     assert report["groups"][0]["ids"] == ["1:2", "1:4"]
     assert [i["row"] for i in report["issues"]] == [4, None]  # engine line 3 is source line 4
@@ -357,7 +365,7 @@ def test_the_winner_is_translated_too():
     def win(report):
         report["groups"][0].update(winner="1:3", reason="lowest")
 
-    report = translate(conversion_of(MULTILINE), stand_in(win))
+    report = translate([conversion_of(MULTILINE)], stand_in(win))
     assert report["groups"][0]["winner"] == "1:4"
 
 
@@ -372,12 +380,12 @@ def _drop_last_offer(r):
         (lambda r: r.update(version=2), "not quote report version 1"),
         (lambda r: r.update(extra=[]), "not quote report version 1"),
         (lambda r: r.update(offers={}), "not quote report version 1"),
-        (lambda r: r["offers"][0].update(note="x"), "unexpected fields or another file name"),
-        (lambda r: r["offers"][0].update(source="other.csv"), "unexpected fields or another file name"),
-        (lambda r: r["offers"][0].update(row=9, id="1:9"), "names a line that is not one quote row"),
-        (lambda r: r["offers"][0].update(row=1, id="1:1"), "names a line that is not one quote row"),
-        (lambda r: r["offers"][0].update(row="2"), "names a line that is not one quote row"),
-        (lambda r: r["offers"][0].update(id="2:2"), "names a line that is not one quote row"),
+        (lambda r: r["offers"][0].update(note="x"), "unexpected fields or names a file that is not an input"),
+        (lambda r: r["offers"][0].update(source="other.csv"), "names a file that is not an input"),
+        (lambda r: r["offers"][0].update(row=9, id="1:9"), "names a line that is not one of its quote rows"),
+        (lambda r: r["offers"][0].update(row=1, id="1:1"), "names a line that is not one of its quote rows"),
+        (lambda r: r["offers"][0].update(row="2"), "names a line that is not one of its quote rows"),
+        (lambda r: r["offers"][0].update(id="2:2"), "names a line that is not one of its quote rows"),
         (lambda r: r["offers"][1].update(supplier="A"), "does not hold that row's values"),
         (lambda r: r["offers"].append(dict(r["offers"][0])), "line 2 has two offers"),
         (_drop_last_offer, "2 rows were imported but 1 offers came back"),
@@ -386,25 +394,28 @@ def _drop_last_offer(r):
         (lambda r: r["groups"][0].update(ids=["1:2"], winner="1:3"), "winner is not one of its offers"),
         (lambda r: r["groups"][0]["ids"].pop(), "in no group or in more than one"),
         (lambda r: r["groups"].append(dict(r["groups"][0])), "in no group or in more than one"),
-        (lambda r: r["issues"][0].update(source="x.csv"), "issue has unexpected fields or another file name"),
-        (lambda r: r["issues"][0].update(row=12), "issue names a line that is not one source row"),
-        (lambda r: r["issues"][0].update(row=True), "issue names a line that is not one source row"),
+        (
+            lambda r: r["issues"][0].update(source="x.csv"),
+            "issue has unexpected fields or names a file that is not an input",
+        ),
+        (lambda r: r["issues"][0].update(row=12), "names a line that is not one of its rows"),
+        (lambda r: r["issues"][0].update(row=True), "names a line that is not one of its rows"),
     ],
 )
 def test_evidence_that_cannot_be_placed_on_one_source_row_is_refused(edit, expected):
     with pytest.raises(QuoteIntakeError, match=expected):
-        translate(conversion_of(KEYBOARD), stand_in(edit))
+        translate([conversion_of(KEYBOARD)], stand_in(edit))
 
 
 def test_rows_out_of_order_or_spanning_lines_are_refused():
     conv = conversion_of(KEYBOARD)
     swapped = type(conv)(conv.source, conv.sheet, conv.sha256, conv.profile, conv.rows[::-1])
     with pytest.raises(QuoteIntakeError, match="not in order"):
-        translate(swapped, stand_in())
+        translate([swapped], stand_in())
     broken = type(conv.rows[0])(("A\nB", *conv.rows[0].values[1:]), conv.rows[0].source_row)
     spanning = type(conv)(conv.source, conv.sheet, conv.sha256, conv.profile, (broken, conv.rows[1]))
     with pytest.raises(QuoteIntakeError, match="spans more than one line"):
-        translate(spanning, stand_in())
+        translate([spanning], stand_in())
 
 
 def test_the_canonical_csv_goes_to_the_engine_in_memory_only(tmp_path, monkeypatch):
@@ -417,7 +428,7 @@ def test_the_canonical_csv_goes_to_the_engine_in_memory_only(tmp_path, monkeypat
     src = _write(tmp_path / "s.csv", MULTILINE)
     intake = make_report(PROFILE, src, engine=Engine(FakeSource, compare))
     (only,) = seen
-    assert only.name == "s.csv" and only.data == intake.conversion.csv_text().encode()
+    assert only.name == "s.csv" and only.data == intake.parts[0].conversion.csv_text().encode()
     assert listing(tmp_path) == ["s.csv"]
 
 
@@ -612,9 +623,7 @@ def test_invalid_profiles_write_nothing(tmp_path, fake_quotes, profile):
 
 
 def test_usage_errors_exit_2():
-    with pytest.raises(SystemExit) as info:
-        main(["--input", "x.csv"], stderr=io.StringIO())
-    assert info.value.code == 2
+    assert main(["--input", "x.csv"], stderr=io.StringIO()) == 2
 
 
 # Examples and package hygiene
@@ -650,3 +659,427 @@ def test_errors_from_the_import_layer_keep_their_type(tmp_path, fake_quotes):
     with pytest.raises(QuoteImportError):
         make_report(PROFILE, _write(tmp_path / "s.csv", "Vendor\nA\n"))
     assert issubclass(QuoteIntakeError, QuoteImportError)  # one summary() for both
+
+
+# Several suppliers, each with its own template and mapping, in one report
+
+A_MAP = EXAMPLES / "supplier_a_mapping.json"
+B_MAP = EXAMPLES / "supplier_b_mapping.json"
+A_CSV = EXAMPLES / "supplier_a.csv"
+B_XLSX = EXAMPLES / "supplier_b.xlsx"
+TWO_REPORT = EXAMPLES / "two_suppliers_report.json"
+SUPPLIER_A = "Vendor name,Item,Qty,Unit cost,Cur,Delivery,VAT\nA,Keyboard,2,10.00,USD,15.00,0.00\n"
+
+
+def supplier_b_workbook(*rows: list[object], header: list[object] | None = None) -> bytes:
+    """Supplier B's own template: a cover sheet first, then "Quotes" with other headers in another order."""
+    header = header or [
+        "Product",
+        "Supplier",
+        "Quantity",
+        "Price",
+        "Currency code",
+        "Shipping",
+        "Sales tax",
+        "Lead time",
+    ]
+    rows = rows or (["Keyboard", "B", 2, "12.50", "USD", "3.00", "1.00", "5 days"],)
+    return make_xlsx(
+        {
+            "Cover": {1: ["Synthetic supplier B quote for Jump Master supplier intake."]},
+            "Quotes": {1: header, **{n: r for n, r in enumerate(rows, start=2)}},
+        }
+    )
+
+
+def two_blocks(tmp_path: Path, *, a: str = SUPPLIER_A, b: bytes | None = None, sheet: str = "Quotes") -> list[str]:
+    """Copies of the two example suppliers in tmp_path, as command line blocks (A first)."""
+    for src in (A_MAP, B_MAP):
+        (tmp_path / src.name).write_bytes(src.read_bytes())
+    _write(tmp_path / "supplier_a.csv", a)
+    (tmp_path / "supplier_b.xlsx").write_bytes(supplier_b_workbook() if b is None else b)
+    return [
+        *("--profile", str(tmp_path / A_MAP.name), "--input", str(tmp_path / "supplier_a.csv")),
+        *("--profile", str(tmp_path / B_MAP.name), "--input", str(tmp_path / "supplier_b.xlsx"), "--sheet", sheet),
+    ]
+
+
+def run_blocks(tmp_path: Path, blocks: list[str], *extra: str, answer: str = "", stdin=None):
+    err = io.StringIO()
+    code = main(
+        [*blocks, "--out", str(tmp_path / "report.json"), *extra], stdin=stdin or io.StringIO(answer), stderr=err
+    )
+    return code, err.getvalue()
+
+
+TWO_INPUTS = ["supplier_a.csv", "supplier_a_mapping.json", "supplier_b.xlsx", "supplier_b_mapping.json"]
+
+
+def example_blocks():
+    from freefall.quote_intake import Block
+
+    return [Block(A_MAP, A_CSV), Block(B_MAP, B_XLSX, "Quotes")]
+
+
+@real_engine
+def test_two_suppliers_with_their_own_templates_compare_once_and_b_wins_as_2_2(monkeypatch):
+    from freefall.quote_intake import make_reports
+
+    engine = load_engine()
+    calls = []
+
+    def once(sources):
+        calls.append([s.name for s in sources])
+        return engine.compare_sources(sources)
+
+    intake = make_reports(example_blocks(), Engine(engine.source, once))
+    assert calls == [["supplier_a.csv", "supplier_b.xlsx"]]  # one engine run, inputs in the order given
+    report = intake.report
+    assert report["groups"] == [{"item": "Keyboard", "ids": ["1:2", "2:2"], "winner": "2:2", "reason": "lowest"}]
+    a, b = report["offers"]
+    assert (a["id"], a["supplier"], a["total"], a["source"], a["row"]) == ("1:2", "A", "35.00", "supplier_a.csv", 2)
+    assert (b["id"], b["supplier"], b["total"], b["source"], b["row"]) == ("2:2", "B", "29.00", "supplier_b.xlsx", 2)
+    assert report["issues"] == []
+    assert intake.data == TWO_REPORT.read_bytes()  # the committed example is what the engine makes
+
+
+@real_engine
+def test_python_dash_m_two_suppliers_writes_the_example_report(tmp_path):
+    out = tmp_path / "report.json"
+    args = [
+        *("--profile", str(A_MAP), "--input", str(A_CSV)),
+        *("--profile", str(B_MAP), "--input", str(B_XLSX), "--sheet", "Quotes"),
+        *("--out", str(out), "--yes"),
+    ]
+    proc = subprocess.run(
+        [sys.executable, "-m", "freefall.quote_intake", *args], capture_output=True, text=True, timeout=60, cwd=tmp_path
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert out.read_bytes() == TWO_REPORT.read_bytes()
+    assert "1. supplier_a.csv: 1 quote rows" in proc.stderr
+    assert '2. sheet "Quotes" of supplier_b.xlsx: 1 quote rows' in proc.stderr
+    assert "Keyboard: B is lowest at 29.00 USD (supplier_b.xlsx sheet row 2, offer 2:2)" in proc.stderr
+    assert listing(tmp_path) == ["report.json"]
+
+
+def test_the_committed_two_supplier_report_is_the_shape_the_review_expects():
+    # Runs without #299, so Windows review (#303) and order workbook (#305) fixtures can rely on it.
+    report = json.loads(TWO_REPORT.read_bytes())
+    assert TWO_REPORT.read_bytes() == render(report)
+    assert report["groups"] == [{"item": "Keyboard", "ids": ["1:2", "2:2"], "winner": "2:2", "reason": "lowest"}]
+    assert [(o["source"], o["row"], o["total"]) for o in report["offers"]] == [
+        ("supplier_a.csv", 2, "35.00"),
+        ("supplier_b.xlsx", 2, "29.00"),
+    ]
+    assert b"/" not in TWO_REPORT.read_bytes() and b"\\\\" not in TWO_REPORT.read_bytes()
+
+
+@real_engine
+def test_ordinals_follow_the_command_order(tmp_path):
+    blocks = two_blocks(tmp_path)
+    b_first = blocks[4:] + blocks[:4]
+    code, err = run_blocks(tmp_path, b_first, "--yes")
+    assert code == 0, err
+    report = json.loads((tmp_path / "report.json").read_bytes())
+    assert report["groups"][0] == {"item": "Keyboard", "ids": ["1:2", "2:2"], "winner": "1:2", "reason": "lowest"}
+    assert [(o["id"], o["supplier"], o["source"]) for o in report["offers"]] == [
+        ("1:2", "B", "supplier_b.xlsx"),
+        ("2:2", "A", "supplier_a.csv"),
+    ]
+
+
+@real_engine
+def test_the_winner_of_a_second_input_keeps_its_own_original_row(tmp_path):
+    # Input 2 is a CSV whose first record spans two lines, so its B starts on line 4: offer 2:4.
+    other = tmp_path / "multiline_notes.csv"
+    other.write_bytes(MULTILINE.replace("A,", "C,", 1).encode())
+    blocks = two_blocks(tmp_path)[:4] + ["--profile", str(PROFILE), "--input", str(other)]
+    code, err = run_blocks(tmp_path, blocks, "--yes")
+    assert code == 0, err
+    report = json.loads((tmp_path / "report.json").read_bytes())
+    assert report["groups"][0] == {
+        "item": "Keyboard",
+        "ids": ["1:2", "2:2", "2:4"],
+        "winner": "2:4",
+        "reason": "lowest",
+    }
+    assert [(o["supplier"], o["source"], o["row"]) for o in report["offers"]][2] == ("B", "multiline_notes.csv", 4)
+    assert "(multiline_notes.csv line 4, offer 2:4)" in err
+
+
+@real_engine
+def test_a_tie_across_suppliers_names_no_winner(tmp_path):
+    tie = supplier_b_workbook(["Keyboard", "B", 2, "15.50", "USD", "3.00", "1.00"])  # 2 x 15.50 + 4.00 = 35.00
+    code, err = run_blocks(tmp_path, two_blocks(tmp_path, b=tie), "--yes")
+    assert code == 0, err
+    report = json.loads((tmp_path / "report.json").read_bytes())
+    assert report["groups"] == [{"item": "Keyboard", "ids": ["1:2", "2:2"], "winner": None, "reason": "tie"}]
+    assert [o["total"] for o in report["offers"]] == ["35.00", "35.00"]
+    assert "Keyboard: no winner (tie)" in err
+
+
+@real_engine
+def test_currencies_that_differ_across_suppliers_are_not_compared(tmp_path):
+    eur = supplier_b_workbook(["Keyboard", "B", 2, "12.50", "EUR", "3.00", "1.00"])
+    code, err = run_blocks(tmp_path, two_blocks(tmp_path, b=eur), "--yes")
+    assert code == 0, err
+    report = json.loads((tmp_path / "report.json").read_bytes())
+    assert report["groups"] == [{"item": "Keyboard", "ids": ["1:2", "2:2"], "winner": None, "reason": "mismatch"}]
+    assert [(i["source"], i["row"]) for i in report["issues"]] == [("supplier_a.csv", 2), ("supplier_b.xlsx", 2)]
+    assert all("currencies differ (EUR, USD)" in i["message"] for i in report["issues"])
+
+
+@real_engine
+def test_an_issue_spanning_two_suppliers_points_at_each_original_row(tmp_path):
+    # Supplier B's workbook also carries an offer from A, on sheet row 3: A now has two offers.
+    both = supplier_b_workbook(
+        ["Keyboard", "B", 2, "12.50", "USD", "3.00", "1.00"], ["Keyboard", "A", 2, "9.00", "USD", "0.00", "0.00"]
+    )
+    code, err = run_blocks(tmp_path, two_blocks(tmp_path, b=both), "--yes")
+    assert code == 0, err
+    report = json.loads((tmp_path / "report.json").read_bytes())
+    assert report["groups"][0]["ids"] == ["1:2", "2:2", "2:3"] and report["groups"][0]["winner"] is None
+    assert [(i["source"], i["row"]) for i in report["issues"]] == [
+        ("supplier_a.csv", 2),
+        ("supplier_b.xlsx", 2),
+        ("supplier_b.xlsx", 3),
+    ]
+    assert all("more than one offer from A" in i["message"] for i in report["issues"])
+    assert "3 issue(s)" in err
+
+
+@pytest.mark.parametrize("which", ["supplier_a.csv", "supplier_b.xlsx", "supplier_b_mapping.json"])
+def test_any_input_that_changes_before_publishing_blocks_the_report(tmp_path, fake_quotes, which):
+    blocks = two_blocks(tmp_path)
+
+    class EditsThenConfirms(io.StringIO):
+        def readline(self, *a):
+            target = tmp_path / which
+            target.write_bytes(target.read_bytes() + b"\n")
+            return "yes\n"
+
+    code, err = run_blocks(tmp_path, blocks, stdin=EditsThenConfirms())
+    assert code == 1 and "changed after it was checked" in err and "No report was written" in err
+    ordinal = 1 if which == "supplier_a.csv" else 2
+    assert f"Input {ordinal} (" in err
+    assert listing(tmp_path) == TWO_INPUTS
+
+
+@pytest.mark.parametrize(
+    ("b", "sheet", "expected"),
+    [
+        (b"not a zip", "Quotes", "Input 2 (supplier_b.xlsx): supplier_b.xlsx is not a valid .xlsx workbook"),
+        (None, "quotes", "Input 2 (supplier_b.xlsx): "),
+        (
+            supplier_b_workbook(["Keyboard", "B", 2, "12,50", "USD", "3.00", "1.00"]),
+            "Quotes",
+            "Input 2 (supplier_b.xlsx): Row 2: unit_price",
+        ),
+        (
+            supplier_b_workbook(header=["Product", "Supplier", "Quantity", "Price", "Currency code", "Freight", "Tax"]),
+            "Quotes",
+            'Input 2 (supplier_b.xlsx): Column "Shipping" (mapped to shipping)',
+        ),
+    ],
+)
+def test_a_malformed_second_supplier_writes_nothing(tmp_path, fake_quotes, b, sheet, expected):
+    code, err = run_blocks(tmp_path, two_blocks(tmp_path, b=b, sheet=sheet), "--yes")
+    assert code == 1, err
+    assert "Cannot make a report from supplier_a.csv, supplier_b.xlsx. No report was written." in err
+    assert expected in err and "Input 1" not in err
+    assert listing(tmp_path) == TWO_INPUTS
+
+
+def test_problems_in_every_input_are_listed_together(tmp_path, fake_quotes):
+    blocks = two_blocks(tmp_path, a=SUPPLIER_A.replace("10.00", "ten"), b=b"not a zip")
+    code, err = run_blocks(tmp_path, blocks, "--yes")
+    assert code == 1
+    assert "Input 1 (supplier_a.csv): Row 2: unit_price" in err and "Input 2 (supplier_b.xlsx): " in err
+
+
+def test_each_sheet_belongs_to_its_own_input(tmp_path, fake_quotes):
+    blocks = two_blocks(tmp_path)
+    # The sheet given after A's CSV is A's, not B's: A refuses it and B has none.
+    moved = blocks[:4] + ["--sheet", "Quotes"] + blocks[4:8]
+    code, err = run_blocks(tmp_path, moved, "--yes")
+    assert code == 1
+    assert "Input 1 (supplier_a.csv): supplier_a.csv: --sheet is only for .xlsx files." in err
+    assert "Input 2 (supplier_b.xlsx): " in err and "--sheet" in err
+    assert listing(tmp_path) == TWO_INPUTS
+
+
+def test_two_inputs_with_one_file_name_are_refused_before_reading(tmp_path, fake_quotes, monkeypatch):
+    for folder in ("one", "two"):
+        (tmp_path / folder).mkdir()
+    _write(tmp_path / "one" / "quotes.csv", KEYBOARD)
+    _write(tmp_path / "two" / "Quotes.CSV", KEYBOARD)
+
+    def never(*a):
+        raise AssertionError("read a file before the names were checked")
+
+    monkeypatch.setattr(intake_module, "import_quotes", never)
+    blocks = ["--profile", str(PROFILE), "--input", str(tmp_path / "one" / "quotes.csv")]
+    blocks += ["--profile", str(PROFILE), "--input", str(tmp_path / "two" / "Quotes.CSV")]
+    code, err = run_blocks(tmp_path, blocks, "--yes")
+    assert code == 1 and "Inputs 1 and 2 have the same file name" in err
+    assert str(tmp_path) not in err
+    assert listing(tmp_path) == ["one", "two"]
+
+
+@pytest.mark.parametrize(
+    ("limit", "value", "expected"),
+    [
+        ("MAX_INPUTS", 1, "2 supplier files were given; at most 1"),
+        ("MAX_TOTAL_ROWS", 1, "hold 2 quote rows; at most 1"),
+        ("MAX_TOTAL_BYTES", 100, "add up to more than 0 MB"),
+    ],
+)
+def test_the_run_as_a_whole_is_bounded(tmp_path, fake_quotes, monkeypatch, limit, value, expected):
+    monkeypatch.setattr(intake_module, limit, value)
+    code, err = run_blocks(tmp_path, two_blocks(tmp_path), "--yes")
+    assert code == 1 and expected in err
+    assert listing(tmp_path) == TWO_INPUTS
+
+
+def test_the_report_may_not_be_written_over_any_input(tmp_path, fake_quotes):
+    blocks = two_blocks(tmp_path)
+    before = (tmp_path / "supplier_b_mapping.json").read_bytes()
+    err = io.StringIO()
+    code = main([*blocks, "--out", str(tmp_path / "supplier_b_mapping.json"), "--yes"], stderr=err)
+    assert code == 1 and "already exists" in err.getvalue()
+    assert (tmp_path / "supplier_b_mapping.json").read_bytes() == before
+
+
+def test_two_suppliers_with_the_stand_in_engine_write_one_report(tmp_path, fake_quotes):
+    calls = []
+    real = fake_quotes.compare_sources
+    fake_quotes.compare_sources = lambda sources: calls.append(len(sources)) or real(sources)
+    code, err = run_blocks(tmp_path, two_blocks(tmp_path), answer="yes\n")
+    assert code == 0, err
+    assert calls == [2]
+    report = json.loads((tmp_path / "report.json").read_bytes())
+    assert [(o["id"], o["source"], o["row"]) for o in report["offers"]] == [
+        ("1:2", "supplier_a.csv", 2),
+        ("2:2", "supplier_b.xlsx", 2),
+    ]
+    assert listing(tmp_path) == ["report.json", *TWO_INPUTS]
+
+
+def test_a_single_file_keeps_its_options_in_any_order(tmp_path, fake_quotes):
+    src = _write(tmp_path / "supplier.csv", KEYBOARD)
+    err = io.StringIO()
+    args = ["--out", str(tmp_path / "report.json"), "--input", str(src), "--yes", "--profile", str(PROFILE)]
+    assert main(args, stderr=err) == 0, err.getvalue()
+    assert "Checked supplier.csv: 2 quote rows, compared by the quotes engine." in err.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (
+            ["--profile", "a.json", "--profile", "b.json", "--input", "A.csv"],
+            "must be followed directly by its --input",
+        ),
+        (["--profile", "a.json", "--input", "A.csv", "--input", "B.csv"], "must come directly after its own --profile"),
+        (["--input", "A.csv", "--profile", "a.json", "--profile", "b.json", "--input", "B.csv"], "its own --profile"),
+        (
+            ["--profile", "a.json", "--input", "A.csv", "--out", "r.json", "--profile", "b.json"],
+            "file 2 has no --input",
+        ),
+        (
+            ["--profile", "a.json", "--out", "r.json", "--input", "A.csv", "--profile", "b.json", "--input", "B.csv"],
+            "must be followed directly by its --input",
+        ),
+        (
+            [
+                "--profile",
+                "a.json",
+                "--input",
+                "A.csv",
+                "--profile",
+                "b.json",
+                "--input",
+                "B.xlsx",
+                "--yes",
+                "--sheet",
+                "Q",
+            ],
+            "--sheet must come directly after the --input",
+        ),
+        (
+            ["--sheet", "Q", "--profile", "a.json", "--input", "A.csv", "--profile", "b.json", "--input", "B.xlsx"],
+            "--sheet must come directly after the --input",
+        ),
+        (["--profile", "a.json", "--input", "A.csv", "--sheet", "Q", "--sheet", "R"], "--sheet must come directly"),
+        (["--profile", "a.json", "--input", "A.csv", "--out", "r.json", "--out", "s.json"], "give --out exactly once"),
+        (["--profile", "a.json", "--input", "A.csv", "--yes", "--yes"], "--yes is given more than once"),
+        (["--profile", "a.json", "--input", "--yes"], "--input needs a value"),
+        (["--profile", "a.json", "--input", "A.csv", "--shell", "x"], "unrecognized argument: --shell"),
+    ],
+)
+def test_ambiguous_or_incomplete_blocks_are_usage_errors(tmp_path, args, expected):
+    err = io.StringIO()
+    out = [] if "--out" in args else ["--out", str(tmp_path / "r.json")]
+    assert main([*args, *out], stderr=err) == 2
+    assert expected in err.getvalue() and err.getvalue().startswith("usage:")
+    assert listing(tmp_path) == []
+
+
+def test_help_lists_the_block_form(capsys):
+    assert main(["--help"]) == 0
+    assert "--profile MAPPING.json --input SUPPLIER.csv|SUPPLIER.xlsx [--sheet SHEET] ...]" in capsys.readouterr().out
+
+
+# Translation of several inputs (stand-in engine, runs without #299)
+
+
+def _two_conversions():
+    return [conversion_of(KEYBOARD, "a.csv"), conversion_of(MULTILINE, "b.csv")]
+
+
+def test_each_input_gets_its_own_ordinal_and_rows():
+    def win(report):
+        report["groups"][0].update(winner="2:3", reason="lowest")
+
+    report = translate(_two_conversions(), stand_in(win))
+    assert [(o["id"], o["source"], o["row"]) for o in report["offers"]] == [
+        ("1:2", "a.csv", 2),
+        ("1:3", "a.csv", 3),
+        ("2:2", "b.csv", 2),
+        ("2:4", "b.csv", 4),
+    ]
+    assert report["groups"][0]["winner"] == "2:4"
+
+
+def _swap_inputs(report):
+    report["offers"][1], report["offers"][2] = report["offers"][2], report["offers"][1]
+
+
+@pytest.mark.parametrize(
+    ("edit", "expected"),
+    [
+        (lambda r: r["offers"][2].update(id="1:2"), "input 2 names a line that is not one of its quote rows"),
+        (lambda r: r["offers"][2].update(source="a.csv", id="1:2"), "input 1 line 2 has two offers"),
+        (lambda r: r["offers"][3].update(row=4, id="2:4"), "input 2 names a line that is not one of its quote rows"),
+        (_swap_inputs, "not in input and row order"),
+        (lambda r: r["offers"][2].update(source="B.CSV"), "names a file that is not an input"),
+        (lambda r: r["issues"].append({"source": "b.csv", "row": 6, "message": "x"}), "issue for input 2 names a line"),
+        (lambda r: r["issues"].append({"source": "c.csv", "row": None, "message": "x"}), "not an input"),
+    ],
+)
+def test_evidence_mixed_up_between_inputs_is_refused(edit, expected):
+    with pytest.raises(QuoteIntakeError, match=expected):
+        translate(_two_conversions(), stand_in(edit))
+
+
+def test_translate_refuses_two_inputs_with_one_name():
+    with pytest.raises(QuoteIntakeError, match="same file name"):
+        translate([conversion_of(KEYBOARD, "a.csv"), conversion_of(KEYBOARD, "A.csv")], stand_in())
+
+
+def test_the_two_supplier_examples_are_the_synthetic_ones_these_tests_describe():
+    assert A_CSV.read_bytes() == SUPPLIER_A.encode()
+    assert B_XLSX.read_bytes() == supplier_b_workbook()
+    for mapping in (A_MAP, B_MAP):
+        assert json.loads(mapping.read_bytes())["kind"] == "quote_column_mapping"
+    assert parse_profile(A_MAP.read_bytes()) != parse_profile(B_MAP.read_bytes())

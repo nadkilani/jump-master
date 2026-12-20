@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "kind": "quote_column_mapping",
+  "columns": {
+    "supplier": "Supplier",
+    "item": "Product",
+    "quantity": "Quantity",
+    "unit_price": "Price",
+    "currency": "Currency code",
+    "shipping": "Shipping",
+    "tax": "Sales tax"
+  }
+}
