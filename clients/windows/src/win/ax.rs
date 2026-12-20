@@ -34,7 +34,7 @@ use freefall_client_core::privacy::{AxNode, MAX_OUT_OF_VIEW, TargetBinding};
 use freefall_client_core::protocol::AxElement;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
-use windows::Win32::System::Variant::{VARIANT, VT_BOOL, VariantClear};
+use windows::Win32::System::Variant::{VARIANT, VT_BOOL, VT_I4, VariantClear};
 use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationElement,
     IUIAutomationExpandCollapsePattern, IUIAutomationItemContainerPattern, IUIAutomationVirtualizedItemPattern,
@@ -47,10 +47,11 @@ use windows::Win32::UI::Accessibility::{
     UIA_AutomationIdPropertyId, UIA_BoundingRectanglePropertyId, UIA_ControlTypePropertyId,
     UIA_ExpandCollapsePatternId, UIA_HelpTextPropertyId, UIA_InvokePatternId, UIA_IsEnabledPropertyId,
     UIA_IsOffscreenPropertyId, UIA_IsPasswordPropertyId, UIA_LegacyIAccessiblePatternId, UIA_NamePropertyId,
-    UIA_NativeWindowHandlePropertyId, UIA_PROPERTY_ID, UIA_ProcessIdPropertyId, UIA_SelectionItemPatternId,
-    UIA_TogglePatternId, UIA_ValuePatternId, UIA_WindowIsModalPropertyId, UIA_ClassNamePropertyId,
-    UIA_IsDialogPropertyId, UIA_IsItemContainerPatternAvailablePropertyId, UIA_ItemContainerPatternId,
-    UIA_VirtualizedItemPatternId, TreeScope_Element, UIA_E_TIMEOUT,
+    UIA_NativeWindowHandlePropertyId, UIA_PROPERTY_ID, UIA_ProcessIdPropertyId, UIA_SelectionItemIsSelectedPropertyId,
+    UIA_SelectionItemPatternId, UIA_TogglePatternId, UIA_ToggleToggleStatePropertyId, UIA_ValuePatternId,
+    UIA_WindowIsModalPropertyId, UIA_ClassNamePropertyId, UIA_IsDialogPropertyId,
+    UIA_IsItemContainerPatternAvailablePropertyId, UIA_ItemContainerPatternId, UIA_VirtualizedItemPatternId,
+    TreeScope_Element, UIA_E_TIMEOUT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GW_OWNER, GWL_STYLE, GetForegroundWindow, GetWindow, GetWindowLongW, IsHungAppWindow, IsWindow, SMTO_ABORTIFHUNG,
@@ -205,6 +206,10 @@ impl WinAx {
                 // An older system refuses IsDialog: the others still tell a dialog.
                 let _ = cache.AddProperty(UIA_PROPERTY_ID(id));
             }
+            // Radio selection and checkbox toggle state for the current tree read;
+            // if a system refuses either property, `read` falls back to the live pattern.
+            let _ = cache.AddProperty(UIA_SelectionItemIsSelectedPropertyId);
+            let _ = cache.AddProperty(UIA_ToggleToggleStatePropertyId);
             cache.SetTreeScope(TreeScope_Subtree).map_err(err("tree scope"))?;
             cache
                 .SetTreeFilter(&uia.ControlViewCondition().map_err(err("control view"))?)
@@ -408,17 +413,25 @@ impl WinAx {
             // On or off, for Guide's pointer and its follow-up (issue 9). A
             // failed read leaves the value out: unknown, never off.
             if uia::reads_state(control_type, is_password, under_password) {
-                out.value = if control_type == uia::control::RADIO_BUTTON {
-                    e.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)
-                        .and_then(|p| p.CurrentIsSelected())
-                        .ok()
-                        .map(|b| uia::selected_value(b.as_bool()))
-                } else {
-                    e.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId)
-                        .and_then(|p| p.CurrentToggleState())
-                        .ok()
-                        .and_then(|t| uia::toggle_value(t.0))
-                };
+                out.value = resolve_state(
+                    control_type,
+                    is_password,
+                    under_password,
+                    || cached_bool(e, UIA_SelectionItemIsSelectedPropertyId),
+                    || {
+                        e.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)
+                            .and_then(|p| p.CurrentIsSelected())
+                            .ok()
+                            .map(|b| b.as_bool())
+                    },
+                    || cached_i32(e, UIA_ToggleToggleStatePropertyId),
+                    || {
+                        e.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId)
+                            .and_then(|p| p.CurrentToggleState())
+                            .ok()
+                            .map(|t| t.0)
+                    },
+                );
             }
             out
         }
@@ -1228,5 +1241,273 @@ impl WinAx {
             }
         }
         Ok(rects)
+    }
+}
+
+/// Strictly reads a `VT_BOOL` UIA property variant. Rejects `VT_UNKNOWN`
+/// (`ReservedNotSupportedValue`), `VT_EMPTY`, and any coerced type so an
+/// unsupported property never turns into a default `false`.
+fn variant_bool(v: &VARIANT) -> Option<bool> {
+    // SAFETY: reads `vt` first and only accesses `boolVal` when `vt == VT_BOOL`.
+    unsafe {
+        let inner = &v.Anonymous.Anonymous;
+        (inner.vt == VT_BOOL).then(|| inner.Anonymous.boolVal.as_bool())
+    }
+}
+
+/// Strictly reads a `VT_I4` UIA property variant. Rejects `VT_UNKNOWN`
+/// (`ReservedNotSupportedValue`), `VT_EMPTY`, and any coerced type so an
+/// unsupported property never turns into a default integer state.
+fn variant_i32(v: &VARIANT) -> Option<i32> {
+    // SAFETY: reads `vt` first and only accesses `lVal` when `vt == VT_I4`.
+    unsafe {
+        let inner = &v.Anonymous.Anonymous;
+        (inner.vt == VT_I4).then(|| inner.Anonymous.lVal)
+    }
+}
+
+/// Cached UIA boolean property with `ignoreDefaultValue = true`, so an
+/// unsupported property yields `ReservedNotSupportedValue` instead of a default.
+fn cached_bool(e: &IUIAutomationElement, id: UIA_PROPERTY_ID) -> Option<bool> {
+    // SAFETY: cached read on an element from this thread's UIA client;
+    // `VARIANT::drop` calls `VariantClear` when `v` goes out of scope.
+    let v = unsafe { e.GetCachedPropertyValueEx(id, true) }.ok()?;
+    variant_bool(&v)
+}
+
+/// Cached UIA integer property with `ignoreDefaultValue = true`.
+fn cached_i32(e: &IUIAutomationElement, id: UIA_PROPERTY_ID) -> Option<i32> {
+    // SAFETY: as above.
+    let v = unsafe { e.GetCachedPropertyValueEx(id, true) }.ok()?;
+    variant_i32(&v)
+}
+
+/// Resolves a radio button's selection or a checkbox's toggle state for the
+/// current tree read: enforces `uia::reads_state`, uses a trusted cached value
+/// when present, and falls back to the live pattern otherwise.
+fn resolve_state(
+    control_type: i32,
+    is_password: bool,
+    under_password: bool,
+    cached_selected: impl FnOnce() -> Option<bool>,
+    live_selected: impl FnOnce() -> Option<bool>,
+    cached_toggle: impl FnOnce() -> Option<i32>,
+    live_toggle: impl FnOnce() -> Option<i32>,
+) -> Option<String> {
+    if !uia::reads_state(control_type, is_password, under_password) {
+        return None;
+    }
+    if control_type == uia::control::RADIO_BUTTON {
+        cached_selected().or_else(live_selected).map(uia::selected_value)
+    } else {
+        cached_toggle()
+            .and_then(uia::toggle_value)
+            .or_else(|| live_toggle().and_then(uia::toggle_value))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::mem::ManuallyDrop;
+
+    use windows::Win32::System::Variant::{VARIANT_0, VARIANT_0_0, VARIANT_0_0_0, VT_UNKNOWN};
+
+    use super::*;
+
+    fn unknown_variant() -> VARIANT {
+        VARIANT {
+            Anonymous: VARIANT_0 {
+                Anonymous: ManuallyDrop::new(VARIANT_0_0 {
+                    vt: VT_UNKNOWN,
+                    wReserved1: 0,
+                    wReserved2: 0,
+                    wReserved3: 0,
+                    Anonymous: VARIANT_0_0_0 {
+                        punkVal: ManuallyDrop::new(None),
+                    },
+                }),
+            },
+        }
+    }
+
+    #[test]
+    fn variant_bool_reads_only_vt_bool() {
+        assert_eq!(variant_bool(&VARIANT::from(true)), Some(true));
+        assert_eq!(variant_bool(&VARIANT::from(false)), Some(false));
+        assert_eq!(variant_bool(&VARIANT::default()), None, "VT_EMPTY is never false");
+        assert_eq!(variant_bool(&unknown_variant()), None, "VT_UNKNOWN is never false");
+        assert_eq!(variant_bool(&VARIANT::from(0i32)), None, "VT_I4 is not coerced");
+        assert_eq!(variant_bool(&VARIANT::from(1i32)), None, "VT_I4 is not coerced");
+        assert_eq!(variant_bool(&VARIANT::from(1i16)), None, "VT_I2 is not coerced");
+    }
+
+    #[test]
+    fn variant_i32_reads_only_vt_i4() {
+        assert_eq!(variant_i32(&VARIANT::from(0i32)), Some(0));
+        assert_eq!(variant_i32(&VARIANT::from(1i32)), Some(1));
+        assert_eq!(variant_i32(&VARIANT::from(2i32)), Some(2));
+        assert_eq!(variant_i32(&VARIANT::from(7i32)), Some(7));
+        assert_eq!(variant_i32(&VARIANT::default()), None, "VT_EMPTY is never 0");
+        assert_eq!(variant_i32(&unknown_variant()), None, "VT_UNKNOWN is never 0");
+        assert_eq!(variant_i32(&VARIANT::from(true)), None, "VT_BOOL is not coerced");
+        assert_eq!(variant_i32(&VARIANT::from(false)), None, "VT_BOOL is not coerced");
+        assert_eq!(variant_i32(&VARIANT::from(1i16)), None, "VT_I2 is not coerced");
+        assert_eq!(variant_i32(&VARIANT::from(1u32)), None, "VT_UI4 is not coerced");
+    }
+
+    #[test]
+    fn radio_state_prefers_cached_bool_without_live_fallback() {
+        for (cached, want) in [(true, "on"), (false, "off")] {
+            let live_calls = Cell::new(0);
+            let got = resolve_state(
+                uia::control::RADIO_BUTTON,
+                false,
+                false,
+                || Some(cached),
+                || {
+                    live_calls.set(live_calls.get() + 1);
+                    Some(!cached)
+                },
+                || unreachable!("toggle cache is never read for radio buttons"),
+                || unreachable!("toggle pattern is never read for radio buttons"),
+            );
+            assert_eq!(got.as_deref(), Some(want));
+            assert_eq!(live_calls.get(), 0, "trusted cached radio state skips live pattern");
+        }
+    }
+
+    #[test]
+    fn radio_state_falls_back_to_live_and_preserves_unknown() {
+        let live_calls = Cell::new(0);
+        let got = resolve_state(
+            uia::control::RADIO_BUTTON,
+            false,
+            false,
+            || None,
+            || {
+                live_calls.set(live_calls.get() + 1);
+                Some(true)
+            },
+            || unreachable!(),
+            || unreachable!(),
+        );
+        assert_eq!(got.as_deref(), Some("on"));
+        assert_eq!(live_calls.get(), 1);
+
+        let unknown = resolve_state(
+            uia::control::RADIO_BUTTON,
+            false,
+            false,
+            || None,
+            || None,
+            || unreachable!(),
+            || unreachable!(),
+        );
+        assert_eq!(unknown, None, "unsupported radio state stays unknown, never off");
+    }
+
+    #[test]
+    fn checkbox_state_prefers_cached_toggle_without_live_fallback() {
+        for (cached, want) in [(0, "off"), (1, "on"), (2, "mixed")] {
+            let live_calls = Cell::new(0);
+            let got = resolve_state(
+                uia::control::CHECK_BOX,
+                false,
+                false,
+                || unreachable!("radio cache is never read for checkboxes"),
+                || unreachable!("radio pattern is never read for checkboxes"),
+                || Some(cached),
+                || {
+                    live_calls.set(live_calls.get() + 1);
+                    Some(1)
+                },
+            );
+            assert_eq!(got.as_deref(), Some(want));
+            assert_eq!(live_calls.get(), 0, "trusted cached toggle state skips live pattern");
+        }
+    }
+
+    #[test]
+    fn checkbox_state_falls_back_on_missing_or_unknown_cached_value() {
+        let live_calls = Cell::new(0);
+        let from_missing = resolve_state(
+            uia::control::CHECK_BOX,
+            false,
+            false,
+            || unreachable!(),
+            || unreachable!(),
+            || None,
+            || {
+                live_calls.set(live_calls.get() + 1);
+                Some(1)
+            },
+        );
+        assert_eq!(from_missing.as_deref(), Some("on"));
+        assert_eq!(live_calls.get(), 1);
+
+        let live_calls = Cell::new(0);
+        let from_unknown_cached = resolve_state(
+            uia::control::CHECK_BOX,
+            false,
+            false,
+            || unreachable!(),
+            || unreachable!(),
+            || Some(7),
+            || {
+                live_calls.set(live_calls.get() + 1);
+                Some(2)
+            },
+        );
+        assert_eq!(from_unknown_cached.as_deref(), Some("mixed"));
+        assert_eq!(live_calls.get(), 1);
+
+        let still_unknown = resolve_state(
+            uia::control::CHECK_BOX,
+            false,
+            false,
+            || unreachable!(),
+            || unreachable!(),
+            || Some(7),
+            || Some(9),
+        );
+        assert_eq!(still_unknown, None, "unknown toggle states stay unknown, never off");
+
+        let unsupported = resolve_state(
+            uia::control::CHECK_BOX,
+            false,
+            false,
+            || unreachable!(),
+            || unreachable!(),
+            || None,
+            || None,
+        );
+        assert_eq!(unsupported, None);
+    }
+
+    #[test]
+    fn state_read_gates_block_sensitive_and_non_state_controls() {
+        let cases = [
+            (uia::control::RADIO_BUTTON, true, false),
+            (uia::control::RADIO_BUTTON, false, true),
+            (uia::control::CHECK_BOX, true, false),
+            (uia::control::CHECK_BOX, false, true),
+            (uia::control::EDIT, false, false),
+            (uia::control::BUTTON, false, false),
+            (uia::control::COMBO_BOX, false, false),
+            (uia::control::DOCUMENT, false, false),
+        ];
+        for (control_type, is_password, under_password) in cases {
+            let got = resolve_state(
+                control_type,
+                is_password,
+                under_password,
+                || unreachable!("gated control must not read cached selection"),
+                || unreachable!("gated control must not read live selection"),
+                || unreachable!("gated control must not read cached toggle"),
+                || unreachable!("gated control must not read live toggle"),
+            );
+            assert_eq!(got, None);
+        }
     }
 }
