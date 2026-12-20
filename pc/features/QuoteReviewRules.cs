@@ -48,6 +48,8 @@ sealed class QuoteItemReview {
     public string Status;
     public string ChosenOfferId;
     public string Reason;
+    public bool NeedsReReview;
+    public string RevisionSummary;
     public readonly List<QuoteFlag> Flags = new List<QuoteFlag>();
 }
 
@@ -64,7 +66,9 @@ sealed class QuoteReviewState {
             reviews[g.Item] = new QuoteItemReview {
                 Status = QuoteReviewRules.StatusUndecided,
                 ChosenOfferId = null,
-                Reason = ""
+                Reason = "",
+                NeedsReReview = false,
+                RevisionSummary = null
             };
         }
     }
@@ -92,6 +96,14 @@ sealed class QuoteReviewState {
             String.Equals(r.ChosenOfferId, g.Winner, StringComparison.Ordinal);
     }
 
+    public int NeedsReReviewCount() {
+        int count = 0;
+        foreach (var g in Report.Groups) {
+            if (reviews[g.Item].NeedsReReview) count++;
+        }
+        return count;
+    }
+
     public string Choose(string item, string offerId, string reason) {
         QuoteGroup g;
         if (item == null || !groupsByItem.TryGetValue(item, out g)) return "Choose a valid item.";
@@ -101,6 +113,7 @@ sealed class QuoteReviewState {
         r.Status = QuoteReviewRules.StatusChosen;
         r.ChosenOfferId = offerId;
         r.Reason = reason ?? "";
+        r.NeedsReReview = false;
         return null;
     }
 
@@ -110,6 +123,7 @@ sealed class QuoteReviewState {
         r.Status = QuoteReviewRules.StatusDeferred;
         r.ChosenOfferId = null;
         r.Reason = reason ?? "";
+        r.NeedsReReview = false;
         return null;
     }
 
@@ -181,6 +195,8 @@ sealed class QuoteReviewState {
     public string ValidateForExport(Func<string, bool> sensitiveCheck) {
         if (!QuoteReviewRules.IsSafeFileName(Report.ReportSource))
             return "The report file name is not valid.";
+        if (!QuoteReviewRules.IsValidSha256Hex(Report.Fingerprint))
+            return "The loaded report SHA-256 hash is missing or invalid.";
         foreach (var g in Report.Groups) {
             var r = reviews[g.Item];
             if (r.Status == QuoteReviewRules.StatusChosen) {
@@ -232,6 +248,7 @@ sealed class QuoteReviewState {
         w.Key("exported_at"); w.StringValue(utcNow.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture));
         w.Key("report_source"); w.StringValue(Report.ReportSource);
         w.Key("report_version"); w.IntValue(Report.Version);
+        w.Key("report_sha256"); w.StringValue(Report.Fingerprint);
 
         w.Key("summary");
         w.BeginObject();
@@ -315,6 +332,59 @@ sealed class QuoteReviewState {
     }
 }
 
+sealed class QuoteOfferDiff {
+    public string Kind; // "unchanged", "changed", "added", "removed"
+    public QuoteOffer Previous;
+    public QuoteOffer Current;
+    public string[] ChangedFields;
+}
+
+sealed class QuoteItemDiff {
+    public string Kind; // "unchanged", "changed", "added", "removed"
+    public string Item;
+    public string PreviousItem;
+    public QuoteGroup PreviousGroup;
+    public QuoteGroup CurrentGroup;
+    public QuoteOffer PreviousWinner;
+    public QuoteOffer CurrentWinner;
+    public bool WinnerChanged;
+    public bool ReasonChanged;
+    public bool OrderOrIdChanged;
+    public bool IssueSourceChanged;
+    public bool AmbiguousOffers;
+    public QuoteOfferDiff[] OfferDiffs;
+    public string[] ChangeNotes;
+    public string PriorStatus;
+    public string PriorChosenSupplier;
+    public string PriorChosenOfferId;
+    public string PriorChosenTotal;
+    public string PriorChosenCurrency;
+    public int PriorFlagCount;
+    public bool PriorChoiceInvalidated;
+    public bool CanPreservePriorReview;
+    public bool MustReReview;
+}
+
+sealed class QuoteIssueDiff {
+    public string Kind; // "added", "removed"
+    public QuoteIssue Issue;
+}
+
+sealed class QuoteRevisionComparison {
+    public QuoteReport PreviousReport;
+    public QuoteReport CurrentReport;
+    public bool HashChanged;
+    public QuoteItemDiff[] Items;
+    public QuoteIssueDiff[] IssueDiffs;
+    public int ChangedItemCount;
+    public int AddedItemCount;
+    public int RemovedItemCount;
+    public int UntouchedItemCount;
+    public int MustReReviewCount;
+    public int InvalidatedChoiceCount;
+    public int PreservableItemCount;
+}
+
 static class QuoteReviewRules {
     public const int MaxReportBytes = 8 * 1024 * 1024;
     public const int MaxOffers = 10000;
@@ -356,9 +426,23 @@ static class QuoteReviewRules {
         }
     }
 
+    public static bool IsValidSha256Hex(string value) {
+        if (value == null || value.Length != 64) return false;
+        for (int i = 0; i < value.Length; i++) {
+            char c = value[i];
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+        }
+        return true;
+    }
+
+    public static string ShortHash(string sha256) {
+        if (String.IsNullOrEmpty(sha256)) return "";
+        return sha256.Length > 12 ? sha256.Substring(0, 12) : sha256;
+    }
+
     public static bool IsFreshBytes(string expectedSha256, byte[] currentBytes) {
-        if (String.IsNullOrEmpty(expectedSha256) || currentBytes == null) return false;
-        return String.Equals(expectedSha256, Sha256Hex(currentBytes), StringComparison.OrdinalIgnoreCase);
+        if (!IsValidSha256Hex(expectedSha256) || currentBytes == null) return false;
+        return String.Equals(expectedSha256, Sha256Hex(currentBytes), StringComparison.Ordinal);
     }
 
     public static bool IsSafeFieldText(string value, int maxChars) {
@@ -667,6 +751,566 @@ static class QuoteReviewRules {
         return (int)n;
     }
 
+    public static bool OffersExactEqual(QuoteOffer a, QuoteOffer b) {
+        if (ReferenceEquals(a, b)) return true;
+        if (a == null || b == null) return false;
+        return String.Equals(a.Id, b.Id, StringComparison.Ordinal) &&
+            String.Equals(a.Supplier, b.Supplier, StringComparison.Ordinal) &&
+            String.Equals(a.Item, b.Item, StringComparison.Ordinal) &&
+            a.Quantity == b.Quantity &&
+            String.Equals(a.UnitPrice, b.UnitPrice, StringComparison.Ordinal) &&
+            String.Equals(a.Currency, b.Currency, StringComparison.Ordinal) &&
+            String.Equals(a.Shipping, b.Shipping, StringComparison.Ordinal) &&
+            String.Equals(a.Tax, b.Tax, StringComparison.Ordinal) &&
+            String.Equals(a.Total, b.Total, StringComparison.Ordinal) &&
+            String.Equals(a.Source, b.Source, StringComparison.Ordinal) &&
+            a.Row == b.Row;
+    }
+
+    static string OfferContentSignature(QuoteOffer o) {
+        return o.Supplier + "\0" + o.Item + "\0" + o.Quantity.ToString(CultureInfo.InvariantCulture) + "\0" +
+            o.UnitPrice + "\0" + o.Currency + "\0" + o.Shipping + "\0" + o.Tax + "\0" + o.Total + "\0" + o.Source;
+    }
+
+    static bool HasAmbiguousOffers(QuoteOffer[] offers) {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < offers.Length; i++) {
+            if (!seen.Add(OfferContentSignature(offers[i]))) return true;
+        }
+        return false;
+    }
+
+    static string IssueSignature(QuoteIssue issue) {
+        string rowPart = issue.Row.HasValue ? issue.Row.Value.ToString(CultureInfo.InvariantCulture) : "";
+        return issue.Source + "\0" + rowPart + "\0" + issue.Message;
+    }
+
+    static string[] DescribeOfferFieldChanges(QuoteOffer prev, QuoteOffer curr) {
+        var changes = new List<string>();
+        if (!String.Equals(prev.Id, curr.Id, StringComparison.Ordinal))
+            changes.Add("Offer ID " + prev.Id + " -> " + curr.Id);
+        if (!String.Equals(prev.Source, curr.Source, StringComparison.Ordinal))
+            changes.Add("Source " + prev.Source + " -> " + curr.Source);
+        if (prev.Row != curr.Row)
+            changes.Add("Row " + prev.Row.ToString(CultureInfo.InvariantCulture) + " -> " + curr.Row.ToString(CultureInfo.InvariantCulture));
+        if (!String.Equals(prev.Item, curr.Item, StringComparison.Ordinal))
+            changes.Add("Item label " + prev.Item + " -> " + curr.Item);
+        if (prev.Quantity != curr.Quantity)
+            changes.Add("Quantity " + prev.Quantity.ToString(CultureInfo.InvariantCulture) + " -> " + curr.Quantity.ToString(CultureInfo.InvariantCulture));
+        if (!String.Equals(prev.UnitPrice, curr.UnitPrice, StringComparison.Ordinal))
+            changes.Add("Unit price " + prev.UnitPrice + " -> " + curr.UnitPrice);
+        if (!String.Equals(prev.Currency, curr.Currency, StringComparison.Ordinal))
+            changes.Add("Currency " + prev.Currency + " -> " + curr.Currency);
+        if (!String.Equals(prev.Shipping, curr.Shipping, StringComparison.Ordinal))
+            changes.Add("Shipping " + prev.Shipping + " -> " + curr.Shipping);
+        if (!String.Equals(prev.Tax, curr.Tax, StringComparison.Ordinal))
+            changes.Add("Tax " + prev.Tax + " -> " + curr.Tax);
+        if (!String.Equals(prev.Total, curr.Total, StringComparison.Ordinal))
+            changes.Add("Total " + prev.Total + " -> " + curr.Total);
+        return changes.ToArray();
+    }
+
+    static QuoteOfferDiff[] BuildOfferDiffs(QuoteOffer[] prevOffers, QuoteOffer[] currOffers, out bool anyRowOrIdChanged, out bool anyIdReusedByDifferentSupplier) {
+        bool[] prevUsed = new bool[prevOffers.Length];
+        bool[] currUsed = new bool[currOffers.Length];
+        var diffs = new List<QuoteOfferDiff>();
+        anyRowOrIdChanged = false;
+        anyIdReusedByDifferentSupplier = false;
+
+        // Pass 1: exact match on every field.
+        for (int ci = 0; ci < currOffers.Length; ci++) {
+            for (int pi = 0; pi < prevOffers.Length; pi++) {
+                if (prevUsed[pi]) continue;
+                if (OffersExactEqual(prevOffers[pi], currOffers[ci])) {
+                    prevUsed[pi] = true;
+                    currUsed[ci] = true;
+                    diffs.Add(new QuoteOfferDiff {
+                        Kind = "unchanged",
+                        Previous = prevOffers[pi],
+                        Current = currOffers[ci],
+                        ChangedFields = new string[0]
+                    });
+                    break;
+                }
+            }
+        }
+
+        // Pass 2: same supplier, source, row and offer ID (values changed).
+        for (int ci = 0; ci < currOffers.Length; ci++) {
+            if (currUsed[ci]) continue;
+            var co = currOffers[ci];
+            for (int pi = 0; pi < prevOffers.Length; pi++) {
+                if (prevUsed[pi]) continue;
+                var po = prevOffers[pi];
+                if (String.Equals(po.Id, co.Id, StringComparison.Ordinal) &&
+                    String.Equals(po.Supplier, co.Supplier, StringComparison.Ordinal) &&
+                    String.Equals(po.Source, co.Source, StringComparison.Ordinal) &&
+                    po.Row == co.Row) {
+                    prevUsed[pi] = true;
+                    currUsed[ci] = true;
+                    diffs.Add(new QuoteOfferDiff {
+                        Kind = "changed",
+                        Previous = po,
+                        Current = co,
+                        ChangedFields = DescribeOfferFieldChanges(po, co)
+                    });
+                    break;
+                }
+            }
+        }
+
+        // Pass 3: unique remaining match on same supplier and source (reordered row).
+        for (int ci = 0; ci < currOffers.Length; ci++) {
+            if (currUsed[ci]) continue;
+            var co = currOffers[ci];
+            int currMatches = 0;
+            for (int cj = 0; cj < currOffers.Length; cj++) {
+                if (!currUsed[cj] &&
+                    String.Equals(currOffers[cj].Supplier, co.Supplier, StringComparison.Ordinal) &&
+                    String.Equals(currOffers[cj].Source, co.Source, StringComparison.Ordinal))
+                    currMatches++;
+            }
+            if (currMatches != 1) continue;
+            int prevMatchIndex = -1;
+            int prevMatches = 0;
+            for (int pi = 0; pi < prevOffers.Length; pi++) {
+                if (!prevUsed[pi] &&
+                    String.Equals(prevOffers[pi].Supplier, co.Supplier, StringComparison.Ordinal) &&
+                    String.Equals(prevOffers[pi].Source, co.Source, StringComparison.Ordinal)) {
+                    prevMatchIndex = pi;
+                    prevMatches++;
+                }
+            }
+            if (prevMatches == 1 && prevMatchIndex >= 0) {
+                var po = prevOffers[prevMatchIndex];
+                prevUsed[prevMatchIndex] = true;
+                currUsed[ci] = true;
+                anyRowOrIdChanged = true;
+                diffs.Add(new QuoteOfferDiff {
+                    Kind = "changed",
+                    Previous = po,
+                    Current = co,
+                    ChangedFields = DescribeOfferFieldChanges(po, co)
+                });
+            }
+        }
+
+        // Pass 4: unique remaining match on same supplier (moved source file).
+        for (int ci = 0; ci < currOffers.Length; ci++) {
+            if (currUsed[ci]) continue;
+            var co = currOffers[ci];
+            int currMatches = 0;
+            for (int cj = 0; cj < currOffers.Length; cj++) {
+                if (!currUsed[cj] && String.Equals(currOffers[cj].Supplier, co.Supplier, StringComparison.Ordinal))
+                    currMatches++;
+            }
+            if (currMatches != 1) continue;
+            int prevMatchIndex = -1;
+            int prevMatches = 0;
+            for (int pi = 0; pi < prevOffers.Length; pi++) {
+                if (!prevUsed[pi] && String.Equals(prevOffers[pi].Supplier, co.Supplier, StringComparison.Ordinal)) {
+                    prevMatchIndex = pi;
+                    prevMatches++;
+                }
+            }
+            if (prevMatches == 1 && prevMatchIndex >= 0) {
+                var po = prevOffers[prevMatchIndex];
+                prevUsed[prevMatchIndex] = true;
+                currUsed[ci] = true;
+                if (!String.Equals(po.Id, co.Id, StringComparison.Ordinal) || po.Row != co.Row)
+                    anyRowOrIdChanged = true;
+                diffs.Add(new QuoteOfferDiff {
+                    Kind = "changed",
+                    Previous = po,
+                    Current = co,
+                    ChangedFields = DescribeOfferFieldChanges(po, co)
+                });
+            }
+        }
+
+        // Remaining unmatched offers: removed (missing) and added suppliers/offers.
+        for (int pi = 0; pi < prevOffers.Length; pi++) {
+            if (prevUsed[pi]) continue;
+            diffs.Add(new QuoteOfferDiff {
+                Kind = "removed",
+                Previous = prevOffers[pi],
+                Current = null,
+                ChangedFields = new string[0]
+            });
+        }
+        for (int ci = 0; ci < currOffers.Length; ci++) {
+            if (currUsed[ci]) continue;
+            diffs.Add(new QuoteOfferDiff {
+                Kind = "added",
+                Previous = null,
+                Current = currOffers[ci],
+                ChangedFields = new string[0]
+            });
+        }
+
+        // Detect offer ID reuse across different suppliers (reordered rows).
+        var prevSupplierById = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int pi = 0; pi < prevOffers.Length; pi++) prevSupplierById[prevOffers[pi].Id] = prevOffers[pi].Supplier;
+        for (int ci = 0; ci < currOffers.Length; ci++) {
+            string oldSupplier;
+            if (prevSupplierById.TryGetValue(currOffers[ci].Id, out oldSupplier) &&
+                !String.Equals(oldSupplier, currOffers[ci].Supplier, StringComparison.Ordinal)) {
+                anyIdReusedByDifferentSupplier = true;
+                anyRowOrIdChanged = true;
+                break;
+            }
+        }
+
+        return diffs.ToArray();
+    }
+
+    public static QuoteRevisionComparison CompareRevision(QuoteReviewState previousState, QuoteReport currentReport) {
+        if (previousState == null) throw new ArgumentNullException("previousState");
+        if (currentReport == null) throw new ArgumentNullException("currentReport");
+
+        var prevReport = previousState.Report;
+        bool hashChanged = !String.Equals(prevReport.Fingerprint, currentReport.Fingerprint, StringComparison.Ordinal);
+
+        // Compare report issues using 1-to-1 multiset matching.
+        var issueDiffs = new List<QuoteIssueDiff>();
+        var changedIssueSources = new HashSet<string>(StringComparer.Ordinal);
+        var currIssueUsed = new bool[currentReport.Issues.Length];
+        for (int pi = 0; pi < prevReport.Issues.Length; pi++) {
+            string pSig = IssueSignature(prevReport.Issues[pi]);
+            bool matched = false;
+            for (int ci = 0; ci < currentReport.Issues.Length; ci++) {
+                if (!currIssueUsed[ci] && String.Equals(pSig, IssueSignature(currentReport.Issues[ci]), StringComparison.Ordinal)) {
+                    currIssueUsed[ci] = true;
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) {
+                issueDiffs.Add(new QuoteIssueDiff { Kind = "removed", Issue = prevReport.Issues[pi] });
+                changedIssueSources.Add(prevReport.Issues[pi].Source);
+            }
+        }
+        for (int ci = 0; ci < currentReport.Issues.Length; ci++) {
+            if (!currIssueUsed[ci]) {
+                issueDiffs.Add(new QuoteIssueDiff { Kind = "added", Issue = currentReport.Issues[ci] });
+                changedIssueSources.Add(currentReport.Issues[ci].Source);
+            }
+        }
+
+        var prevGroupsByKey = new Dictionary<string, QuoteGroup>(StringComparer.Ordinal);
+        foreach (var g in prevReport.Groups) prevGroupsByKey[ItemKey(g.Item)] = g;
+        var currGroupsByKey = new Dictionary<string, QuoteGroup>(StringComparer.Ordinal);
+        foreach (var g in currentReport.Groups) currGroupsByKey[ItemKey(g.Item)] = g;
+
+        var itemDiffs = new List<QuoteItemDiff>();
+        int changedCount = 0;
+        int addedCount = 0;
+        int removedCount = 0;
+        int untouchedCount = 0;
+        int mustReReviewCount = 0;
+        int invalidatedCount = 0;
+        int preservableCount = 0;
+
+        foreach (var currGroup in currentReport.Groups) {
+            string key = ItemKey(currGroup.Item);
+            QuoteGroup prevGroup;
+            var currOffers = currGroup.Ids.Select(id => currentReport.OffersById[id]).ToArray();
+            QuoteOffer currWinner = currGroup.Winner != null ? currentReport.OffersById[currGroup.Winner] : null;
+
+            if (!prevGroupsByKey.TryGetValue(key, out prevGroup)) {
+                var addedOfferDiffs = currOffers.Select(o => new QuoteOfferDiff {
+                    Kind = "added",
+                    Previous = null,
+                    Current = o,
+                    ChangedFields = new string[0]
+                }).ToArray();
+                itemDiffs.Add(new QuoteItemDiff {
+                    Kind = "added",
+                    Item = currGroup.Item,
+                    PreviousItem = null,
+                    PreviousGroup = null,
+                    CurrentGroup = currGroup,
+                    PreviousWinner = null,
+                    CurrentWinner = currWinner,
+                    WinnerChanged = currWinner != null,
+                    ReasonChanged = true,
+                    OrderOrIdChanged = false,
+                    IssueSourceChanged = currOffers.Any(o => changedIssueSources.Contains(o.Source)),
+                    AmbiguousOffers = HasAmbiguousOffers(currOffers),
+                    OfferDiffs = addedOfferDiffs,
+                    ChangeNotes = new[] { "New item added in revised report." },
+                    PriorStatus = StatusUndecided,
+                    PriorChosenSupplier = null,
+                    PriorChosenOfferId = null,
+                    PriorChosenTotal = null,
+                    PriorChosenCurrency = null,
+                    PriorFlagCount = 0,
+                    PriorChoiceInvalidated = false,
+                    CanPreservePriorReview = false,
+                    MustReReview = true
+                });
+                addedCount++;
+                mustReReviewCount++;
+                continue;
+            }
+
+            var prevOffers = prevGroup.Ids.Select(id => prevReport.OffersById[id]).ToArray();
+            QuoteOffer prevWinner = prevGroup.Winner != null ? prevReport.OffersById[prevGroup.Winner] : null;
+            var priorReview = previousState.ReviewFor(prevGroup.Item);
+            var priorChosen = previousState.ChosenOfferFor(prevGroup.Item);
+            bool hadPriorWork = priorReview.Status != StatusUndecided || priorReview.Flags.Count > 0;
+
+            bool sameItemText = String.Equals(prevGroup.Item, currGroup.Item, StringComparison.Ordinal);
+            bool sameReason = String.Equals(prevGroup.Reason, currGroup.Reason, StringComparison.Ordinal);
+            bool sameWinnerId = String.Equals(prevGroup.Winner, currGroup.Winner, StringComparison.Ordinal);
+            bool exactOffersInOrder = prevOffers.Length == currOffers.Length;
+            if (exactOffersInOrder) {
+                for (int k = 0; k < prevOffers.Length; k++) {
+                    if (!OffersExactEqual(prevOffers[k], currOffers[k])) {
+                        exactOffersInOrder = false;
+                        break;
+                    }
+                }
+            }
+
+            bool issueSourceChanged = prevOffers.Any(o => changedIssueSources.Contains(o.Source)) ||
+                currOffers.Any(o => changedIssueSources.Contains(o.Source));
+            bool ambiguousOffers = HasAmbiguousOffers(prevOffers) || HasAmbiguousOffers(currOffers);
+
+            bool anyRowOrIdChanged;
+            bool anyIdReusedByDifferentSupplier;
+            var offerDiffs = BuildOfferDiffs(prevOffers, currOffers, out anyRowOrIdChanged, out anyIdReusedByDifferentSupplier);
+
+            bool allOffersUnchangedOutOfOrder = !exactOffersInOrder &&
+                prevOffers.Length == currOffers.Length &&
+                offerDiffs.Length == currOffers.Length &&
+                offerDiffs.All(d => d.Kind == "unchanged");
+            bool orderOrIdChanged = anyRowOrIdChanged || allOffersUnchangedOutOfOrder;
+            bool winnerChanged = (prevWinner == null) != (currWinner == null) ||
+                (prevWinner != null && !OffersExactEqual(prevWinner, currWinner));
+            bool reasonChanged = !sameReason;
+            bool isAffected = !sameItemText || reasonChanged || !sameWinnerId || !exactOffersInOrder || issueSourceChanged;
+
+            var notes = new List<string>();
+            if (!sameItemText)
+                notes.Add("Item label changed from " + prevGroup.Item + " to " + currGroup.Item + ".");
+            if (reasonChanged)
+                notes.Add("Calculated comparison status changed.");
+            if (winnerChanged)
+                notes.Add("Calculated winner changed.");
+            if (anyIdReusedByDifferentSupplier)
+                notes.Add("Offer ID values shifted to different suppliers or rows; choices are never carried by ID.");
+            else if (orderOrIdChanged)
+                notes.Add("Offer rows or ID values changed; choices are never carried across reordered rows.");
+
+            int changedOffers = offerDiffs.Count(d => d.Kind == "changed");
+            int addedOffers = offerDiffs.Count(d => d.Kind == "added");
+            int removedOffers = offerDiffs.Count(d => d.Kind == "removed");
+            if (changedOffers > 0)
+                notes.Add(changedOffers + (changedOffers == 1 ? " offer changed." : " offers changed."));
+            if (addedOffers > 0)
+                notes.Add(addedOffers + (addedOffers == 1 ? " supplier offer added." : " supplier offers added."));
+            if (removedOffers > 0)
+                notes.Add(removedOffers + (removedOffers == 1 ? " supplier offer missing." : " supplier offers missing."));
+            if (issueSourceChanged)
+                notes.Add("Report issues changed for a source file used by this item.");
+            if (isAffected && !winnerChanged && !reasonChanged && currWinner != null)
+                notes.Add("Calculated winner is unchanged, but another offer or source changed; fresh review is required.");
+            if (ambiguousOffers && !isAffected)
+                notes.Add("Multiple identical offers exist; fresh review is required.");
+
+            bool canPreserve = !isAffected && !ambiguousOffers && hadPriorWork;
+            bool invalidated = hadPriorWork && !canPreserve;
+            bool mustReReview = isAffected || (ambiguousOffers && hadPriorWork);
+
+            itemDiffs.Add(new QuoteItemDiff {
+                Kind = isAffected ? "changed" : "unchanged",
+                Item = currGroup.Item,
+                PreviousItem = prevGroup.Item,
+                PreviousGroup = prevGroup,
+                CurrentGroup = currGroup,
+                PreviousWinner = prevWinner,
+                CurrentWinner = currWinner,
+                WinnerChanged = winnerChanged,
+                ReasonChanged = reasonChanged,
+                OrderOrIdChanged = orderOrIdChanged,
+                IssueSourceChanged = issueSourceChanged,
+                AmbiguousOffers = ambiguousOffers,
+                OfferDiffs = offerDiffs,
+                ChangeNotes = notes.ToArray(),
+                PriorStatus = priorReview.Status,
+                PriorChosenSupplier = priorChosen != null ? priorChosen.Supplier : null,
+                PriorChosenOfferId = priorChosen != null ? priorChosen.Id : null,
+                PriorChosenTotal = priorChosen != null ? priorChosen.Total : null,
+                PriorChosenCurrency = priorChosen != null ? priorChosen.Currency : null,
+                PriorFlagCount = priorReview.Flags.Count,
+                PriorChoiceInvalidated = invalidated,
+                CanPreservePriorReview = canPreserve,
+                MustReReview = mustReReview
+            });
+
+            if (isAffected) changedCount++;
+            else untouchedCount++;
+            if (mustReReview) mustReReviewCount++;
+            if (invalidated) invalidatedCount++;
+            if (canPreserve) preservableCount++;
+        }
+
+        foreach (var prevGroup in prevReport.Groups) {
+            string key = ItemKey(prevGroup.Item);
+            if (currGroupsByKey.ContainsKey(key)) continue;
+            var prevOffers = prevGroup.Ids.Select(id => prevReport.OffersById[id]).ToArray();
+            QuoteOffer prevWinner = prevGroup.Winner != null ? prevReport.OffersById[prevGroup.Winner] : null;
+            var priorReview = previousState.ReviewFor(prevGroup.Item);
+            var priorChosen = previousState.ChosenOfferFor(prevGroup.Item);
+            bool hadPriorWork = priorReview.Status != StatusUndecided || priorReview.Flags.Count > 0;
+            var notes = new List<string> { "Item removed in revised report." };
+            if (hadPriorWork) notes.Add("Prior decision cleared.");
+
+            itemDiffs.Add(new QuoteItemDiff {
+                Kind = "removed",
+                Item = prevGroup.Item,
+                PreviousItem = prevGroup.Item,
+                PreviousGroup = prevGroup,
+                CurrentGroup = null,
+                PreviousWinner = prevWinner,
+                CurrentWinner = null,
+                WinnerChanged = prevWinner != null,
+                ReasonChanged = true,
+                OrderOrIdChanged = false,
+                IssueSourceChanged = false,
+                AmbiguousOffers = false,
+                OfferDiffs = prevOffers.Select(o => new QuoteOfferDiff {
+                    Kind = "removed",
+                    Previous = o,
+                    Current = null,
+                    ChangedFields = new string[0]
+                }).ToArray(),
+                ChangeNotes = notes.ToArray(),
+                PriorStatus = priorReview.Status,
+                PriorChosenSupplier = priorChosen != null ? priorChosen.Supplier : null,
+                PriorChosenOfferId = priorChosen != null ? priorChosen.Id : null,
+                PriorChosenTotal = priorChosen != null ? priorChosen.Total : null,
+                PriorChosenCurrency = priorChosen != null ? priorChosen.Currency : null,
+                PriorFlagCount = priorReview.Flags.Count,
+                PriorChoiceInvalidated = hadPriorWork,
+                CanPreservePriorReview = false,
+                MustReReview = false
+            });
+            removedCount++;
+            if (hadPriorWork) invalidatedCount++;
+        }
+
+        return new QuoteRevisionComparison {
+            PreviousReport = prevReport,
+            CurrentReport = currentReport,
+            HashChanged = hashChanged,
+            Items = itemDiffs.ToArray(),
+            IssueDiffs = issueDiffs.ToArray(),
+            ChangedItemCount = changedCount,
+            AddedItemCount = addedCount,
+            RemovedItemCount = removedCount,
+            UntouchedItemCount = untouchedCount,
+            MustReReviewCount = mustReReviewCount,
+            InvalidatedChoiceCount = invalidatedCount,
+            PreservableItemCount = preservableCount
+        };
+    }
+
+    static string BuildItemReReviewNote(QuoteItemDiff diff) {
+        if (diff.Kind == "added") return "Added in revised report; review before exporting.";
+        string baseNote = diff.ChangeNotes != null && diff.ChangeNotes.Length > 0
+            ? String.Join(" ", diff.ChangeNotes)
+            : "Revised report changed this item; review again before exporting.";
+        if (diff.PriorChoiceInvalidated)
+            return baseNote + " Prior choice cleared.";
+        return baseNote;
+    }
+
+    // Builds a fresh QuoteReviewState for comparison.CurrentReport without mutating previousState.
+    // Affected, reordered, ambiguous and added items are always reset to undecided.
+    // Untouched unambiguous exact matches are kept only when preserveConfirmedUntouched is true.
+    public static QuoteReviewState ApplyRevision(QuoteReviewState previousState, QuoteRevisionComparison comparison, bool preserveConfirmedUntouched) {
+        if (previousState == null) throw new ArgumentNullException("previousState");
+        if (comparison == null) throw new ArgumentNullException("comparison");
+        if (!ReferenceEquals(previousState.Report, comparison.PreviousReport))
+            throw new InvalidOperationException("Revision comparison does not match the current review state.");
+
+        var nextState = new QuoteReviewState(comparison.CurrentReport);
+        foreach (var itemDiff in comparison.Items) {
+            if (itemDiff.Kind == "removed") continue;
+            var target = nextState.ReviewFor(itemDiff.Item);
+
+            if (preserveConfirmedUntouched &&
+                itemDiff.CanPreservePriorReview &&
+                itemDiff.Kind == "unchanged" &&
+                !itemDiff.AmbiguousOffers &&
+                !itemDiff.IssueSourceChanged &&
+                itemDiff.PreviousGroup != null &&
+                itemDiff.CurrentGroup != null) {
+                var prior = previousState.ReviewFor(itemDiff.PreviousItem);
+                bool preserved = true;
+                if (prior.Status == StatusChosen) {
+                    QuoteOffer oldOffer;
+                    QuoteOffer newOffer;
+                    if (prior.ChosenOfferId != null &&
+                        previousState.Report.OffersById.TryGetValue(prior.ChosenOfferId, out oldOffer) &&
+                        comparison.CurrentReport.OffersById.TryGetValue(prior.ChosenOfferId, out newOffer) &&
+                        OffersExactEqual(oldOffer, newOffer) &&
+                        nextState.Choose(itemDiff.Item, prior.ChosenOfferId, prior.Reason) == null) {
+                        // Preserved exact match.
+                    } else {
+                        preserved = false;
+                    }
+                } else if (prior.Status == StatusDeferred) {
+                    if (nextState.Defer(itemDiff.Item, prior.Reason) != null) preserved = false;
+                }
+
+                if (preserved) {
+                    foreach (var flag in prior.Flags) {
+                        if (flag.Scope == "offer") {
+                            QuoteOffer oldFlagOffer;
+                            QuoteOffer newFlagOffer;
+                            if (flag.OfferId == null ||
+                                !previousState.Report.OffersById.TryGetValue(flag.OfferId, out oldFlagOffer) ||
+                                !comparison.CurrentReport.OffersById.TryGetValue(flag.OfferId, out newFlagOffer) ||
+                                !OffersExactEqual(oldFlagOffer, newFlagOffer)) {
+                                preserved = false;
+                                break;
+                            }
+                            if (nextState.AddFlag(itemDiff.Item, "offer", flag.OfferId, flag.Note) != null) {
+                                preserved = false;
+                                break;
+                            }
+                        } else if (flag.Scope == "item") {
+                            if (nextState.AddFlag(itemDiff.Item, "item", null, flag.Note) != null) {
+                                preserved = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (preserved) {
+                    target.NeedsReReview = false;
+                    target.RevisionSummary = "Unchanged in revised report; prior review kept by confirmation.";
+                    continue;
+                }
+                nextState.Clear(itemDiff.Item);
+                target.Flags.Clear();
+            }
+
+            if (itemDiff.MustReReview) {
+                target.NeedsReReview = true;
+                target.RevisionSummary = BuildItemReReviewNote(itemDiff);
+            } else if (itemDiff.CanPreservePriorReview && !preserveConfirmedUntouched) {
+                target.NeedsReReview = true;
+                target.RevisionSummary = "Prior choice cleared on reload; review again before exporting.";
+            }
+        }
+        return nextState;
+    }
+
     // Synthetic example: A totals 35.00 with shipping (2 * 12.00 + 9.00 + 2.00),
     // B totals 29.00 (2 * 12.50 + 3.00 + 1.00), plus a tie item and a report issue.
     public static string BuildSyntheticExampleReportJson() {
@@ -688,6 +1332,14 @@ static class QuoteReviewRules {
             "}\n";
     }
 
+    // Revised synthetic example: only losing supplier A changes (shipping 9.00 -> 10.00,
+    // total 35.00 -> 36.00); supplier B (29.00) and the calculated winner (2:2) do not change.
+    public static string BuildSyntheticRevisedLosingSupplierReportJson() {
+        return BuildSyntheticExampleReportJson()
+            .Replace("\"shipping\":\"9.00\"", "\"shipping\":\"10.00\"")
+            .Replace("\"total\":\"35.00\"", "\"total\":\"36.00\"");
+    }
+
     // Portable self-tests called by Check_QuoteReview and Linux .NET verification.
     public static void RunSelfTests(Func<string, bool> sensitiveCheck = null) {
         // 1. Synthetic case: A is 35.00 with shipping, B is 29.00; explicit B selection, reason, evidence and accepted decision record.
@@ -695,6 +1347,8 @@ static class QuoteReviewRules {
         var report = ParseReportBytes(sampleBytes, "synthetic_quotes_report.json");
         if (report.Groups.Length != 2 || report.Offers.Length != 4 || report.Issues.Length != 1)
             throw new Exception("Synthetic report counts failed.");
+        if (!IsValidSha256Hex(report.Fingerprint) || report.Fingerprint != Sha256Hex(sampleBytes))
+            throw new Exception("Report SHA-256 did not match exact loaded bytes.");
         var state = new QuoteReviewState(report);
 
         // Must never auto-approve or auto-select on load.
@@ -725,9 +1379,13 @@ static class QuoteReviewRules {
         var fixedUtc = new DateTime(2026, 12, 20, 10, 30, 0, DateTimeKind.Utc);
         string exported = state.ExportDecisionJson(fixedUtc, sensitiveCheck);
         var parsedExport = (Dictionary<string, object>)QuoteJsonParser.Parse(exported, MaxJsonDepth);
+        if (parsedExport.Count != 9)
+            throw new Exception("Decision record must have exactly 9 top-level fields including report_sha256.");
         if ((long)parsedExport["version"] != 1 || (string)parsedExport["record_type"] != "quote_decision_record" ||
             (string)parsedExport["report_source"] != "synthetic_quotes_report.json" ||
             (long)parsedExport["report_version"] != 1 ||
+            (string)parsedExport["report_sha256"] != report.Fingerprint ||
+            !IsValidSha256Hex((string)parsedExport["report_sha256"]) ||
             (string)parsedExport["exported_at"] != "2026-12-20T10:30:00.000Z")
             throw new Exception("Decision header mismatch.");
         var summary = (Dictionary<string, object>)parsedExport["summary"];
@@ -745,6 +1403,173 @@ static class QuoteReviewRules {
         var mouseReview = (Dictionary<string, object>)((Dictionary<string, object>)decisions[1])["review"];
         if ((string)mouseReview["chosen_offer_id"] != "2:3" || (bool)mouseReview["matches_calculated_winner"])
             throw new Exception("Tie decision matches_calculated_winner must be false.");
+
+        // 2b. Exact-byte SHA-256 contract: UTF-8 BOM and CRLF must hash exact original bytes, never reserialized JSON.
+        string crlfJson = BuildSyntheticExampleReportJson().Replace("\n", "\r\n");
+        byte[] crlfBody = StrictUtf8.GetBytes(crlfJson);
+        byte[] bomCrlfBytes = new byte[3 + crlfBody.Length];
+        bomCrlfBytes[0] = 0xEF; bomCrlfBytes[1] = 0xBB; bomCrlfBytes[2] = 0xBF;
+        Buffer.BlockCopy(crlfBody, 0, bomCrlfBytes, 3, crlfBody.Length);
+        var bomReport = ParseReportBytes(bomCrlfBytes, "synthetic_quotes_report.json");
+        if (bomReport.Fingerprint != Sha256Hex(bomCrlfBytes) || bomReport.Fingerprint == report.Fingerprint)
+            throw new Exception("BOM and CRLF report bytes did not hash exact raw bytes.");
+        var bomState = new QuoteReviewState(bomReport);
+        string bomExport = bomState.ExportDecisionJson(fixedUtc, sensitiveCheck);
+        var bomParsed = (Dictionary<string, object>)QuoteJsonParser.Parse(bomExport, MaxJsonDepth);
+        if ((string)bomParsed["report_sha256"] != Sha256Hex(bomCrlfBytes))
+            throw new Exception("Exported report_sha256 did not preserve exact BOM and CRLF hash.");
+        if (IsFreshBytes(report.Fingerprint, bomCrlfBytes))
+            throw new Exception("BOM and CRLF change passed freshness check.");
+
+        // 2c. Losing-supplier-only revision: A shipping +1 and total +1, B (29.00) and winner (2:2) unchanged.
+        byte[] revisedBytes = StrictUtf8.GetBytes(BuildSyntheticRevisedLosingSupplierReportJson());
+        if (IsFreshBytes(report.Fingerprint, revisedBytes))
+            throw new Exception("Losing supplier revision passed freshness check.");
+        var revisedReport = ParseReportBytes(revisedBytes, "synthetic_quotes_report.json");
+        var losingCmp = CompareRevision(state, revisedReport);
+        if (!losingCmp.HashChanged || losingCmp.ChangedItemCount != 1 || losingCmp.UntouchedItemCount != 1 ||
+            losingCmp.MustReReviewCount != 1 || losingCmp.InvalidatedChoiceCount != 1 || losingCmp.PreservableItemCount != 1)
+            throw new Exception("Losing supplier revision summary counts failed.");
+        var kbDiff = losingCmp.Items.First(d => d.Item == "Keyboard");
+        var mouseDiff = losingCmp.Items.First(d => d.Item == "Mouse");
+        if (kbDiff.Kind != "changed" || kbDiff.WinnerChanged || kbDiff.ReasonChanged ||
+            !kbDiff.PriorChoiceInvalidated || kbDiff.CanPreservePriorReview || !kbDiff.MustReReview)
+            throw new Exception("Keyboard diff must invalidate choice even when winner did not change.");
+        var offerADiff = kbDiff.OfferDiffs.First(o => o.Current != null && o.Current.Supplier == "A");
+        if (offerADiff.Kind != "changed" || offerADiff.Previous.Shipping != "9.00" || offerADiff.Current.Shipping != "10.00" ||
+            offerADiff.Previous.Total != "35.00" || offerADiff.Current.Total != "36.00")
+            throw new Exception("Supplier A offer diff did not capture previous and current amounts.");
+        if (mouseDiff.Kind != "unchanged" || !mouseDiff.CanPreservePriorReview || mouseDiff.MustReReview)
+            throw new Exception("Untouched tie item was not classified as preservable exact match.");
+
+        // Comparing must never mutate original state (cancel/failure safety).
+        if (state.ReviewFor("Keyboard").Status != StatusChosen || state.ReviewFor("Keyboard").ChosenOfferId != "2:2")
+            throw new Exception("CompareRevision mutated original state.");
+
+        // Default apply (preserveConfirmedUntouched=false): clears both items safely.
+        var appliedFreshAll = ApplyRevision(state, losingCmp, false);
+        if (appliedFreshAll.ReviewFor("Keyboard").Status != StatusUndecided ||
+            !appliedFreshAll.ReviewFor("Keyboard").NeedsReReview ||
+            appliedFreshAll.ReviewFor("Keyboard").Flags.Count != 0 ||
+            appliedFreshAll.ReviewFor("Mouse").Status != StatusUndecided ||
+            !appliedFreshAll.ReviewFor("Mouse").NeedsReReview)
+            throw new Exception("ApplyRevision without confirmation must clear all prior choices.");
+
+        // Confirmed untouched apply (preserveConfirmedUntouched=true): still invalidates Keyboard, preserves untouched Mouse.
+        var appliedKeepUntouched = ApplyRevision(state, losingCmp, true);
+        if (appliedKeepUntouched.ReviewFor("Keyboard").Status != StatusUndecided ||
+            appliedKeepUntouched.ReviewFor("Keyboard").ChosenOfferId != null ||
+            !appliedKeepUntouched.ReviewFor("Keyboard").NeedsReReview ||
+            appliedKeepUntouched.ReviewFor("Keyboard").Flags.Count != 0)
+            throw new Exception("Affected item choice survived revision apply.");
+        if (appliedKeepUntouched.ReviewFor("Mouse").Status != StatusChosen ||
+            appliedKeepUntouched.ReviewFor("Mouse").ChosenOfferId != "2:3" ||
+            appliedKeepUntouched.ReviewFor("Mouse").NeedsReReview)
+            throw new Exception("Confirmed untouched exact-match item was not preserved.");
+        if (appliedKeepUntouched.Choose("Keyboard", "2:2", "Re-verified supplier B 29.00 vs revised supplier A 36.00.") != null)
+            throw new Exception("Fresh choice after revision failed.");
+        if (appliedKeepUntouched.ReviewFor("Keyboard").NeedsReReview)
+            throw new Exception("Fresh choice did not clear re-review marker.");
+        string revisedExport = appliedKeepUntouched.ExportDecisionJson(fixedUtc, sensitiveCheck);
+        var revisedExportObj = (Dictionary<string, object>)QuoteJsonParser.Parse(revisedExport, MaxJsonDepth);
+        if ((string)revisedExportObj["report_sha256"] != revisedReport.Fingerprint)
+            throw new Exception("Revised export did not carry updated report_sha256.");
+
+        // 2d. Reordered rows / ID reuse: never carry choices by ID across reordered rows.
+        string reorderedJson = "{\n" +
+            "  \"version\": 1,\n" +
+            "  \"offers\": [\n" +
+            "    {\"id\":\"1:2\",\"supplier\":\"A\",\"item\":\"Mouse\",\"quantity\":1,\"unit_price\":\"9.00\",\"currency\":\"USD\",\"shipping\":\"1.00\",\"tax\":\"0.50\",\"total\":\"10.50\",\"source\":\"A.csv\",\"row\":2},\n" +
+            "    {\"id\":\"2:2\",\"supplier\":\"B\",\"item\":\"Mouse\",\"quantity\":1,\"unit_price\":\"9.50\",\"currency\":\"USD\",\"shipping\":\"0.50\",\"tax\":\"0.50\",\"total\":\"10.50\",\"source\":\"B.csv\",\"row\":2},\n" +
+            "    {\"id\":\"1:3\",\"supplier\":\"A\",\"item\":\"Keyboard\",\"quantity\":2,\"unit_price\":\"12.00\",\"currency\":\"USD\",\"shipping\":\"9.00\",\"tax\":\"2.00\",\"total\":\"35.00\",\"source\":\"A.csv\",\"row\":3},\n" +
+            "    {\"id\":\"2:3\",\"supplier\":\"B\",\"item\":\"Keyboard\",\"quantity\":2,\"unit_price\":\"12.50\",\"currency\":\"USD\",\"shipping\":\"3.00\",\"tax\":\"1.00\",\"total\":\"29.00\",\"source\":\"B.csv\",\"row\":3}\n" +
+            "  ],\n" +
+            "  \"groups\": [\n" +
+            "    {\"item\":\"Keyboard\",\"ids\":[\"1:3\",\"2:3\"],\"winner\":\"2:3\",\"reason\":\"lowest\"},\n" +
+            "    {\"item\":\"Mouse\",\"ids\":[\"1:2\",\"2:2\"],\"winner\":null,\"reason\":\"tie\"}\n" +
+            "  ],\n" +
+            "  \"issues\": [\n" +
+            "    {\"source\":\"B.csv\",\"row\":4,\"message\":\"Missing tax\"}\n" +
+            "  ]\n" +
+            "}\n";
+        var reorderedReport = ParseReportBytes(StrictUtf8.GetBytes(reorderedJson), "synthetic_quotes_report.json");
+        var reorderedCmp = CompareRevision(state, reorderedReport);
+        if (reorderedCmp.ChangedItemCount != 2 || reorderedCmp.PreservableItemCount != 0 || reorderedCmp.InvalidatedChoiceCount != 2)
+            throw new Exception("Reordered rows must invalidate every affected item.");
+        var appliedReordered = ApplyRevision(state, reorderedCmp, true);
+        if (appliedReordered.ReviewFor("Keyboard").Status != StatusUndecided ||
+            appliedReordered.ReviewFor("Mouse").Status != StatusUndecided)
+            throw new Exception("Reordered rows carried choices across changed ID values.");
+
+        // 2e. Missing supplier, added supplier, source change, winner change, added/removed items and issue change.
+        string structuralJson = "{\n" +
+            "  \"version\": 1,\n" +
+            "  \"offers\": [\n" +
+            "    {\"id\":\"1:2\",\"supplier\":\"A\",\"item\":\"Keyboard\",\"quantity\":2,\"unit_price\":\"12.00\",\"currency\":\"USD\",\"shipping\":\"9.00\",\"tax\":\"2.00\",\"total\":\"35.00\",\"source\":\"A_v2.csv\",\"row\":2},\n" +
+            "    {\"id\":\"3:2\",\"supplier\":\"C\",\"item\":\"Keyboard\",\"quantity\":2,\"unit_price\":\"11.00\",\"currency\":\"USD\",\"shipping\":\"2.00\",\"tax\":\"1.00\",\"total\":\"25.00\",\"source\":\"C.csv\",\"row\":2},\n" +
+            "    {\"id\":\"3:3\",\"supplier\":\"C\",\"item\":\"Monitor\",\"quantity\":1,\"unit_price\":\"120.00\",\"currency\":\"USD\",\"shipping\":\"0.00\",\"tax\":\"10.00\",\"total\":\"130.00\",\"source\":\"C.csv\",\"row\":3}\n" +
+            "  ],\n" +
+            "  \"groups\": [\n" +
+            "    {\"item\":\"Keyboard\",\"ids\":[\"1:2\",\"3:2\"],\"winner\":\"3:2\",\"reason\":\"lowest\"},\n" +
+            "    {\"item\":\"Monitor\",\"ids\":[\"3:3\"],\"winner\":null,\"reason\":\"single\"}\n" +
+            "  ],\n" +
+            "  \"issues\": [\n" +
+            "    {\"source\":\"C.csv\",\"row\":5,\"message\":\"Missing currency\"}\n" +
+            "  ]\n" +
+            "}\n";
+        var structuralReport = ParseReportBytes(StrictUtf8.GetBytes(structuralJson), "synthetic_quotes_report.json");
+        var structCmp = CompareRevision(state, structuralReport);
+        if (structCmp.ChangedItemCount != 1 || structCmp.AddedItemCount != 1 || structCmp.RemovedItemCount != 1 ||
+            structCmp.IssueDiffs.Length != 2)
+            throw new Exception("Structural revision counts failed.");
+        var structKb = structCmp.Items.First(d => d.Item == "Keyboard");
+        if (!structKb.WinnerChanged ||
+            !structKb.OfferDiffs.Any(d => d.Kind == "removed" && d.Previous.Supplier == "B") ||
+            !structKb.OfferDiffs.Any(d => d.Kind == "added" && d.Current.Supplier == "C") ||
+            !structKb.OfferDiffs.Any(d => d.Kind == "changed" && d.Current.Supplier == "A" && d.Previous.Source == "A.csv" && d.Current.Source == "A_v2.csv"))
+            throw new Exception("Structural diff missed missing supplier, added supplier, source or winner change.");
+        var appliedStruct = ApplyRevision(state, structCmp, true);
+        if (appliedStruct.ReviewFor("Keyboard").Status != StatusUndecided ||
+            appliedStruct.ReviewFor("Monitor").Status != StatusUndecided ||
+            !appliedStruct.ReviewFor("Monitor").NeedsReReview)
+            throw new Exception("Added or changed item was auto-approved on revision apply.");
+
+        // 2f. Report issue change on a source file used by an otherwise unchanged item invalidates it.
+        string issueChangedJson = BuildSyntheticExampleReportJson()
+            .Replace("\"Missing tax\"", "\"Missing shipping\"");
+        var issueChangedReport = ParseReportBytes(StrictUtf8.GetBytes(issueChangedJson), "synthetic_quotes_report.json");
+        var issueCmp = CompareRevision(state, issueChangedReport);
+        if (issueCmp.PreservableItemCount != 0 || issueCmp.MustReReviewCount != 2)
+            throw new Exception("Changed report issue on shared source did not require fresh review.");
+
+        // 2g. Ambiguous identical offers cannot be preserved automatically even if untouched.
+        string dupJson = "{\n" +
+            "  \"version\": 1,\n" +
+            "  \"offers\": [\n" +
+            "    {\"id\":\"1:2\",\"supplier\":\"A\",\"item\":\"Cable\",\"quantity\":1,\"unit_price\":\"5.00\",\"currency\":\"USD\",\"shipping\":\"0.00\",\"tax\":\"0.00\",\"total\":\"5.00\",\"source\":\"A.csv\",\"row\":2},\n" +
+            "    {\"id\":\"1:3\",\"supplier\":\"A\",\"item\":\"Cable\",\"quantity\":1,\"unit_price\":\"5.00\",\"currency\":\"USD\",\"shipping\":\"0.00\",\"tax\":\"0.00\",\"total\":\"5.00\",\"source\":\"A.csv\",\"row\":3}\n" +
+            "  ],\n" +
+            "  \"groups\": [{\"item\":\"Cable\",\"ids\":[\"1:2\",\"1:3\"],\"winner\":null,\"reason\":\"tie\"}],\n" +
+            "  \"issues\": []\n" +
+            "}\n";
+        var dupReport1 = ParseReportBytes(StrictUtf8.GetBytes(dupJson), "dup.json");
+        var dupState1 = new QuoteReviewState(dupReport1);
+        dupState1.Choose("Cable", "1:2", "Duplicate row test.");
+        var dupReport2 = ParseReportBytes(StrictUtf8.GetBytes(dupJson + "\n"), "dup.json");
+        var dupCmp = CompareRevision(dupState1, dupReport2);
+        if (dupCmp.PreservableItemCount != 0 || !dupCmp.Items[0].AmbiguousOffers || !dupCmp.Items[0].MustReReview)
+            throw new Exception("Ambiguous duplicate offers must require fresh review.");
+        var dupApplied = ApplyRevision(dupState1, dupCmp, true);
+        if (dupApplied.ReviewFor("Cable").Status != StatusUndecided)
+            throw new Exception("Ambiguous duplicate offer choice was carried over.");
+
+        // 2h. Byte-only BOM/CRLF change updates hash while preserving confirmed exact matches.
+        var bomCmp = CompareRevision(state, bomReport);
+        if (!bomCmp.HashChanged || bomCmp.ChangedItemCount != 0 || bomCmp.PreservableItemCount != 2)
+            throw new Exception("Byte-only revision comparison counts failed.");
+        var bomApplied = ApplyRevision(state, bomCmp, true);
+        if (bomApplied.ReviewFor("Keyboard").Status != StatusChosen || bomApplied.Report.Fingerprint != bomReport.Fingerprint)
+            throw new Exception("Byte-only revision did not preserve confirmed exact match with updated hash.");
 
         // Defer and clear behavior on tie item.
         if (state.Defer("Mouse", "Need confirmation on lead time.") != null)
@@ -767,6 +1592,8 @@ static class QuoteReviewRules {
         // 3. Stale source detection.
         if (!IsFreshBytes(report.Fingerprint, sampleBytes))
             throw new Exception("Identical report bytes failed freshness check.");
+        if (IsFreshBytes(report.Fingerprint.ToUpperInvariant(), sampleBytes))
+            throw new Exception("Uppercase SHA-256 must be rejected by strict lowercase check.");
         byte[] staleBytes = StrictUtf8.GetBytes(BuildSyntheticExampleReportJson().Replace("\"29.00\"", "\"31.00\""));
         if (IsFreshBytes(report.Fingerprint, staleBytes))
             throw new Exception("Stale report bytes passed freshness check.");
