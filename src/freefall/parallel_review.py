@@ -103,9 +103,19 @@ def _read(ctx: Context) -> dict:
 def _revisions(before: str, after: str) -> str:
     old = before.splitlines(keepends=True)
     new = after.splitlines(keepends=True)
+    # SequenceMatcher can classify a long run of repeated lines as junk.
+    # Keep known unchanged edges out of the diff, even on heavily templated files.
+    prefix = 0
+    while prefix < min(len(old), len(new)) and old[prefix] == new[prefix]:
+        prefix += 1
+    a, b = len(old), len(new)
+    while a > prefix and b > prefix and old[a - 1] == new[b - 1]:
+        a -= 1
+        b -= 1
+    matcher = difflib.SequenceMatcher(None, old[prefix:a], new[prefix:b])
     changes = [
-        (i, j, start, end)
-        for tag, i, j, start, end in difflib.SequenceMatcher(None, old, new).get_opcodes()
+        (prefix + i, prefix + j, prefix + start, prefix + end)
+        for tag, i, j, start, end in matcher.get_opcodes()
         if tag != "equal"
     ]
     # Independently apply every edit in reverse order, preserving line endings.
@@ -118,15 +128,18 @@ def _revisions(before: str, after: str) -> str:
         return "Both documents have the same text."
     sections = [f"{len(changes)} changed section" + ("s" if len(changes) != 1 else "")]
     for i, j, start, end in changes:
-        left = "".join(old[i:j]).rstrip("\r\n")
-        right = "".join(new[start:end]).rstrip("\r\n")
-        if left == right and j - i == end - start:
-            sections.append(f"Line {i + 1} · Line ending changed")
+        left = [line.rstrip("\r\n") for line in old[i:j]]
+        right = [line.rstrip("\r\n") for line in new[start:end]]
+        if left == right:
+            if len(left) == 1:
+                sections.append(f"Line {i + 1} · Line ending changed")
+            else:
+                sections.append(f"Lines {i + 1}–{j} · Line endings changed")
         else:
-            if i != j:
-                sections.append(f"Before · line {i + 1}\n{left or '(blank)'}")
-            if start != end:
-                sections.append(f"After · line {start + 1}\n{right or '(blank)'}")
+            for label, number, lines in (("Before", i + 1, left), ("After", start + 1, right)):
+                if lines:
+                    body = "\n".join(line or "(blank)" for line in lines)
+                    sections.append(f"{label} · line {number}\n{body}")
     return "\n\n".join(sections)
 
 

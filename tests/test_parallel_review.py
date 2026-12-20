@@ -91,6 +91,23 @@ def test_insert_remove_repeated_lines_and_endings(tmp_path, after):
     assert "changed section" in result["review"] and result["verified"]
 
 
+def test_review_omits_unchanged_repeated_tail(tmp_path):
+    tail = "in review\n" * 250
+    left, right = pair(tmp_path, "Monday\n" + tail, "Friday\n" + tail)
+    result = review.request(encode(left, right))
+    assert result["verified"] and "Monday" in result["review"] and "Friday" in result["review"]
+    assert "in review" not in result["review"]
+
+
+def test_review_preserves_blank_lines_and_explains_ending_changes(tmp_path):
+    left, right = pair(tmp_path, "A\r\n", "A\n\n")
+    assert "(blank)" in review.request(encode(left, right))["review"]
+    left, right = pair(tmp_path, "A\nB\n", "A\r\nB\r\n")
+    assert "Line endings changed" in review.request(encode(left, right))["review"]
+    left, right = pair(tmp_path, "A\n", "A\n\n\n")
+    assert review.request(encode(left, right))["review"].count("(blank)") == 2
+
+
 def test_ledger_and_summary_are_independent(tmp_path):
     left, right = pair(tmp_path, LEDGER, SUMMARY, "csv")
     result = review.request(encode(left, right, "exports"))
