@@ -1,6 +1,10 @@
-# Jump Master · v0.5.17 · Windows 11 x64
+# Jump Master · v0.5.18 · Windows 11 x64
 
-Complete user and developer guide for **Jump Master v0.5.17** — sub-second Live voice control, a floating pill while it works, parallel browser Desks, and native Windows 11 UI Automation.
+This unsigned preview adds **Follow visual changes** in Settings under Live voice for Gemini Live. When enabled, changes in the shared area can send pictures even between turns, up to once a second. Ask about a chart or a status light. Small or brief changes may be missed. Pictures may increase cost and response time. Stop Live to end sharing.
+
+After Desks finish, **Show only results to review** filters the table and tiles. Missing values, partial matches, failures and answers without a full source check need a reader. Copies and files still include every result.
+
+Complete user and developer guide for **Jump Master v0.5.18** — sub-second Live voice control, a floating pill while it works, parallel browser Desks, and native Windows 11 UI Automation.
 
 Built on [Freefall](https://github.com/walidboulanouar/freefall) (`4ddb9ab`) and released under the MIT license. Community builds are currently unsigned (click **More info → Run anyway** on SmartScreen after verifying `SHA256SUMS.txt`; signed builds use `pc/release.ps1`, see [pc/RELEASING.md](RELEASING.md)).
 
