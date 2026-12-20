@@ -150,7 +150,7 @@ MAX_SILENCE_MS = 2000
 
 
 def check_live(value, req):
-    if not isinstance(value, dict) or set(value) - {"provider", "model", "speak", "silence_ms", "semantic_turns"}:
+    if not isinstance(value, dict) or set(value) - {"provider", "model", "speak", "silence_ms", "semantic_turns", "visual_changes"}:
         raise ValueError("Choose a Live model in Settings.")
     provider = value.get("provider")
     if provider == "fake":
@@ -163,6 +163,8 @@ def check_live(value, req):
         raise ValueError("Enter the Live model name in Settings.")
     if "speak" in value and type(value["speak"]) is not bool:
         raise ValueError("Choose whether Live speaks its replies in Settings.")
+    if "visual_changes" in value and (provider != "gemini-live" or value["visual_changes"] is not True):
+        raise ValueError("Check visual changes for Gemini Live in Settings.")
     if "semantic_turns" in value and (
         provider != "openai-realtime" or value["semantic_turns"] is not True or "silence_ms" in value
     ):
@@ -250,6 +252,7 @@ def provider(cfg, req):
     live = req.get("live")
     if isinstance(live, dict):
         cfg.live_provider = spec(req)
+        cfg.live_visual_changes = live.get("visual_changes", False)
         cfg.live_semantic_turns = live.get("semantic_turns", False)
         if "silence_ms" in live:
             cfg.live_silence_ms = live["silence_ms"]

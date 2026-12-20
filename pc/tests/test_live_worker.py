@@ -475,6 +475,8 @@ def configure(**fields):
 
 
 def test_live_needs_no_task_and_names_the_model():
+    assert not configure().live_visual_changes
+    assert configure(live={"provider": "gemini-live", "visual_changes": True}).live_visual_changes
     assert configure().live_provider == "gemini-live:gemini-live-1"
     assert configure(live={"provider": "gemini-duplex"}).live_provider == "gemini-duplex:gemini-live-duplex-1"
     cfg = configure(live={"provider": "openai-realtime", "model": "gpt-realtime-2.1-mini"}, live_key="o")
@@ -502,6 +504,9 @@ def test_drive_needs_no_scope_and_background_needs_one():
     (dict(live={"provider": "fake"}), "Live model"),  # only the offline demo uses the scripted backend
     (dict(live={"provider": "gemini-live", "model": "bad model"}), "model name"),
     (dict(live={"provider": "gemini-live", "speak": "yes"}), "speaks"),
+    (dict(live={"provider": "gemini-live", "visual_changes": 1}), "visual changes"),
+    (dict(live={"provider": "openai-realtime", "visual_changes": True}), "visual changes"),
+    (dict(live={"provider": "gemini-duplex", "visual_changes": True}), "visual changes"),
     (dict(live={"provider": "gemini-live", "extra": 1}), "Live model"),
     (dict(live="gemini-live"), "Live model"),
     (dict(live_key=None), "key for Live"),

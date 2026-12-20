@@ -62,6 +62,38 @@ def test_a_changed_frame_stays_with_the_client_while_the_list_shows_the_screen(m
     asyncio.run(run())
 
 
+def test_visual_changes_keep_controls_and_send_colour_changes_once(monkeypatch):
+    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", False)
+
+    async def run():
+        s, seen = local_session()
+        s.cfg.live_visual_changes = True
+        try:
+            agent, sent = await frames_sent_after(s, ("red", (0, 130, 0), (0, 130, 0)))
+            assert 2 in sent and 3 in sent and 4 not in sent
+            assert agent.metrics.lists_sent and seen
+            assert agent.frame_gap() == 1.0
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_visual_changes_ignore_noise_but_keep_a_small_indicator_and_resize():
+    img = Image.new("RGB", (1280, 720), "white")
+    before = agent_mod.visual_thumb(img)
+
+    def changed():
+        return agent_mod.diff_thumbs(before, (1280, 720), agent_mod.visual_thumb(img), img.size)[1]
+
+    img.putpixel((410, 210), (0, 0, 0))
+    assert changed() is None
+    img.paste("red", (400, 200, 416, 216))
+    assert changed() is not None
+    img = img.resize((640, 360))
+    assert changed() == (0, 0, 640, 360)
+
+
 def test_with_the_switch_on_every_changed_frame_goes_as_before(monkeypatch):
     monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", True)
 
