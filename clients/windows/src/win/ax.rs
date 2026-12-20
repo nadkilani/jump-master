@@ -34,7 +34,7 @@ use freefall_client_core::privacy::{AxNode, MAX_OUT_OF_VIEW, TargetBinding};
 use freefall_client_core::protocol::AxElement;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
-use windows::Win32::System::Variant::{VARIANT, VT_BOOL, VariantClear};
+use windows::Win32::System::Variant::{VARIANT, VT_BOOL, VT_BSTR, VT_I4, VariantClear};
 use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationElement,
     IUIAutomationExpandCollapsePattern, IUIAutomationItemContainerPattern, IUIAutomationVirtualizedItemPattern,
@@ -50,7 +50,8 @@ use windows::Win32::UI::Accessibility::{
     UIA_NativeWindowHandlePropertyId, UIA_PROPERTY_ID, UIA_ProcessIdPropertyId, UIA_SelectionItemPatternId,
     UIA_TogglePatternId, UIA_ValuePatternId, UIA_WindowIsModalPropertyId, UIA_ClassNamePropertyId,
     UIA_IsDialogPropertyId, UIA_IsItemContainerPatternAvailablePropertyId, UIA_ItemContainerPatternId,
-    UIA_VirtualizedItemPatternId, TreeScope_Element, UIA_E_TIMEOUT,
+    UIA_VirtualizedItemPatternId, TreeScope_Element, UIA_E_TIMEOUT, UIA_SelectionItemIsSelectedPropertyId,
+    UIA_ToggleToggleStatePropertyId, UIA_ValueValuePropertyId,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GW_OWNER, GWL_STYLE, GetForegroundWindow, GetWindow, GetWindowLongW, IsHungAppWindow, IsWindow, SMTO_ABORTIFHUNG,
@@ -384,12 +385,12 @@ impl WinAx {
                 ..Default::default()
             };
             self.store.push(e.clone());
-            if uia::reads_value(control_type, is_password, under_password)
-                && let Ok(p) = e.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
-                && let Ok(v) = p.CurrentValue()
-            {
-                out.value = Some(uia::clip_value(&v.to_string()));
-            }
+            // A field's value, or a checkbox's or radio button's on or off
+            // (issue 9): one live call (`live_value`). A failed read leaves
+            // the value out: unknown, never off.
+            out.value = live_value(control_type, is_password, under_password, &mut |id| {
+                e.GetCurrentPropertyValueEx(id, true).ok()
+            });
             // A document with no value (Windows 11 Notepad's text area): the
             // start of its own text, unless it is a web page. A framework id
             // that cannot be read is taken for a page, so nothing is read.
@@ -404,21 +405,6 @@ impl WinAx {
                 if !t.trim().is_empty() {
                     out.value = Some(uia::clip_value(&t));
                 }
-            }
-            // On or off, for Guide's pointer and its follow-up (issue 9). A
-            // failed read leaves the value out: unknown, never off.
-            if uia::reads_state(control_type, is_password, under_password) {
-                out.value = if control_type == uia::control::RADIO_BUTTON {
-                    e.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)
-                        .and_then(|p| p.CurrentIsSelected())
-                        .ok()
-                        .map(|b| uia::selected_value(b.as_bool()))
-                } else {
-                    e.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId)
-                        .and_then(|p| p.CurrentToggleState())
-                        .ok()
-                        .and_then(|t| uia::toggle_value(t.0))
-                };
             }
             out
         }
@@ -523,6 +509,46 @@ impl WinAx {
             }
             Some(uia::focus_report(&me, &nodes, &texts))
         }
+    }
+}
+
+/// The value a read lists for an element, from one live property read:
+/// Value.Value for a text field or combo box, SelectionItem.IsSelected for
+/// a radio button, Toggle.ToggleState for a checkbox; None for anything
+/// else, a password field or anything under one, with nothing asked.
+///
+/// `get` is GetCurrentPropertyValueEx with ignoreDefault: one call, where
+/// the pattern object and then its property were two (two trips to an app
+/// with its own provider; a classic control's proxy runs in this process). A
+/// property the element does not support answers UI Automation's "not
+/// supported" (VT_UNKNOWN), never the property's default (an empty text,
+/// "off"). That, a failed call, or a value of any other type is no value,
+/// as a missing pattern was.
+fn live_value(
+    control_type: i32,
+    is_password: bool,
+    under_password: bool,
+    get: &mut dyn FnMut(UIA_PROPERTY_ID) -> Option<VARIANT>,
+) -> Option<String> {
+    let (id, vt) = if uia::reads_value(control_type, is_password, under_password) {
+        (UIA_ValueValuePropertyId, VT_BSTR)
+    } else if !uia::reads_state(control_type, is_password, under_password) {
+        return None;
+    } else if control_type == uia::control::RADIO_BUTTON {
+        (UIA_SelectionItemIsSelectedPropertyId, VT_BOOL)
+    } else {
+        (UIA_ToggleToggleStatePropertyId, VT_I4)
+    };
+    let v = get(id)?;
+    if v.vt() != vt {
+        return None;
+    }
+    // SAFETY: the union member read is the one the type tag just checked.
+    let inner = unsafe { &v.Anonymous.Anonymous.Anonymous };
+    match vt {
+        VT_BSTR => Some(uia::clip_value(&unsafe { &inner.bstrVal }.to_string())),
+        VT_BOOL => Some(uia::selected_value(unsafe { inner.boolVal }.as_bool())),
+        _ => uia::toggle_value(unsafe { inner.lVal }),
     }
 }
 
@@ -1228,5 +1254,242 @@ impl WinAx {
             }
         }
         Ok(rects)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::uia::control::{BUTTON, CHECK_BOX, COMBO_BOX, DOCUMENT, EDIT, RADIO_BUTTON, TEXT};
+    use windows::Win32::System::Variant::{VARENUM, VT_UNKNOWN};
+
+    /// What `live_value` lists for one element, and every live read it asked.
+    fn listed(control_type: i32, password: bool, under: bool, answer: Option<VARIANT>) -> (Option<String>, Vec<i32>) {
+        let mut asked = Vec::new();
+        let value = live_value(control_type, password, under, &mut |id| {
+            asked.push(id.0);
+            answer.clone()
+        });
+        (value, asked)
+    }
+
+    /// UI Automation's "not supported": VT_UNKNOWN (a null one here).
+    fn tagged(vt: VARENUM) -> VARIANT {
+        let mut v = VARIANT::default();
+        // SAFETY: only the type tag of an empty VARIANT is set; a null
+        // VT_UNKNOWN clears as nothing.
+        unsafe { (*v.Anonymous.Anonymous).vt = vt };
+        v
+    }
+
+    #[test]
+    fn one_live_read_per_listed_value_or_state_and_none_for_anything_else() {
+        let (value, state) = (UIA_ValueValuePropertyId.0, UIA_ToggleToggleStatePropertyId.0);
+        let selected = UIA_SelectionItemIsSelectedPropertyId.0;
+        for (control_type, password, under, asked) in [
+            (EDIT, false, false, vec![value]),
+            (COMBO_BOX, false, false, vec![value]),
+            (CHECK_BOX, false, false, vec![state]),
+            (RADIO_BUTTON, false, false, vec![selected]),
+            // Never a password field, nor anything under one.
+            (EDIT, true, false, vec![]),
+            (EDIT, false, true, vec![]),
+            (CHECK_BOX, true, false, vec![]),
+            (RADIO_BUTTON, false, true, vec![]),
+            // Nothing else is asked: a document's text is read on its own.
+            (BUTTON, false, false, vec![]),
+            (TEXT, false, false, vec![]),
+            (DOCUMENT, false, false, vec![]),
+        ] {
+            let (_, got) = listed(control_type, password, under, Some(VARIANT::from("x")));
+            assert_eq!(got, asked, "{control_type} password {password} under {under}");
+        }
+    }
+
+    #[test]
+    fn a_value_or_state_of_its_own_type_is_listed_and_anything_else_is_none() {
+        let long = "a".repeat(uia::MAX_VALUE_CHARS + 50);
+        let listed_as = [
+            (EDIT, VARIANT::from("Report 12"), Some("Report 12".to_string())),
+            (EDIT, VARIANT::from(""), Some(String::new())),
+            (COMBO_BOX, VARIANT::from(long.as_str()), Some(uia::clip_value(&long))),
+            (CHECK_BOX, VARIANT::from(0i32), Some("off".into())),
+            (CHECK_BOX, VARIANT::from(1i32), Some("on".into())),
+            (CHECK_BOX, VARIANT::from(2i32), Some("mixed".into())),
+            (RADIO_BUTTON, VARIANT::from(true), Some("on".into())),
+            (RADIO_BUTTON, VARIANT::from(false), Some("off".into())),
+        ];
+        for (control_type, answer, want) in listed_as {
+            let (got, _) = listed(control_type, false, false, Some(answer));
+            assert_eq!(got, want, "{control_type}");
+        }
+        // Unknown is never off and never an empty field: not supported, a
+        // failed call, a state out of range, or a value of another type.
+        for control_type in [EDIT, COMBO_BOX, CHECK_BOX, RADIO_BUTTON] {
+            for answer in [Some(tagged(VT_UNKNOWN)), Some(VARIANT::default()), None] {
+                assert_eq!(listed(control_type, false, false, answer).0, None, "{control_type}");
+            }
+        }
+        assert_eq!(listed(CHECK_BOX, false, false, Some(VARIANT::from(7i32))).0, None);
+        assert_eq!(listed(CHECK_BOX, false, false, Some(VARIANT::from(1u32))).0, None);
+        assert_eq!(listed(CHECK_BOX, false, false, Some(VARIANT::from(true))).0, None);
+        assert_eq!(listed(RADIO_BUTTON, false, false, Some(VARIANT::from(1i32))).0, None);
+        assert_eq!(listed(EDIT, false, false, Some(VARIANT::from(5i32))).0, None);
+    }
+
+    /// The read before: the pattern object, then its property (two calls).
+    fn by_pattern(e: &IUIAutomationElement, control_type: i32) -> Option<String> {
+        // SAFETY: live reads on an element of this test's own windows.
+        unsafe {
+            match control_type {
+                EDIT | COMBO_BOX => e
+                    .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+                    .and_then(|p| p.CurrentValue())
+                    .ok()
+                    .map(|v| uia::clip_value(&v.to_string())),
+                RADIO_BUTTON => e
+                    .GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)
+                    .and_then(|p| p.CurrentIsSelected())
+                    .ok()
+                    .map(|b| uia::selected_value(b.as_bool())),
+                _ => e
+                    .GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId)
+                    .and_then(|p| p.CurrentToggleState())
+                    .ok()
+                    .and_then(|t| uia::toggle_value(t.0)),
+            }
+        }
+    }
+
+    /// Classic Win32 controls (UI Automation's own proxies, as in Character
+    /// Map) answer the one call as they answered the pattern and its
+    /// property, and a control without the pattern lists nothing rather
+    /// than the property's default ("" or "off").
+    #[test]
+    fn real_controls_list_the_same_from_one_call_as_from_the_pattern() {
+        use std::sync::mpsc;
+        use windows::Win32::System::Threading::GetCurrentThreadId;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            BM_SETCHECK, BS_AUTO3STATE, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, CB_ADDSTRING, CB_SETCURSEL,
+            CBS_DROPDOWNLIST, CreateWindowExW, DestroyWindow, DispatchMessageW, GetMessageW, MSG, PostThreadMessageW,
+            SendMessageW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_QUIT, WS_CHILD, WS_OVERLAPPED, WS_VISIBLE,
+        };
+        use windows::core::{PCWSTR, w};
+
+        // The controls live on a thread of their own that answers their
+        // messages, as an app's do; this one only asks UI Automation.
+        let (tx, rx) = mpsc::channel();
+        let ui = std::thread::spawn(move || {
+            // SAFETY: hidden windows of this thread, used and destroyed here.
+            unsafe {
+                let parent = CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    w!("STATIC"),
+                    w!("ax live value test"),
+                    WS_OVERLAPPED,
+                    0,
+                    0,
+                    400,
+                    400,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                .expect("parent window");
+                let mut y = 0;
+                let mut child = |class: PCWSTR, text: PCWSTR, style: i32| {
+                    y += 30;
+                    let style = WS_CHILD | WS_VISIBLE | WINDOW_STYLE(style as u32);
+                    CreateWindowExW(
+                        WINDOW_EX_STYLE(0),
+                        class,
+                        text,
+                        style,
+                        0,
+                        y,
+                        200,
+                        25,
+                        Some(parent),
+                        None,
+                        None,
+                        None,
+                    )
+                    .expect("control")
+                };
+                let check = |h: HWND, state: usize| SendMessageW(h, BM_SETCHECK, Some(WPARAM(state)), None);
+                let edit = child(w!("EDIT"), w!("Report 12"), 0);
+                let empty = child(w!("EDIT"), w!(""), 0);
+                let on = child(w!("BUTTON"), w!("On"), BS_AUTOCHECKBOX);
+                check(on, 1);
+                let off = child(w!("BUTTON"), w!("Off"), BS_AUTOCHECKBOX);
+                let mixed = child(w!("BUTTON"), w!("Mixed"), BS_AUTO3STATE);
+                check(mixed, 2);
+                let picked = child(w!("BUTTON"), w!("Picked"), BS_AUTORADIOBUTTON);
+                check(picked, 1);
+                let other = child(w!("BUTTON"), w!("Other"), BS_AUTORADIOBUTTON);
+                let push = child(w!("BUTTON"), w!("Push"), 0);
+                let combo = child(w!("COMBOBOX"), w!(""), CBS_DROPDOWNLIST);
+                for item in [w!("Alpha"), w!("Beta")] {
+                    SendMessageW(combo, CB_ADDSTRING, None, Some(LPARAM(item.as_ptr() as isize)));
+                }
+                SendMessageW(combo, CB_SETCURSEL, Some(WPARAM(1)), None);
+                let all = [edit, empty, on, off, mixed, picked, other, push, combo].map(|h| h.0 as isize);
+                tx.send((GetCurrentThreadId(), all)).unwrap();
+                let mut msg = MSG::default();
+                while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                    DispatchMessageW(&msg);
+                }
+                let _ = DestroyWindow(parent);
+            }
+        });
+        let (thread, [edit, empty, on, off, mixed, picked, other, push, combo]) = rx.recv().unwrap();
+
+        // SAFETY: an MTA for this test thread, as win::init sets up; UI
+        // Automation reads of this test's own windows only.
+        unsafe {
+            use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let ax = WinAx::new(false).expect("UI Automation");
+            let cases: [(isize, i32, Option<&str>); 13] = [
+                (edit, EDIT, Some("Report 12")),
+                (empty, EDIT, Some("")),
+                (on, CHECK_BOX, Some("on")),
+                (off, CHECK_BOX, Some("off")),
+                (mixed, CHECK_BOX, Some("mixed")),
+                (picked, RADIO_BUTTON, Some("on")),
+                (other, RADIO_BUTTON, Some("off")),
+                // No ValuePattern, TogglePattern or SelectionItemPattern:
+                // nothing listed, never "" or "off".
+                (push, EDIT, None),
+                (push, CHECK_BOX, None),
+                (push, RADIO_BUTTON, None),
+                (edit, CHECK_BOX, None),
+                (edit, RADIO_BUTTON, None),
+                // Whether a drop-down list's proxy offers ValuePattern is
+                // Windows' to say: only checked against the pattern's answer.
+                (combo, COMBO_BOX, Some("Beta")),
+            ];
+            let mut seen = Vec::new();
+            for (h, control_type, want) in cases {
+                let e = ax.uia.ElementFromHandle(probe::hwnd(h)).expect("element");
+                let before = by_pattern(&e, control_type);
+                let mut calls = 0;
+                let now = live_value(control_type, false, false, &mut |id| {
+                    calls += 1;
+                    e.GetCurrentPropertyValueEx(id, true).ok()
+                });
+                assert_eq!(calls, 1, "one live call for control type {control_type}");
+                assert_eq!(now, before, "control type {control_type}: one call against the pattern");
+                if control_type != COMBO_BOX {
+                    assert_eq!(now.as_deref(), want, "control type {control_type}");
+                }
+                seen.push(now);
+            }
+            assert!(seen.iter().any(|v| v.is_some()), "the controls were read at all");
+        }
+        // SAFETY: a plain message to the test's own window thread.
+        unsafe { PostThreadMessageW(thread, WM_QUIT, WPARAM(0), LPARAM(0)) }.unwrap();
+        ui.join().unwrap();
     }
 }
