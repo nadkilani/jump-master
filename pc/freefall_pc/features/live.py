@@ -292,6 +292,9 @@ def _close_input(s):
     # End can race live.state, the first frame and already scheduled callbacks.
     # Close the gate synchronously, before waiting for the brain to acknowledge.
     s["input_closed"] = True
+    stop = s.pop("stop_wake", None)
+    if stop is not None:
+        stop()
     s["early"].clear()
     s["typed"].clear()
     if s["wait"] is not None:
@@ -455,6 +458,33 @@ def voice(ctx, data):
     return hooks.DROP
 
 
+def _watch_app(ctx, s):
+    """The event conveys no content. Only the existing scoped client reads the UI."""
+    agent = s["agent"]
+    resolver = getattr(agent, "resolver", None)
+    if s["input_closed"] or "stop_wake" in s or not ctx.request.get("app"):
+        return
+    if getattr(getattr(agent, "s", None), "owner", False) is not True or not getattr(resolver, "ax_query", None):
+        return
+    from freefall_pc import win_wake
+
+    signal = asyncio.Event()
+    try:
+        stop = win_wake.start(ctx.request.get("identity"), signal.set)
+    except (OSError, RuntimeError, AttributeError):
+        return  # Optional Windows facility. Keep normal frame and timer wakeups.
+    if stop is None:
+        return
+    resolver.wait_signal = signal
+
+    def close():
+        resolver.wait_closed = True
+        signal.set()
+        stop()
+
+    s["stop_wake"] = close
+
+
 @hooks.on_brain_message("live.state")
 def state(ctx, event):
     data = event.get("data") or {}
@@ -474,6 +504,7 @@ def state(ctx, event):
         else:
             s["wait"] = asyncio.get_running_loop().call_later(FRAME_WAIT_S, _replay, ctx)
         s["agent"] = _agent(ctx)
+        _watch_app(ctx, s)
         _flush_typed(ctx)
         if s["usage"] is None:
             s["usage"] = asyncio.ensure_future(_report_usage(ctx))

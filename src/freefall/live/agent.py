@@ -610,6 +610,70 @@ class WaitFor:
     number: int | None  # #12
     seconds: float
     change: bool = False  # `wait change`: any change of the screen list
+    confirmed: dict | None = field(default=None, compare=False, repr=False)
+    deadline: float = field(default=0, compare=False, repr=False)
+    frame_seq: int | None = field(default=None, compare=False, repr=False)
+
+    async def verify(self, r: Resolver, targets: list[Found | None], click: bool, retry: bool) -> str | None:
+        """Check the condition and intended click against the shared app before dispatch."""
+        if r.wait_closed:
+            return "the app watch ended"
+        table = r.elements.latest if r.elements is not None else None
+        frame = r.ring.newest() if r.ring is not None else None
+        found = targets[0] if click and len(targets) == 1 else None
+        name = _target_name(targets).casefold()
+        if (
+            not retry
+            and found
+            and name == element_name(self.confirmed).casefold()
+            and table is not None
+            and not table.truncated
+            and frame is not None
+            and frame.seq == table.frame_seq == self.frame_seq
+            and table.fits(frame.width, frame.height)
+            and not r.wait_signal.is_set()
+        ):
+            # The native client already re-read the app for a guarded frame
+            # during this query. It checks the tree again before posting.
+            fresh = list(table.elements.values())
+        else:
+            fresh = await r.refresh() or []
+        if not self.unique(self.confirmed, fresh):
+            return "the watched target changed or disappeared"
+        if click and (
+            not found
+            or not any(
+                rect_of(c) == found.rect
+                and element_name(c).casefold() == name
+                and c.get("role") == found.role
+                and self.unique(c, fresh)
+                for c in fresh
+            )
+        ):
+            return "the click target could not be confirmed"
+        return None
+
+    @staticmethod
+    def unique(target: dict, elements: list[dict]) -> bool:
+        """A prepared action requires one visible match at the original location."""
+        name = element_name(target).casefold()
+        matches = [
+            c
+            for c in elements
+            if isinstance(c, dict)
+            and not c.get("side")
+            and element_role(c) == element_role(target)
+            and element_name(c).casefold() == name
+        ]
+        return (
+            bool(name)
+            and len(matches) == 1
+            and matches[0].get("enabled") is not False
+            and not matches[0].get("disabled")
+            and matches[0].get("id") == target.get("id")
+            and rect_of(target) is not None
+            and rect_of(matches[0]) == rect_of(target)
+        )
 
     @property
     def label(self) -> str:
@@ -1396,7 +1460,10 @@ class LiveAgent:
             return False
         try:
             async with asyncio.timeout(self.LIST_COVER_WAIT_S):
-                await self.refresh_list(force=True)
+                # During a prepared action the incoming frame has its own
+                # table. Avoid queuing another full scan ahead of dispatch.
+                scoped = getattr(self.resolver, "wait_signal", None) is not None
+                await self.refresh_list(force=not (scoped and self.act_lock.locked()))
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -1466,7 +1533,10 @@ class LiveAgent:
             # screen as it is now, so the table for the newest frame is not
             # waited for. An answer with no element at all (a window that
             # did not answer in time) never blanks a table that has some.
-            asked = await r.refresh() if r.lists_out_of_view else None
+            # A pending app action is already reading the tree. A background
+            # list refresh can use the table arriving with its frame.
+            use_table = not force and getattr(r, "wait_signal", None) is not None and self.act_lock.locked()
+            asked = await r.refresh() if r.lists_out_of_view and not use_table else None
             if asked:
                 elements = asked
             else:
@@ -2133,6 +2203,16 @@ class LiveAgent:
         r = self.resolver
         if r is None:
             return None, f"could not find {desc!r} on screen"
+        # Resolve the exact name the wait just saw, even if it is normally
+        # a stop word ("Screen"). The dispatch check reads the app again.
+        armed = getattr(self, "_act_wait", None)
+        if armed and armed.confirmed and desc.casefold() == element_name(armed.confirmed).casefold():
+            c = armed.confirmed
+            x, y = centre(c)
+            label = f"{element_role(c)} {quote(element_name(c))}"
+            f = Found(x, y, label, "ax", 0.0, 1.0, c.get("role", ""), rect_of(c))
+            self._timed(f)
+            return f, None
         rn = role_and_name(desc)
         if rn is not None:
             t0 = time.perf_counter()
@@ -2484,6 +2564,7 @@ class LiveAgent:
                 focused: dict | None = None
                 shown_before = await self._field_values() if any(_TEXT_LINE.match(k) for k in key) else {}
                 last_click_target: tuple[str, str] | None = None
+                utterance = self.user_inputs
                 for i, line in enumerate(batch):
                     if waits[i] is not None:
                         # Never sent to the client: the act waits here until
@@ -2501,14 +2582,17 @@ class LiveAgent:
                         waited = time.perf_counter() - waited
                         done.append(f"{line.strip()} (ok: on screen after {waited:.1f} s)")
                         continue
+                    armed = waits[i - 1] if i else None
                     for attempt in range(STALE_RETRIES + 1):
                         before = self.s.ring.newest()
                         self._resolved_targets = []
                         self._act_lines_ran = len(ran)  # a name is looked up afresh after them (_described)
+                        self._act_wait = armed
                         try:
                             resolved, err = await self._resolve_line(line.strip(), **reveal)
                         finally:
                             self._act_lines_ran = 0
+                            self._act_wait = None
                         if err:
                             return {"ok": False, "done": done, "error": err}
                         click_m = _CLICK_LINE.match(resolved)
@@ -2563,6 +2647,20 @@ class LiveAgent:
                             return await self._repeated(batch)
                         if len(batch) == 1 and cur_target is not None and cur_target[1]:
                             last_click_target = cur_target
+                        if armed is not None and armed.confirmed is not None:
+                            # Resolution can await a model or a newer frame. A retry must
+                            # never silently transfer the original wait to a replacement.
+                            err = await armed.verify(r, self._resolved_targets, bool(click_m), bool(attempt))
+                            if err:
+                                return {"ok": False, "done": done, "error": err}
+                            if (
+                                r.wait_closed
+                                or self.closed
+                                or self.heard_stop
+                                or self.user_inputs != utterance
+                                or time.perf_counter() > armed.deadline
+                            ):
+                                return {"ok": False, "done": done, "error": "the app watch stopped or expired"}
                         act_frame = self.s.ring.newest()
                         if act_frame is not None:
                             seq_before = act_frame.seq
@@ -2914,18 +3012,44 @@ class LiveAgent:
         while True:
             previous = store.latest if store is not None else None
             seq = r.ring.seq if r.ring is not None else 0
-            elements = r.known(fresh_s=0) if previous is not None else None
+            # A WinEvent can arrive before the next frame or pushed table.
+            # Treat it only as a reason to read the approved app again.
+            scoped = r.wait_signal is not None
+            if scoped:
+                if r.wait_closed:
+                    return "the app watch ended"
+                r.wait_signal.clear()
+            elements = r.known(fresh_s=0) if previous is not None and not scoped else None
             if elements is None:
                 elements = await r.refresh()
+            if scoped and (r.wait_closed or self.closed or self.heard_stop or time.perf_counter() > deadline):
+                return "the app watch stopped or expired before the target was confirmed"
             shown = [c for c in elements or () if isinstance(c, dict) and not c.get("side")]
             if entry is not None:
-                hit = any(confirm_same(entry, c) for c in shown)
-            elif rn is not None and by_role_and_name(*rn, shown) is not None:
-                hit = True
+                hit = next((c for c in shown if confirm_same(entry, c)), None)
+            elif scoped and after:
+                if rn is not None:
+                    hit = by_role_and_name(*rn, shown)
+                else:
+                    # Fuzzy matches (e.g. "Save all" for "Save") cannot
+                    # authorize a prepared action. Wait for the exact name.
+                    exact = [c for c in shown if element_name(c).casefold() == wanted.casefold()]
+                    if len(exact) > 1:
+                        return "the watched target is ambiguous"
+                    hit = exact[0] if exact else None
+            elif rn is not None and (exact := by_role_and_name(*rn, shown)) is not None:
+                hit = exact
             else:
                 m = match_ax(wanted, shown)
-                hit = m is not None and not weak_row(wanted, m[0])
-            if hit:
+                hit = m[0] if m is not None and not weak_row(wanted, m[0]) else None
+            if hit is not None:
+                if scoped and after:
+                    if not w.unique(hit, shown):
+                        return "the watched target is ambiguous or unavailable"
+                    w.confirmed, w.deadline = dict(hit), deadline
+                    table = store.latest if store is not None else None
+                    if table is not None and table is not previous and table.frame_seq > seq:
+                        w.frame_seq = table.frame_seq
                 self.trace.append(
                     {"t": round(self.s.clock.now(), 3), "waited_for": label, "s": round(time.perf_counter() - t0, 2)}
                 )
@@ -3011,6 +3135,9 @@ class LiveAgent:
         store = r.elements
 
         async def read() -> list[dict] | None:
+            if r.wait_signal is not None:
+                r.wait_signal.clear()
+                return None if r.wait_closed else await r.refresh()
             known = r.known(fresh_s=0) if store is not None and store.latest is not None else None
             return known if known is not None else await r.refresh()
 
@@ -3034,6 +3161,10 @@ class LiveAgent:
             previous = store.latest if store is not None else None
             seq = r.ring.seq if r.ring is not None else 0
             elements = await read()
+            if r.wait_signal is not None and (
+                r.wait_closed or self.closed or self.heard_stop or time.perf_counter() > deadline
+            ):
+                return "the app watch stopped or expired before a change was confirmed", ""
             changes = ScreenList.changed_lines(before, listed(elements)) if elements is not None else []
             if changes:
                 await self.send_list(elements)

@@ -22,6 +22,19 @@ freefall-windows.exe                     one per task (clients/windows, clients/
 - End of stdin means the UI is gone: the worker ends its client and exits at once. On Windows the worker also sits in a job object that kills the client with it.
 - The worker sees every message between brain and client (`freefall_pc/activity.py`). Feature hooks run there.
 
+### Waiting for a shared Windows app
+
+During an owner’s Live session with one shared app, `win_wake.py` checks the process ID and creation time
+and listens for accessibility events from that process. It sends a wake signal to the existing Live wait.
+The signal carries no text, window handle or coordinates. Frames and a timer still wake the wait if the hook
+is unavailable. Ending the session closes the listener and cancels pending work.
+
+For a wait followed by an action, Live checks the exact name or listed control and reads the shared app
+again before dispatch. A moved, missing or ambiguous target stops the action. The usual approval and native
+target checks still apply. If the accessibility tree has changed ahead of the picture, the Windows client
+can take one scheduled frame early and delay the next one to cover it. It uses the same capture and masking
+path as every other frame.
+
 ## The control protocol
 
 UI to worker, on stdin: the first line is the request, every later line is one JSON object `{"op": "<name>", ...}`. The worker ignores (and logs to stderr) unknown ops, malformed lines and handlers that fail.

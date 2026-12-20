@@ -22,7 +22,7 @@ use crate::pace::Pace;
 use crate::privacy::{CaptureScope, TargetBinding, private_display};
 use crate::protocol::{BrainEvent, DEFAULT_BRAIN_URL, DisplayInfo, Mode};
 use crate::safety::MONITOR_LOST;
-use crate::session::{Client, ClientConfig, UserMonitor};
+use crate::session::{Client, ClientConfig, MIN_REFRESH, QueryRefresh, UserMonitor};
 use crate::transport::{Transport, WsTransport};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -648,6 +648,7 @@ fn wait_for_live<T: Transport>(
     mut output: impl FnMut(String),
 ) -> Result<(), String> {
     let mut last_frame = Duration::ZERO;
+    let mut query_refresh = QueryRefresh::Off;
     let mut idle = 0;
     let mut interval = c.refresh_interval(&mut idle);
     loop {
@@ -666,7 +667,7 @@ fn wait_for_live<T: Transport>(
             now.saturating_sub(last_frame),
             frame_interval(interval, c.refresh_due, c.fastest_refresh()),
         );
-        let event = match c.pump(timeout) {
+        let event = match c.pump_with_refresh(timeout, &mut query_refresh) {
             Ok(event) => event,
             Err(e) => return closed_or(c, e, &mut output),
         };
@@ -678,7 +679,12 @@ fn wait_for_live<T: Transport>(
         }
         if let Some(BrainEvent::LiveState(state)) = &event {
             match (state.on, state.error.as_deref()) {
-                (true, _) => output(format!("live: on ({})", state.provider.as_deref().unwrap_or("unknown provider"))),
+                (true, _) => {
+                    if matches!(query_refresh, QueryRefresh::Off) {
+                        query_refresh = QueryRefresh::Ready;
+                    }
+                    output(format!("live: on ({})", state.provider.as_deref().unwrap_or("unknown provider")));
+                }
                 (false, Some(why)) => return Err(format!("Live mode ended: {why}")),
                 (false, None) => {
                     output("live: off".into());
@@ -690,12 +696,25 @@ fn wait_for_live<T: Transport>(
         if now >= budget {
             continue; // said at the top of the loop
         }
+        if let QueryRefresh::Attempted(sent) = query_refresh {
+            // Count the borrowed frame at its original earliest slot.
+            // The next interval also charges the new JPEG's byte cost.
+            last_frame = now.max(last_frame.saturating_add(MIN_REFRESH));
+            interval = if sent { c.refresh_interval(&mut idle) } else { Duration::from_secs(1) };
+            query_refresh = QueryRefresh::Replenishing;
+            continue;
+        }
         // Handling an action during pump can bring the deadline forward.
         let due = frame_interval(interval, c.refresh_due, c.fastest_refresh());
         if now.saturating_sub(last_frame) >= due {
             c.refresh_due = false;
             interval = match c.capture_once() {
-                Ok(true) => c.refresh_interval(&mut idle),
+                Ok(true) => {
+                    if matches!(query_refresh, QueryRefresh::Replenishing) {
+                        query_refresh = QueryRefresh::Ready;
+                    }
+                    c.refresh_interval(&mut idle)
+                }
                 Ok(false) => Duration::from_secs(1),
                 Err(e) => return closed_or(c, e, &mut output),
             };
@@ -1650,6 +1669,59 @@ mod tests {
             |l| output.push(l),
         );
         (outcome, output, c, h)
+    }
+
+    #[test]
+    fn live_query_refresh_borrows_one_frame_and_repays_it_before_the_next_burst() {
+        use crate::protocol::{Envelope, encode, ev};
+        use crate::transport::{Incoming, mem_pair};
+        use serde_json::json;
+
+        let (transport, mut brain) = mem_pair();
+        let (backends, h) = fakes::backends(Some(FAKE_TARGET));
+        let mut cfg = ClientConfig::new("freefall-windows/test");
+        cfg.scope = CaptureScope::Private { display: 1, binding: FAKE_TARGET, name: "Test".into() };
+        let mut c = Client::new(cfg, transport, backends);
+        assert!(c.capture_once().unwrap());
+        brain.send_text(encode(ev::LIVE_STATE, None, 0., 1, &json!({"on":true}))).unwrap();
+        for i in 1..=26 {
+            let query = json!({"query_id":i.to_string(),"out_of_view":true});
+            brain.send_text(encode(ev::AX_QUERY, None, 0., i + 1, &query)).unwrap();
+        }
+        brain.send_text(encode(ev::LIVE_STATE, None, 0., 28, &json!({"on":false}))).unwrap();
+        let mut ticks = 0;
+        let elapsed = || {
+            // Two clock reads per event, one extra after a scheduled grab.
+            let now = Duration::from_millis(ticks * 10);
+            *h.tree.borrow_mut() = vec![crate::privacy::AxNode {
+                role: "button".into(),
+                title: Some(ticks.to_string()),
+                enabled: true,
+                owner: Some(FAKE_TARGET),
+                rect: [10, 10, 80, 30],
+                ..Default::default()
+            }];
+            ticks += 1;
+            now
+        };
+        wait_for_live(&mut c, Duration::from_secs(1), elapsed, |_| {}).unwrap();
+        let mut tables = Vec::new();
+        let mut answers = 0;
+        while let Some(message) = brain.recv(Duration::ZERO).unwrap() {
+            if let Incoming::Text(text) = message {
+                let e: Envelope = serde_json::from_str(&text).unwrap();
+                if e.kind == ev::AX_ELEMENTS {
+                    tables.push(answers);
+                } else if e.kind == ev::AX_RESULT {
+                    answers += 1;
+                }
+            }
+        }
+        assert_eq!(answers, 26);
+        // Initial, ahead of answer 1, scheduled after 500 ms, ahead of answer 26.
+        assert_eq!(tables, [0, 0, 25, 25]);
+        assert!(h.desktop_reads.borrow().is_empty());
+        assert!(h.posted.borrow().is_empty());
     }
 
     #[test]

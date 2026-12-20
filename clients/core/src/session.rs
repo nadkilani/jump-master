@@ -145,8 +145,8 @@ enum Planned {
     /// Nothing to capture (Private mode, the target has no window on screen).
     Refused(Refusal),
 }
-/// Capture caps (#6), whatever the refresh asks for: at most one scheduled
-/// screen frame per [`MIN_REFRESH`] (240 a minute), and frames of at most
+/// Capture caps (#6), whatever the refresh asks for: one scheduled screen
+/// frame per [`MIN_REFRESH`] on average (Live can borrow one), and frames of at most
 /// [`MAX_FRAME_BYTES_PER_SEC`] on average, about 117 MiB a minute. A larger
 /// frame waits longer before the next. Frames are encoded and sent one at
 /// a time, never queued, so a superseded frame is never sent.
@@ -154,6 +154,15 @@ pub const MIN_REFRESH: Duration = Duration::from_millis(250);
 pub const MAX_FRAME_BYTES_PER_SEC: u64 = 2_048_000;
 pub const MAX_CAPTURES_PER_MINUTE: u64 = 60_000 / MIN_REFRESH.as_millis() as u64;
 pub const MAX_FRAME_BYTES_PER_MINUTE: u64 = MAX_FRAME_BYTES_PER_SEC * 60;
+
+/// Only wait_for_live can lend a scheduled capture to a changed app query.
+/// A regular frame must follow before the next loan, even on failure.
+pub(crate) enum QueryRefresh {
+    Off,
+    Ready,
+    Attempted(bool),
+    Replenishing,
+}
 
 const POINTER_REFUSAL_HINT: &str =
     "Background pointer input refused. Check that the requested point is inside the target window and unobstructed.";
@@ -769,7 +778,7 @@ impl<T: Transport> Client<T> {
     /// action asked for a prompt one: the capture caps for the last frame's size.
     pub(crate) fn fastest_refresh(&self) -> Duration {
         let bytes = self.last_frame_bytes;
-        MIN_REFRESH.max(Duration::from_millis(bytes * 1000 / MAX_FRAME_BYTES_PER_SEC))
+        MIN_REFRESH.max(Duration::from_millis((bytes * 1000).div_ceil(MAX_FRAME_BYTES_PER_SEC)))
     }
 
     fn send_table(&mut self, target: TargetBinding, seq: u32, region: [f64; 4], size: [u32; 2]) -> Result<(), String> {
@@ -866,6 +875,48 @@ impl<T: Transport> Client<T> {
             out_of_view: hidden,
             owner,
         }
+    }
+
+    /// A changed private table is only a hint. Publish a normal guarded
+    /// frame, then answer from its own table in case the app changed again.
+    fn refresh_for_query(&mut self, read: &mut QueryRead, refresh: &mut QueryRefresh) -> Result<(), String> {
+        if matches!(refresh, QueryRefresh::Off)
+            || self.cfg.platform.as_deref() != Some("windows")
+            || self.binding().is_none()
+            || self.stopped
+            || self.hold.is_some()
+            || self.guard.tripped().is_some()
+            || self.capture_failures != 0
+            || self.stable.is_none()
+            || read.elements.is_empty()
+            || !self.last_table.as_ref().is_some_and(|(old, size)| {
+                Some(*size) == read.frame && *old != read.elements
+            })
+        {
+            return Ok(());
+        }
+        // Respect a large JPEG's longer wait and coalesce a burst of
+        // changes into the next scheduled frame while repaying a loan.
+        if !matches!(refresh, QueryRefresh::Ready) || self.fastest_refresh() > MIN_REFRESH {
+            self.refresh_due = true;
+            return Ok(());
+        }
+        self.refresh_due = false;
+        let sent = self.capture_once()?;
+        *refresh = QueryRefresh::Attempted(sent);
+        if sent && let Some((elements, size)) = &self.last_table {
+            if elements != &read.elements || Some(*size) != read.frame {
+                read.out_of_view = None;
+                read.elements.clone_from(elements);
+                read.frame = Some(*size);
+            }
+        } else {
+            read.elements.clear();
+            read.out_of_view = None;
+            read.frame = None;
+            read.unreadable = true;
+        }
+        Ok(())
     }
 
     /// `ax.query` `reveal`: scroll `want`, one of an earlier answer's
@@ -1071,6 +1122,14 @@ impl<T: Transport> Client<T> {
     /// Receive and handle at most one message, and carry on after a `wait`
     /// that is over. Returns early when a `wait` ends before `timeout`.
     pub fn pump(&mut self, timeout: Duration) -> Result<Option<BrainEvent>, String> {
+        self.pump_with_refresh(timeout, &mut QueryRefresh::Off)
+    }
+
+    pub(crate) fn pump_with_refresh(
+        &mut self,
+        timeout: Duration,
+        refresh: &mut QueryRefresh,
+    ) -> Result<Option<BrainEvent>, String> {
         let left = |t: Instant| t.saturating_duration_since(Instant::now());
         let next = self.wake.into_iter().chain(self.pace_wake.as_ref().map(|(_, t)| *t)).min();
         let timeout = next.map_or(timeout, |t| timeout.min(left(t)));
@@ -1110,11 +1169,11 @@ impl<T: Transport> Client<T> {
                 return Ok(None);
             }
         };
-        self.handle(&event)?;
+        self.handle(&event, refresh)?;
         Ok(Some(event))
     }
 
-    fn handle(&mut self, event: &BrainEvent) -> Result<(), String> {
+    fn handle(&mut self, event: &BrainEvent, refresh: &mut QueryRefresh) -> Result<(), String> {
         match event {
             BrainEvent::SessionCreated(c) => self.session = Some(c.session.clone()),
             BrainEvent::Label(l) => {
@@ -1170,7 +1229,10 @@ impl<T: Transport> Client<T> {
                     Some(Err(why)) => reveal_error = Some(why),
                     None => {}
                 }
-                let read = self.read_for_query(last, asked);
+                let mut read = self.read_for_query(last, asked);
+                if q.reveal.is_none() && q.find_item.is_none() {
+                    self.refresh_for_query(&mut read, refresh)?;
+                }
                 let app = match &self.cfg.scope {
                     CaptureScope::Private { name, .. } => Some(name.clone()),
                     CaptureScope::FullScreen { .. } => None,
@@ -1850,6 +1912,55 @@ fn read_failed(log: &mut Vec<String>, what: &str, why: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_query_refresh_respects_scope_byte_budget_and_process_identity() {
+        let (transport, _peer) = crate::transport::mem_pair();
+        let target = crate::runner::FAKE_TARGET;
+        let (b, h) = crate::fakes::backends(Some(target));
+        let mut cfg = ClientConfig::new("freefall-windows/test");
+        cfg.scope = CaptureScope::Private { display: 1, binding: target, name: "Test".into() };
+        let mut c = Client::new(cfg, transport, b);
+        h.tree.borrow_mut().push(privacy::AxNode {
+            role: "button".into(),
+            title: Some("Working".into()),
+            enabled: true,
+            owner: Some(target),
+            rect: [10, 10, 80, 30],
+            ..Default::default()
+        });
+        assert!(c.capture_once().unwrap());
+        let last = c.frames.back().map(|(_, m)| *m);
+        let mut refresh = QueryRefresh::Ready;
+        let mut same = c.read_for_query(last, false);
+        c.refresh_for_query(&mut same, &mut refresh).unwrap();
+        h.tree.borrow_mut()[0].secure = true;
+        let mut masked = c.read_for_query(last, false);
+        assert!(masked.elements.is_empty());
+        c.refresh_for_query(&mut masked, &mut refresh).unwrap();
+        h.tree.borrow_mut()[0].secure = false;
+        h.tree.borrow_mut()[0].title = Some("Ready".into());
+        let mut changed = c.read_for_query(last, true);
+        c.refresh_for_query(&mut changed, &mut QueryRefresh::Off).unwrap();
+        c.cfg.platform = Some("linux".into());
+        c.refresh_for_query(&mut changed, &mut refresh).unwrap();
+        c.cfg.platform = Some("windows".into());
+        c.last_frame_bytes = MAX_FRAME_BYTES_PER_SEC / 4 + 1;
+        c.refresh_for_query(&mut changed, &mut refresh).unwrap();
+        assert!(c.refresh_due);
+        assert!(matches!(refresh, QueryRefresh::Ready));
+        assert_eq!(*h.grabs.borrow(), 1);
+
+        // A PID reused between the tree read and the grab must never
+        // send the query's old answer or a frame from the replacement.
+        c.last_frame_bytes = 100;
+        h.alive.borrow_mut().insert(target.pid, target.start_time + 1);
+        c.refresh_for_query(&mut changed, &mut refresh).unwrap();
+        assert!(matches!(refresh, QueryRefresh::Attempted(false)));
+        assert!(c.guard.tripped().is_some());
+        assert_eq!(c.seq, 1);
+        assert!(changed.unreadable && changed.elements.is_empty() && changed.out_of_view.is_none());
+    }
 
     #[test]
     fn review_survives_history_eviction_only_while_unchanged() {

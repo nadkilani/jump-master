@@ -1005,6 +1005,9 @@ class Resolver:
         self.ax_find_item = ax_find_item
         self.elements = elements
         self.ring = ring  # a changed frame wakes a pending AX retry
+        # The desktop host may install an app-scoped hint during an approved Live session.
+        self.wait_signal: asyncio.Event | None = None
+        self.wait_closed = False
         self.grounder = grounder
         self.frame = frame
         self.chooser = chooser  # a Decider; None disables the choice tier
@@ -1155,6 +1158,9 @@ class Resolver:
         after `seq` (public #71: the control usually appears with the frame,
         so the retry runs then instead of at the end of a fixed delay)."""
         waits = []
+        signal = self.wait_signal
+        if signal is not None:
+            waits.append(signal.wait())
         if self.elements is not None:
             waits.append(self._matching_table(target, previous))
         if self.ring is not None:
@@ -1166,6 +1172,8 @@ class Resolver:
         try:
             # The table can be truncated or the client may not push one: the delay still bounds the wait.
             await asyncio.wait(tasks, timeout=delay, return_when=asyncio.FIRST_COMPLETED)
+            if signal is not None:
+                signal.clear()
         finally:
             for t in tasks:
                 t.cancel()
