@@ -58,6 +58,20 @@ static class DeskProof {
         for(int i=0;i<text.Length;i++){
             char c=text[i];
             char last=b.Length>0?b[b.Length-1]:' ';
+            // Keep a loss distinct from a gain. The dash in 10-12 is a range.
+            if((c=='-' || c=='\u2212' || c=='+') && (i==0 || !Char.IsLetterOrDigit(text[i-1]))){
+                int n=i+1;
+                while(n<text.Length && (text[n]==' ' || text[n]=='\u00A0'))n++;
+                char currency=n<text.Length && Money.IndexOf(text[n])>=0?text[n]:'\0';
+                if(currency!='\0')n++;
+                while(n<text.Length && (text[n]==' ' || text[n]=='\u00A0'))n++;
+                if(n<text.Length && Char.IsDigit(text[n])){
+                    if(last!=' ')b.Append(' ');
+                    if(c!='+')b.Append('-');
+                    if(currency!='\0')b.Append(currency);
+                    i=n-1;continue;
+                }
+            }
             if(Char.IsLetterOrDigit(c)){
                 if(last!=' ' && ((Char.IsLetter(c) && !Char.IsLetter(last)) || (Char.IsDigit(c) && last=='%')))b.Append(' ');
                 b.Append(Char.ToLowerInvariant(c));continue;
@@ -69,6 +83,10 @@ static class DeskProof {
                 // Before its number: "$12", or "$" and "12" on two lines of a price tag.
                 int next=i+1;
                 while(next<text.Length && Char.IsWhiteSpace(text[next]))next++;
+                if(next+1<text.Length && (text[next]=='-' || text[next]=='\u2212') && Char.IsDigit(text[next+1])){
+                    if(last!=' ')b.Append(' ');
+                    b.Append('-').Append(c);i=next;continue;
+                }
                 if(next<text.Length && Char.IsDigit(text[next])){
                     if(last!=' ')b.Append(' ');
                     b.Append(c);i=next-1;continue;
