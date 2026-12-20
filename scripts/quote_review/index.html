@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none';">
+<title>Quote review</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ground: #F5F5F0;
+    --raised: #FFFFFF;
+    --line: #DADAD0;
+    --edge: #84877F;
+    --ink: #121417;
+    --ink-soft: #525962;
+    --ink-faint: #606873;
+    --signal: #C2410C;
+    --on-signal: #FFFFFF;
+    --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-text: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --r-ctl: 6px;
+    --r-win: 10px;
+    --t-fast: 120ms;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0D0F12;
+      --raised: #16191F;
+      --line: #262C35;
+      --edge: #646C78;
+      --ink: #F1F3F6;
+      --ink-soft: #9AA3B0;
+      --ink-faint: #858F9D;
+      --signal: #FF9F10;
+      --on-signal: #0D0F12;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root { --t-fast: 0ms; }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    scrollbar-color: var(--edge) var(--ground);
+  }
+
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  body.drop-active { outline: 2px dashed var(--edge); outline-offset: -8px; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+
+  button:focus-visible, input:focus-visible, select:focus-visible,
+  textarea:focus-visible, [tabindex]:focus-visible, a:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .skip-link {
+    position: absolute; top: -100px; left: 16px; z-index: 200;
+    padding: 8px 12px; background: var(--ink); color: var(--ground);
+    border-radius: var(--r-ctl); text-decoration: none; font-weight: 600;
+  }
+  .skip-link:focus { top: 8px; }
+  .figure { font-variant-numeric: tabular-nums; }
+  .hidden { display: none !important; }
+
+  /* Header */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--ground);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .topbar-identity { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .app-title { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.25; }
+  .fact-line { margin: 0; font-size: 12px; color: var(--ink-soft); word-break: break-word; }
+  .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  /* Controls: one primary filled button in view at a time */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 36px; padding: 0 16px; border-radius: var(--r-ctl);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    border: 1px solid transparent; background: transparent; color: var(--ink);
+    white-space: nowrap;
+    transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out, color var(--t-fast) ease-out;
+  }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+  .btn-primary:hover:not(:disabled) { opacity: 0.9; }
+  .btn-secondary { background: var(--raised); color: var(--ink); border-color: var(--edge); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--ink); }
+  .btn-secondary[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .btn-plain { color: var(--ink-soft); padding: 0 8px; font-weight: 400; }
+  .btn-plain:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .btn-compact { min-height: 32px; padding: 0 12px; font-size: 13px; }
+
+  /* Problem and status ruled rows */
+  .notice-row {
+    border-bottom: 1px solid var(--line);
+    padding: 12px 24px;
+    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px;
+    background: var(--raised);
+  }
+  .notice-content { display: flex; flex-direction: column; gap: 4px; max-width: 78ch; min-width: 0; }
+  .notice-header { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .notice-label { font-weight: 600; color: var(--ink); }
+  .notice-list { margin: 4px 0 0; padding-left: 16px; color: var(--ink-soft); font-size: 13px; }
+  .notice-list li + li { margin-top: 2px; }
+
+  /* Empty state */
+  .empty-view {
+    flex: 1; width: 100%; max-width: 680px; margin: 0 auto;
+    padding: 32px 24px; display: flex; flex-direction: column; justify-content: center; gap: 16px;
+  }
+  .empty-heading { margin: 0; font-family: var(--font-display); font-size: 34px; font-weight: 600; line-height: 1.18; }
+  .empty-say { margin: 0; font-size: 16px; color: var(--ink-soft); max-width: 56ch; }
+  .empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 8px; }
+  .empty-note { margin: 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-faint); }
+
+  /* Workspace */
+  .workspace { flex: 1; display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 0; align-items: start; }
+  .rail {
+    position: sticky; top: 65px; height: calc(100vh - 65px);
+    border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0;
+  }
+  .rail-controls { padding: 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+  .field-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .field-label { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+
+  .text-input, .select-input, .textarea-input {
+    width: 100%; background: var(--raised); color: var(--ink);
+    border: 1px solid var(--edge); border-radius: var(--r-ctl);
+    padding: 7px 12px; font-size: 14px; line-height: 1.4;
+    transition: border-color var(--t-fast) ease-out;
+  }
+  .text-input, .select-input { min-height: 36px; }
+  .textarea-input { min-height: 76px; resize: vertical; }
+  .text-input::placeholder, .textarea-input::placeholder { color: var(--ink-faint); }
+  .text-input:focus, .select-input:focus, .textarea-input:focus { border-color: var(--ink); }
+
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 4px; }
+  .filter-btn {
+    min-height: 30px; padding: 0 8px; border-radius: var(--r-ctl);
+    border: 1px solid transparent; background: transparent; color: var(--ink-soft);
+    font-size: 12px; cursor: pointer;
+  }
+  .filter-btn:hover { color: var(--ink); }
+  .filter-btn[aria-pressed="true"] { background: var(--raised); color: var(--ink); border-color: var(--edge); font-weight: 600; }
+
+  .rail-list { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; }
+  .rail-item { border-bottom: 1px solid var(--line); }
+  .rail-item-btn {
+    width: 100%; text-align: left; background: transparent;
+    border: 0; border-left: 3px solid transparent; padding: 12px 16px;
+    cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+  }
+  .rail-item-btn:hover, .rail-item-btn[aria-current="true"] { background: var(--raised); }
+  .rail-item-btn[aria-current="true"] { border-left-color: var(--ink); }
+  .rail-item-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .rail-item-name { font-weight: 600; color: var(--ink); word-break: break-word; }
+  .rail-item-count { font-size: 12px; color: var(--ink-soft); flex-shrink: 0; }
+  .rail-item-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--ink-soft); }
+  .signal-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--signal); flex-shrink: 0; }
+  .rail-empty { padding: 24px 16px; color: var(--ink-soft); font-size: 13px; }
+  .rail-footer { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+  /* Detail pane */
+  .detail-pane { padding: 24px 32px; min-width: 0; max-width: 1100px; width: 100%; display: flex; flex-direction: column; gap: 32px; }
+  .section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .item-heading { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.25; word-break: break-word; }
+  .section-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
+  .section-note { margin: 0; font-size: 12px; color: var(--ink-soft); }
+
+  .separation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+  .summary-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .summary-col-label { font-size: 12px; font-weight: 600; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; }
+  .summary-col-value { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); word-break: break-word; }
+  .summary-col-detail { margin: 0; font-size: 13px; color: var(--ink-soft); word-break: break-word; }
+
+  /* Comparison table */
+  .table-wrap { width: 100%; overflow-x: auto; }
+  .offers-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .offers-table th, .offers-table td { text-align: left; padding: 12px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .offers-table th:first-child, .offers-table td:first-child { padding-left: 0; }
+  .offers-table th:last-child, .offers-table td:last-child { padding-right: 0; }
+  .offers-table th { font-size: 12px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
+  .offers-table th.num, .offers-table td.num { text-align: right; white-space: nowrap; }
+  .offers-table tr.is-chosen { background: var(--raised); }
+  .supplier-cell { display: flex; flex-direction: column; gap: 2px; min-width: 112px; }
+  .supplier-name { font-weight: 600; word-break: break-word; }
+  .offer-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); }
+  .tag-strong { color: var(--ink); font-weight: 600; }
+  .tag-flagged { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
+  .total-value { font-weight: 600; }
+  .source-link-btn {
+    background: transparent; border: 0; padding: 2px 0; color: var(--ink);
+    text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+    text-align: left; font-size: 13px; white-space: nowrap;
+  }
+  .source-link-btn:hover { color: var(--ink-soft); }
+  .row-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; justify-content: flex-end; }
+
+  /* Decision and discrepancy sections */
+  .decision-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .inline-problem { padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
+  .ruled-list { list-style: none; margin: 0; padding: 0; }
+  .ruled-row { border-bottom: 1px solid var(--line); padding: 12px 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .ruled-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .ruled-row-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ruled-row-body { font-size: 14px; word-break: break-word; }
+  .flag-form { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr) auto; gap: 12px; align-items: end; padding-top: 8px; }
+
+  /* Source inspector modal */
+  .modal-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(13, 15, 18, 0.56); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal-surface {
+    background: var(--raised); color: var(--ink); border: 1px solid var(--edge);
+    border-radius: var(--r-win); width: 100%; max-width: 640px; max-height: 88vh;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-header { padding: 16px 24px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .modal-title { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+  .modal-body { padding: 16px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  .kv-list { margin: 0; padding: 0; list-style: none; }
+  .kv-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .kv-key { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+  .kv-val { font-size: 14px; word-break: break-word; }
+
+  /* Narrow layout */
+  @media (max-width: 900px) {
+    .topbar, .notice-row { padding: 12px 16px; }
+    .workspace { grid-template-columns: minmax(0, 1fr); }
+    .rail { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    .rail-list { max-height: 260px; }
+    .detail-pane { padding: 16px; gap: 24px; }
+    .separation-grid, .flag-form { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .table-wrap { overflow-x: visible; }
+    .offers-table, .offers-table tbody, .offers-table tr, .offers-table td { display: block; width: 100%; }
+    .offers-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+    .offers-table tr { border-bottom: 1px solid var(--line); padding: 12px 0; }
+    .offers-table tr.is-chosen { padding: 12px; }
+    .offers-table td {
+      border-bottom: 0; padding: 3px 0;
+      display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: right;
+    }
+    .offers-table td::before { content: attr(data-label); font-size: 12px; font-weight: 600; color: var(--ink-soft); text-align: left; flex-shrink: 0; }
+    .offers-table td.cell-supplier { display: block; text-align: left; padding-bottom: 8px; }
+    .offers-table td.cell-supplier::before, .offers-table td.cell-actions::before { content: none; }
+    .offers-table td.cell-actions, .row-actions { justify-content: flex-start; padding-top: 8px; flex-wrap: wrap; }
+    .source-link-btn { white-space: normal; word-break: break-word; }
+    .kv-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .modal-backdrop { padding: 0; align-items: flex-end; }
+    .modal-surface { border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; max-height: 90vh; }
+  }
+</style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="topbar-identity">
+      <h1 class="app-title">Quote review</h1>
+      <p id="header-facts" class="fact-line">No report loaded</p>
+    </div>
+    <div class="topbar-actions">
+      <input id="report-file-input" class="sr-only" type="file" accept=".json,application/json">
+      <button id="btn-open-report" type="button" class="btn btn-secondary hidden">Open report JSON</button>
+      <button id="btn-load-example" type="button" class="btn btn-plain hidden">Load example</button>
+      <button id="btn-export-decisions" type="button" class="btn btn-primary hidden">Export decision JSON</button>
+    </div>
+  </header>
+
+  <section id="problem-banner" class="notice-row hidden" role="alert" aria-live="assertive">
+    <div class="notice-content">
+      <div class="notice-header">
+        <span class="notice-label">Problem</span>
+        <span id="problem-summary"></span>
+      </div>
+      <ul id="problem-details" class="notice-list hidden"></ul>
+    </div>
+    <button id="btn-dismiss-problem" type="button" class="btn btn-plain btn-compact">Dismiss</button>
+  </section>
+
+  <section id="status-banner" class="notice-row hidden" role="status" aria-live="polite">
+    <div class="notice-content">
+      <div class="notice-header">
+        <span class="notice-label">Saved</span>
+        <span id="status-summary"></span>
+      </div>
+    </div>
+    <button id="btn-dismiss-status" type="button" class="btn btn-plain btn-compact">Dismiss</button>
+  </section>
+
+  <main id="main-content" tabindex="-1">
+    <section id="empty-view" class="empty-view" aria-labelledby="empty-heading">
+      <h2 id="empty-heading" class="empty-heading">Review supplier quotes</h2>
+      <p class="empty-say">Open a local v1 quote report JSON to compare landed costs, inspect source rows, flag discrepancies, and export a decision record.</p>
+      <div class="empty-actions">
+        <button id="btn-empty-open" type="button" class="btn btn-primary">Open report JSON</button>
+        <button id="btn-empty-example" type="button" class="btn btn-secondary">Load example</button>
+      </div>
+      <p class="empty-note">Offline only. Files stay in this tab, with no uploads, browser storage, or price recalculation.</p>
+    </section>
+
+    <div id="workspace" class="workspace hidden">
+      <aside class="rail" aria-label="Items and filters">
+        <div class="rail-controls">
+          <div class="field-group">
+            <label for="search-input" class="field-label">Find item, supplier, or file</label>
+            <input id="search-input" class="text-input" type="search" placeholder="Filter list" autocomplete="off" spellcheck="false">
+          </div>
+          <div id="filter-bar" class="filter-bar" role="group" aria-label="Filter items by review state"></div>
+        </div>
+        <ul id="item-list" class="rail-list" aria-label="Quoted items"></ul>
+        <div class="rail-footer">
+          <button id="btn-view-issues" type="button" class="btn btn-secondary btn-compact" aria-pressed="false">Report issues</button>
+          <span id="rail-summary" class="fact-line figure"></span>
+        </div>
+      </aside>
+
+      <section id="detail-pane" class="detail-pane" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <div id="inspector-backdrop" class="modal-backdrop hidden" role="presentation">
+    <div id="inspector-dialog" class="modal-surface" role="dialog" aria-modal="true" aria-labelledby="inspector-title">
+      <div class="modal-header">
+        <h2 id="inspector-title" class="modal-title">Source record</h2>
+        <button id="btn-close-inspector" type="button" class="btn btn-secondary btn-compact">Close</button>
+      </div>
+      <div id="inspector-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="live-announcer" class="sr-only" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const LIMITS = { fileBytes: 10 * 1024 * 1024, offers: 10000, groups: 5000, issues: 10000, text: 1000, reason: 500 };
+  const VALID_REASONS = new Set(["lowest", "tie", "single", "mismatch", "invalid"]);
+  const OFFER_ID_RE = /^([1-9]\d*):([1-9]\d*)$/;
+  const DECIMAL_RE = /^\d+(?:\.\d+)?$/;
+  const UNSAFE_CHAR_RE = /[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/;
+  const PATH_SEP_RE = /[\/\\:]/;
+
+  const EXAMPLE_REPORT = {
+    version: 1,
+    offers: [
+      { id: "1:3", supplier: "A", item: "USB-C Dock", quantity: 2, unit_price: "64.00", currency: "USD", shipping: "10.00", tax: "4.00", total: "142.00", source: "A.csv", row: 3 },
+      { id: "2:3", supplier: "B", item: "USB-C Dock", quantity: 2, unit_price: "62.00", currency: "USD", shipping: "6.50", tax: "4.00", total: "134.50", source: "B.csv", row: 3 },
+      { id: "3:2", supplier: "C", item: "USB-C Dock", quantity: 2, unit_price: "65.00", currency: "USD", shipping: "5.00", tax: "4.00", total: "139.00", source: "C.csv", row: 2 },
+      { id: "1:4", supplier: "A", item: "27-inch Monitor", quantity: 1, unit_price: "285.00", currency: "USD", shipping: "18.00", tax: "15.00", total: "318.00", source: "A.csv", row: 4 },
+      { id: "2:4", supplier: "B", item: "27-inch Monitor", quantity: 1, unit_price: "303.00", currency: "USD", shipping: "0.00", tax: "15.00", total: "318.00", source: "B.csv", row: 4 },
+      { id: "1:2", supplier: "A", item: "Keyboard", quantity: 2, unit_price: "12.50", currency: "USD", shipping: "3.00", tax: "1.00", total: "29.00", source: "A.csv", row: 2 },
+      { id: "1:5", supplier: "A", item: "Ergonomic Chair", quantity: 4, unit_price: "210.00", currency: "USD", shipping: "45.00", tax: "35.00", total: "920.00", source: "A.csv", row: 5 },
+      { id: "3:3", supplier: "C", item: "Ergonomic Chair", quantity: 4, unit_price: "195.00", currency: "EUR", shipping: "40.00", tax: "30.00", total: "850.00", source: "C.csv", row: 3 }
+    ],
+    groups: [
+      { item: "USB-C Dock", ids: ["1:3", "2:3", "3:2"], winner: "2:3", reason: "lowest" },
+      { item: "27-inch Monitor", ids: ["1:4", "2:4"], winner: null, reason: "tie" },
+      { item: "Keyboard", ids: ["1:2"], winner: null, reason: "single" },
+      { item: "Ergonomic Chair", ids: ["1:5", "3:3"], winner: null, reason: "mismatch" },
+      { item: "HDMI Cable Pack", ids: [], winner: null, reason: "invalid" }
+    ],
+    issues: [
+      { source: "B.csv", row: 2, message: "Missing tax" },
+      { source: "C.csv", row: 5, message: "Tax value uses a percentage instead of a line amount" }
+    ]
+  };
+
+  const state = {
+    report: null,
+    reportFileName: "",
+    offersById: new Map(),
+    decisionsByItem: new Map(),
+    flagsByItem: new Map(),
+    flagCounter: 0,
+    activeView: "item",
+    selectedItem: null,
+    filter: "all",
+    search: "",
+    flagDraftTarget: "__item__",
+    flagDraftNote: "",
+    flagError: "",
+    inspectorReturnFocus: null
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const dom = {
+    headerFacts: $("header-facts"),
+    fileInput: $("report-file-input"),
+    btnOpenReport: $("btn-open-report"),
+    btnLoadExample: $("btn-load-example"),
+    btnExportDecisions: $("btn-export-decisions"),
+    btnEmptyOpen: $("btn-empty-open"),
+    btnEmptyExample: $("btn-empty-example"),
+    problemBanner: $("problem-banner"),
+    problemSummary: $("problem-summary"),
+    problemDetails: $("problem-details"),
+    btnDismissProblem: $("btn-dismiss-problem"),
+    statusBanner: $("status-banner"),
+    statusSummary: $("status-summary"),
+    btnDismissStatus: $("btn-dismiss-status"),
+    emptyView: $("empty-view"),
+    workspace: $("workspace"),
+    searchInput: $("search-input"),
+    filterBar: $("filter-bar"),
+    itemList: $("item-list"),
+    btnViewIssues: $("btn-view-issues"),
+    railSummary: $("rail-summary"),
+    detailPane: $("detail-pane"),
+    inspectorBackdrop: $("inspector-backdrop"),
+    inspectorDialog: $("inspector-dialog"),
+    inspectorBody: $("inspector-body"),
+    btnCloseInspector: $("btn-close-inspector"),
+    liveAnnouncer: $("live-announcer")
+  };
+
+  const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+  const isPlainObj = (val) => val !== null && typeof val === "object" && !Array.isArray(val);
+  const clearNode = (node) => { while (node.firstChild) node.removeChild(node.firstChild); };
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function signalDot() {
+    const dot = el("span", "signal-dot");
+    dot.setAttribute("aria-hidden", "true");
+    return dot;
+  }
+
+  function announce(message) {
+    dom.liveAnnouncer.textContent = "";
+    window.setTimeout(() => { dom.liveAnnouncer.textContent = message; }, 10);
+  }
+
+  function bareFileName(rawName) {
+    if (typeof rawName !== "string") return "report.json";
+    const last = rawName.split(/[\/\\]/).pop().trim();
+    if (!last || last === "." || last === ".." || UNSAFE_CHAR_RE.test(last)) return "report.json";
+    return last.slice(0, 120);
+  }
+
+  function isValidBareFileName(value) {
+    return typeof value === "string" && value.length > 0 && value.length <= 255 &&
+      value === value.trim() && value !== "." && value !== ".." &&
+      !PATH_SEP_RE.test(value) && !UNSAFE_CHAR_RE.test(value);
+  }
+
+  const isNonEmptyText = (v) => typeof v === "string" && v.trim().length > 0 && v.length <= LIMITS.text && !UNSAFE_CHAR_RE.test(v);
+  const isDecimalStr = (v) => typeof v === "string" && v.length <= 64 && DECIMAL_RE.test(v);
+  const isPositiveInt = (v) => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= Number.MAX_SAFE_INTEGER;
+
+  function validateReport(raw) {
+    const errors = [];
+    if (!isPlainObj(raw)) return { ok: false, errors: ["Report root must be a JSON object."] };
+    if (!hasOwn(raw, "version") || raw.version !== 1) errors.push("Report version must be 1.");
+    if (!hasOwn(raw, "offers") || !Array.isArray(raw.offers)) errors.push("Report offers must be an array.");
+    if (!hasOwn(raw, "groups") || !Array.isArray(raw.groups)) errors.push("Report groups must be an array.");
+    if (!hasOwn(raw, "issues") || !Array.isArray(raw.issues)) errors.push("Report issues must be an array.");
+    if (errors.length) return { ok: false, errors };
+
+    if (raw.offers.length > LIMITS.offers) errors.push(`Report has more than ${LIMITS.offers} offers.`);
+    if (raw.groups.length > LIMITS.groups) errors.push(`Report has more than ${LIMITS.groups} groups.`);
+    if (raw.issues.length > LIMITS.issues) errors.push(`Report has more than ${LIMITS.issues} issues.`);
+    if (errors.length) return { ok: false, errors };
+
+    const offersById = new Map();
+    const offers = [];
+    for (let i = 0; i < raw.offers.length && errors.length < 25; i += 1) {
+      const o = raw.offers[i];
+      const p = `offers[${i}]`;
+      if (!isPlainObj(o)) { errors.push(`${p} must be an object.`); continue; }
+      const idMatch = hasOwn(o, "id") && typeof o.id === "string" ? OFFER_ID_RE.exec(o.id) : null;
+      if (!idMatch) errors.push(`${p}.id must match ordinal:line using 1-based integers.`);
+      else if (offersById.has(o.id)) errors.push(`${p}.id is duplicated (${o.id}).`);
+
+      if (!hasOwn(o, "supplier") || !isNonEmptyText(o.supplier)) errors.push(`${p}.supplier must be a non-empty string.`);
+      if (!hasOwn(o, "item") || !isNonEmptyText(o.item)) errors.push(`${p}.item must be a non-empty string.`);
+      if (!hasOwn(o, "quantity") || !isPositiveInt(o.quantity)) errors.push(`${p}.quantity must be a positive integer.`);
+      if (!hasOwn(o, "unit_price") || !isDecimalStr(o.unit_price)) errors.push(`${p}.unit_price must be a non-negative decimal string.`);
+      if (!hasOwn(o, "currency") || !isNonEmptyText(o.currency)) errors.push(`${p}.currency must be a non-empty string.`);
+      if (!hasOwn(o, "shipping") || !isDecimalStr(o.shipping)) errors.push(`${p}.shipping must be a non-negative decimal amount string.`);
+      if (!hasOwn(o, "tax") || !isDecimalStr(o.tax)) errors.push(`${p}.tax must be a non-negative decimal amount string.`);
+      if (!hasOwn(o, "total") || !isDecimalStr(o.total)) errors.push(`${p}.total must be a non-negative decimal string.`);
+      if (!hasOwn(o, "source") || !isValidBareFileName(o.source)) errors.push(`${p}.source must be a file name only, with no folder path.`);
+      if (!hasOwn(o, "row") || !isPositiveInt(o.row)) errors.push(`${p}.row must be a positive integer.`);
+      else if (idMatch && String(o.row) !== idMatch[2]) errors.push(`${p}.row (${o.row}) does not match the line in id (${o.id}).`);
+
+      if (idMatch && !offersById.has(o.id)) {
+        const clean = {
+          id: o.id, ordinal: idMatch[1], lineFromId: idMatch[2],
+          supplier: o.supplier, item: o.item, quantity: o.quantity,
+          unit_price: o.unit_price, currency: o.currency,
+          shipping: o.shipping, tax: o.tax, total: o.total,
+          source: o.source, row: o.row
+        };
+        offersById.set(o.id, clean);
+        offers.push(clean);
+      }
+    }
+
+    const seenItems = new Set();
+    const groups = [];
+    for (let g = 0; g < raw.groups.length && errors.length < 25; g += 1) {
+      const grp = raw.groups[g];
+      const p = `groups[${g}]`;
+      if (!isPlainObj(grp)) { errors.push(`${p} must be an object.`); continue; }
+      if (!hasOwn(grp, "item") || !isNonEmptyText(grp.item)) errors.push(`${p}.item must be a non-empty string.`);
+      else if (seenItems.has(grp.item)) errors.push(`${p}.item is duplicated (${grp.item}).`);
+      else seenItems.add(grp.item);
+
+      const reasonValid = hasOwn(grp, "reason") && typeof grp.reason === "string" && VALID_REASONS.has(grp.reason);
+      if (!reasonValid) errors.push(`${p}.reason must be one of lowest, tie, single, mismatch, or invalid.`);
+
+      const idsOk = hasOwn(grp, "ids") && Array.isArray(grp.ids);
+      const ids = [];
+      if (!idsOk) {
+        errors.push(`${p}.ids must be an array of offer IDs.`);
+      } else {
+        const seenIds = new Set();
+        for (let k = 0; k < grp.ids.length; k += 1) {
+          const oid = grp.ids[k];
+          if (typeof oid !== "string" || !offersById.has(oid)) errors.push(`${p}.ids[${k}] references an unknown offer ID.`);
+          else if (seenIds.has(oid)) errors.push(`${p}.ids contains duplicate offer ID ${oid}.`);
+          else { seenIds.add(oid); ids.push(oid); }
+        }
+      }
+
+      if (!hasOwn(grp, "winner")) {
+        errors.push(`${p}.winner is required (offer ID or null).`);
+      } else if (grp.reason === "lowest") {
+        if (typeof grp.winner !== "string" || !ids.includes(grp.winner)) {
+          errors.push(`${p}.winner must be an offer ID from ids when reason is lowest.`);
+        }
+        if (idsOk && ids.length < 2) errors.push(`${p} with reason lowest must contain at least 2 comparable offers.`);
+      } else if (reasonValid) {
+        if (grp.winner !== null) errors.push(`${p}.winner must be null when reason is ${grp.reason}.`);
+        if (grp.reason === "single" && idsOk && ids.length !== 1) errors.push(`${p} with reason single must contain exactly 1 offer.`);
+        if (grp.reason === "tie" && idsOk && ids.length < 2) errors.push(`${p} with reason tie must contain at least 2 offers.`);
+      }
+
+      groups.push({ item: grp.item, ids, winner: grp.winner, reason: grp.reason });
+    }
+
+    const issues = [];
+    for (let j = 0; j < raw.issues.length && errors.length < 25; j += 1) {
+      const iss = raw.issues[j];
+      const p = `issues[${j}]`;
+      if (!isPlainObj(iss)) { errors.push(`${p} must be an object.`); continue; }
+      if (!hasOwn(iss, "source") || !isValidBareFileName(iss.source)) errors.push(`${p}.source must be a file name only, with no folder path.`);
+      if (!hasOwn(iss, "row") || (iss.row !== null && !isPositiveInt(iss.row))) errors.push(`${p}.row must be a positive integer or null.`);
+      if (!hasOwn(iss, "message") || !isNonEmptyText(iss.message)) errors.push(`${p}.message must be a non-empty string.`);
+      issues.push({ source: iss.source, row: iss.row, message: iss.message });
+    }
+
+    if (errors.length) return { ok: false, errors };
+    return { ok: true, report: { version: 1, offers, groups, issues }, offersById };
+  }
+
+  function showProblem(summary, details = []) {
+    dom.problemSummary.textContent = summary;
+    clearNode(dom.problemDetails);
+    if (details.length) {
+      for (const line of details.slice(0, 8)) dom.problemDetails.appendChild(el("li", "", line));
+      if (details.length > 8) dom.problemDetails.appendChild(el("li", "", `And ${details.length - 8} more validation errors.`));
+      dom.problemDetails.classList.remove("hidden");
+    } else {
+      dom.problemDetails.classList.add("hidden");
+    }
+    dom.problemBanner.classList.remove("hidden");
+    dom.statusBanner.classList.add("hidden");
+  }
+
+  const clearProblem = () => { dom.problemBanner.classList.add("hidden"); dom.problemSummary.textContent = ""; clearNode(dom.problemDetails); };
+  const showStatus = (msg) => { dom.statusSummary.textContent = msg; dom.statusBanner.classList.remove("hidden"); dom.problemBanner.classList.add("hidden"); };
+  const clearStatus = () => { dom.statusBanner.classList.add("hidden"); dom.statusSummary.textContent = ""; };
+
+  function getDecision(item) {
+    let dec = state.decisionsByItem.get(item);
+    if (!dec) { dec = { status: "undecided", offerId: null, reason: "" }; state.decisionsByItem.set(item, dec); }
+    return dec;
+  }
+
+  function getFlags(item) {
+    let list = state.flagsByItem.get(item);
+    if (!list) { list = []; state.flagsByItem.set(item, list); }
+    return list;
+  }
+
+  const isDisputed = (grp) => grp.reason !== "lowest" || getFlags(grp.item).length > 0;
+  const reasonLabel = (r) => ({ lowest: "Calculated lowest", tie: "Tie", single: "Single offer", mismatch: "Mismatch", invalid: "Invalid" }[r] || "Invalid");
+  const decisionLabel = (d) => ({ chosen: "Chosen", deferred: "Deferred", undecided: "Undecided" }[d.status] || "Undecided");
+
+  function reasonExplanation(group) {
+    if (group.reason === "lowest") {
+      const w = state.offersById.get(group.winner);
+      return {
+        headline: `Calculated lowest: ${w.supplier} (${w.total} ${w.currency})`,
+        detail: `Offer ${w.id} from ${w.source} row ${w.row}. Reported calculation only, separate from your decision.`
+      };
+    }
+    const copy = {
+      tie: ["No calculated winner (tie)", "Multiple comparable offers share the lowest reported total. No supplier is recommended. Review the offers and choose one or defer."],
+      single: ["No calculated winner (single offer)", "Only one offer was reported for this item, so no comparison was made. Review the offer and choose it or defer."],
+      mismatch: ["No calculated winner (mismatch)", "Offers for this item do not match on comparable currency or quantity. No supplier is recommended. Review carefully or defer."],
+      invalid: ["No calculated winner (invalid)", "Offers for this item could not be compared because of report errors. Inspect report issues and defer or review manually."]
+    }[group.reason];
+    return { headline: copy[0], detail: copy[1] };
+  }
+
+  function countSummary() {
+    const groups = state.report ? state.report.groups : [];
+    let chosen = 0, deferred = 0, undecided = 0, disputed = 0, flaggedItems = 0, totalFlags = 0;
+    for (const grp of groups) {
+      const dec = getDecision(grp.item);
+      const flags = getFlags(grp.item);
+      if (dec.status === "chosen") chosen += 1;
+      else if (dec.status === "deferred") deferred += 1;
+      else undecided += 1;
+      if (isDisputed(grp)) disputed += 1;
+      if (flags.length) { flaggedItems += 1; totalFlags += flags.length; }
+    }
+    return {
+      totalGroups: groups.length, chosen, deferred, undecided, decided: chosen + deferred,
+      disputed, flaggedItems, totalFlags, issues: state.report ? state.report.issues.length : 0
+    };
+  }
+
+  function matchesSearch(group, query) {
+    if (!query) return true;
+    const q = query.toLowerCase();
+    if (group.item.toLowerCase().includes(q) || group.reason.toLowerCase().includes(q)) return true;
+    return group.ids.some((id) => {
+      const o = state.offersById.get(id);
+      return o && [o.supplier, o.source, o.id, o.currency].some((v) => v.toLowerCase().includes(q));
+    });
+  }
+
+  function getFilteredGroups() {
+    if (!state.report) return [];
+    return state.report.groups.filter((grp) => {
+      const dec = getDecision(grp.item);
+      if (state.filter === "unresolved" && dec.status !== "undecided") return false;
+      if (state.filter === "disputed" && !isDisputed(grp)) return false;
+      if (state.filter === "flagged" && getFlags(grp.item).length === 0) return false;
+      if (state.filter === "decided" && dec.status === "undecided") return false;
+      return matchesSearch(grp, state.search);
+    });
+  }
+
+  function loadValidatedReport(validated, fileName) {
+    state.report = validated.report;
+    state.reportFileName = bareFileName(fileName);
+    state.offersById = validated.offersById;
+    state.decisionsByItem = new Map();
+    state.flagsByItem = new Map();
+    state.flagCounter = 0;
+    state.filter = "all";
+    state.search = "";
+    state.flagDraftTarget = "__item__";
+    state.flagDraftNote = "";
+    state.flagError = "";
+    dom.searchInput.value = "";
+    state.activeView = state.report.groups.length ? "item" : "issues";
+    state.selectedItem = state.report.groups.length ? state.report.groups[0].item : null;
+    clearProblem();
+    clearStatus();
+    closeInspector(false);
+    renderAll();
+    announce(`Loaded ${state.reportFileName} with ${plural(state.report.groups.length, "item", "items")}.`);
+  }
+
+  function loadFromJsonText(text, fileName) {
+    const safeName = bareFileName(fileName);
+    let parsed;
+    try { parsed = JSON.parse(text); } catch (err) {
+      showProblem(`Could not parse ${safeName} as JSON. Fix the JSON syntax or open another report file.`, [err && err.message ? err.message : "Invalid JSON syntax."]);
+      return;
+    }
+    const result = validateReport(parsed);
+    if (!result.ok) {
+      showProblem(`${safeName} does not match quote report contract v1. Fix the report file or open another file.`, result.errors);
+      return;
+    }
+    loadValidatedReport(result, safeName);
+  }
+
+  function handleFileObject(file) {
+    if (!file) return;
+    const safeName = bareFileName(file.name);
+    if (file.size > LIMITS.fileBytes) {
+      showProblem(`${safeName} is larger than the 10 MB offline limit. Split the report or open a smaller file.`);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        showProblem(`Could not read ${safeName} as UTF-8 text. Open a UTF-8 JSON report file.`);
+        return;
+      }
+      loadFromJsonText(reader.result, safeName);
+    };
+    reader.onerror = () => showProblem(`Could not read ${safeName} from disk. Check file permissions and try again.`);
+    reader.readAsText(file, "UTF-8");
+  }
+
+  function renderHeader() {
+    if (!state.report) {
+      dom.headerFacts.textContent = "No report loaded";
+      dom.btnOpenReport.classList.add("hidden");
+      dom.btnLoadExample.classList.add("hidden");
+      dom.btnExportDecisions.classList.add("hidden");
+      return;
+    }
+    const c = countSummary();
+    const facts = [state.reportFileName, plural(c.totalGroups, "item", "items"), `${c.undecided} unresolved`, plural(c.issues, "report issue", "report issues")];
+    if (c.totalFlags > 0) facts.push(plural(c.totalFlags, "flag", "flags"));
+    dom.headerFacts.textContent = facts.join(" · ");
+    dom.btnOpenReport.classList.remove("hidden");
+    dom.btnLoadExample.classList.remove("hidden");
+    dom.btnExportDecisions.classList.remove("hidden");
+  }
+
+  function renderRail() {
+    clearNode(dom.filterBar);
+    const c = countSummary();
+    const defs = [
+      ["all", `All (${c.totalGroups})`],
+      ["unresolved", `Unresolved (${c.undecided})`],
+      ["disputed", `Disputed (${c.disputed})`],
+      ["flagged", `Flagged (${c.flaggedItems})`],
+      ["decided", `Decided (${c.decided})`]
+    ];
+    for (const [id, label] of defs) {
+      const btn = el("button", "filter-btn figure", label);
+      btn.type = "button";
+      btn.dataset.filter = id;
+      btn.setAttribute("aria-pressed", String(state.filter === id));
+      btn.addEventListener("click", () => { state.filter = id; renderRail(); renderDetail(); });
+      dom.filterBar.appendChild(btn);
+    }
+
+    clearNode(dom.itemList);
+    const filtered = getFilteredGroups();
+    dom.btnViewIssues.textContent = `Report issues (${c.issues})`;
+    dom.btnViewIssues.setAttribute("aria-pressed", String(state.activeView === "issues"));
+    dom.railSummary.textContent = `${c.decided} of ${c.totalGroups} decided`;
+
+    if (!filtered.length) {
+      dom.itemList.appendChild(el("li", "rail-empty", "No items match this filter."));
+      return;
+    }
+
+    for (const grp of filtered) {
+      const dec = getDecision(grp.item);
+      const flags = getFlags(grp.item);
+      const li = el("li", "rail-item");
+      const btn = el("button", "rail-item-btn");
+      btn.type = "button";
+      btn.dataset.item = grp.item;
+      btn.setAttribute("aria-current", String(state.activeView === "item" && state.selectedItem === grp.item));
+
+      const top = el("div", "rail-item-top");
+      top.append(el("span", "rail-item-name", grp.item), el("span", "rail-item-count figure", plural(grp.ids.length, "offer", "offers")));
+      btn.appendChild(top);
+
+      const meta = el("div", "rail-item-meta");
+      if ((grp.reason !== "lowest" || flags.length > 0) && dec.status === "undecided") meta.appendChild(signalDot());
+      const parts = [reasonLabel(grp.reason), decisionLabel(dec)];
+      if (flags.length > 0) parts.push(plural(flags.length, "flag", "flags"));
+      meta.appendChild(el("span", "figure", parts.join(" · ")));
+      btn.appendChild(meta);
+
+      btn.addEventListener("click", () => {
+        state.activeView = "item";
+        state.selectedItem = grp.item;
+        state.flagDraftTarget = "__item__";
+        state.flagDraftNote = "";
+        state.flagError = "";
+        renderRail();
+        renderDetail();
+      });
+      li.appendChild(btn);
+      dom.itemList.appendChild(li);
+    }
+  }
+
+  function renderIssuesView() {
+    clearNode(dom.detailPane);
+    const sec = el("section", "section");
+    const head = el("div", "section-head");
+    head.append(el("h2", "item-heading", "Report issues"), el("span", "fact-line figure", plural(state.report.issues.length, "issue", "issues")));
+    sec.appendChild(head);
+
+    if (!state.report.issues.length) {
+      sec.appendChild(el("p", "section-note", "No report issues were listed in this file."));
+      dom.detailPane.appendChild(sec);
+      return;
+    }
+
+    const list = el("ul", "ruled-list");
+    for (const issue of state.report.issues) {
+      const row = el("li", "ruled-row");
+      const main = el("div", "ruled-row-main");
+      const loc = issue.row === null ? `${issue.source} · file level` : `${issue.source} · row ${issue.row}`;
+      main.append(el("div", "ruled-row-title figure", loc), el("div", "ruled-row-body", issue.message));
+      const inspectBtn = el("button", "btn btn-secondary btn-compact", "Inspect source");
+      inspectBtn.type = "button";
+      inspectBtn.addEventListener("click", () => openInspector({ kind: "issue", issue }, inspectBtn));
+      row.append(main, inspectBtn);
+      list.appendChild(row);
+    }
+    sec.appendChild(list);
+    dom.detailPane.appendChild(sec);
+  }
+
+  function renderItemDetail(group) {
+    clearNode(dom.detailPane);
+    const decision = getDecision(group.item);
+    const flags = getFlags(group.item);
+    const calcInfo = reasonExplanation(group);
+
+    // 1. Header and separated calculation vs user decision
+    const headerSec = el("section", "section");
+    const head = el("div", "section-head");
+    head.append(el("h2", "item-heading", group.item), el("span", "fact-line figure", plural(group.ids.length, "reported offer", "reported offers")));
+    headerSec.appendChild(head);
+
+    const sepGrid = el("div", "separation-grid");
+    const calcCol = el("div", "summary-col");
+    const calcLabel = el("div", "summary-col-label");
+    if (group.reason !== "lowest") calcLabel.appendChild(signalDot());
+    calcLabel.appendChild(el("span", "", "Report calculation"));
+    calcCol.append(calcLabel, el("p", "summary-col-value figure", calcInfo.headline), el("p", "summary-col-detail figure", calcInfo.detail));
+
+    const userCol = el("div", "summary-col");
+    userCol.appendChild(el("div", "summary-col-label", "Your decision"));
+    const userDetailEl = el("p", "summary-col-detail figure");
+    if (decision.status === "chosen") {
+      const chosen = state.offersById.get(decision.offerId);
+      userCol.appendChild(el("p", "summary-col-value figure", `Chosen: ${chosen.supplier} (${chosen.total} ${chosen.currency})`));
+      if (group.reason === "lowest" && group.winner === chosen.id) userDetailEl.textContent = `Offer ${chosen.id} matches the report's calculated lowest.`;
+      else if (group.reason === "lowest") userDetailEl.textContent = `Offer ${chosen.id} overrides the report's calculated lowest (${group.winner}).`;
+      else userDetailEl.textContent = `Offer ${chosen.id} selected manually on a ${group.reason} item with no calculated winner.`;
+    } else if (decision.status === "deferred") {
+      userCol.appendChild(el("p", "summary-col-value", "Deferred"));
+      userDetailEl.textContent = decision.reason.trim() || "Add a deferral reason below before exporting.";
+    } else {
+      userCol.appendChild(el("p", "summary-col-value", "Not decided yet"));
+      userDetailEl.textContent = "Choose one reviewed offer below or defer this item with a reason.";
+    }
+    userCol.appendChild(userDetailEl);
+    sepGrid.append(calcCol, userCol);
+    headerSec.appendChild(sepGrid);
+    dom.detailPane.appendChild(headerSec);
+
+    // 2. Landed cost comparison
+    const offersSec = el("section", "section");
+    const offersHead = el("div", "section-head");
+    offersHead.append(el("h3", "section-title", "Landed cost comparison"), el("p", "section-note", "Shipping and tax are whole-line amounts from the report JSON."));
+    offersSec.appendChild(offersHead);
+
+    if (!group.ids.length) {
+      offersSec.appendChild(el("p", "summary-col-detail", "No valid offers were included for this item. Inspect report issues or defer this item."));
+    } else {
+      const tableWrap = el("div", "table-wrap");
+      const table = el("table", "offers-table");
+      const thead = document.createElement("thead");
+      const hRow = document.createElement("tr");
+      for (const [label, num] of [["Supplier", false], ["Qty", true], ["Unit price", true], ["Shipping (line)", true], ["Tax (line)", true], ["Reported total", true], ["Source", false], ["Review", true]]) {
+        const th = el("th", num ? "num" : "", label);
+        th.scope = "col";
+        hRow.appendChild(th);
+      }
+      thead.appendChild(hRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      for (const id of group.ids) {
+        const offer = state.offersById.get(id);
+        const isCalcWinner = group.reason === "lowest" && group.winner === offer.id;
+        const isChosen = decision.status === "chosen" && decision.offerId === offer.id;
+        const offerFlags = flags.filter((f) => f.scope === "offer" && f.offerId === offer.id);
+
+        const tr = document.createElement("tr");
+        if (isChosen) tr.className = "is-chosen";
+        tr.dataset.offerId = offer.id;
+
+        const tdSup = el("td", "cell-supplier");
+        const supWrap = el("div", "supplier-cell");
+        supWrap.appendChild(el("span", "supplier-name", offer.supplier));
+        const tags = el("div", "offer-tags figure");
+        tags.appendChild(el("span", "", `ID ${offer.id}`));
+        if (isCalcWinner) tags.appendChild(el("span", "tag-strong", "Calculated lowest"));
+        if (isChosen) tags.appendChild(el("span", "tag-strong", "Your choice"));
+        if (offerFlags.length) {
+          const flTag = el("span", "tag-flagged");
+          flTag.append(signalDot(), el("span", "", plural(offerFlags.length, "flag", "flags")));
+          tags.appendChild(flTag);
+        }
+        supWrap.appendChild(tags);
+        tdSup.appendChild(supWrap);
+        tr.appendChild(tdSup);
+
+        const dataCells = [
+          ["Qty", String(offer.quantity), "num figure"],
+          ["Unit price", `${offer.unit_price} ${offer.currency}`, "num figure"],
+          ["Shipping (line)", `${offer.shipping} ${offer.currency}`, "num figure"],
+          ["Tax (line)", `${offer.tax} ${offer.currency}`, "num figure"],
+          ["Reported total", `${offer.total} ${offer.currency}`, "num figure total-value"]
+        ];
+        for (const [label, val, cls] of dataCells) {
+          const td = el("td", cls, val);
+          td.dataset.label = label;
+          tr.appendChild(td);
+        }
+
+        const tdSrc = el("td", "figure");
+        tdSrc.dataset.label = "Source";
+        const srcBtn = el("button", "source-link-btn figure", `${offer.source} : row ${offer.row}`);
+        srcBtn.type = "button";
+        srcBtn.setAttribute("aria-label", `Inspect source ${offer.source} row ${offer.row} for ${offer.supplier}`);
+        srcBtn.addEventListener("click", () => openInspector({ kind: "offer", offer, group }, srcBtn));
+        tdSrc.appendChild(srcBtn);
+        tr.appendChild(tdSrc);
+
+        const tdAct = el("td", "num cell-actions");
+        const actWrap = el("div", "row-actions");
+        const chooseBtn = el("button", "btn btn-secondary btn-compact", isChosen ? "Chosen" : "Choose offer");
+        chooseBtn.type = "button";
+        chooseBtn.setAttribute("aria-pressed", String(isChosen));
+        chooseBtn.setAttribute("aria-label", `${isChosen ? "Chosen" : "Choose"} offer ${offer.id} from ${offer.supplier}`);
+        chooseBtn.addEventListener("click", () => {
+          decision.status = "chosen";
+          decision.offerId = offer.id;
+          clearProblem(); clearStatus(); renderHeader(); renderRail(); renderDetail();
+          const f = $("decision-reason-input");
+          if (f) f.focus();
+          announce(`Selected offer ${offer.id} from ${offer.supplier} for ${group.item}.`);
+        });
+        const flagBtn = el("button", "btn btn-plain btn-compact", "Flag");
+        flagBtn.type = "button";
+        flagBtn.setAttribute("aria-label", `Flag discrepancy on offer ${offer.id} from ${offer.supplier}`);
+        flagBtn.addEventListener("click", () => {
+          state.flagDraftTarget = offer.id;
+          state.flagError = "";
+          renderDetail();
+          const n = $("flag-note-input");
+          if (n) n.focus();
+        });
+        actWrap.append(chooseBtn, flagBtn);
+        tdAct.appendChild(actWrap);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      tableWrap.appendChild(table);
+      offersSec.appendChild(tableWrap);
+    }
+    dom.detailPane.appendChild(offersSec);
+
+    // 3. Decision record
+    const decSec = el("section", "section");
+    const decHead = el("div", "section-head");
+    decHead.append(el("h3", "section-title", "Decision record"), el("p", "section-note", "Every chosen or deferred item requires a written reason before export."));
+    decSec.appendChild(decHead);
+
+    const decControls = el("div", "decision-controls");
+    const deferBtn = el("button", "btn btn-secondary", decision.status === "deferred" ? "Deferred" : "Defer item");
+    deferBtn.type = "button";
+    deferBtn.id = "btn-defer-item";
+    deferBtn.setAttribute("aria-pressed", String(decision.status === "deferred"));
+    deferBtn.addEventListener("click", () => {
+      decision.status = "deferred";
+      decision.offerId = null;
+      clearProblem(); clearStatus(); renderHeader(); renderRail(); renderDetail();
+      const f = $("decision-reason-input");
+      if (f) f.focus();
+      announce(`Deferred ${group.item}.`);
+    });
+    decControls.appendChild(deferBtn);
+
+    if (decision.status !== "undecided") {
+      const clearBtn = el("button", "btn btn-plain", "Clear decision");
+      clearBtn.type = "button";
+      clearBtn.id = "btn-clear-decision";
+      clearBtn.addEventListener("click", () => {
+        decision.status = "undecided";
+        decision.offerId = null;
+        decision.reason = "";
+        clearProblem(); clearStatus(); renderHeader(); renderRail(); renderDetail();
+        announce(`Cleared decision for ${group.item}.`);
+      });
+      decControls.appendChild(clearBtn);
+    }
+    decSec.appendChild(decControls);
+
+    const reasonGroup = el("div", "field-group");
+    const reasonLabel = el("label", "field-label", decision.status === "deferred" ? "Reason for deferring" : "Reason for choice");
+    reasonLabel.htmlFor = "decision-reason-input";
+    const reasonInput = el("textarea", "textarea-input");
+    reasonInput.id = "decision-reason-input";
+    reasonInput.maxLength = LIMITS.reason;
+    reasonInput.value = decision.reason;
+    reasonInput.disabled = decision.status === "undecided";
+    reasonInput.placeholder = decision.status === "undecided"
+      ? "Choose an offer above or defer this item to enter a reason"
+      : "State why this offer was chosen or why the item was deferred";
+    reasonInput.addEventListener("input", () => {
+      decision.reason = reasonInput.value;
+      if (decision.status === "deferred") userDetailEl.textContent = decision.reason.trim() || "Add a deferral reason below before exporting.";
+    });
+    reasonGroup.append(reasonLabel, reasonInput);
+    decSec.appendChild(reasonGroup);
+    dom.detailPane.appendChild(decSec);
+
+    // 4. Discrepancy flags
+    const flagSec = el("section", "section");
+    const flagHead = el("div", "section-head");
+    flagHead.append(el("h3", "section-title", "Discrepancy flags"), el("span", "fact-line figure", plural(flags.length, "flag", "flags")));
+    flagSec.appendChild(flagHead);
+
+    if (flags.length) {
+      const flagList = el("ul", "ruled-list");
+      for (const fl of flags) {
+        const row = el("li", "ruled-row");
+        const main = el("div", "ruled-row-main");
+        const title = el("div", "ruled-row-title figure");
+        title.appendChild(signalDot());
+        const linked = fl.scope === "offer" ? state.offersById.get(fl.offerId) : null;
+        title.appendChild(el("span", "", linked ? `Offer ${linked.id} · ${linked.supplier} (${linked.source} row ${linked.row})` : "Whole item"));
+        main.append(title, el("div", "ruled-row-body", fl.note));
+        const removeBtn = el("button", "btn btn-plain btn-compact", "Remove flag");
+        removeBtn.type = "button";
+        removeBtn.addEventListener("click", () => {
+          state.flagsByItem.set(group.item, getFlags(group.item).filter((x) => x.flagId !== fl.flagId));
+          renderHeader(); renderRail(); renderDetail();
+          announce("Removed discrepancy flag.");
+        });
+        row.append(main, removeBtn);
+        flagList.appendChild(row);
+      }
+      flagSec.appendChild(flagList);
+    }
+
+    if (state.flagError) {
+      const errRow = el("div", "inline-problem");
+      errRow.setAttribute("role", "alert");
+      errRow.append(el("span", "notice-label", "Problem"), el("span", "", state.flagError));
+      flagSec.appendChild(errRow);
+    }
+
+    const form = el("form", "flag-form");
+    form.noValidate = true;
+    const targetField = el("div", "field-group");
+    const targetLabel = el("label", "field-label", "Applies to");
+    targetLabel.htmlFor = "flag-target-select";
+    const targetSelect = el("select", "select-input");
+    targetSelect.id = "flag-target-select";
+    const optItem = el("option", "", "Whole item");
+    optItem.value = "__item__";
+    targetSelect.appendChild(optItem);
+    for (const id of group.ids) {
+      const o = state.offersById.get(id);
+      const opt = el("option", "", `Offer ${o.id} · ${o.supplier} (${o.source} row ${o.row})`);
+      opt.value = o.id;
+      targetSelect.appendChild(opt);
+    }
+    targetSelect.value = state.flagDraftTarget === "__item__" || group.ids.includes(state.flagDraftTarget) ? state.flagDraftTarget : "__item__";
+    targetSelect.addEventListener("change", () => { state.flagDraftTarget = targetSelect.value; });
+    targetField.append(targetLabel, targetSelect);
+
+    const noteField = el("div", "field-group");
+    const noteLabel = el("label", "field-label", "Discrepancy note");
+    noteLabel.htmlFor = "flag-note-input";
+    const noteInput = el("input", "text-input");
+    noteInput.id = "flag-note-input";
+    noteInput.type = "text";
+    noteInput.maxLength = LIMITS.reason;
+    noteInput.value = state.flagDraftNote;
+    noteInput.placeholder = "Describe the mismatch or question to verify";
+    noteInput.addEventListener("input", () => { state.flagDraftNote = noteInput.value; });
+    noteField.append(noteLabel, noteInput);
+
+    const addFlagBtn = el("button", "btn btn-secondary", "Flag discrepancy");
+    addFlagBtn.type = "submit";
+    addFlagBtn.id = "btn-add-flag";
+    form.append(targetField, noteField, addFlagBtn);
+
+    form.addEventListener("submit", (evt) => {
+      evt.preventDefault();
+      const noteText = noteInput.value.trim();
+      if (!noteText) {
+        state.flagError = "Enter a short note describing the discrepancy before flagging.";
+        renderDetail();
+        const n = $("flag-note-input");
+        if (n) n.focus();
+        return;
+      }
+      state.flagCounter += 1;
+      const targetVal = targetSelect.value;
+      getFlags(group.item).push({ flagId: state.flagCounter, scope: targetVal === "__item__" ? "item" : "offer", offerId: targetVal === "__item__" ? null : targetVal, note: noteText });
+      state.flagDraftNote = "";
+      state.flagDraftTarget = "__item__";
+      state.flagError = "";
+      renderHeader(); renderRail(); renderDetail();
+      announce(`Added discrepancy flag to ${group.item}.`);
+    });
+
+    flagSec.appendChild(form);
+    dom.detailPane.appendChild(flagSec);
+  }
+
+  function renderDetail() {
+    if (!state.report) { clearNode(dom.detailPane); return; }
+    if (state.activeView === "issues") { renderIssuesView(); return; }
+    let group = state.report.groups.find((g) => g.item === state.selectedItem) || null;
+    if (!group) {
+      const next = getFilteredGroups()[0] || state.report.groups[0] || null;
+      state.selectedItem = next ? next.item : null;
+      group = next;
+    }
+    if (!group) renderIssuesView();
+    else renderItemDetail(group);
+  }
+
+  function renderAll() {
+    renderHeader();
+    dom.emptyView.classList.toggle("hidden", Boolean(state.report));
+    dom.workspace.classList.toggle("hidden", !state.report);
+    if (state.report) { renderRail(); renderDetail(); }
+  }
+
+  function addKvRow(list, key, val, figure) {
+    const li = el("li", "kv-row");
+    li.append(el("span", "kv-key", key), el("span", figure ? "kv-val figure" : "kv-val", val));
+    list.appendChild(li);
+  }
+
+  function openInspector(ctx, triggerEl) {
+    state.inspectorReturnFocus = triggerEl || document.activeElement;
+    clearNode(dom.inspectorBody);
+    const kv = el("ul", "kv-list");
+    const sourceName = ctx.kind === "offer" ? ctx.offer.source : ctx.issue.source;
+    const targetRow = ctx.kind === "offer" ? ctx.offer.row : ctx.issue.row;
+
+    if (ctx.kind === "offer") {
+      const { offer: o, group: g } = ctx;
+      addKvRow(kv, "File name", o.source, false);
+      addKvRow(kv, "CSV starting line", `Row ${o.row}`, true);
+      addKvRow(kv, "Offer ID", `${o.id} (input ${o.ordinal}, line ${o.lineFromId})`, true);
+      addKvRow(kv, "Supplier", o.supplier, false);
+      addKvRow(kv, "Item", o.item, false);
+      addKvRow(kv, "Quantity", String(o.quantity), true);
+      addKvRow(kv, "Unit price", `${o.unit_price} ${o.currency}`, true);
+      addKvRow(kv, "Shipping (whole line)", `${o.shipping} ${o.currency}`, true);
+      addKvRow(kv, "Tax (whole line)", `${o.tax} ${o.currency}`, true);
+      addKvRow(kv, "Reported total", `${o.total} ${o.currency}`, true);
+      addKvRow(kv, "Group calculation", `${reasonLabel(g.reason)} (${g.winner ? `winner ${g.winner}` : "no calculated winner"})`, true);
+    } else {
+      addKvRow(kv, "File name", ctx.issue.source, false);
+      addKvRow(kv, "CSV line", ctx.issue.row === null ? "File level" : `Row ${ctx.issue.row}`, true);
+      addKvRow(kv, "Reported message", ctx.issue.message, false);
+    }
+    dom.inspectorBody.appendChild(kv);
+
+    const sameFile = state.report.issues.filter((i) => i.source === sourceName);
+    if (sameFile.length) {
+      const sec = el("div", "section");
+      sec.appendChild(el("h3", "section-title", `Report issues in ${sourceName}`));
+      const list = el("ul", "ruled-list");
+      for (const si of sameFile) {
+        const r = el("li", "ruled-row");
+        const main = el("div", "ruled-row-main");
+        const rowLbl = (si.row === null ? "File level" : `Row ${si.row}`) + (targetRow !== null && si.row === targetRow ? " · Same row" : "");
+        main.append(el("div", "ruled-row-title figure", rowLbl), el("div", "ruled-row-body", si.message));
+        r.appendChild(main);
+        list.appendChild(r);
+      }
+      sec.appendChild(list);
+      dom.inspectorBody.appendChild(sec);
+    }
+
+    if (ctx.kind === "offer") {
+      const linked = getFlags(ctx.group.item).filter((f) => f.scope === "item" || f.offerId === ctx.offer.id);
+      if (linked.length) {
+        const sec = el("div", "section");
+        sec.appendChild(el("h3", "section-title", "Discrepancy flags"));
+        const list = el("ul", "ruled-list");
+        for (const lf of linked) {
+          const r = el("li", "ruled-row");
+          const main = el("div", "ruled-row-main");
+          main.append(el("div", "ruled-row-title", lf.scope === "item" ? "Whole item" : `Offer ${lf.offerId}`), el("div", "ruled-row-body", lf.note));
+          r.appendChild(main);
+          list.appendChild(r);
+        }
+        sec.appendChild(list);
+        dom.inspectorBody.appendChild(sec);
+      }
+    }
+
+    dom.inspectorBody.appendChild(el("p", "section-note", targetRow !== null
+      ? `Open ${sourceName} locally and check line ${targetRow} to verify against the original CSV.`
+      : `Open ${sourceName} locally to verify against the original CSV.`));
+    dom.inspectorBackdrop.classList.remove("hidden");
+    dom.btnCloseInspector.focus();
+  }
+
+  function closeInspector(restoreFocus) {
+    if (dom.inspectorBackdrop.classList.contains("hidden")) return;
+    dom.inspectorBackdrop.classList.add("hidden");
+    if (restoreFocus && state.inspectorReturnFocus && typeof state.inspectorReturnFocus.focus === "function") {
+      state.inspectorReturnFocus.focus();
+    }
+    state.inspectorReturnFocus = null;
+  }
+
+  function buildDecisionRecord() {
+    const missing = [];
+    const decisions = state.report.groups.map((grp) => {
+      const dec = getDecision(grp.item);
+      const reason = dec.reason.trim();
+      if ((dec.status === "chosen" || dec.status === "deferred") && !reason) missing.push(grp.item);
+      const chosen = dec.status === "chosen" ? state.offersById.get(dec.offerId) : null;
+      const matchesCalc = dec.status === "chosen" && chosen
+        ? grp.reason === "lowest" && grp.winner !== null && chosen.id === grp.winner
+        : null;
+      return {
+        item: grp.item,
+        calculated: { reason: grp.reason, winner: grp.winner },
+        review: {
+          status: dec.status,
+          chosen_offer_id: chosen ? chosen.id : null,
+          chosen_supplier: chosen ? chosen.supplier : null,
+          chosen_total: chosen ? chosen.total : null,
+          chosen_currency: chosen ? chosen.currency : null,
+          chosen_source: chosen ? chosen.source : null,
+          chosen_row: chosen ? chosen.row : null,
+          matches_calculated_winner: matchesCalc,
+          reason
+        },
+        discrepancy_flags: getFlags(grp.item).map((rf) => {
+          const fo = rf.scope === "offer" ? state.offersById.get(rf.offerId) : null;
+          return { scope: rf.scope, offer_id: fo ? fo.id : null, source: fo ? fo.source : null, row: fo ? fo.row : null, note: rf.note };
+        })
+      };
+    });
+
+    if (missing.length) return { ok: false, missing };
+    const c = countSummary();
+    return {
+      ok: true,
+      record: {
+        version: 1,
+        record_type: "quote_decision_record",
+        exported_at: new Date().toISOString(),
+        report_source: state.reportFileName,
+        report_version: state.report.version,
+        summary: {
+          total_groups: c.totalGroups,
+          chosen_count: c.chosen,
+          deferred_count: c.deferred,
+          undecided_count: c.undecided,
+          discrepancy_flag_count: c.totalFlags,
+          report_issue_count: c.issues
+        },
+        decisions,
+        report_issues: state.report.issues.map(({ source, row, message }) => ({ source, row, message }))
+      }
+    };
+  }
+
+  function safeExportFileName(reportFileName) {
+    const stem = reportFileName.replace(/\.json$/i, "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^[._-]+|[._-]+$/g, "") || "quote_report";
+    return `${stem.slice(0, 64)}_decisions.json`;
+  }
+
+  function exportDecisionRecord() {
+    if (!state.report) return;
+    const built = buildDecisionRecord();
+    if (!built.ok) {
+      state.activeView = "item";
+      state.selectedItem = built.missing[0];
+      state.filter = "all";
+      state.search = "";
+      dom.searchInput.value = "";
+      renderRail();
+      renderDetail();
+      showProblem("Add a written reason for every chosen or deferred item before exporting.", built.missing.map((n) => `${n}: missing decision reason.`));
+      const f = $("decision-reason-input");
+      if (f) f.focus();
+      return;
+    }
+
+    const fileName = safeExportFileName(state.reportFileName);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(built.record, null, 2) + "\n"], { type: "application/json;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showStatus(`Exported ${fileName} locally.`);
+    announce(`Exported ${fileName}.`);
+  }
+
+  const triggerFilePicker = () => { dom.fileInput.value = ""; dom.fileInput.click(); };
+  const loadBuiltInExample = () => { const v = validateReport(EXAMPLE_REPORT); if (v.ok) loadValidatedReport(v, "example_report.json"); };
+
+  dom.btnOpenReport.addEventListener("click", triggerFilePicker);
+  dom.btnEmptyOpen.addEventListener("click", triggerFilePicker);
+  dom.fileInput.addEventListener("change", () => { if (dom.fileInput.files && dom.fileInput.files.length) handleFileObject(dom.fileInput.files[0]); });
+  dom.btnLoadExample.addEventListener("click", loadBuiltInExample);
+  dom.btnEmptyExample.addEventListener("click", loadBuiltInExample);
+  dom.btnExportDecisions.addEventListener("click", exportDecisionRecord);
+  dom.btnDismissProblem.addEventListener("click", clearProblem);
+  dom.btnDismissStatus.addEventListener("click", clearStatus);
+  dom.btnViewIssues.addEventListener("click", () => { state.activeView = "issues"; renderRail(); renderDetail(); });
+  dom.searchInput.addEventListener("input", () => { state.search = dom.searchInput.value.trim(); renderRail(); });
+  dom.searchInput.addEventListener("keydown", (evt) => {
+    if (evt.key === "Escape" && dom.searchInput.value) { evt.preventDefault(); dom.searchInput.value = ""; state.search = ""; renderRail(); }
+  });
+  dom.btnCloseInspector.addEventListener("click", () => closeInspector(true));
+  dom.inspectorBackdrop.addEventListener("click", (evt) => { if (evt.target === dom.inspectorBackdrop) closeInspector(true); });
+
+  document.addEventListener("keydown", (evt) => {
+    if (dom.inspectorBackdrop.classList.contains("hidden")) return;
+    if (evt.key === "Escape") { evt.preventDefault(); closeInspector(true); return; }
+    if (evt.key === "Tab") {
+      const focusables = Array.from(dom.inspectorDialog.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"));
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (evt.shiftKey && document.activeElement === first) { evt.preventDefault(); last.focus(); }
+      else if (!evt.shiftKey && document.activeElement === last) { evt.preventDefault(); first.focus(); }
+    }
+  });
+
+  dom.itemList.addEventListener("keydown", (evt) => {
+    if (evt.key !== "ArrowDown" && evt.key !== "ArrowUp") return;
+    const buttons = Array.from(dom.itemList.querySelectorAll(".rail-item-btn"));
+    const idx = buttons.indexOf(document.activeElement);
+    if (idx === -1) return;
+    evt.preventDefault();
+    buttons[evt.key === "ArrowDown" ? Math.min(idx + 1, buttons.length - 1) : Math.max(idx - 1, 0)].focus();
+  });
+
+  let dragDepth = 0;
+  document.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth += 1; document.body.classList.add("drop-active"); });
+  document.addEventListener("dragover", (e) => e.preventDefault());
+  document.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove("drop-active"); });
+  document.addEventListener("drop", (e) => {
+    e.preventDefault(); dragDepth = 0; document.body.classList.remove("drop-active");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) handleFileObject(e.dataTransfer.files[0]);
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

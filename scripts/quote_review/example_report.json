@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "offers": [
+    {
+      "id": "1:3",
+      "supplier": "A",
+      "item": "USB-C Dock",
+      "quantity": 2,
+      "unit_price": "64.00",
+      "currency": "USD",
+      "shipping": "10.00",
+      "tax": "4.00",
+      "total": "142.00",
+      "source": "A.csv",
+      "row": 3
+    },
+    {
+      "id": "2:3",
+      "supplier": "B",
+      "item": "USB-C Dock",
+      "quantity": 2,
+      "unit_price": "62.00",
+      "currency": "USD",
+      "shipping": "6.50",
+      "tax": "4.00",
+      "total": "134.50",
+      "source": "B.csv",
+      "row": 3
+    },
+    {
+      "id": "3:2",
+      "supplier": "C",
+      "item": "USB-C Dock",
+      "quantity": 2,
+      "unit_price": "65.00",
+      "currency": "USD",
+      "shipping": "5.00",
+      "tax": "4.00",
+      "total": "139.00",
+      "source": "C.csv",
+      "row": 2
+    },
+    {
+      "id": "1:4",
+      "supplier": "A",
+      "item": "27-inch Monitor",
+      "quantity": 1,
+      "unit_price": "285.00",
+      "currency": "USD",
+      "shipping": "18.00",
+      "tax": "15.00",
+      "total": "318.00",
+      "source": "A.csv",
+      "row": 4
+    },
+    {
+      "id": "2:4",
+      "supplier": "B",
+      "item": "27-inch Monitor",
+      "quantity": 1,
+      "unit_price": "303.00",
+      "currency": "USD",
+      "shipping": "0.00",
+      "tax": "15.00",
+      "total": "318.00",
+      "source": "B.csv",
+      "row": 4
+    },
+    {
+      "id": "1:2",
+      "supplier": "A",
+      "item": "Keyboard",
+      "quantity": 2,
+      "unit_price": "12.50",
+      "currency": "USD",
+      "shipping": "3.00",
+      "tax": "1.00",
+      "total": "29.00",
+      "source": "A.csv",
+      "row": 2
+    },
+    {
+      "id": "1:5",
+      "supplier": "A",
+      "item": "Ergonomic Chair",
+      "quantity": 4,
+      "unit_price": "210.00",
+      "currency": "USD",
+      "shipping": "45.00",
+      "tax": "35.00",
+      "total": "920.00",
+      "source": "A.csv",
+      "row": 5
+    },
+    {
+      "id": "3:3",
+      "supplier": "C",
+      "item": "Ergonomic Chair",
+      "quantity": 4,
+      "unit_price": "195.00",
+      "currency": "EUR",
+      "shipping": "40.00",
+      "tax": "30.00",
+      "total": "850.00",
+      "source": "C.csv",
+      "row": 3
+    }
+  ],
+  "groups": [
+    {
+      "item": "USB-C Dock",
+      "ids": ["1:3", "2:3", "3:2"],
+      "winner": "2:3",
+      "reason": "lowest"
+    },
+    {
+      "item": "27-inch Monitor",
+      "ids": ["1:4", "2:4"],
+      "winner": null,
+      "reason": "tie"
+    },
+    {
+      "item": "Keyboard",
+      "ids": ["1:2"],
+      "winner": null,
+      "reason": "single"
+    },
+    {
+      "item": "Ergonomic Chair",
+      "ids": ["1:5", "3:3"],
+      "winner": null,
+      "reason": "mismatch"
+    },
+    {
+      "item": "HDMI Cable Pack",
+      "ids": [],
+      "winner": null,
+      "reason": "invalid"
+    }
+  ],
+  "issues": [
+    {
+      "source": "B.csv",
+      "row": 2,
+      "message": "Missing tax"
+    },
+    {
+      "source": "C.csv",
+      "row": 5,
+      "message": "Tax value uses a percentage instead of a line amount"
+    }
+  ]
+}
