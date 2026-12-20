@@ -1,0 +1,2 @@
+# The examples are read as bytes; keep them LF on every checkout.
+* text eol=lf

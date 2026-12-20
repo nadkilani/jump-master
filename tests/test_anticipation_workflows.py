@@ -591,6 +591,7 @@ def test_no_process_network_or_dynamic_code_anywhere():
         "re",
         "secrets",
         "shutil",
+        "stat",
         "sys",
         "tempfile",
         "threading",
@@ -602,6 +603,7 @@ def test_no_process_network_or_dynamic_code_anywhere():
         "workflow_plans",
         "workflow_run",
         "workflow_sandbox",
+        "workflow_local",
         "workflow_scheduler",
         "workflow_workers",
     }

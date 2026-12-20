@@ -6,13 +6,20 @@ work's time budget is what the trace's deadline leaves after the decision.
 `report_error` and `ask` are passed through as proposals, and `abstain` stops.
 No workflow output is claimed unless every task, the independent checks
 included, succeeded.
+
+Two input modes share that path. Synthetic mode makes its own inputs and can
+inject one fault. Local mode takes two files a person named explicitly: their
+path text is checked first, the files are not touched unless the replay says
+`notify`, and a result is claimed only if both originals are unchanged after
+the review was verified.
 """
 
 from __future__ import annotations
 
 import secrets
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -23,9 +30,10 @@ if str(REPLAY) not in sys.path:
 
 from replay_engine import replay  # noqa: E402  (#295, used as is)
 from replay_format import SCOPES, Replay, ReplayError, load, parse  # noqa: E402,F401
-from workflow_plans import build, watchers  # noqa: E402
+from workflow_local import LOCAL_REGISTRY, LocalSandbox, Source, check_path_text, select_pair  # noqa: E402
+from workflow_plans import WORKFLOWS, build, build_local, watchers  # noqa: E402
 from workflow_sandbox import Sandbox, sha256  # noqa: E402
-from workflow_scheduler import SUCCEEDED, RunResult, Scheduler  # noqa: E402
+from workflow_scheduler import SUCCEEDED, RunResult, Scheduler, WorkflowError  # noqa: E402
 from workflow_workers import REGISTRY  # noqa: E402
 
 VERSION = 1
@@ -33,6 +41,7 @@ VERSION = 1
 EXPECTED = {"notify": "review_ready", "report_error": "report_error", "ask": "ask", "abstain": "abstain"}
 # Faults the workflow recovers from on its own; every other fault must withhold.
 RECOVERABLE = ("none", "flaky")
+REPLAY_IS = "an offline workflow trigger, not proof of authorization, same-session freshness or app identity"
 
 
 def _verified(workflow: str, run: RunResult) -> dict[str, Any] | None:
@@ -66,9 +75,10 @@ def _first_problem(run: RunResult) -> str:
     return "ok"
 
 
-def _header(trace: Replay, trace_bytes: bytes, workflow: str, decision: Any) -> dict[str, Any]:
+def _header(trace: Replay, trace_bytes: bytes, workflow: str, mode: str, decision: Any) -> dict[str, Any]:
     return {
         "version": VERSION,
+        "mode": mode,
         "workflow": workflow,
         "trace": {
             "scenario": trace.scenario,
@@ -150,10 +160,10 @@ def _judge(summary: dict[str, Any], want: str) -> None:
 
 
 def execute(trace: Replay, trace_bytes: bytes, workflow: str, fault: str, workers: int) -> tuple[dict, bytes | None]:
-    """Run one request. Returns the summary and, when one was verified, the review bytes."""
+    """Run one synthetic request. Returns the summary and, when one was verified, the review bytes."""
     build(workflow, "check", trace.scope, trace.scope, fault)  # refuse a bad pairing whatever the trace says
     decision = replay(trace)
-    summary = _header(trace, trace_bytes, workflow, decision)
+    summary = _header(trace, trace_bytes, workflow, "synthetic", decision)
     summary["fault"] = fault
     review: bytes | None = None
     if decision.decision != "notify":
@@ -182,3 +192,77 @@ def _read_trace(path: Path) -> tuple[Replay, bytes]:
 def run_file(path: Path, workflow: str, fault: str, workers: int) -> tuple[dict, bytes | None]:
     trace, data = _read_trace(path)
     return execute(trace, data, workflow, fault, workers)
+
+
+# --- two explicitly selected local files -----------------------------------
+
+
+@dataclass(frozen=True)
+class Prepared:
+    """A trace that was gated, and the pair it unlocked. `sources` is None when the gate refused."""
+
+    trace: Replay
+    trace_bytes: bytes
+    workflow: str
+    decision: Any
+    sources: Mapping[str, Source] | None
+
+
+def prepare_local(path: Path, workflow: str, left: str, right: str) -> Prepared:
+    """Check both path texts, then the trace, then (only on notify) look at the two files.
+
+    Raises ReplayError for a trace that is not format 1, LocalInputError for a
+    refused input. Neither message holds a path.
+    """
+    if workflow not in WORKFLOWS:
+        raise WorkflowError(f"workflow must be one of {list(WORKFLOWS)}")
+    check_path_text("left", left)
+    check_path_text("right", right)
+    trace, data = _read_trace(path)
+    decision = replay(trace)
+    if decision.decision != "notify":
+        return Prepared(trace, data, workflow, decision, None)  # the inputs are not touched
+    return Prepared(trace, data, workflow, decision, select_pair(workflow, left, right))
+
+
+def _provenance(prep: Prepared, run: RunResult) -> dict[str, Any]:
+    out = {}
+    for role, src in prep.sources.items():
+        got = run.results.get(f"intake-{src.artifact}")
+        out[role] = {
+            "selected": "explicit_argument",
+            "artifact": src.artifact,
+            "type": src.ext,
+            "bytes": src.size,
+            "sha256": None if got is None else got["sha256"],
+        }
+    return out
+
+
+def execute_local(prep: Prepared, workers: int = 4) -> tuple[dict, bytes | None]:
+    """Run a prepared pair through the scheduler. Nothing is claimed unless the originals rechecked."""
+    summary = _header(prep.trace, prep.trace_bytes, prep.workflow, "local", prep.decision)
+    summary["replay_is"] = REPLAY_IS
+    review: bytes | None = None
+    if prep.sources is None:
+        _passed_through(summary, prep.decision)
+        summary.update(inputs=None, data_accessed=False, originals_unchanged=None)
+    else:
+        tasks = build_local(prep.workflow, secrets.token_hex(8), prep.trace.scope)
+        budget_ms = prep.trace.deadline_ms - prep.decision.t_ms
+        sources = prep.sources
+        run, review = _schedule(
+            summary, prep.workflow, tasks, LOCAL_REGISTRY, lambda: LocalSandbox(sources), budget_ms, workers
+        )
+        recheck = run.results.get("recheck")
+        summary.update(
+            inputs=_provenance(prep, run),
+            data_accessed=True,
+            originals_unchanged=None if recheck is None else recheck["unchanged"],
+        )
+    _judge(summary, EXPECTED[prep.decision.decision])
+    return summary, review
+
+
+def run_local_file(path: Path, workflow: str, left: str, right: str, workers: int = 4) -> tuple[dict, bytes | None]:
+    return execute_local(prepare_local(path, workflow, left, right), workers)

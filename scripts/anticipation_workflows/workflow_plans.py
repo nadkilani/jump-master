@@ -1,8 +1,10 @@
-"""The two workflow graphs. Every name, parameter and file name is fixed here.
+"""The workflow graphs. Every name, parameter and file name is fixed here.
 
 The only values that vary are the request id (made fresh for each run), the
 scope (one of the two the replay format allows) and the injected fault (one
 of workflow_workers.FAULTS, chosen on the command line, never by a trace).
+A local graph names a side (`left` or `right`), never a path; the paths stay
+with the sandbox the run layer makes from the person's selection.
 """
 
 from __future__ import annotations
@@ -45,18 +47,18 @@ def _watched(artifact: str, ext: str, request: str, scope: str, other: str, faul
     ]
 
 
-def _checked(artifact: str, worker: str, request: str, scope: str) -> Task:
+def _checked(artifact: str, worker: str, request: str, scope: str, after: str = "watch") -> Task:
     return Task(
         f"verify-{artifact}",
         worker,
-        deps=(f"watch-{artifact}",),
+        deps=(f"{after}-{artifact}",),
         params={"artifact": artifact, "request": request, "scope": scope},
         attempts=MAX_ATTEMPTS,
     )
 
 
 def _tail(workflow: str, scope: str) -> list[Task]:
-    """Everything after the two verified inputs."""
+    """Everything after the two verified inputs. The same in both modes."""
     review = {"scope": scope, "kind": workflow}
     if workflow == "exports":
         verified = ("verify-ledger", "verify-summary")
@@ -92,6 +94,22 @@ def build(workflow: str, request: str, scope: str, other_scope: str, fault: str)
         tasks += _watched(artifact, ext, request, scope, other_scope, fault if artifact == target else "none")
         tasks.append(_checked(artifact, checker, request, scope))
     return tuple(tasks + _tail(workflow, scope))
+
+
+def build_local(workflow: str, request: str, scope: str) -> tuple[Task, ...]:
+    """Two selected local files instead of the fixture writers and watchers, then a recheck."""
+    if workflow not in _INPUTS:
+        raise WorkflowError(f"workflow must be one of {list(WORKFLOWS)}")
+    artifacts, ext, checker = _INPUTS[workflow]
+    tasks = []
+    for role, artifact in zip(("left", "right"), artifacts, strict=True):
+        params = {"role": role, "ext": ext, "request": request, "scope": scope}
+        tasks.append(Task(f"intake-{artifact}", "intake_input", params=params, rendezvous=OVERLAP_GROUP))
+        tasks.append(_checked(artifact, checker, request, scope, after="intake"))
+    tasks += _tail(workflow, scope)
+    intakes = tuple(f"intake-{a}" for a in artifacts)
+    tasks.append(Task("recheck", "recheck_sources", deps=("review", *intakes)))
+    return tuple(tasks)
 
 
 def watchers(tasks: tuple[Task, ...]) -> tuple[str, ...]:
