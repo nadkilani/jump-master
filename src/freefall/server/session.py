@@ -1163,6 +1163,9 @@ class Session:
             raise ValueError("invalid frames_held")
         if self.frames_held is None:
             self._frame_generation += 1
+            memory = getattr(self.live, "changes", None)
+            if memory is not None:
+                memory.clear()
         self.frames_held = (reason, self.frames_held[1] if self.frames_held else self.clock.now())
         self._frame_hold = self.frames_held
         self.ring.notify()
