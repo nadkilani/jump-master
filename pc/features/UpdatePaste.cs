@@ -1,11 +1,13 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 
-// Create a workbook, slides and email draft from spreadsheet cells pasted by the user.
+// Create a workbook, slides and email draft from spreadsheet cells pasted by the user
+// or loaded on demand from an open Excel selection.
 partial class Desktop {
     Window updatePasteWindow;
 
@@ -52,25 +54,101 @@ partial class Desktop {
         paste.HorizontalScrollBarVisibility=ScrollBarVisibility.Auto;
         paste.Height=Theme.FeedMinHeight;
         var pasteField=Ui.Field("Table cells",paste,
-            Ui.Note("Copy cells with headers in Excel, then press Ctrl+V here. Nothing is sent or saved until you create the update."));
+            Ui.Note("Copy cells with headers in Excel and press Ctrl+V here, or load your Excel selection. Nothing is sent or saved until you create the update."));
         pasteField.Margin=Theme.Above;
         stack.Children.Add(pasteField);
+
+        var sourceInfo=Ui.Note("");
+        sourceInfo.Visibility=Visibility.Collapsed;
+        stack.Children.Add(sourceInfo);
 
         var problem=Ui.Note("");
         problem.Visibility=Visibility.Collapsed;
         stack.Children.Add(problem);
 
-        bool saving=false;
-        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=Theme.ActionsRow};
-        var cancel=Ui.Secondary("Cancel","Cancel without creating files",delegate{
-            if(!saving)dialog.DialogResult=false;
+        bool saving=false, readingExcel=false, loadingExcel=false, sourceEdited=false;
+        string loadedFromExcel=null;
+        CancellationTokenSource excelReadCancel=null;
+
+        Button useExcel=null, cancel=null, create=null;
+        Action syncControls=delegate{
+            bool busy=saving || readingExcel;
+            create.IsEnabled=title.IsEnabled=paste.IsEnabled=useExcel.IsEnabled=!busy;
+            cancel.IsEnabled=!saving;
+        };
+
+        useExcel=Ui.Secondary("Use Excel selection","Read the active selection from Excel into the blank box",async delegate{
+            if(saving || readingExcel)return;
+            if(!UpdateExcel.CanFillInput(paste.Text)){
+                problem.Text=UpdateExcel.OverwriteMessage;
+                problem.Visibility=Visibility.Visible;
+                return;
+            }
+            readingExcel=true;
+            sourceInfo.Text="";
+            sourceInfo.Visibility=Visibility.Collapsed;
+            loadedFromExcel=null;
+            sourceEdited=false;
+            problem.Text="Reading the Excel selection.";
+            problem.Visibility=Visibility.Visible;
+            syncControls();
+            var cancelSource=excelReadCancel=new CancellationTokenSource();
+            bool loaded=false;
+            try{
+                var selected=await UpdateExcel.ReadActiveSelectionAsync(cancelSource.Token);
+                if(closing || updatePasteWindow!=dialog)return;
+                if(saving || !UpdateExcel.CanFillInput(paste.Text)){
+                    problem.Text=UpdateExcel.OverwriteMessage;
+                    problem.Visibility=Visibility.Visible;
+                    return;
+                }
+                loadingExcel=true;
+                try{
+                    paste.Text=selected.Tsv;
+                }finally{
+                    loadingExcel=false;
+                }
+                loadedFromExcel=selected.Summary;
+                sourceEdited=false;
+                sourceInfo.Text="Excel selection \u00b7 "+selected.Summary+"\nReview the values above before creating the update.";
+                sourceInfo.Visibility=Visibility.Visible;
+                problem.Text="";
+                problem.Visibility=Visibility.Collapsed;
+                loaded=true;
+            }catch(OperationCanceledException){
+                if(closing || updatePasteWindow!=dialog)return;
+                problem.Text="";
+                problem.Visibility=Visibility.Collapsed;
+            }catch(InvalidDataException e){
+                if(closing || updatePasteWindow!=dialog)return;
+                problem.Text=e.Message;
+                problem.Visibility=Visibility.Visible;
+            }catch(Exception){
+                if(closing || updatePasteWindow!=dialog)return;
+                problem.Text=UpdateExcel.FallbackMessage;
+                problem.Visibility=Visibility.Visible;
+            }finally{
+                readingExcel=false;
+                if(excelReadCancel==cancelSource)excelReadCancel=null;
+                cancelSource.Dispose();
+                if(!closing && updatePasteWindow==dialog){
+                    syncControls();
+                    if(loaded)paste.Focus();
+                }
+            }
+        });
+        useExcel.HorizontalAlignment=HorizontalAlignment.Left;
+
+        cancel=Ui.Secondary("Cancel","Cancel without creating files",delegate{
+            if(saving)return;
+            if(excelReadCancel!=null)excelReadCancel.Cancel();
+            dialog.DialogResult=false;
         });
         cancel.IsCancel=true;
         cancel.Margin=Theme.After;
 
-        Button create=null;
         create=Ui.Primary("Create update","Create workbook, slides and email draft",async delegate{
-            if(saving)return;
+            if(saving || readingExcel)return;
             DeskSheet.Table table;
             try{
                 table=UpdateInput.LoadPasted(paste.Text);
@@ -80,10 +158,10 @@ partial class Desktop {
                 return;
             }
             string topic=title.Text.Trim();
-            if(topic=="")topic="Pasted table";
+            if(topic=="")topic=loadedFromExcel!=null?"Excel update":"Pasted table";
             string parent=deskOutFolder??JumpMasterDocuments();
             saving=true;
-            create.IsEnabled=cancel.IsEnabled=title.IsEnabled=paste.IsEnabled=false;
+            syncControls();
             problem.Text="Saving the workbook, slides and email draft.";
             problem.Visibility=Visibility.Visible;
             try{
@@ -105,29 +183,53 @@ partial class Desktop {
                 }
                 problem.Text="Update saved to "+folder+"\nThe email is a text draft. Nothing was sent.";
                 problem.Visibility=Visibility.Visible;
-                create.IsEnabled=cancel.IsEnabled=title.IsEnabled=paste.IsEnabled=true;
+                syncControls();
             }catch(Exception){
                 saving=false;
                 if(closing || updatePasteWindow!=dialog)return;
                 problem.Text="Could not save the update. Check your documents folder and try again.";
                 problem.Visibility=Visibility.Visible;
-                create.IsEnabled=cancel.IsEnabled=title.IsEnabled=paste.IsEnabled=true;
+                syncControls();
             }
         });
 
         paste.TextChanged+=delegate{
-            if(!saving && problem.Visibility==Visibility.Visible){
+            if(loadingExcel)return;
+            if(!saving && !readingExcel && problem.Visibility==Visibility.Visible){
                 problem.Text="";
                 problem.Visibility=Visibility.Collapsed;
             }
+            if(!saving && !readingExcel && loadedFromExcel!=null){
+                if(String.IsNullOrWhiteSpace(paste.Text)){
+                    loadedFromExcel=null;
+                    sourceEdited=false;
+                    sourceInfo.Text="";
+                    sourceInfo.Visibility=Visibility.Collapsed;
+                }else if(!sourceEdited){
+                    sourceEdited=true;
+                    sourceInfo.Text="Edited after loading from Excel \u00b7 "+loadedFromExcel;
+                    sourceInfo.Visibility=Visibility.Visible;
+                }
+            }
         };
 
+        var actionBar=new Grid{Margin=Theme.ActionsRow};
+        actionBar.ColumnDefinitions.Add(new ColumnDefinition());
+        actionBar.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
         buttons.Children.Add(cancel);
         buttons.Children.Add(create);
-        stack.Children.Add(buttons);
+        Grid.SetColumn(buttons,1);
+        actionBar.Children.Add(useExcel);
+        actionBar.Children.Add(buttons);
+        stack.Children.Add(actionBar);
+
         dialog.Content=stack;
         dialog.Loaded+=delegate{dialog.Activate();paste.Focus();};
-        dialog.Closing+=(s,e)=>{if(saving && !closing)e.Cancel=true;};
+        dialog.Closing+=(s,e)=>{
+            if(saving && !closing){e.Cancel=true;return;}
+            if(excelReadCancel!=null)excelReadCancel.Cancel();
+        };
         updatePasteWindow=dialog;
         try{dialog.ShowDialog();}
         finally{if(updatePasteWindow==dialog)updatePasteWindow=null;}
