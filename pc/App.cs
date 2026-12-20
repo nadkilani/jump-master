@@ -706,6 +706,7 @@ partial class Desktop {
         if(task=="" && !liveRun){if(Floating)draft.Focus();else Prompt.Focus();return;}
         if(task.Equals("clear annotations",StringComparison.OrdinalIgnoreCase) ||
            task.Equals("clear drawings",StringComparison.OrdinalIgnoreCase)){ClearMark();Prompt.Clear();return;}
+        if(!liveRun && !reviewPointer && !fromPause && TryUpdateCommand(task,false))return;
         int index=Scope.SelectedIndex;
         // A Live key alone starts Live: the model service the request names (features/Live.cs).
         int vendor=liveRun?LivePlanner():cfg.Vendor;

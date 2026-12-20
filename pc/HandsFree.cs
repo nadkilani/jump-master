@@ -247,7 +247,7 @@ partial class Desktop {
     }
     async Task Hear(string words,float confidence){
         CancelPreview();
-        if(!live || muted)return;
+        if(!live || muted || sessionLocked)return;
         bool listening=ScopeAlive();
         CheckPlayback();
         if(!live)return;
@@ -261,6 +261,7 @@ partial class Desktop {
                 Expand(true);return;
             case Heard.Answer: liveAnswer(request);return;
             case Heard.Submit:
+                if(TryUpdateCommand(request,true))return;
                 // With a Live key the wake word starts live voice (features/Live.cs), which then hears the person directly.
                 if(LiveReady && !Busy){Disconnect("");await StartLiveVoice();return;}
                 Prompt.Text=request;
