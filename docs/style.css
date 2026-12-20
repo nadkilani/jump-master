@@ -253,6 +253,62 @@ footer nav a:hover { color: var(--ink); text-decoration: underline }
 .compare td { color: var(--ink-2) }
 .compare td:last-child { color: var(--ink) }
 
+/* Windows preview */
+.home .hero { padding-top: clamp(50px, 6vw, 86px) }
+.home h1 { font-size: clamp(38px, 6.7vw, 80px); letter-spacing: -.045em; text-wrap: balance }
+.home .lede { max-width: 28em; color: #505054; font-weight: 400; margin-top: 22px }
+.home .meta { color: #606066; margin-top: 16px; text-wrap: balance }
+.home .actions { margin-top: 24px }
+.home .actions .more { margin-top: 0; font-size: 17px }
+.home .section { padding-block: clamp(68px, 9vw, 116px) }
+.home .button { background: #0069d4 }
+.home .button:hover { background: #005dbb }
+.research { max-width: 900px; margin: clamp(42px, 5vw, 64px) auto 0; text-align: center }
+.sample {
+  background: #111317; color: #fafafa; text-align: left;
+  padding: clamp(26px, 5.3vw, 64px) clamp(20px, 7vw, 96px);
+  border-radius: 28px;
+}
+.sample-label { color: #b8bbc0; font-size: 15px; font-weight: 600 }
+.sample h2 { margin: 10px 0 24px; font-size: clamp(26px, 3.2vw, 40px); text-wrap: pretty }
+.sample input { accent-color: #3395ff; width: 19px; height: 19px; vertical-align: middle; margin: 0 5px 0 0; cursor: pointer }
+.sample label { cursor: pointer; display: inline-block; padding: 10px 0; vertical-align: middle; font-size: 16px }
+.sample table { width: 100%; border-collapse: collapse; margin-top: 14px; font-variant-numeric: tabular-nums }
+.sample th, .sample td { text-align: right; padding: 14px 0; border-bottom: 1px solid #3d4045 }
+.sample th:first-child { text-align: left }
+.sample thead th { color: #b8bbc0; font-size: 14px; font-weight: 400 }
+.sample tbody th { font-weight: 500 }
+.sample .mismatch td { color: #ffab7a; font-weight: 600 }
+.sample .explain { margin-top: 20px; font-size: 16px; color: #d5d7db }
+#review:checked ~ table tbody tr:not(.mismatch) { display: none }
+.home .fine { max-width: 38em; margin: 26px auto 0; color: #505054; text-wrap: pretty }
+.product-shot { margin: 52px auto 0; max-width: 721px }
+.product-shot img { border-radius: 18px; box-shadow: 0 12px 42px #18192618, 0 0 0 1px #18192619 }
+.product-shot .meta, .film .meta { margin-top: 24px }
+.film { max-width: 860px; margin: 42px auto 0 }
+.film video { width: 100%; border-radius: 16px; background: #141414 }
+.home .night .meta { color: #babac0 }
+.home .night a { color: #71baff }
+@media (max-width: 700px) {
+  .home h1 br { display: none }
+  .home h1 { font-size: clamp(36px, 9.5vw, 58px) }
+  .home .actions { flex-direction: column; gap: 12px }
+  .home .meta { font-size: 13px }
+  .sample { border-radius: 18px }
+  .sample label, .sample .explain { font-size: 14px }
+  .sample table { font-size: 15px }
+  .sample thead th { font-size: 12px }
+  .sample input { margin-right: 2px }
+  .top { gap: 6px }
+  .top nav { gap: 6px }
+  .top .button { padding: 8px 12px }
+  .brand { gap: 6px; font-size: 16px }
+}
+@media (max-width: 360px) {
+  .sample label { max-width: 80% }
+  .sample thead th { font-size: 11px }
+  .wrap { width: calc(100% - 32px) }
+}
 @media (max-width: 860px) {
   .top nav a:not(.button) { display: none }
   .top nav a.keep { display: inline }
