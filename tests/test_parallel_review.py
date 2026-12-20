@@ -1,0 +1,149 @@
+"""Exercise actual local file reads in both supported workflows."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+
+import pytest
+
+from freefall import parallel_review as review
+from freefall.workflow_scheduler import WorkerFailed
+
+LEDGER = "account,entry,amount_cents\r\ntravel,air,10400\r\ntravel,refund,-400\r\nfood,lunch,500\r\nTOTAL,,10500\r\n"
+SUMMARY = "account,amount_cents\r\nfood,500\r\ntravel,10000\r\nTOTAL,10500\r\n"
+
+
+def pair(tmp_path, a, b, ext="txt"):
+    left, right = (tmp_path / f"Draft {name}.{ext}" for name in ("one", "two"))
+    left.write_bytes(a.encode())
+    right.write_bytes(b.encode())
+    return left, right
+
+
+def encode(left, right, workflow="revisions"):
+    return json.dumps({"version": 1, "workflow": workflow, "left": str(left), "right": str(right)}).encode()
+
+
+def run_worker(data):
+    return subprocess.run(
+        [sys.executable, "-B", "-m", "freefall.parallel_review"], input=data + b"\n", capture_output=True, timeout=12
+    )
+
+
+def test_real_files_are_read_in_parallel_and_unchanged(tmp_path, monkeypatch):
+    left, right = pair(tmp_path, "Notes\r\n£41\r\n", "Notes\r\n£42\r\n")
+    original = [p.read_bytes() for p in (left, right)]
+    threads = set()
+    read = review._read
+
+    def record(ctx):
+        threads.add(threading.get_ident())
+        return read(ctx)
+
+    monkeypatch.setattr(review, "_read", record)
+    summary, run = review.compare("revisions", left, right)
+    assert len(threads) == 2 and run.met(("left", "right"))
+    assert run.overlap_ms(("left", "right")) > 0
+    assert "£41" in summary and "£42" in summary and "line 2" in summary
+    assert [p.read_bytes() for p in (left, right)] == original
+    assert set(tmp_path.iterdir()) == {left, right}
+
+
+def test_worker_roundtrip_with_spaces_and_utf8(tmp_path):
+    left, right = pair(tmp_path, "Notes\nReview", "Notes\nDécision")
+    proc = run_worker(encode(left, right))
+    assert proc.returncode == 0 and not proc.stderr
+    result = json.loads(proc.stdout)
+    assert result["version"] == 1 and result["ok"] and result["parallel"] and result["verified"]
+    assert "Décision" in result["review"]
+    assert str(tmp_path) not in result["review"]
+
+
+def test_changed_input_after_comparison_is_withheld(tmp_path, monkeypatch):
+    left, right = pair(tmp_path, "Monday", "Friday")
+    original = review._compare
+
+    def change(ctx):
+        result = original(ctx)
+        right.write_bytes(b"Sunday")
+        return result
+
+    monkeypatch.setattr(review, "_compare", change)
+    with pytest.raises(WorkerFailed, match="changed"):
+        review.request(encode(left, right))
+
+
+def test_verifier_catches_bad_patch(tmp_path, monkeypatch):
+    left, right = pair(tmp_path, "a\nb\n", "a\nc\n")
+    monkeypatch.setattr(review.difflib.SequenceMatcher, "get_opcodes", lambda self: [])
+    with pytest.raises(WorkerFailed):
+        review.request(encode(left, right))
+
+
+@pytest.mark.parametrize("after", ["end\n", "second\nend\n", "start\nstart\nend\n", "start\nend", "start\r\nend\r\n"])
+def test_insert_remove_repeated_lines_and_endings(tmp_path, after):
+    left, right = pair(tmp_path, "start\nend\n", after)
+    result = review.request(encode(left, right))
+    assert "changed section" in result["review"] and result["verified"]
+
+
+def test_ledger_and_summary_are_independent(tmp_path):
+    left, right = pair(tmp_path, LEDGER, SUMMARY, "csv")
+    result = review.request(encode(left, right, "exports"))
+    assert "105.00" in result["review"] and "travel    100.00" in result["review"]
+    assert "food    5.00" in result["review"]
+    assert left.read_bytes() == LEDGER.encode() and right.read_bytes() == SUMMARY.encode()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        SUMMARY.replace("food,500", "food,600").replace("travel,10000", "travel,9900"),
+        SUMMARY.replace("10500", "0"),
+        SUMMARY.replace("food", "travel"),
+        SUMMARY.replace("500", "5e2"),
+        SUMMARY.replace("account", "category"),
+        SUMMARY.replace("food", "TOTAL"),
+    ],
+)
+def test_mismatched_accounts_and_invalid_totals_never_return_a_review(tmp_path, bad):
+    left, right = pair(tmp_path, LEDGER, bad, "csv")
+    with pytest.raises(WorkerFailed):
+        review.request(encode(left, right, "exports"))
+
+
+def test_error_does_not_show_sensitive_input(tmp_path):
+    left, right = pair(tmp_path, "private data\x00", "Friday")
+    proc = run_worker(encode(left, right))
+    assert proc.returncode != 0 and not proc.stderr
+    result = json.loads(proc.stdout)
+    assert not result["ok"] and "review" not in result and "private" not in result["error"]
+    assert str(left) not in result["error"]
+
+
+@pytest.mark.parametrize("data", [b"[]", b'{"version":1,"version":1}', b"{" * 2000, b"0" * (review.REQUEST_LIMIT + 1)])
+def test_invalid_requests(data):
+    with pytest.raises((ValueError, RecursionError)):
+        review.request(data)
+
+
+def test_refuse_duplicate_file_and_wrong_extension(tmp_path):
+    left, right = pair(tmp_path, "old", "new")
+    for args in [(left, left), (left, "relative.txt"), (left, right, "exports"), (left, right, "unknown")]:
+        with pytest.raises(WorkerFailed):
+            review.request(encode(*args))
+    link = tmp_path / "linked.txt"
+    os.link(left, link)
+    with pytest.raises(WorkerFailed):
+        review.request(encode(left, link))
+
+
+@pytest.mark.parametrize("data", ["a" * (review.INPUT_LIMIT + 1), "\n" * (review.MAX_LINES + 1), "\u202e", "\x00", ""])
+def test_reject_oversize_or_invalid_text(tmp_path, data):
+    left, right = pair(tmp_path, "old", data)
+    with pytest.raises(WorkerFailed):
+        review.request(encode(left, right))

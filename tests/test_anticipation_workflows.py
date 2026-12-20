@@ -607,11 +607,12 @@ def test_no_process_network_or_dynamic_code_anywhere():
     }
     banned_builtins = {"eval", "exec", "compile", "__import__", "open"}
     banned_methods = {"system", "popen", "Popen", "spawnv", "startfile", "import_module", "connect", "urlopen"}
-    for path in HERE.glob("*.py"):
+    for path in [*HERE.glob("*.py"), ROOT / "src/freefall/workflow_scheduler.py"]:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                assert {a.name for a in node.names} <= allowed, path.name
+                extra = {"freefall.workflow_scheduler"} if path == HERE / "workflow_scheduler.py" else set()
+                assert {a.name for a in node.names} <= allowed | extra, path.name
             elif isinstance(node, ast.ImportFrom):
                 assert node.module in allowed, (path.name, node.module)
             elif isinstance(node, ast.Call):
