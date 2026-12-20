@@ -26,8 +26,9 @@ async def propose_table(columns, rows):
     session = Session(ctx.config)
     session.platform = "windows"
     session.host_live_tools = ctx.state["live_tools"]
-    session.owner = False
-    assert not LiveAgent(session, FakeLiveBackend(), None, None).host_tools
+    for unverified in (False, None, "true", 1, Mock()):
+        session.owner = unverified
+        assert not LiveAgent(session, FakeLiveBackend(), None, None).host_tools
     session.owner = True
     agent = LiveAgent(session, FakeLiveBackend(), None, None)
     state = ctx.state["live"]

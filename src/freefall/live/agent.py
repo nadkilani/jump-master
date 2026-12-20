@@ -1023,7 +1023,7 @@ class LiveAgent:
     ):
         self.s = session
         self.backend = backend
-        tools = getattr(session, "host_live_tools", ()) if getattr(session, "owner", False) else ()
+        tools = getattr(session, "host_live_tools", ()) if getattr(session, "owner", False) is True else ()
         self.host_tools = {spec.name: (spec, fn) for spec, fn in tools if spec.name not in TOOL_NAMES}
         self.resolver = resolver
         self.decider = decider
