@@ -89,6 +89,12 @@ boxes for you to read and change. No desk starts from a plan by itself.
   name first, followed by one to six facts. You can add Source and Notes columns.
   For a project update, try Project, Owner, Progress and Next step. This path works
   without a model key. The workbook keeps the values as text.
+- Type **Create an update from a file** in the task box, or say **Jump Master,
+  create an update from a file** with Hands Free on. You choose the file.
+  **Create an update from my research** opens Desks for review before you save.
+- **Edit my last update** reopens the table from this chat. Change a figure and
+  save a new workbook, slides and draft together. Your source and earlier files
+  stay intact. Starting a new chat clears the in-memory copy.
 - **Open spreadsheet** saves the table as a workbook (.xlsx: header frozen, filters on,
   a second sheet that says what the task was and when) and opens it. **Open
   presentation** saves it as slides (.pptx: a title, the comparison as tables, then one

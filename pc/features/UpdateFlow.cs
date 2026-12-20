@@ -6,10 +6,40 @@ using System.Windows;
 using System.Windows.Controls;
 
 partial class Desktop {
-    Button deskUpdate,deskImport;
+    Button deskUpdate,deskImport,editRecent;
     bool savingUpdate;
     Func<Window,string> updateFilePicker;
     Task updateSaveTask;
+    DeskSheet.Table recentUpdate;
+    string recentUpdateTitle;
+
+    void Init_RecentUpdate(){
+        HomeReset+=ClearRecentUpdate;
+        ConversationCleared+=ClearRecentUpdate;
+    }
+
+    void ClearRecentUpdate(){
+        recentUpdate=null;
+        recentUpdateTitle=null;
+        if(editRecent!=null)editRecent.Visibility=Visibility.Collapsed;
+        if(updateEditor!=null)updateEditor.Window.Close();
+    }
+
+    void RememberUpdate(string title,DeskSheet.Table table){
+        recentUpdateTitle=title;
+        recentUpdate=table;
+        if(editRecent!=null)editRecent.Visibility=Visibility.Visible;
+    }
+
+    void ReviseLastUpdate(){
+        if(savingUpdate || closing || sessionLocked || reviewing)return;
+        OpenDesks();
+        if(recentUpdate==null){
+            DeskSay("Create an update in this chat first, or choose a file to edit.");
+            return;
+        }
+        OpenUpdateEditor(recentUpdateTitle,recentUpdate);
+    }
 
     void PickUpdateFile(){PickUpdateFile(deskWindow);}
 
@@ -35,6 +65,8 @@ partial class Desktop {
     void SetUpdateButtons(bool enabled){
         if(deskImport!=null)deskImport.IsEnabled=enabled;
         if(deskUpdate!=null)deskUpdate.IsEnabled=enabled;
+        if(editRecent!=null)editRecent.IsEnabled=enabled;
+        if(deskRevise!=null)deskRevise.IsEnabled=enabled;
     }
 
     void ReportUpdate(Window view,string label,string text,bool error){
@@ -65,6 +97,7 @@ partial class Desktop {
     async Task SaveDeskUpdate(string path){
         if(savingUpdate)return;
         var view=deskWindow;
+        int startedIn=epoch;
         var source=path==null?DeskResults():null;
         string title=path==null?deskTopic:Path.GetFileNameWithoutExtension(path);
         savingUpdate=true;
@@ -73,9 +106,12 @@ partial class Desktop {
         try{
             string parent=deskOutFolder??JumpMasterDocuments();
             string folder=await Task.Run(delegate{
-                return UpdateFiles.Save(parent,title,source??UpdateInput.Load(path));
+                if(source==null)source=UpdateInput.Load(path);
+                return UpdateFiles.Save(parent,title,source);
             });
-            if((view!=null && view!=deskWindow) || closing)return;
+            if(closing || epoch!=startedIn || sessionLocked)return;
+            RememberUpdate(title,source);
+            if(view!=null && view!=deskWindow)return;
             ReportUpdate(view,"Update saved",folder+"\nThe email is a text draft. Nothing was sent.",false);
             if(!testing){
                 try{using(Process.Start(new ProcessStartInfo(folder){UseShellExecute=true})){}}

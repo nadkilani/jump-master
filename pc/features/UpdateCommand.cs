@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 
-enum UpdateIntent { None, FromFile, FromResearch }
+enum UpdateIntent { None, FromFile, FromResearch, Revise }
 
 // Narrow intent matching and state gate for local update commands.
 // Only explicit phrases match; generic tasks and blocked states never run them.
@@ -16,6 +16,9 @@ static class UpdateCommand {
     static readonly Regex ResearchRequest=new Regex(
         @"\A(?:please )?create (?:an )?update from (?:my )?research(?: please)?[.!?]?\z",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex RevisionRequest=new Regex(
+        @"\A(?:please )?(?:edit|revise) (?:my |the )?last update(?: please)?[.!?]?\z",
+        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 
     public static UpdateIntent Match(string text){
         if(String.IsNullOrWhiteSpace(text))return UpdateIntent.None;
@@ -23,6 +26,7 @@ static class UpdateCommand {
         if(clean.Length>80)return UpdateIntent.None;
         if(FileRequest.IsMatch(clean))return UpdateIntent.FromFile;
         if(ResearchRequest.IsMatch(clean))return UpdateIntent.FromResearch;
+        if(RevisionRequest.IsMatch(clean))return UpdateIntent.Revise;
         return UpdateIntent.None;
     }
 
@@ -55,6 +59,7 @@ partial class Desktop {
             return true;
         if(!fromVoice)Prompt.Clear();
         if(intent==UpdateIntent.FromFile)PickUpdateFile(UpdatePickerOwner());
+        else if(intent==UpdateIntent.Revise)ReviseLastUpdate();
         else ShowResearchUpdate();
         return true;
     }
@@ -88,6 +93,8 @@ partial class Desktop {
            UpdateCommand.Match("Create an update from a file.")!=UpdateIntent.FromFile ||
            UpdateCommand.Match("create an update from my research")!=UpdateIntent.FromResearch ||
            UpdateCommand.Match("Create an update from my research.")!=UpdateIntent.FromResearch ||
+           UpdateCommand.Match("Edit my last update.")!=UpdateIntent.Revise ||
+           UpdateCommand.Match("Revise the last update and send it")!=UpdateIntent.None ||
            UpdateCommand.Match("scroll down")!=UpdateIntent.None ||
            UpdateCommand.Match("create an update")!=UpdateIntent.None ||
            UpdateCommand.Match("don't create an update from a file")!=UpdateIntent.None ||
@@ -131,6 +138,7 @@ partial class Desktop {
             if(updateSaveTask!=null)await updateSaveTask;
             var created=Directory.GetDirectories(dir);
             if(pickerCalls!=2 || liveOn || livePending || Busy || finished || created.Length!=1 ||
+               recentUpdateTitle!="weekly" || recentUpdate==null || recentUpdate.Rows[0].Cells[0]!="75%" ||
                !File.Exists(Path.Combine(created[0],"Update.xlsx")) ||
                !File.Exists(Path.Combine(created[0],"Update.pptx")) ||
                !File.ReadAllText(Path.Combine(created[0],"Draft.txt")).Contains("75%") ||
@@ -174,6 +182,7 @@ partial class Desktop {
                savingUpdate || updateSaveTask!=null || Busy || Directory.GetDirectories(dir).Length!=1)
                 throw new InvalidOperationException("Research command did not show results and the update button");
         }finally{
+            ClearRecentUpdate();
             updateFilePicker=null;
             if(deskWindow!=null)deskWindow.Close();
             desks.Clear();desks.AddRange(savedDesks);

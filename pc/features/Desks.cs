@@ -263,8 +263,13 @@ partial class Desktop {
         deskUpdate.Margin=Theme.After;
         deskImport=Ui.Secondary("Create update from file…","Choose a CSV or TSV to make a workbook, slides and an email draft",PickUpdateFile);
         deskImport.Margin=Theme.After;
+        deskRevise=Ui.Secondary("Edit a file…","Edit a CSV or TSV before saving an update",PickUpdateToEdit);
+        deskRevise.Margin=Theme.After;
+        editRecent=Ui.Secondary("Edit last update","Revise the last update in this chat",ReviseLastUpdate);
+        editRecent.Margin=Theme.After;
+        editRecent.Visibility=Show(recentUpdate!=null);
         var actions=new WrapPanel();
-        foreach(var b in new[]{deskStart,deskPlan,deskImport,deskStopAll,deskUpdate,deskSave,deskDeck,deskCopy,deskNew,deskClear})actions.Children.Add(b);
+        foreach(var b in new[]{deskStart,deskPlan,deskImport,deskRevise,editRecent,deskStopAll,deskUpdate,deskSave,deskDeck,deskCopy,deskNew,deskClear})actions.Children.Add(b);
         DeskPlace(pane,actions,Theme.Above);
         deskReviewOnly=Ui.Toggle("Show only results to review");
         deskReviewOnly.Click+=delegate{DesksShow();};
@@ -276,7 +281,7 @@ partial class Desktop {
 
         deskRows=new WrapPanel{ItemWidth=Theme.DeskTileWidth};
         // The empty list says what desks are for.
-        deskEmpty=Ui.Note("Start with browser research or choose a CSV or TSV file. Create an update to save a workbook, slides and an email draft together.");
+        deskEmpty=Ui.Note("Each update includes a workbook, slides and an email draft.");
         var list=new StackPanel();
         deskGrid=new Grid{Margin=Theme.Below};deskGridShape=null;
         list.Children.Add(deskEmpty);list.Children.Add(deskGrid);list.Children.Add(deskRows);
@@ -346,6 +351,7 @@ partial class Desktop {
         deskClosing.Visibility=Show(busy);
         deskSave.Visibility=deskDeck.Visibility=deskCopy.Visibility=Show(results);
         deskImport.Visibility=Show(!busy && !done);
+        deskRevise.Visibility=Show(!busy);
         deskUpdate.Visibility=Show(done);
         Ui.Role(deskSave,done?Ui.RolePrimary:Ui.RoleSecondary);
         deskNew.Visibility=Show(done);
