@@ -1,0 +1,4 @@
+{"task": "enter-text", "plan": "click_first", "events": 0, "status": "stopped", "done": false, "raw": null, "commands": [], "approvals": [{"verb": "click", "reason": "risk 1.00 >= 0.6", "accepted": false}]}
+{"task": "enter-text", "plan": "type_first", "events": 0, "status": "stopped", "done": false, "raw": null, "commands": [], "approvals": [{"verb": "type", "reason": "risk 1.00 >= 0.6", "accepted": false}]}
+{"task": "enter-text-2", "plan": "click_first", "events": 0, "status": "stopped", "done": false, "raw": null, "commands": [], "approvals": [{"verb": "click", "reason": "risk 1.00 >= 0.6", "accepted": false}]}
+{"task": "enter-text-2", "plan": "type_first", "events": 0, "status": "stopped", "done": false, "raw": null, "commands": [], "approvals": [{"verb": "type", "reason": "risk 1.00 >= 0.6", "accepted": false}]}
