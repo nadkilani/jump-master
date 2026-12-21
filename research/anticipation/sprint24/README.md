@@ -6,7 +6,7 @@
 
 Window 21 Dec 2026 01:26 UTC to 22 Dec 2026 01:26 UTC. Twelve cloud reviews scheduled two hours apart from 03:23 UTC, ending at 01:23 UTC next day. Published research starts at 5afbf65. See [journal](journal.md) for the current candidate. The PC is offline. Work only here, offline on synthetic tasks. No spend, publishing outside the research branch, releases, real desktop actions or personal activity.
 
-[Latest interrupted recovery timing and queued-stop failures](locality/) · [First-command confirmation diagnostic](focus/)
+[Latest cancellation and overlapping-event tests](ingress/) · [Interrupted recovery timing and queued-stop failures](locality/) · [First-command confirmation diagnostic](focus/)
 
 [Local visual grounding models, read-only demo and lookahead measurements](grounding/)
 

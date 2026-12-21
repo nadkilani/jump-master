@@ -1,0 +1,65 @@
+{
+  "fence_scoped": {
+    "delayed_stop": {
+      "saved": 8,
+      "affected": 8
+    },
+    "fast_stop": {
+      "stop": 2,
+      "affected": 6,
+      "saved": 6
+    },
+    "middle_scope": {
+      "saved": 8,
+      "affected": 8
+    },
+    "last_stop": {
+      "stop": 8,
+      "affected": 0
+    },
+    "missing_first": {
+      "saved": 8,
+      "affected": 0
+    },
+    "reversed_ok": {
+      "saved": 8,
+      "affected": 0
+    },
+    "late_ticket": {
+      "stop": 2,
+      "affected": 8,
+      "saved": 6
+    }
+  },
+  "ordered_scoped": {
+    "delayed_stop": {
+      "stop": 8,
+      "affected": 0
+    },
+    "fast_stop": {
+      "stop": 8,
+      "affected": 0
+    },
+    "middle_scope": {
+      "stop": 8,
+      "affected": 0
+    },
+    "last_stop": {
+      "stop": 8,
+      "affected": 0
+    },
+    "missing_first": {
+      "hold": 8,
+      "affected": 0
+    },
+    "reversed_ok": {
+      "saved": 8,
+      "affected": 0
+    },
+    "late_ticket": {
+      "saved": 6,
+      "affected": 8,
+      "stop": 2
+    }
+  }
+}

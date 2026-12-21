@@ -9,3 +9,7 @@ Stress a separate failure boundary: the source itself is unable to publish the p
 ## Follow-up to first-schedule source gaps
 
 Compare the scoped pending-ticket policy with a fresh worker check before each operation. Bind the return channel to operation, epoch, target and sequence. Test an unannounced event in the same worker mailbox vs an event still upstream of that mailbox. Deliberately postpone the source enqueue on an independent timer for the latter, but score from the original stop request. Keep a normal no-event control, dropped check and stale replies. This is a separate development challenge, with no pooling into the two main schedules. A single mailbox cannot establish global ordering.
+
+## Overlapping events
+
+A later benign verdict can hide an earlier stop when events overlap. Test new synthetic drafts with several input events immediately after the first write. Compare latest-ticket processing with a contiguous acknowledged sequence, a permanent veto on stop or scope loss and a hold on gaps. Include delayed publication as a separate stress failure. No changing grants or reusing old requests.

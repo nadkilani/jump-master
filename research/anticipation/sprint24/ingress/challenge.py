@@ -51,7 +51,11 @@ def setup():
 
 def main(out):
     setup()
-    rng = random.Random(61400)
+    paired(out, 61400, CASES, DRIVERS)
+
+
+def paired(out, base, cases, drivers):
+    rng = random.Random(base)
     with out.open("x") as f, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
         page = browser.new_page(service_workers="block")
@@ -73,10 +77,10 @@ def main(out):
         page.context.route_web_socket("**/*", lambda ws: ws.close())
         page.goto("https://fixture.invalid/draft")
         epoch = 100000
-        for i, mode in itertools.product(range(8), CASES):
-            for driver in rng.sample(DRIVERS, 2):
+        for i, mode in itertools.product(range(8), cases):
+            for driver in rng.sample(drivers, 2):
                 epoch += 1
-                row = exp.evaluate(page, None, ("draft", 61400 + i, mode), driver, epoch)
+                row = exp.evaluate(page, None, ("draft", base + i, mode), driver, epoch)
                 print(json.dumps(row, separators=(",", ":")), file=f, flush=True)
         browser.close()
 
