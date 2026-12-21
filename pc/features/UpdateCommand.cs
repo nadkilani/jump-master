@@ -154,6 +154,12 @@ partial class Desktop {
             string file=Path.Combine(dir,"weekly.csv");
             const string data="team,progress,notes\r\nalpha,75%,ready\r\n";
             File.WriteAllText(file,data);
+            // Scope may change while the file picker pumps messages.
+            updateFilePicker=delegate{InvalidateUpdateReview();return file;};
+            PickUpdateFile(UpdatePickerOwner());
+            if(updateSaveTask!=null)await updateSaveTask;
+            if(Directory.GetDirectories(dir).Length!=0 || recentUpdate!=null)
+                throw new InvalidOperationException("A revoked file selection created an update.");
             updateFilePicker=delegate{pickerCalls++;return file;};
             cfg.LiveKey="own-live";
             Compact();StartCheckSession();

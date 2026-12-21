@@ -122,12 +122,12 @@ partial class Desktop {
     }
 
     async void CombineWithDesks(bool useLast){
-        if(savingUpdate || reviewing || closing || sessionLocked || deskWindow==null)return;
+        if(savingUpdate || !UpdateReviewAllowed() || deskWindow==null)return;
         if(updateEditor!=null){updateEditor.Window.Activate();return;}
         if(desks.Any(d=>!d.Plan && !d.Ended)){DeskSay("Wait for every desk to finish.");return;}
         var view=deskWindow;
         var research=DeskResults();
-        int startedIn=epoch;
+        int startedIn=epoch,version=updateReviewVersion;
         savingUpdate=true;
         SetUpdateButtons(false);
         try{
@@ -137,17 +137,18 @@ partial class Desktop {
             if(!useLast){
                 var picker=new Microsoft.Win32.OpenFileDialog{
                     Title="Choose a table to combine with browser research",
-                    Filter="Tables (*.csv, *.tsv)|*.csv;*.tsv",CheckFileExists=true,Multiselect=false
+                    Filter="Tables (*.csv, *.tsv)|*.csv;*.tsv",CheckFileExists=true,Multiselect=false,DereferenceLinks=false
                 };
                 reviewing=true;
                 try{if(picker.ShowDialog(view)!=true)return;}
                 finally{reviewing=false;}
+                if(version!=updateReviewVersion || view!=deskWindow || !UpdateReviewAllowed())return;
                 string path=picker.FileName;
                 name=Path.GetFileNameWithoutExtension(path);
                 local=await Task.Run(delegate{return UpdateInput.Load(path);});
             }
             var table=UpdateCombine.Combine(local,name,research);
-            if(closing || sessionLocked || startedIn!=epoch || view!=deskWindow || reviewing)return;
+            if(version!=updateReviewVersion || startedIn!=epoch || view!=deskWindow || !UpdateReviewAllowed())return;
             if(!ReviewCombined(table,view) || closing || sessionLocked || startedIn!=epoch || view!=deskWindow)return;
             string parent=deskOutFolder??JumpMasterDocuments();
             string folder=await Task.Run(delegate{return UpdateFiles.Save(parent,name,table);});
@@ -166,9 +167,12 @@ partial class Desktop {
     }
 
     bool ReviewCombined(DeskSheet.Table table,Window owner){
+        if(!UpdateReviewAllowed())return false;
+        int version=updateReviewVersion;
         reviewing=true;
-        try{return CombineReview(table,owner);}
+        try{if(!CombineReview(table,owner))return false;}
         finally{reviewing=false;}
+        return version==updateReviewVersion && UpdateReviewAllowed();
     }
     // What will be saved, every differing figure in full, and an explicit choice. Nothing saves on close.
     bool CombineReview(DeskSheet.Table table,Window owner){

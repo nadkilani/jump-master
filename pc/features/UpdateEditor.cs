@@ -53,13 +53,17 @@ partial class Desktop {
     UpdateEditorDialog updateEditor;
 
     void PickUpdateToEdit(){
-        if(savingUpdate || closing || reviewing || sessionLocked)return;
+        if(savingUpdate || !UpdateReviewAllowed())return;
+        int version=updateReviewVersion;
         var picker=new Microsoft.Win32.OpenFileDialog{
             Title="Choose a table to revise",
             Filter="Tables (*.csv, *.tsv)|*.csv;*.tsv",
             CheckFileExists=true,Multiselect=false,DereferenceLinks=false
         };
-        if(picker.ShowDialog(deskWindow)==true)LoadUpdateToEdit(picker.FileName);
+        reviewing=true;
+        try{if(picker.ShowDialog(deskWindow)!=true)return;}
+        finally{reviewing=false;}
+        if(version==updateReviewVersion && !savingUpdate && UpdateReviewAllowed())LoadUpdateToEdit(picker.FileName);
     }
 
     void LoadUpdateToEdit(string path){
@@ -79,6 +83,7 @@ partial class Desktop {
 
     // Reusable entry point so callers can open the revision editor directly from an in-memory table.
     internal void OpenUpdateEditor(string title,DeskSheet.Table table,DeskSheet.Table proposal=null){
+        if(!UpdateReviewAllowed() || savingUpdate)return;
         if(updateEditor!=null){updateEditor.Window.Activate();return;}
         var editor=CreateUpdateEditor(title,table);
         if(editor==null)return;
@@ -277,7 +282,7 @@ partial class Desktop {
         }
 
         public async Task<string> SaveAsync(){
-            if(saving || closed || working==null || owner.reviewing || owner.sessionLocked)return null;
+            if(saving || closed || working==null || owner.savingUpdate || !owner.UpdateReviewAllowed())return null;
             saving=true;
             saveButton.IsEnabled=false;
             cancelButton.IsEnabled=false;
@@ -292,7 +297,7 @@ partial class Desktop {
                 var output=snapshot;
                 if(research!=null){
                     output=UpdateCombine.Combine(snapshot,title,research);
-                    if(!owner.ReviewCombined(output,Window) || closed || owner.sessionLocked)
+                    if(!owner.ReviewCombined(output,Window) || closed || owner.savingUpdate)
                         throw new OperationCanceledException();
                 }
                 string folder=await Task.Run(delegate{return UpdateFiles.Save(parent,topic,output);});
@@ -373,6 +378,12 @@ partial class Desktop {
             cancelEditor.Window.ShowActivated=false;
             cancelEditor.Window.Show();
             cancelEditor.InputAt(0,0).Text="99%";
+            int priorTask=mcpTaskId;
+            try{
+                mcpTaskId=7;
+                if(await cancelEditor.SaveAsync()!=null)
+                    throw new InvalidOperationException("An external task could save an update.");
+            }finally{mcpTaskId=priorTask;}
             cancelEditor.Discard();
             if(Directory.GetDirectories(outDir).Length!=0 || loaded.Rows[0].Cells[0]!="85%" || File.ReadAllText(file)!=data)
                 throw new InvalidOperationException("Cancel wrote files or changed the original table");

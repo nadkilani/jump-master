@@ -41,7 +41,10 @@ partial class Desktop {
         Prefs.IsVisibleChanged+=delegate{if(Prefs.IsVisible)ClearLiveDraft();};
         AppClosing+=ClearLiveDraft;
         if(!testing){
-            SessionSwitchEventHandler switched=(s,e)=>win.Dispatcher.BeginInvoke(new Action(ClearLiveDraft));
+            SessionSwitchEventHandler switched=(s,e)=>win.Dispatcher.BeginInvoke(new Action(delegate{
+                InvalidateUpdateReview();
+                ClearLiveDraft();
+            }));
             SystemEvents.SessionSwitch+=switched;
             AppClosing+=delegate{SystemEvents.SessionSwitch-=switched;};
         }

@@ -16,12 +16,32 @@ partial class Desktop {
     string recentEdits;
     FrameworkElement editSummary;
 
+    int updateReviewVersion;
+
     void Init_RecentUpdate(){
         HomeReset+=ClearRecentUpdate;
         ConversationCleared+=ClearRecentUpdate;
+        ScopeChanged+=InvalidateUpdateReview;
+        SettingsSaved+=InvalidateUpdateReview;
+        TaskStarting+=delegate{InvalidateUpdateReview();};
+        // The revision window is modeless. A new task must not see or
+        // interact with its private contents, even during a save.
+        AddRunCheck(plan=>updateEditor==null?null:"Finish reviewing the update before starting a task.");
+    }
+
+    // Modal pickers pump the dispatcher. A selection from an old scope
+    // cannot authorize reading or saving after control returns to us.
+    void InvalidateUpdateReview(){
+        updateReviewVersion++;
+        if(updatePasteWindow!=null)updatePasteWindow.Close();
+    }
+
+    bool UpdateReviewAllowed(){
+        return !sessionLocked && !UpdateCommandBusy() && !UpdateCommandReviewing() && mcpTaskId<=0;
     }
 
     void ClearRecentUpdate(){
+        InvalidateUpdateReview();
         HideEditSummary();
         recentUpdate=null;
         recentResearch=null;
@@ -88,7 +108,8 @@ partial class Desktop {
     }
 
     void PickUpdateFile(Window owner){
-        if(savingUpdate || reviewing || closing || sessionLocked)return;
+        if(savingUpdate || !UpdateReviewAllowed())return;
+        int version=updateReviewVersion;
         string picked=null;
         reviewing=true;
         try{
@@ -97,11 +118,12 @@ partial class Desktop {
                 var picker=new Microsoft.Win32.OpenFileDialog{
                     Title="Create a workbook, slides and email draft from a table",
                     Filter="Tables (*.csv, *.tsv)|*.csv;*.tsv",
-                    CheckFileExists=true,Multiselect=false
+                    CheckFileExists=true,Multiselect=false,DereferenceLinks=false
                 };
                 if(picker.ShowDialog(owner)==true)picked=picker.FileName;
             }
         }finally{reviewing=false;}
+        if(version!=updateReviewVersion || !UpdateReviewAllowed())return;
         if(!String.IsNullOrEmpty(picked))CreateDeskUpdate(picked);
         else if(deskWindow==null && Status!=null && !Busy && !liveOn)Status.Text=IdleStatus;
     }
@@ -131,7 +153,7 @@ partial class Desktop {
     }
 
     async void CreateDeskUpdate(string path){
-        if(savingUpdate)return;
+        if(savingUpdate || !UpdateReviewAllowed())return;
         var work=SaveDeskUpdate(path);
         updateSaveTask=work;
         try{await work;}

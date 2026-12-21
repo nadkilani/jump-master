@@ -544,7 +544,8 @@ static class UpdateCorrection {
 partial class Desktop {
     // Shared interface: called by command routing with the request text, title and last saved table.
     internal void ReviewUpdateCorrection(string text,string title,DeskSheet.Table table){
-        if(closing || reviewing)return;
+        if(savingUpdate || !UpdateReviewAllowed())return;
+        int version=updateReviewVersion;
         var resolved=UpdateCorrection.Resolve(text,table);
         if(!resolved.Ok){
             DeskSay("Check the change",resolved.Error);
@@ -562,7 +563,7 @@ partial class Desktop {
             consentWindow=null;
             reviewing=false;
         }
-        if(!accepted || closing || sessionLocked || recentUpdate!=table)return;
+        if(!accepted || version!=updateReviewVersion || !UpdateReviewAllowed() || recentUpdate!=table)return;
 
         var revised=UpdateCorrection.Apply(table,resolved.Proposal);
         OpenUpdateEditor(title,table,revised);
