@@ -32,7 +32,7 @@ def binary_examples(x, targets):
     return np.repeat(x, 2, axis=0), np.tile([0, 1], len(p)), np.column_stack((1 - p, p)).ravel()
 
 
-def train(rows, trees, seed, *, weights=None, targets=None):
+def train(rows, trees, seed, *, weights=None, targets=None, omit_start=False):
     import numpy as np
     from sklearn.ensemble import HistGradientBoostingClassifier
 
@@ -41,6 +41,9 @@ def train(rows, trees, seed, *, weights=None, targets=None):
 
     order = np.random.default_rng(seed).permutation(len(rows))
     x = matrix(rows, "base")[order]
+    if omit_start:
+        # The only absolute timestamp in the base encoding. A constant cannot split.
+        x[:, 0] = 0
     sample_weight = None if weights is None else weights[order]
     features, labels = x, useful(rows)[order]
     if targets is not None:
