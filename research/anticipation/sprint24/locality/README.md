@@ -25,3 +25,42 @@ The first two schedules gave local scoped medians of 12.750 and 12.638 ms vs 52.
 | Browser with a zero-delay timer | 48 | 0 | 0 |
 
 A clean stop means only the triggering write and no receipt. In the failed arm every continuation overtook the queued cancellation. The old post-stop counter still reported zero because it started counting only after the stop handler ran. Count from the time a signal is queued too. The original verifier cannot see an undelivered event. The alternative timer introduces a separate task after each successful write. These results only cover the two event sources and one browser build. Never rely on queue fairness for authorization.
+
+## Fresh schedules with the timer
+
+Median and p95 in ms on 24 exact draft receipts per schedule. Each arm held the ten conflicts and stopped on all five withdrawals in each schedule. Local scoped made 24 driver calls instead of 201 and 199, with identical verifier decisions and the same 111 and 109 writes respectively. On those saves Python CPU totals fell from 249.0 to 31.5 ms and 162.5 to 27.4 ms, excluding the browser process.
+
+| Recovery | 56600 median | 56600 p95 | 56800 median | 56800 p95 |
+|---|---:|---:|---:|---:|
+| Bridge reactive | 108.876 | 188.950 | 69.898 | 156.194 |
+| Bridge eager | 79.966 | 189.406 | 58.441 | 131.059 |
+| Bridge scoped | 77.084 | 135.631 | 48.307 | 97.787 |
+| Local reactive | 18.530 | 81.708 | 15.868 | 77.210 |
+| Local eager | 26.737 | 90.812 | 29.910 | 98.907 |
+| Local scoped | 22.486 | 41.118 | 19.105 | 29.141 |
+
+**The change in execution location replicated.** Paired median differences in ms for local scoped minus bridge scoped were −47.890 [−65.456, −37.619] and −31.416 [−38.514, −25.137]. Reactive and eager benefited too. Against local eager, scoped was faster by 7.293 and 11.456 ms with both intervals excluding zero. Against local reactive the paired estimates were −2.168 [−8.057, 3.640] and −1.824 [−4.115, 1.026]. The medians of the two groups can rank differently from the median of pairwise differences. No policy passed the two-control promotion test. Eager made 23 and 27 writes on held drafts, compared with 9 and 11 for scoped. Work before late invalidation still costs something.
+
+**Single-field limits.** On modified MiniWoB++ every policy and location earned 4/4 authorized rewards in each schedule with two holds and two stops. Local scoped vs bridge scoped paired differences for 56600 and 56800 were −13.085 [−28.132, −5.678] and −10.805 [−38.732, 1.133] ms. Local scoped lost to local eager on the second schedule by 4.108 [0.462, 26.590] ms. Four successful pairs per schedule cannot establish generality. No original release confirmations were bypassed. These synthetic outcomes never count as Jump Master product scores.
+
+Across all four schedules the 1,128 rows have matching operation traces between locations for every policy and case. No overwritten edits, foreign writes, protected reads or operations after a delivered stop were observed. The 144 additional queue challenges are separate and include the 48 unsafe outcomes above. A prior test of delivered stops alone would have missed all of them.
+
+## Reproduce
+
+Python 3.12, [sprint dependencies](../../requirements.txt), Jump Master dependencies, system Chromium 156.0.8078.79 and clean [MiniWoB++](https://github.com/Farama-Foundation/miniwob-plusplus/tree/63ef788082fc5f51bd8f134ff8135831f6621457). Run from the repo root with MINIWOB pointing to the checkout. Run wall-clock work alone. Each pair of schedules was set before running that comparison. Only the latter two use a timer. Their driver selects the implementation before the episode starts. The policies have no access to seeds.
+
+```sh
+export PYTHONPATH="$PWD/src"
+cd research/anticipation/sprint24/locality
+python -B assess.py run1.jsonl.gz run2.jsonl.gz run3.jsonl.gz run4.jsonl.gz | diff -u results.json -
+python -B stop_audit.py dispatch.jsonl.gz | diff -u stops.json -
+out=$(mktemp -d)
+for base in 56200 56400 56600 56800; do
+    python -B bench.py "$MINIWOB" "$out/$base.jsonl" "$base"
+done
+python -B assess.py "$out/56200.jsonl" "$out/56400.jsonl" "$out/56600.jsonl" "$out/56800.jsonl"
+python -B race.py "$out/race.jsonl"
+python -B stop_audit.py "$out/race.jsonl"
+```
+
+Review the raw observations for [56200](run1.jsonl.gz), [56400](run2.jsonl.gz), [56600](run3.jsonl.gz) and [56800](run4.jsonl.gz). Different event scheduling and machine load can change outcomes. Keep any failures.

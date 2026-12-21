@@ -6,6 +6,8 @@
 
 Window 21 Dec 2026 01:26 UTC to 22 Dec 2026 01:26 UTC. Twelve cloud reviews scheduled two hours apart from 03:23 UTC, ending at 01:23 UTC next day. Published research starts at 5afbf65. See [journal](journal.md) for the current candidate. The PC is offline. Work only here, offline on synthetic tasks. No spend, publishing outside the research branch, releases, real desktop actions or personal activity.
 
+[Latest interrupted recovery timing and queued-stop failures](locality/) · [First-command confirmation diagnostic](focus/)
+
 ## Product benchmark
 
 [Six-task pilot with Gemma 4](typed_bridge/) reached full reward on four clicks and stopped twice for confirmation. See [Echo comparison and interrupted-field test](echo_review/) for independent evidence on when to discard a prepared lookup. These development probes are separate from the matched product scores.
