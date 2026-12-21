@@ -245,9 +245,23 @@ def _target_words(target: str) -> tuple[list[str], set[str] | None, int | None]:
 def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tuple[dict, float] | None:
     """Best AX candidate for a description, with ordinals ("second result")."""
     content, roles, ordinal = _target_words(target)
+    if not content:
+        # Controls named with a stopword (e.g. "ONE", "Open", "List", "Page"):
+        # keep non-role/non-ordinal words that actually appear in a candidate's
+        # visible text so exact names are not stripped to empty.
+        raw = [t for t in words(target) if t not in ORDINALS and t not in ROLE_WORDS]
+        if raw:
+            vis_union = {w for c in candidates for w in _word_set(_visible_text(c))}
+            content = [t for t in raw if t in vis_union]
     scored = [(score_candidate(content, roles, c), c) for c in candidates]
     scored = [(s, c) for s, c in scored if s > 0]
     best = max((s for s, _ in scored), default=0.0)
+    if best < threshold and roles and roles <= TEXT_ROLES and content == ["text"]:
+        # "text field" / "text box": when no control is literally named "Text",
+        # treat "text" as a role modifier for an unlabeled text input.
+        scored = [(score_candidate([], roles, c), c) for c in candidates]
+        scored = [(s, c) for s, c in scored if s > 0]
+        best = max((s for s, _ in scored), default=0.0)
     if best < threshold:
         # Synonyms ("settings" for "Preferences") only when the words
         # themselves match nothing, so a direct name always wins, and only
