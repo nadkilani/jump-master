@@ -50,6 +50,21 @@ async function run() {
     check(button === "btn-stop" ? payload().events.length === 1 : !payload(), "Wrong partial recording");
   }
 
+  change("scenario-select", "late");
+  get("tab-book-b").click();
+  get("btn-export").click();
+  await until(() => get("btn-export").disabled && get("app-elapsed-badge").textContent !== "Elapsed: 0.0s",
+    "Export did not start");
+  change("input-seed", 42);
+  check(!payload() && get("run-status-badge").textContent === "Idle" &&
+    get("status-card").dataset.visualState === "idle" && !get("btn-export").disabled &&
+    get("app-elapsed-badge").textContent === "Elapsed: 0.0s", "Settings left an export running");
+  get("btn-export").click();
+  await until(() => payload(), "Export could not restart");
+  check(payload().scenario === "late" && payload().scope === "book-b", "Restart changed workbook");
+  get("btn-stop").click();
+  check(!get("btn-export").disabled && get("status-card").dataset.visualState === "idle", "Stop left export running");
+
   await openFixture("timingMode=scheduled&autorun=1");
   await until(() => get("run-status-badge").textContent === "Complete", "Autorun did not finish");
   check(payload().events.map(e => e.t_ms).join() === "0,850,1100", "Scheduled URL ignored");

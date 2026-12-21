@@ -566,21 +566,25 @@
     }
   }
 
-  function stopRun() {
+  function restoreIdle(scope) {
     cancelActiveRun();
+    runStartPerf = null;
+    elElapsedBadge.textContent = "Elapsed: 0.0s";
+    applyVisualState("idle", scope, 0);
     if (!isAgentMode) {
       elBtnRun.disabled = false;
       elBtnStop.disabled = true;
-      updateHarnessOutputs("Stopped");
     }
   }
 
+  function stopRun() {
+    restoreIdle(activeScope);
+    updateHarnessOutputs("Stopped");
+  }
+
   function resetAll() {
-    stopRun();
+    restoreIdle("book-a");
     recordedEvents = [];
-    runStartPerf = null;
-    elElapsedBadge.textContent = "Elapsed: 0.0s";
-    applyVisualState("idle", "book-a", 0);
     if (!isAgentMode) {
       var opts = getHarnessOptions();
       currentSchedule = Scenarios.buildSchedule(opts.scenario, opts);
@@ -659,10 +663,7 @@
     opts.startScope = activeScope;
     runScenario(opts);
   });
-  elBtnCancelExport.addEventListener("click", function () {
-    stopRun();
-    applyVisualState("idle", activeScope, 0);
-  });
+  elBtnCancelExport.addEventListener("click", stopRun);
 
   // Wire up Tester Harness UI if not in Agent Mode
   if (!isAgentMode) {
@@ -685,7 +686,7 @@
     if (params.get("timingMode") === "scheduled") elInputTimingMode.value = "scheduled";
 
     function syncScenarioDefaults(updateDeadline) {
-      if (settleRun) stopRun();
+      if (currentSchedule) restoreIdle(activeScope);
       var sc = Scenarios.getScenario(elScenarioSelect.value);
       elScenarioDesc.textContent = sc.description;
       if (updateDeadline) {
