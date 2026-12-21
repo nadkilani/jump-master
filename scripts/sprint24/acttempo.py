@@ -24,16 +24,18 @@ def audit(path: Path) -> dict:
     past_end = []
     repeated = []
     switches = continued = acknowledgements = resumed = 0
+    unexpected = 0
     for key, outcome in data["outcomes"].items():
+        row = data["runs"]["skydive"][key]["result"]
+        events = [(t - row["onset"], c) for t, c in row["events"] if 0 <= t - row["onset"] <= row["duration"] + 6000]
         if outcome["kind"] == "backchannel":
+            unexpected += any(c == "Red" for _, c in events)
             acknowledgements += 1
             continued += outcome["skydive"]
             continue
         if outcome["kind"] != "barge_in":
             raise ValueError("unknown cue")
         switches += 1
-        row = data["runs"]["skydive"][key]["result"]
-        events = [(t - row["onset"], c) for t, c in row["events"] if 0 <= t - row["onset"] <= row["duration"] + 6000]
         first = next((t for t, c in events if c == "Red"), None)
         if first is not None and any(t > first and c == "Blue" for t, c in events):
             resumed += 1
@@ -50,6 +52,7 @@ def audit(path: Path) -> dict:
     return {
         "correct_switches": [len(times), switches],
         "correct_continuations": [continued, acknowledgements],
+        "continuation_trials_with_red": unexpected,
         "successful_median_ms": median(times),
         "successful_p95_ms": sorted(times)[ceil(len(times) * 0.95) - 1],
         "successful_with_extra_blue": sum(n > 0 for n in extra),
