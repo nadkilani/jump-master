@@ -1,0 +1,10 @@
+{"epoch": 1, "train": 8572, "validation": 1437}
+{"epoch": 2, "train": 15354, "validation": 1590}
+{"epoch": 3, "train": 15763, "validation": 1574}
+{"epoch": 4, "train": 15940, "validation": 1592}
+{"epoch": 5, "train": 15970, "validation": 1583}
+{"epoch": 6, "train": 15972, "validation": 1598}
+{"epoch": 7, "train": 15992, "validation": 1598}
+{"epoch": 8, "train": 15996, "validation": 1598}
+{"epoch": 9, "train": 15998, "validation": 1600}
+{"epoch": 10, "train": 16000, "validation": 1599}

@@ -1,0 +1,26 @@
+{
+  "weights": {
+    "weights": "031d44fe71679ec4328db5a9893d1a2e7c201e399c92a21cbdd5bc9aa3fe5e52",
+    "compact": "a6ed9f15f7fa32e12ae14d2c9f5606dd660ae306e179a1da5e9b213f74a35ebe",
+    "crops": "0e74eb958767f52cd63877c9c0cffe6bafe6e9777bc8888896abee5c00d869e5"
+  },
+  "cutoffs": {
+    "cnn": [
+      0.9998999999999999,
+      0.05
+    ],
+    "nearest": [
+      0.91,
+      0.03
+    ],
+    "ridge": [
+      0.58,
+      0.2
+    ],
+    "compact": [
+      0.56,
+      0.03
+    ]
+  },
+  "primary": "compact"
+}

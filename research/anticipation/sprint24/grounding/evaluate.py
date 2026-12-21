@@ -77,6 +77,13 @@ def main(args):
         if any(not r["frame"].startswith(("mail_", "drive_")) for r in rows):
             raise ValueError("development only")
         config = dict(weights=sha, cutoffs={m: fit(rows, m) for m in ("cnn", "nearest", "ridge", "compact")})
+
+        def criterion(name):
+            c = score(rows, name, *config["cutoffs"][name])
+            errors = c["wrong"] + c["false"]
+            return c["hit"] - 5 * errors, -errors, name == "compact"
+
+        config["primary"] = max(("cnn", "compact"), key=criterion)
         with args.config.open("x") as out:
             print(json.dumps(config, indent=2), file=out)
     else:

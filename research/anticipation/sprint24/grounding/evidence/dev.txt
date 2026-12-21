@@ -1,0 +1,5 @@
+proposal hits 307 of 307
+cnn raw {'hit': 307, 'absent': 71, 'false': 6} filtered (0.9998999999999999, 0.05) {'hit': 290, 'absent': 77, 'miss': 17}
+nearest raw {'hit': 307, 'absent': 65, 'false': 12} filtered (0.91, 0.03) {'hit': 306, 'absent': 77, 'miss': 1}
+ridge raw {'hit': 300, 'absent': 59, 'false': 18, 'wrong': 7} filtered (0.58, 0.2) {'hit': 281, 'absent': 74, 'miss': 24, 'false': 3, 'wrong': 2}
+compact raw {'hit': 307, 'absent': 66, 'false': 11} filtered (0.56, 0.03) {'hit': 307, 'absent': 76, 'false': 1}
