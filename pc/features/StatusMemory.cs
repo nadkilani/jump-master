@@ -35,6 +35,9 @@ partial class Desktop {
         readonly List<StatusMemoryEntry> entries=new List<StatusMemoryEntry>();
         string keyword="";
 
+        public static int RemainingSeconds(TimeSpan elapsed){
+            return Math.Max(0,WatchSeconds-(int)elapsed.TotalSeconds);
+        }
         public static string NormalizeText(string text,int maxLength){
             if(String.IsNullOrWhiteSpace(text))return "";
             var sb=new StringBuilder(Math.Min(text.Length,maxLength));
@@ -119,17 +122,26 @@ partial class Desktop {
             return false;
         }
         // Strict allowlist: never read password, offscreen, invisible, editable, document or unrelated controls.
-        public static bool IsEligibleKind(int controlTypeId,bool insideStatusBar,bool isPassword,bool isOffscreen,
-            bool hasVisibleBounds,bool isEditable,bool isLiveRegion,bool hasItemStatus,string hintText){
+        public static bool IsCarrier(int controlTypeId,bool insideStatusBar,bool isPassword,bool isOffscreen,
+            bool hasVisibleBounds,bool isEditable){
             if(isPassword || isOffscreen || !hasVisibleBounds || isEditable)return false;
             if(insideStatusBar){
                 return controlTypeId==ControlType.StatusBar.Id || controlTypeId==ControlType.Text.Id ||
                     controlTypeId==ControlType.Custom.Id || controlTypeId==ControlType.Pane.Id ||
                     controlTypeId==ControlType.Group.Id;
             }
-            bool carrier=controlTypeId==ControlType.Text.Id || controlTypeId==ControlType.Custom.Id ||
+            return controlTypeId==ControlType.Text.Id || controlTypeId==ControlType.Custom.Id ||
                 controlTypeId==ControlType.Pane.Id;
-            return carrier && (isLiveRegion || hasItemStatus || HasStatusHint(hintText));
+        }
+        public static bool IsEligibleKind(int controlTypeId,bool insideStatusBar,bool isPassword,bool isOffscreen,
+            bool hasVisibleBounds,bool isEditable,bool isLiveRegion,bool hasItemStatus,string hintText){
+            return IsCarrier(controlTypeId,insideStatusBar,isPassword,isOffscreen,hasVisibleBounds,isEditable) &&
+                (insideStatusBar || isLiveRegion || hasItemStatus || HasStatusHint(hintText));
+        }
+        // A property event is a wakeup only. Its old payload may describe a different
+        // control state, before this element passed the current privacy checks.
+        public static string CurrentValue(bool allowed,bool readOnly,Func<string> read){
+            return allowed && readOnly?read():null;
         }
         public static bool HasVisibleBounds(Rect bounds){
             return !bounds.IsEmpty && bounds.Width>0 && bounds.Height>0;
@@ -144,13 +156,14 @@ partial class Desktop {
         readonly Desktop owner;
         readonly string identity;
         readonly StatusMemoryStore store;
-        readonly Action<StatusMemoryEntry[]> onMatch;
+        readonly Action onMatch;
         readonly Action<string> onFatal;
         readonly CancellationTokenSource cancel=new CancellationTokenSource();
         readonly CancellationToken token;
         readonly object subLock=new object();
 
-        int active=1, slotHeld, structureWalkBusy;
+        readonly Stopwatch clock=Stopwatch.StartNew();
+        int active=1, slotHeld, starting=1, structureWalkBusy;
         StatusTarget target;
         AutomationElement windowRoot, subRoot;
         AutomationPropertyChangedEventHandler propHandler;
@@ -158,11 +171,12 @@ partial class Desktop {
         AutomationEventHandler liveHandler;
 
         public StatusWatchSession(Desktop owner,string identity,StatusMemoryStore store,
-            Action<StatusMemoryEntry[]> onMatch,Action<string> onFatal){
+            Action onMatch,Action<string> onFatal){
             this.owner=owner;this.identity=identity;this.store=store;
             this.onMatch=onMatch;this.onFatal=onFatal;this.token=cancel.Token;
         }
-        public bool Active{get{return Volatile.Read(ref active)!=0 && !token.IsCancellationRequested;}}
+        public int Remaining{get{return StatusMemoryStore.RemainingSeconds(clock.Elapsed);}}
+        public bool Active{get{return Volatile.Read(ref active)!=0 && !token.IsCancellationRequested && Remaining>0;}}
         public StatusTarget Target{get{return target;}}
 
         public Task<string> StartAsync(){
@@ -201,6 +215,7 @@ partial class Desktop {
                     failure="Could not read this app. Watching stopped.";
                     return failure;
                 }finally{
+                    Interlocked.Exchange(ref starting,0);
                     if(!Active || failure!=null){
                         Interlocked.Exchange(ref active,0);
                         UnsubscribeAll();
@@ -215,17 +230,20 @@ partial class Desktop {
             StructureChangedEventHandler structure=(s,e)=>OnStructureChanged(s as AutomationElement,e);
             AutomationEventHandler live=(s,e)=>OnLiveRegionChanged(s as AutomationElement);
 
+            // Register cleanup before each add. A provider may fail partway
+            // through setup, and Stop can race a blocked registration.
+            lock(subLock){subRoot=scopeRoot;propHandler=prop;}
             Automation.AddAutomationPropertyChangedEventHandler(scopeRoot,TreeScope.Subtree,prop,
                 AutomationElement.NameProperty,AutomationElement.ItemStatusProperty,ValuePattern.ValueProperty);
+            if(!Active)return;
+            lock(subLock){structHandler=structure;}
             Automation.AddStructureChangedEventHandler(scopeRoot,TreeScope.Subtree,structure);
-            bool liveAttached=false;
+            if(!Active)return;
+            lock(subLock){liveHandler=live;}
             try{
                 Automation.AddAutomationEventHandler(AutomationElementIdentifiers.LiveRegionChangedEvent,
                     scopeRoot,TreeScope.Subtree,live);
-                liveAttached=true;
             }catch(Exception){}
-
-            lock(subLock){subRoot=scopeRoot;propHandler=prop;structHandler=structure;liveHandler=liveAttached?live:null;}
         }
 
         void UnsubscribeAll(){
@@ -248,7 +266,9 @@ partial class Desktop {
         public void StopWatchingOnly(){
             if(Interlocked.Exchange(ref active,0)==0)return;
             try{cancel.Cancel();}catch(Exception){}
-            Task.Run(delegate{try{UnsubscribeAll();}finally{ReleaseSlot();}});
+            // Startup owns cleanup until its last provider call returns.
+            if(Volatile.Read(ref starting)==0)
+                Task.Run(delegate{try{UnsubscribeAll();}finally{ReleaseSlot();}});
         }
 
         public void CloseAndClear(){store.Clear();StopWatchingOnly();}
@@ -305,7 +325,7 @@ partial class Desktop {
                 try{info=node.Current;}catch(Exception){continue;}
                 if(info.ProcessId!=target.Pid || info.IsPassword || info.IsOffscreen)continue;
                 if(depth>0 && StatusElementRules.IsBlockedContainer(info.ControlType.Id))continue;
-                InspectElement(node,null,null);
+                InspectElement(node,null);
                 if(depth>=maxDepth)continue;
                 AutomationElement child;
                 try{child=TreeWalker.ControlViewWalker.GetFirstChild(node);}catch(Exception){continue;}
@@ -320,7 +340,7 @@ partial class Desktop {
             if(!Active || element==null || e==null)return;
             try{
                 if(!TargetStillPinned()){NotifyFatal();return;}
-                InspectElement(element,e.Property,e.NewValue);
+                InspectElement(element,e.Property);
             }catch(Exception){}
         }
 
@@ -328,7 +348,7 @@ partial class Desktop {
             if(!Active || element==null)return;
             try{
                 if(!TargetStillPinned()){NotifyFatal();return;}
-                InspectElement(element,null,null);
+                InspectElement(element,null);
             }catch(Exception){}
         }
 
@@ -379,60 +399,39 @@ partial class Desktop {
             }catch(Exception){return false;}
         }
 
-        static bool CheckReadOnlyAndEditable(AutomationElement element,out bool isEditable,out string readOnlyValue){
-            isEditable=false;readOnlyValue=null;
-            object textPattern;
-            if(element.TryGetCurrentPattern(TextPattern.Pattern,out textPattern)){isEditable=true;return false;}
-            object valuePattern;
-            if(element.TryGetCurrentPattern(ValuePattern.Pattern,out valuePattern)){
-                var vp=(ValuePattern)valuePattern;
-                if(!vp.Current.IsReadOnly){isEditable=true;return false;}
-                readOnlyValue=vp.Current.Value;
-            }
-            return true;
-        }
-
-        void InspectElement(AutomationElement element,AutomationProperty changedProp,object newValue){
+        void InspectElement(AutomationElement element,AutomationProperty changedProp){
             if(!Active || target==null)return;
             AutomationElement.AutomationElementInformation info;
             try{info=element.Current;}catch(Exception){return;}
             if(info.ProcessId!=target.Pid || info.IsPassword || info.IsOffscreen)return;
-
             bool insideStatusBar;string parentHint;
-            if(!IsInsidePinnedWindow(element,out insideStatusBar,out parentHint))return;
-            bool isEditable;string readOnlyValue;
-            if(!CheckReadOnlyAndEditable(element,out isEditable,out readOnlyValue))return;
+            if(!IsInsidePinnedWindow(element,out insideStatusBar,out parentHint) || !Active)return;
+            object pattern;
+            if(element.TryGetCurrentPattern(TextPattern.Pattern,out pattern))return;
+            var value=element.TryGetCurrentPattern(ValuePattern.Pattern,out pattern)?(ValuePattern)pattern:null;
+            if(value!=null && !value.Current.IsReadOnly)return;
 
+            // ItemStatus itself is content. Check the carrier and its bounds
+            // before querying it, even if it might be the only status hint.
+            if(!StatusElementRules.IsCarrier(info.ControlType.Id,insideStatusBar,info.IsPassword,info.IsOffscreen,
+                StatusElementRules.HasVisibleBounds(info.BoundingRectangle),false) || !Active)return;
             string itemStatus=info.ItemStatus??"";
             string hint=(info.AutomationId??"")+" "+(info.ClassName??"")+" "+(info.LocalizedControlType??"")+" "+parentHint;
             if(!StatusElementRules.IsEligibleKind(info.ControlType.Id,insideStatusBar,info.IsPassword,info.IsOffscreen,
-                StatusElementRules.HasVisibleBounds(info.BoundingRectangle),isEditable,IsLiveRegion(element),
-                !String.IsNullOrWhiteSpace(itemStatus),hint))return;
+                StatusElementRules.HasVisibleBounds(info.BoundingRectangle),false,IsLiveRegion(element),
+                !String.IsNullOrWhiteSpace(itemStatus),hint) || !Active)return;
 
-            if(changedProp==AutomationElement.NameProperty){
-                string text=newValue as string;
-                DeliverCandidate(String.IsNullOrWhiteSpace(text)?info.Name:text);
-                return;
-            }
-            if(changedProp==AutomationElement.ItemStatusProperty){
-                string text=newValue as string;
-                DeliverCandidate(String.IsNullOrWhiteSpace(text)?itemStatus:text);
-                return;
-            }
-            if(changedProp==ValuePattern.ValueProperty){
-                string text=newValue as string;
-                DeliverCandidate(String.IsNullOrWhiteSpace(text)?readOnlyValue:text);
-                return;
-            }
-            DeliverCandidate(info.Name);
-            if(!String.IsNullOrWhiteSpace(itemStatus))DeliverCandidate(itemStatus);
-            if(!String.IsNullOrWhiteSpace(readOnlyValue))DeliverCandidate(readOnlyValue);
+            if(changedProp==null || changedProp==AutomationElement.NameProperty)DeliverCandidate(info.Name);
+            if(changedProp==null || changedProp==AutomationElement.ItemStatusProperty)DeliverCandidate(itemStatus);
+            if(changedProp==null || changedProp==ValuePattern.ValueProperty)
+                DeliverCandidate(StatusElementRules.CurrentValue(Active,value!=null && value.Current.IsReadOnly,
+                    ()=>value.Current.Value));
         }
 
         void DeliverCandidate(string text){
             if(!Active || String.IsNullOrWhiteSpace(text))return;
             StatusMemoryEntry[] snapshot;
-            if(store.TryRecord(text,DateTime.Now,out snapshot))onMatch(snapshot);
+            if(store.TryRecord(text,DateTime.Now,out snapshot))onMatch();
         }
     }
 
@@ -483,8 +482,9 @@ partial class Desktop {
     bool IsStatusTargetStillAllowed(string id,StatusTarget pinned){
         if(!CanWatch(id))return false;
         if(pinned==null)return true;
-        return GuideAlive(pinned.Identity) && Overlay.IsWindow(pinned.Handle) &&
-            Overlay.Showing(pinned.Handle) && Overlay.ProcessOf(pinned.Handle)==pinned.Pid;
+        string problem;
+        var current=ResolveStatusTarget(id,out problem);
+        return current!=null && current.Identity==pinned.Identity && current.Handle==pinned.Handle;
     }
 
     void OpenStatusMemory(string id){
@@ -508,7 +508,6 @@ partial class Desktop {
 
         var store=new StatusMemoryStore();
         var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
-        var clock=new Stopwatch();
         bool started=false, ended=false;
 
         Action<StatusMemoryEntry[]> render=delegate(StatusMemoryEntry[] items){
@@ -538,29 +537,33 @@ partial class Desktop {
             status.Text="Starting local watch.";
 
             StatusWatchSession session=null;
+            int renderPending=0;
             session=new StatusWatchSession(this,id,store,
-                delegate(StatusMemoryEntry[] snapshot){
+                delegate{
+                    // Queue one refresh, never a copy of every previous result.
+                    if(Interlocked.Exchange(ref renderPending,1)!=0)return;
                     win.Dispatcher.BeginInvoke(new Action(delegate{
+                        Interlocked.Exchange(ref renderPending,0);
                         if(statusMemoryWindow!=dialog || statusMemorySession!=session || ended)return;
                         if(!IsStatusTargetStillAllowed(id,session.Target)){CloseStatusMemory();return;}
-                        render(snapshot);
+                        if(session.Active)render(store.Snapshot());
                     }));
                 },
                 delegate(string problem){
                     win.Dispatcher.BeginInvoke(new Action(delegate{
                         if(statusMemoryWindow!=dialog || statusMemorySession!=session || ended)return;
-                        if(!CanWatch(id)){CloseStatusMemory();return;}
+                        if(!IsStatusTargetStillAllowed(id,session.Target)){CloseStatusMemory();return;}
                         finishWatching(problem);
                     }));
                 });
             statusMemorySession=session;
+            timer.Start();
             string error=await session.StartAsync();
             if(statusMemoryWindow!=dialog || statusMemorySession!=session || ended)return;
             if(!IsStatusTargetStillAllowed(id,session.Target)){CloseStatusMemory();return;}
             if(error!=null){finishWatching(error);return;}
-            clock.Start();
-            timer.Start();
-            status.Text="Watching locally. Seconds left: "+StatusMemoryStore.WatchSeconds;
+            if(!session.Active)return;
+            status.Text="Watching locally. Seconds left: "+session.Remaining;
             render(store.Snapshot());
         });
         start.IsEnabled=false;
@@ -573,7 +576,7 @@ partial class Desktop {
             if(ended || statusMemoryWindow!=dialog)return;
             var session=statusMemorySession;
             if(session==null || !IsStatusTargetStillAllowed(id,session.Target)){CloseStatusMemory();return;}
-            int remaining=StatusMemoryStore.WatchSeconds-(int)clock.Elapsed.TotalSeconds;
+            int remaining=session.Remaining;
             if(remaining<=0){
                 finishWatching(store.Count>0?
                     "Two minutes elapsed. Watching stopped. Recent matches stay here until you close.":
@@ -603,6 +606,16 @@ partial class Desktop {
     }
 
     Task Check_StatusMemory(){
+        if(StatusMemoryStore.RemainingSeconds(TimeSpan.FromSeconds(119.9))!=1 ||
+           StatusMemoryStore.RemainingSeconds(TimeSpan.FromSeconds(120))!=0 ||
+           StatusMemoryStore.RemainingSeconds(TimeSpan.FromMinutes(3))!=0)
+            throw new Exception("A blocked status provider extended the watch.");
+        int reads=0;
+        Func<string> read=delegate{reads++;return "Current";};
+        if(StatusElementRules.CurrentValue(false,true,read)!=null ||
+           StatusElementRules.CurrentValue(true,false,read)!=null || reads!=0 ||
+           StatusElementRules.CurrentValue(true,true,read)!="Current" || reads!=1)
+            throw new Exception("A status value was read outside the allowed scope.");
         var store=new StatusMemoryStore();
         if(store.SetKeyword("   ") || !store.SetKeyword("  Export  "))
             throw new Exception("Status keyword check failed");
