@@ -171,3 +171,28 @@ via scripts.forecast.downloads, offsets 30000 + 256 times the batch index.
 Use experiment with the chosen names and transfers path for each batch.
 Keep these separate from the five fixed benchmarks. No other timed
 measurements during collection. Retain a record of stalls and dropped jobs.
+
+## 02:26 UTC — first sparse-meter replication
+
+At 94dcb34 the ten screening seeds selected masked and robust_masked.
+On twenty separate development seeds, each policy spent 40,000 slots.
+Of those groups 16,044 had a useful opportunity under the fixed definition.
+The stress variants use the same labels and groups with altered observations.
+Only the clean column counts for the fifth benchmark. No new timing claims.
+
+| Model | Clean hits | Missing readings | Stale readings | Clean slots wasted |
+|---|---:|---:|---:|---:|
+| Boosted incumbent | 11465 | 10780 | 10751 | 28535 |
+| History | 11676 | 11425 | 10997 | 28324 |
+| Masked training | 11746 | 11525 | 11268 | 28254 |
+| Masked plus robust slope | 11775 | 11565 | 11254 | 28225 |
+
+Robust slope with masked training found 310 additional clean opportunities,
+785 with missing readings and 503 with stale ones versus the incumbent.
+The simpler masked model won the stale condition by 14. Keep these as
+candidates pending transfer checks and independent training replications.
+The first two batches of 256 loopback downloads gave 48/51 versus 46/51
+for robust_masked versus base. This small partial sample cannot settle
+the transfer question. Ten more batches were queued. The worker resumed
+from disk after a checkpoint stop for tests. The sealed evaluation remains
+untouched. Continue publishing tested milestones to draft #342.

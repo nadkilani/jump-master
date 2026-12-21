@@ -102,3 +102,12 @@ For scheduler-only comparisons, run `python -m scripts.sprint24.slots 1744 1745`
 with fresh development seeds. This also prints an interval for the difference
 between the extended progress-history model and the original boosted model.
 The benchmark still uses the original boosted scheduler as incumbent.
+
+## Reproduce the sparse-meter search
+
+On Linux run `python -m scripts.sprint24.search .scratch/meter` to score
+the fixed screen and replication seeds in the journal. Add `--downloads`
+to collect and score twelve batches of localhost Chromium transfers.
+This uses the same checkpoints as the sprint worker. Use a fresh directory
+for each code or dependency change. A file named `pause` in that directory
+stops new batches. Remove it and rerun the same command to resume.
