@@ -21,6 +21,7 @@ def audit(path: Path) -> dict:
         raise ValueError(f"unexpected version of {path.name}")
     data = json.loads(raw)
     times, extra = [], []
+    past_end = []
     switches = continued = acknowledgements = resumed = 0
     for key, outcome in data["outcomes"].items():
         if outcome["kind"] == "backchannel":
@@ -39,6 +40,8 @@ def audit(path: Path) -> dict:
             if first is None:
                 raise ValueError("no switch in a successful trial")
             times.append(first)
+            late = [t - row["duration"] for t, c in events if c == "Blue" and row["duration"] < t < first]
+            past_end.append(late)
             extra.append(sum(c == "Blue" and t < first for t, c in events))
     return {
         "correct_switches": [len(times), switches],
@@ -47,6 +50,9 @@ def audit(path: Path) -> dict:
         "successful_p95_ms": sorted(times)[ceil(len(times) * 0.95) - 1],
         "successful_with_extra_blue": sum(n > 0 for n in extra),
         "successful_median_extra_blue": median(extra),
+        "successful_with_blue_past_clip": sum(bool(x) for x in past_end),
+        "blue_past_clip_before_switch": sum(map(len, past_end)),
+        "successful_with_blue_over_500_ms_past_clip": sum(any(t > 500 for t in x) for x in past_end),
         "cut_ins_with_blue_after_red": resumed,
     }
 
