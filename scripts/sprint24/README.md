@@ -866,3 +866,116 @@ hold, repeated watchdog observation, proposal or terminal state ends
 the call immediately. The second observation ends it unconditionally.
 Each invocation still permits at most one proposal through the fixture
 gate. The fixed page, 125 ms watchdog and scoring are unchanged.
+
+## Synchronous receipt with a guarded decision
+
+The bounded delivery experiment hit real generation gaps in both guarded
+arms. Test whether capturing the immediate visible transition after an
+accepted proposal removes one source of loss. Preserve the original
+observation and return the synchronous receipt in the same response.
+The local contract expects either the next empty wait or a terminal
+state at the proposal's generation. Fail closed on a skipped generation,
+warning or unexpected receipt. Count both snapshots. Do not propose
+from the receipt. An unobserved pause and recovery between driver calls
+can still create a gap. This experiment does not cover every race.
+
+```sh
+for i in 2028 2029; do
+  python -m scripts.sprint24.bench --captured --seed "$i" --trials 100 --raw ".scratch/capture-$i.json"
+done
+```
+
+Include guarded local, event, polling and the new arm with matched
+inputs. Preserve raw files even if a policy fails. Use the existing
+paired analysis only for eligible policies. Never drop a failed job
+from the summary. The inert test forces a new target to appear before
+the driver can return for the following generation. Another test forces
+a warning or skipped update instead of the expected receipt.
+
+## Meter calibration at unfamiliar resolutions
+
+After reproducing the [paired meter control](#paired-meter-control), run
+
+```sh
+python -m unittest scripts.sprint24.test_meter
+python -m scripts.sprint24.meter .scratch
+```
+
+Fit only on earlier 60000 and 70000 transfers. Use the same mixed
+ranker on exact and degraded history. Dual calibrates two logistic
+mappings, one on original readings and one on floor-rounded 5, 10 and
+20 increment views. Precision instead shares a slope and intercept
+and adds terms for the known width of a displayed step, its ratio to
+the visible remaining work and their interactions with the logit.
+Cap that ratio at one. Missing readings and completed meters receive
+zero width. Give all degraded copies together the same weight as
+the original. Model inputs exclude job identity and hidden byte counts.
+
+Evaluate on the original decile control and on a second pass using
+3–40 display increments excluding training resolutions. Hold the
+complementary assignments fixed. Confirm all eight control policies
+match the original decile report. Count successful and failed
+opportunities gained and lost per source against uncalibrated mixed.
+The passes reuse transfers. Do not pool their denominators.
+
+## Temporal prediction with auxiliary labels
+
+```sh
+python -m unittest scripts.sprint24.test_temporal
+python -m scripts.sprint24.temporal .scratch --train-seed 209 --first 1998
+```
+
+On 128,000 randomized web jobs compare a boosted tree and three neural
+predictors. The first neural control gets the same 29 summaries as the
+tree. The second adds the last eight observations with ages, changes
+in progress, warning, busy, retry and noise signals. Distinguish a
+missing meter from sequence padding. The third predicts the same
+useful slot plus four auxiliary labels derived only from verified
+training events. Predict terminal results by 100 and 1,000 ms, failure,
+and revision or interruption. Only the primary output ranks jobs.
+Also test the mean of the randomized tree and this primary output.
+
+Fit normalization on training rows. Clip standardized values to ±5.
+Use two hidden layers of 64 and 24 units. Select by primary Brier
+score on a separate 8,000-job randomized web validation set, patience
+five, maximum 40 epochs. Reference the original ETA, boosted and direct
+policies, checking the direct export against the frozen artifact.
+Evaluate on ten fresh seeds, each with 2,000 four-job groups. Reuse
+the same jobs for late clocks, unrelated status and coarsened display
+tests. Keep homogeneous Office and media cohorts separate. Replaying
+historical transfers tests sensitivity only. Reserve 2008–2027 for
+optional replications with training seeds 210 and 211.
+
+## Transfer contention
+
+Previous loopback senders independently slept between packets. Here
+the same eight concurrent Chromium downloads contend for a single
+queue. Each server thread reserves time on a shared service clock
+before sending a burst. The next reservation begins after all earlier
+ones. OS wakeups and actual file writes can still be reordered. Draw
+one capacity per eight transfers and independent pacing, stalls,
+packet sizes and corruption per sender. Keep the original collector,
+byte verification, sampling, discards and preparation budget intact.
+
+```sh
+set -e
+root=.scratch
+mkdir -p "$root/shared"
+python -m unittest scripts.sprint24.test_shared_link
+for i in $(seq 0 11); do
+  offset=$((130000 + 256*i))
+  dest="$root/shared/$offset"
+  if [ -f "$dest.jsonl" ]; then continue; fi
+  python -m scripts.sprint24.shared_link --offset "$offset" > "$dest.part" 2> "$dest.count"
+  cat "$dest.count"
+  mv "$dest.part" "$dest.jsonl"
+done
+python -m scripts.sprint24.shared_link --score "$root"
+```
+
+Check the count receipts against each batch, preserving complete blocks
+of eight. Repeat both paired meter tests without refitting on these
+transfers. Resample the four paired decisions of each eight-transfer
+block together. A small spread in completion times can leave little
+advantage over ETA. Report eligibility, discards and missed failures
+alongside overall hits.

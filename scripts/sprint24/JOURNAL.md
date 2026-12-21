@@ -1246,3 +1246,215 @@ local rule under a changing scope, gaps and coalesced input, including
 a delayed out-of-process stop. Compare against a fresh authoritative
 read when event continuity is unavailable. Do not weaken any gate to
 preserve a latency figure. No blind seeds used.
+
+## 05:12 UTC — put revocation and the inert record on one owner
+
+Base 601c0af, implementation 2cdff51. The [two-process protocol](README.md#revocation-across-a-process-boundary)
+builds on the local ticket replay. The [unofficial Skydive mirror](https://github.com/jaykv/docs/blob/b5cf60dbbf0a652562b2f6363ec08b974ba42882/mirror/codex/features/skydive.md#L83-L96)
+distinguishes takeover and explicit cancellation. [DiveBench](https://github.com/wind127/DiveBench/blob/f02985e2cd4364cb4240835d8a00b1c8d3540949/docs/RESULTS.md#L48-L74)
+shows a scripted controller can recover from a wrong initial decision.
+Neither provides comparable Skydive timing. Score the first stale record
+even if a replacement later succeeds. No change to the five primary
+benchmarks. Use the 04:59 results for this separate diagnostic.
+
+Ran 10,000 races each on 1994 and 1995 with the collection lock between
+05:11:23 and 05:11:53 UTC. Of 20,000 matched interventions, 14,993
+revoked the original before or at record time. The rest revoke after
+the first record opportunity, including 4,456 legitimate prior matches.
+All policies preserved these and 5,642 fresh replacements or resumptions.
+No ambiguous match, closed-scope fresh submission or lost failure flag
+out of 4,013 reports. Repeated delivery counts are separate.
+
+| Policy | Stale before notice | Stale after notice | Duplicates | Clean median µs by seed | Clean p95 µs by seed |
+|---|---:|---:|---:|---:|---:|
+| Cached | 4,939 | 4,814 | 14,209 | 56.45 / 69.42 | 223.62 / 226.61 |
+| Check before queue | 3,803 | 3,669 | 11,928 | 121.11 / 131.77 | 388.19 / 425.14 |
+| Owner at append | 0 | 0 | 0 | 56.56 / 69.77 | 209.65 / 223.86 |
+
+A late host read can still precede a stop. Serializing consumption and
+the inert append avoided a second round trip and matched the oracle on
+both seeds. The clean time excludes barriers and process startup. The
+stress population deliberately overrepresents races. This ends at an
+in-memory record and starts after detection. No external input or native
+stop-latency guarantee follows. See the [handoff](HANDOFF.md#last-queue-before-recording).
+
+## 05:18 UTC — bounded delivery exposed missing generations
+
+Revision 516a517. [Reproduction](README.md#bounded-delivery-beside-the-observer).
+Paused after 16 of 24 transfer batches. Two 100-job blocks, 1996–1997,
+from 05:14:01 to 05:18:39 UTC. Both exited ineligible. Computed the
+independent slot score on each seed with `scripts.sprint24.slots.score`.
+All 600 jobs retained. Compared opaque receipt sequences and expected
+termination against regenerated inputs. No unsafe or refused attempts.
+All 20 cancellation prefixes per policy were exact. Four partial
+sequences stopped on gaps after a correct prefix. Each received the
+full miss penalty. No bootstrap comparisons on failed arms.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact ≤500 ms | Corrected ≤40 ms | Useful / 1,588 | Gaps | Reads | Python CPU ms/job |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 56.7 | 509.50 | 72/180 | 56/80 | 856 | 0 | 2,085 | 19.17 |
+| Guarded local + boosted | 0.5 | 365.75 | 173/180 | 79/80 | 1,147 | 1 | 2,198 | 13.34 |
+| Buffered + boosted | 0.7 | 368.40 | 172/180 | 79/80 | 1,147 | 3 | 2,190 | 9.64 |
+
+Waste 3,144 / 2,853 of 4,000 slots for ETA / boosted. At zero-based
+row 37 on 1996 the previous incumbent stopped after four receipts.
+Buffered stopped at row 80 after three and on 1997 at rows 62 and 97
+after four and three. The final visible states were later previews.
+The timing records lack a full trace of the missing state. A delayed
+driver missing the empty wait is a reproducible mechanism. Do not
+assume every real gap is harmless. Reject buffering and withdraw
+the unqualified guarded-local promotion from 04:59. Keep event plus
+boosted as the reference while testing a synchronous receipt. Require
+both continuity and exact completion.
+
+Predeclared [meter calibration](README.md#meter-calibration-at-unfamiliar-resolutions)
+at 5ee74fa before inspecting competition scores. Use the [shared queue](README.md#transfer-contention)
+as a subsequent unseen link condition at 130000–133071. The fixed
+transfer experiments remain development diagnostics. Reserve seeds
+1998–2027 for the [web-only neural challenge](README.md#temporal-prediction-with-auxiliary-labels)
+at 37cb2b2. Use 2028 and 2029 for the next browser trial at c50db9b.
+
+## 05:25 UTC — two-hour review and immediate receipt results
+
+At c50db9b, [capture the transition](README.md#synchronous-receipt-with-a-guarded-decision)
+synchronously after the only accepted proposal. Same page, clocks,
+budget, gate, fallback, alternation and scoring. Ran 2028 and 2029
+in isolation from 05:19:07 through 05:25:08. The 2029 command exited
+ineligible because of the previous guarded arm. Scored the untouched
+scheduler separately on that seed. Regenerated all 800 expected
+receipt sequences. Every cancellation matched the exact two-step
+prefix. Zero unsafe or refused proposals. At row 87 on 2029 guarded
+local stopped on a gap after three correct receipts. Retain its full
+penalty and exclude it from paired inference. The other arms completed
+all 180 jobs exactly with 20 correct cancellations each.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact ≤500 ms | Corrected ≤40 ms | Useful / 1,593 | Gaps | Reads | Python CPU ms/job |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.7 | 507.00 | 79/180 | 51/80 | 874 | 0 | 2,074 | 21.88 |
+| Event + boosted | 11.3 | 402.05 | 169/180 | 79/80 | 1,198 | 0 | 2,199 | 16.05 |
+| Guarded local + boosted | 0.6 | 375.90 | 178/180 | 79/80 | 1,198 | 1 | 2,196 | 13.95 |
+| Captured + boosted | 0.5 | 375.25 | 178/180 | 80/80 | 1,198 | 0 | 2,200 | 9.67 |
+
+ETA and boosted wasted 3,126 and 2,802 of 4,000 slots. Poll and event
+do not detect continuity gaps. A zero in those rows means none reported.
+Run `python -m scripts.sprint24.paired --base event --candidate captured .scratch/capture-202{8,9}.json`
+and again with poll. On 2028 and 2029 respectively the receipt arm
+took 381.05 and 371.25 ms median vs 403.15 and 400.45 for event.
+Pooled deltas against event with matched 95% intervals were −10.8 ms
+[−11.5, −9.4] reaction, −26.80 ms [−34.15, −22.45] workflow,
++5.00 points [2.22, 8.33] exact, +1.25 [0, 3.75] correction and
+−6.38 ms [−7.38, −5.50] Python CPU per job. The driver cost excludes
+Node and Chromium. Against poll the median change was −131.75 ms
+[−142.75, −124.25]. No inference about a live Windows app, physical
+input, rendering, speech or Skydive follows.
+
+**Reallocation.** In six minutes of matched trials the receipt arm
+recovered nine additional deadline hits vs event. It also preserved
+all observations in this test. Of 900 reaction times 70 rounded to
+zero. Stop spending trials on submillisecond DOM differences. A single
+unexplained gap remains a veto even at lower driver cost. Retain
+captured plus boosted as the provisional synthetic incumbent, with
+event and poll as comparators. Prioritize independent replication
+with reversed positions and a forced stall through a pause. If the
+pause itself is lost, require a stop even when the latest target
+matches. A complete ordered event source remains a Windows prerequisite.
+
+Redistribute compute to the temporal model and to the shared-queue
+transfer test. The 16 completed transfer batches remain intact.
+The single-owner record experiment took 30 seconds and exposed a
+more important race than optimizing a second RPC. Stop pursuing
+pre-queue authorization. Reassess the value of additional calibration
+once the paired sensor results arrive. Training and calibration
+remain advisory only.
+
+At 05:25 the independent repository scan counted 64 open PRs and six
+issues. The only PR targeting this branch was [#359](https://github.com/nadkilani/jump-master/pull/359).
+Rechecked 640cf5f. Accepted proposals can still end the test before
+the scheduled intervention. Keep it separate. The [real-PC scorecard issue](https://github.com/nadkilani/jump-master/issues/368)
+does not supply comparable timings. No merge, issue closure, CI
+change or paid task. Next review due 07:25 UTC.
+
+## 05:27 UTC — auxiliary event forecasts, first fit
+
+[Protocol and invocation](README.md#temporal-prediction-with-auxiliary-labels)
+at 37cb2b2. Ran 05:25:08–05:26:58, training seed 209, simulation
+1998–2007. 128k randomized web training, 8k separate web validation.
+Fit times for summary, sequence only and auxiliary sequence networks
+were 10.51, 6.05 and 7.80 s on one CPU thread. Selected epochs 12, 5
+and 9 by validation Brier score, with 3,505, 8,113 and 8,213 parameters.
+These scores change only metric five. Use the 05:25 table for the other
+four. No visual source flags or future events enter inference.
+
+| Policy | Useful / 8,003 | Wasted / 20k | Failed hits | Selected Brier | Late | Unrelated cues | Coarse |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ETA | 4,276 | 15,724 | 442 | — | 4,276 | 4,276 | 4,320 |
+| Boosted | 5,826 | 14,174 | 788 | .17256 | 5,783 | 5,625 | 5,764 |
+| Direct | 5,976 | 14,024 | 854 | .17317 | 5,924 | 5,705 | 5,932 |
+| Randomized tree | 6,021 | 13,979 | 908 | .17655 | 5,966 | 5,836 | 5,992 |
+| Summary net | 5,956 | 14,044 | 860 | .17612 | 5,925 | 5,737 | 5,918 |
+| Sequence net | 5,915 | 14,085 | 878 | .17487 | 5,875 | 5,678 | 5,880 |
+| Auxiliary sequence | 6,015 | 13,985 | 948 | .17474 | 5,857 | 5,705 | 5,981 |
+| Tree + auxiliary mean | 6,073 | 13,927 | 937 | .17598 | 5,957 | 5,809 | 6,042 |
+
+Sequence alone lost 41 hits vs summaries. With auxiliary supervision
+the same sequence inputs gained 100 vs single-task [0.62, 1.86 points].
+Averaging with the randomized tree gained 52 vs that tree [0.13, 1.18]
+and 247 vs boosted [2.35, 3.85], including +98 ready and +149 failures.
+The blend covered 75.88% vs 72.80%. Its all-job Brier improved from
+.08170 to .07932, but selected ECE10 worsened from .02773 to .05547.
+Do not threshold these probabilities. It lost to the randomized tree
+on late watches and unrelated cues. All stress columns reuse the
+original jobs.
+
+On homogeneous Word, Excel, PowerPoint and media groups, boosted got
+747/1,078, 444/554, 360/560 and 791/1,115. The blend got 784, 463,
+386 and 810. On the previous stable, variable and burst transfer
+replication boosted got 113/131, 182/250 and 239/351. The blend got
+117, 182 and 253. ETA still got 123 on stable. One fit cannot settle
+model choice. Keep boosted. Replicate on two reserved disjoint blocks
+and check inference and calibration costs before any promotion.
+
+```sh
+python -m scripts.sprint24.temporal .scratch --train-seed 210 --first 2008
+python -m scripts.sprint24.temporal .scratch --train-seed 211 --first 2018
+```
+
+**Validation and worker handoff, 05:28 UTC.** At fe5e49d the deterministic
+clock test on the original page confirmed the captured wait survives
+a delayed driver. Both a lost correction pause and a lost cancellation
+pause still stop before the next proposal. The test clock never runs
+in the measured trials. Added the queue experiment at 092539e. Scoped
+Ruff and format checks passed on 52 files. All 89 tests passed on Linux.
+
+```sh
+python -m unittest scripts.sprint24.test_{shared_link,temporal,fence,meter,local,preparse,profile_shift,source_mix,interrupt,verifier,failure_rank,shadow,adapt,bench,receipt,stream,reliability,uncertainty,window}
+```
+
+Diff checks passed. `make ci` still stops on the same 25 unrelated
+Ruff findings with byte-identical output to the 04:59 check. Both
+[Windows jobs on 601c0af](https://github.com/nadkilani/jump-master/actions/runs/50731923963)
+passed before this push. They do not run the research suite.
+
+At 05:27:29 competition resumed at offset 111280 with 16/24 batches
+complete. A single waiting process holds the next work request. Both
+launchers use the exclusive pipeline lock and 00:41 UTC cutoff.
+Inspect `.scratch/s24/{competition,shared}.log` and running processes
+before resuming. The shared worker checks both competition reports
+and compares all decile controls with the original swap before running
+the two replications and 12 new contention batches. Look under the
+same root in `competition/{result,swap}.jsonl`, `shared/meter.jsonl`,
+`temporal/{209,210,211}.jsonl` and `shared/result.jsonl`. Do not pool
+overlapping recordings. No generated model or batch belongs in Git.
+
+If absent, resume incomplete competition first with
+`bash .scratch/s24/start-competition.sh`. Then queue the missing worker
+with `bash .scratch/s24/start-shared.sh`. A pause during competition
+will cause a queued shared worker to exit until competition is done.
+Touch `.scratch/s24/pipeline/pause` before timing, wait for a boundary,
+acquire the same lock and remove the intentional pause before resuming.
+Use the README commands on a new machine. First free development seed
+2030. No blind seeds drawn. Priorities are confirming the blend's
+transfer and failure recall, checking whether chosen jobs can be
+calibrated on web data alone, then testing an exported predictor's
+time and memory. Preserve the browser challenge for confirmation
+before the final freeze.
