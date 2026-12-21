@@ -552,6 +552,44 @@ def one_run(task, run, args, pages, key, clips):
     return rec
 
 
+def self_check(task, pages, clips):
+    """Everything but Live, for a PC or runner without a key: the voice, the app's window and
+    identity, and reading its state back. Returns a record with ok True when all of it works."""
+    rec = dict(task=task.id, app=task.app, ok=False)
+    folder = Path(tempfile.mkdtemp(prefix=f"realpc-check-{task.id}-"))
+    opened = None
+    try:
+        pcm = synthesize(task.say[0], clips)
+        rec["voice_s"] = round(len(pcm) / 2 / RATE, 2) if pcm else None
+        t0 = time.monotonic()
+        opened = Opened(task, folder, pages)
+        opened.open()
+        rec["open_s"] = round(time.monotonic() - t0, 2)
+        time.sleep(1.5)
+        state = opened.state()
+        if task.app == "notepad":
+            rec["read"] = (
+                state["text"] is not None
+                and tasks.judge(
+                    tasks.Task("x", "notepad", ("x",), ("text", {"is": task.seed.get("text", "")}), "x"), state
+                )[0]
+            )
+        elif task.app == "explorer":
+            rec["read"] = bool(state["names"]()) and any(
+                t.lower().startswith(folder.name.lower()) for t in state["titles"]
+            )
+        else:
+            rec["read"] = any(e.get("kind") == "load" and e.get("page") == task.page for e in state["events"])
+        rec["ok"] = bool(rec["voice_s"] and opened.identity and rec["read"])
+    except Exception as exc:  # noqa: BLE001 - reported per task
+        rec["error"] = str(exc)[:200]
+    finally:
+        if opened:
+            opened.close()
+        shutil.rmtree(folder, ignore_errors=True)
+    return rec
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Run the real-PC scorecard on this Windows PC.")
     ap.add_argument("--stage", type=Path, default=Path("dist/JumpMaster"), help="the unpacked app (has runtime/)")
@@ -562,6 +600,7 @@ def main(argv=None):
     ap.add_argument("--typed", action="store_true", help="type the requests instead of speaking them")
     ap.add_argument("--minutes", type=float, default=45.0, help="start no new run after this long")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--self-check", action="store_true", help="check everything but Live; needs no key")
     args = ap.parse_args(argv)
     problems = tasks.validate()
     if problems:
@@ -571,6 +610,28 @@ def main(argv=None):
         for t in chosen:
             print(f"{t.id:4} {t.app:9} {' / '.join(t.say)}  ->  {t.right}")
         return
+    if args.self_check:
+        args.out.mkdir(parents=True, exist_ok=True)
+        pages, checks = Pages(), []
+        for task in chosen:
+            rec = self_check(task, pages, args.out / "clips")
+            checks.append(rec)
+            print(json.dumps(rec), flush=True)
+        bad = [r["task"] for r in checks if not r["ok"]]
+        lines = [
+            "## Real-PC scorecard: self-check (no Live)",
+            "",
+            f"{len(checks) - len(bad)} of {len(checks)} tasks open, bind and read back. Not working: "
+            + (", ".join(bad) or "none")
+            + ".",
+            "",
+        ]
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+        print("\n".join(lines))
+        sys.exit(1 if bad else 0)
     key = (os.environ.get("REALPC_GEMINI_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
     if not key:
         sys.exit("Set REALPC_GEMINI_KEY (or GEMINI_API_KEY) to a Gemini key.")

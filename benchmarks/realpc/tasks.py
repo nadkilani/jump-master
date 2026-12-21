@@ -197,6 +197,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[role=tab
 document.addEventListener('input',e=>send('field',e.target.name));
 document.addEventListener('change',e=>send('field',e.target.name));
 document.addEventListener('submit',e=>{e.preventDefault();send('click','submit');});
+send('load','');
 </script>"""
 
 
