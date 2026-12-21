@@ -87,7 +87,7 @@ class AdaptTests(unittest.TestCase):
     def test_disjoint_paths_and_whole_block_filter(self):
         with TemporaryDirectory() as d:
             root = Path(d)
-            for folder in ("pipeline", "shift", "refine", "burst"):
+            for folder in ("pipeline", "shift", "refine", "burst", "replication"):
                 (root / folder).mkdir()
             for i in range(12):
                 for folder, name in (
@@ -96,14 +96,15 @@ class AdaptTests(unittest.TestCase):
                     ("refine", str(60000 + i * 256)),
                     ("refine", str(70000 + i * 256)),
                     ("burst", str(80000 + i * 256)),
+                    ("replication", str(90000 + i * 256)),
                 ):
                     path = root / folder / f"{name}.jsonl"
                     count = 256 if folder == "pipeline" else 8
                     path.write_text((json.dumps(str(path)) + "\n") * count)
             paths = []
-            for name in ("prior_stable", "prior_variable", "stable", "variable", "burst"):
+            for name in ("prior_stable", "prior_variable", "stable", "variable", "burst", "replication"):
                 paths.extend(rows[0] for rows in batches(root, name))
-            self.assertEqual(len(set(paths)), 48)
+            self.assertEqual(len(set(paths)), 60)
             (root / "burst" / "80000.jsonl").write_text("[]\n")
             with self.assertRaises(ValueError):
                 list(batches(root, "burst"))

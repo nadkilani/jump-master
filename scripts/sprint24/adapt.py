@@ -23,6 +23,7 @@ def batches(root, cohort):
         "stable": ("refine", 60000, 6),
         "variable": ("refine", 70000, 6),
         "burst": ("burst", 80000, 12),
+        "replication": ("replication", 90000, 12),
     }[cohort]
     for i in range(count):
         name = f"batch{i}" if directory == "pipeline" else str(first + 256 * i)
@@ -80,6 +81,7 @@ def main():
     parser.add_argument(
         "--clocks", type=int, help="first of ten further development seeds for a late-watch stress test"
     )
+    parser.add_argument("--replication", action="store_true", help="score only the second burst series and fresh jobs")
     args = parser.parse_args()
     if not 1856 <= args.first <= 99999990:
         parser.error("use ten fresh development seeds")
@@ -90,7 +92,10 @@ def main():
         print(json.dumps({"replaced": replaced}), flush=True)
         encoders = {"boosted": "base", **{key: key for key in CLOCKS}}
         shadows = {k: Shadow.load(export(m, encoders.get(k, ROBUST))) for k, m in models.items()}
-        for cohort, total in (("stable", 1536), ("variable", 1536), ("burst", 3072)):
+        cohorts = (
+            (("replication", 3072),) if args.replication else (("stable", 1536), ("variable", 1536), ("burst", 3072))
+        )
+        for cohort, total in cohorts:
             blocks = []
             early = 0
             for rows in batches(args.root, cohort):
