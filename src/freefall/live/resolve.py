@@ -640,6 +640,7 @@ def clear_point(
         return cx, cy
 
     c_layer = bool(c.get("layer"))
+    c_name = " ".join(element_name(c).lower().split())
     occluders: list[tuple[int, int, int, int]] = []
     for o in elements:
         if o is c or not isinstance(o, dict) or o.get("side"):
@@ -658,6 +659,8 @@ def clear_point(
             continue
         role = o.get("role")
         if role not in INTERACTIVE or role in STATIC_TEXT:
+            continue
+        if c_name and " ".join(element_name(o).lower().split()) == c_name:
             continue
         o_contains_c = ox <= tx and oy <= ty and ox + ow >= tx + tw and oy + oh >= ty + th
         c_contains_o = tx <= ox and ty <= oy and tx + tw >= ox + ow and ty + th >= oy + oh

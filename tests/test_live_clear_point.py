@@ -68,3 +68,11 @@ def test_resolver_find_uses_clear_point_and_abstains_when_fully_covered():
         assert "covered" in blocked.error
 
     asyncio.run(go())
+
+
+def test_same_name_wrapper_and_inner_button_do_not_occlude_each_other():
+    # Exact MiniWoB++ click-collapsible overlap: jQuery wrapper + inner Submit button.
+    wrapper = {"role": "AXTab", "title": "Submit", "x": 38, "y": 131, "w": 84, "h": 42}
+    inner = _btn("Submit", 38, 142, 95, 31)
+    assert clear_point(wrapper, [wrapper, inner]) == (80, 152)
+    assert clear_point(inner, [wrapper, inner]) == (85, 157)
