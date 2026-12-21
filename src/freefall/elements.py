@@ -126,6 +126,47 @@ def _clean_text(v: Any) -> str | None:
     return " ".join(v.split())[:MAX_TEXT] or None
 
 
+# Roles are identifiers shared with the Rust parser. These are the printable
+# additions in Unicode 16 and 17 relative to its Unicode 15.1 PRINTABLE_RANGES
+# (clients/brain/pycompat/src/pyclass.rs). Keep human text on the host tables.
+# Regenerate with CPython 3.15 and pytest installed (PLAN.md, #43) by running
+# PYTHONPATH=src python3.15 tests/test_element_text.py
+_NEW_ROLE_CHARS = re.compile(
+    "["
+    "\u088f\u0897\u0c5c\u0cdc\u1acf-\u1add\u1ae0-\u1aeb\u1b4e-\u1b4f\u1b7f\u1c89-\u1c8a\u20c1"
+    "\u2427-\u2429\u2b96\u31e4-\u31e5\ua7cb-\ua7cf\ua7d2\ua7d4\ua7da-\ua7dc\ua7f1\ufbc3-\ufbd2"
+    "\ufd90-\ufd91\ufdc8-\ufdce\U000105c0-\U000105f3\U00010940-\U00010959\U00010d40-\U00010d65"
+    "\U00010d69-\U00010d85\U00010d8e-\U00010d8f\U00010ec2-\U00010ec7\U00010ed0-\U00010ed8"
+    "\U00010efa-\U00010efc\U00011380-\U00011389\U0001138b\U0001138e\U00011390-\U000113b5"
+    "\U000113b7-\U000113c0\U000113c2\U000113c5\U000113c7-\U000113ca\U000113cc-\U000113d5"
+    "\U000113d7-\U000113d8\U000113e1-\U000113e2\U000116d0-\U000116e3\U00011b60-\U00011b67"
+    "\U00011bc0-\U00011be1\U00011bf0-\U00011bf9\U00011db0-\U00011ddb\U00011de0-\U00011de9"
+    "\U00011f5a\U00013460-\U000143fa\U00016100-\U00016139\U00016d40-\U00016d79"
+    "\U00016ea0-\U00016eb8\U00016ebb-\U00016ed3\U00016ff2-\U00016ff6\U000187f8-\U000187ff"
+    "\U00018cff\U00018d09-\U00018d1e\U00018d80-\U00018df2\U0001cc00-\U0001ccfc"
+    "\U0001cd00-\U0001ceb3\U0001ceba-\U0001ced0\U0001cee0-\U0001cef0\U0001e5d0-\U0001e5fa"
+    "\U0001e5ff\U0001e6c0-\U0001e6de\U0001e6e0-\U0001e6f5\U0001e6fe-\U0001e6ff\U0001f6d8"
+    "\U0001f777-\U0001f77a\U0001f8b2-\U0001f8bb\U0001f8c0-\U0001f8c1\U0001f8d0-\U0001f8d8"
+    "\U0001fa54-\U0001fa57\U0001fa89-\U0001fa8a\U0001fa8e-\U0001fa8f\U0001fabe\U0001fac6"
+    "\U0001fac8\U0001facd\U0001fadc\U0001fadf\U0001fae9-\U0001faea\U0001faef\U0001fbcb-\U0001fbef"
+    "\U0001fbfa\U0002b73a-\U0002b73f\U0002cea2-\U0002cead\U000323b0-\U00033479"
+    "]+"
+)
+
+
+def _clean_role(value: Any) -> str | None:
+    if not isinstance(value, str) or value.isascii():
+        return _clean_text(value)
+    # Match the client's word breaks before whitespace folding and truncation.
+    text, changed = _NEW_ROLE_CHARS.subn(" ", value)
+    role = _clean_text(text)
+    # Never turn an unknown role into a single trusted token such as AXTextField
+    # by stripping a leading or trailing character the client cannot interpret.
+    if changed and role and " " not in role:
+        return None
+    return role
+
+
 def _int(v: Any) -> int | None:
     return v if type(v) is int and -(2**31) <= v < 2**31 else None
 
@@ -246,7 +287,7 @@ def parse_table(data: dict) -> ElementTable:
     for e in els:
         if not isinstance(e, dict):
             raise ValueError("invalid element")
-        n, role = _int(e.get("n")), _clean_text(e.get("role"))
+        n, role = _int(e.get("n")), _clean_role(e.get("role"))
         box = [_int(e.get(k)) for k in ("x", "y", "w", "h")]
         if n is None or n < 1 or role is None or None in box or n in seen:
             raise ValueError("invalid element")
@@ -311,7 +352,7 @@ def out_of_view_element(e: Any) -> dict | None:
     whole rectangle with a size and a side. None when it is not one."""
     if not isinstance(e, dict):
         return None
-    role = _clean_text(e.get("role"))
+    role = _clean_role(e.get("role"))
     box = [_int(e.get(k)) for k in ("x", "y", "w", "h")]
     side = e.get("side")
     if role is None or None in box or box[2] <= 0 or box[3] <= 0 or side not in SIDES:
