@@ -84,10 +84,12 @@ def compare(traces: Sequence[Replay], sample_ms: int, latency_ms: int) -> dict[s
 
     Each scenario is run under four conditions: every event delivered or the
     screen read every sample_ms, and a proposal at once (prepared) or after
-    latency_ms (reactive). Sampled runs are repeated over PHASES evenly spaced
+    latency_ms (reactive). Sampled runs use up to PHASES distinct integer
     offsets of the read against the events, because the outcome depends on
     where the reads happen to fall.
     """
+    count = min(PHASES, sample_ms)
+    offsets = [sample_ms * k // count for k in range(count)]
     rows = []
     for trace in traces:
         want = replay(trace)
@@ -97,7 +99,7 @@ def compare(traces: Sequence[Replay], sample_ms: int, latency_ms: int) -> dict[s
             "reactive_agrees": reactive_replay(trace) == want,
         }
         for delivery, step in (("every_event", 0), ("sampled", sample_ms)):
-            phases = [0] if step == 0 else [step * k // PHASES for k in range(PHASES)]
+            phases = [0] if step == 0 else offsets
             for path, latency in (("prepared", 0), ("reactive", latency_ms)):
                 runs = [deliver(trace, step, phase, latency) for phase in phases]
                 right = [run for run in runs if run.decision == want.decision]
@@ -118,6 +120,6 @@ def compare(traces: Sequence[Replay], sample_ms: int, latency_ms: int) -> dict[s
         "modelled": "event time, not measured; see README.md for the assumptions",
         "sample_ms": sample_ms,
         "reactive_latency_ms": latency_ms,
-        "phases": PHASES,
+        "phases": count,
         "scenarios": rows,
     }

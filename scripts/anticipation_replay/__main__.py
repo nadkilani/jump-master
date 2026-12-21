@@ -1,7 +1,7 @@
 """Replay format 1 files through the prepared plan. Offline, proposals only.
 
     python scripts/anticipation_replay replay FILE [--explain]
-    python scripts/anticipation_replay evaluate [DIR]
+    python scripts/anticipation_replay evaluate [DIR] [--browser-schedule]
     python scripts/anticipation_replay bench [--iterations N]
     python scripts/anticipation_replay compare [--sample-ms N] [--latency-ms N]
 
@@ -22,6 +22,18 @@ from replay_format import ReplayError, load
 
 HERE = Path(__file__).resolve().parent
 SCENARIOS = HERE / "scenarios"
+# Independent answer key for #294's default scheduled traces. Never learn
+# the expected first-decision time from the file we are about to score.
+BROWSER_TIMES_MS = {
+    "ready": 850,
+    "transient": 600,
+    "conflict": 700,
+    "switched": 650,
+    "held": 600,
+    "stopped": 600,
+    "late": 1750,
+    "unknown": 650,
+}
 
 
 def _compact(obj: object) -> str:
@@ -42,7 +54,16 @@ def _replay(args: argparse.Namespace) -> int:
 
 def _evaluate(args: argparse.Namespace) -> int:
     expected = json.loads((HERE / "expected.json").read_text(encoding="utf-8"))
-    traces = {trace.scenario: trace for trace in _load_all(args.folder)}
+    if args.browser_schedule:
+        for name, want in expected.items():
+            want["t_ms"] = BROWSER_TIMES_MS[name]
+    traces = {}
+    for trace in _load_all(args.folder):
+        if trace.scenario in traces:
+            raise ReplayError(f"duplicate scenario {trace.scenario!r}")
+        if trace.scenario not in expected:
+            raise ReplayError(f"unexpected scenario {trace.scenario!r}")
+        traces[trace.scenario] = trace
     rows = []
     for name, want in expected.items():
         got = replay(traces[name]).output() if name in traces else None
@@ -78,6 +99,9 @@ def main(argv: list[str] | None = None) -> int:
     one.set_defaults(run=_replay)
     every = commands.add_parser("evaluate", help="run the eight scenarios against expected.json")
     every.add_argument("folder", type=Path, nargs="?", default=SCENARIOS)
+    every.add_argument(
+        "--browser-schedule", action="store_true", help="use the browser fixture's default scheduled times"
+    )
     every.set_defaults(run=_evaluate)
     bench = commands.add_parser("bench", help="measure local decision time")
     bench.add_argument("--iterations", type=_positive, default=20000)

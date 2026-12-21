@@ -24,6 +24,14 @@ python scripts/anticipation_replay compare                 # modelled: prepared 
 message on stderr and nothing on stdout. `evaluate` exits 1 if any scenario differs. Python 3.11
 or later, standard library only.
 
+For the [browser fixture](https://github.com/nadkilani/jump-master/pull/294), export one
+scheduled JSON per scenario with its default options, including the scenario-specific
+deadline and no jitter. Run `python scripts/anticipation_replay evaluate DIR --browser-schedule`.
+This uses a separate answer key for the browser's default scheduled times. Both modes
+check the exact decision, event index and time. Missing cases count as failures.
+Duplicate or unexpected scenario names give exit 2. For individual measured or
+customized runs, use `replay FILE` and compare with an independently recorded expectation.
+
 ## How it decides
 
 | File | What it holds |
@@ -129,7 +137,8 @@ path does not. A real reactive decision is a model call, which this experiment d
 
 - The screen is read every 1,000 ms, the rate the plan gives for the Gemini backend. A read
   sees the latest state only. Each scenario is run at 20 evenly spaced offsets of the read
-  against the events.
+  against the events. For an interval shorter than 20 ms, each distinct integer offset
+  runs once. For example, `compare --sample-ms 15` samples offsets 0 through 14 ms.
 - `held` and `stop` come from the app, not from a picture, and arrive at once.
 - A prepared proposal takes no time. A reactive one takes 300 ms, the plan's own median for an
   unnamed button. Before a slow proposal counts, it is checked against the present with perfect

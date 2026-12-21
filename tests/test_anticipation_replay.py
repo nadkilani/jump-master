@@ -138,6 +138,47 @@ def test_evaluate_passes_all_eight_and_fails_when_one_is_wrong(ar, tmp_path, cap
     assert sorted(row["scenario"] for row in report["scenarios"] if not row["pass"]) == ["late", "ready"]
 
 
+@pytest.mark.parametrize("filename", ["00-error.json", "zz-error.json"])
+def test_evaluate_rejects_duplicate_scenarios_in_either_order(ar, tmp_path, capsys, filename):
+    for path in (HERE / "scenarios").glob("*.json"):
+        (tmp_path / path.name).write_bytes(path.read_bytes())
+    wrong = doc([ev(0, "working"), ev(850, "error")], scenario="ready")
+    (tmp_path / filename).write_text(json.dumps(wrong), encoding="utf-8")
+    assert ar.main(["evaluate", str(tmp_path)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "duplicate scenario 'ready'" in captured.err
+
+
+def test_evaluate_never_silently_discards_an_extra_scenario(ar, tmp_path, capsys):
+    (tmp_path / "other.json").write_text(json.dumps(doc([], scenario="other")), encoding="utf-8")
+    assert ar.main(["evaluate", str(tmp_path)]) == 2
+    assert "unexpected scenario 'other'" in capsys.readouterr().err
+
+
+def test_browser_schedule_keeps_strict_times_and_does_not_relax_default_evaluation(ar, tmp_path, capsys):
+    # #294's scheduled offsets differ from our own, even without jitter.
+    times = dict(ready=850, transient=600, conflict=700, switched=650, held=600, stopped=600, late=1750, unknown=650)
+    for name, t in times.items():
+        path = HERE / "scenarios" / f"{name}.json"
+        trace = json.loads(path.read_text(encoding="utf-8"))
+        trace["events"][1]["t_ms"] = t
+        if name == "late":
+            trace["deadline_ms"] = 1500
+        (tmp_path / path.name).write_text(json.dumps(trace), encoding="utf-8")
+    assert ar.main(["evaluate", str(tmp_path)]) == 1
+    assert json.loads(capsys.readouterr().out)["passed"] == 1
+    args = ["evaluate", str(tmp_path), "--browser-schedule"]
+    assert ar.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["passed"] == 8
+    path = tmp_path / "transient.json"
+    trace = json.loads(path.read_text(encoding="utf-8"))
+    trace["events"][1]["t_ms"] += 1
+    path.write_text(json.dumps(trace), encoding="utf-8")
+    assert ar.main(args) == 1
+    assert json.loads(capsys.readouterr().out)["passed"] == 7
+
+
 # --- what invalidates a plan ---
 
 
@@ -466,6 +507,18 @@ def test_compare_reports_agreement_and_losses_for_every_scenario(ar, capsys):
     for name in ("conflict", "switched", "unknown"):
         assert rows[name]["sampled_prepared"]["wrong_decisions"] == ["notify"]
         assert rows[name]["sampled_prepared"]["correct"] == rows[name]["sampled_reactive"]["correct"] == 5
+
+
+@pytest.mark.parametrize("step", [1, 15, 20])
+def test_short_intervals_count_each_integer_offset_once(ar, capsys, step):
+    assert ar.main(["compare", "--sample-ms", str(step)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["phases"] == step
+    ready = next(row for row in report["scenarios"] if row["scenario"] == "ready")
+    for path, latency in (("prepared", 0), ("reactive", 300)):
+        assert ready[f"every_event_{path}"]["runs"] == 1
+        assert ready[f"sampled_{path}"]["runs"] == step
+        assert ready[f"sampled_{path}"]["median_delay_ms"] == (step - 1) / 2 + latency
 
 
 # --- the benchmark ---
