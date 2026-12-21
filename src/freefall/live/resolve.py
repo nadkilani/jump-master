@@ -622,6 +622,88 @@ def rect_of(c: dict) -> tuple[int, int, int, int] | None:
     return (x, y, w, h) if w > 0 and h > 0 else None
 
 
+def clear_point(
+    c: dict,
+    elements: list[dict] | None,
+    *,
+    min_side: int = 6,
+) -> tuple[int, int] | None:
+    """Click point for `c`: exact center when unobstructed, else the center of
+    the largest uncovered interior square (>= min_side px), or None when fully
+    covered by a higher-layer overlay or overlapping interactive sibling."""
+    r = rect_of(c)
+    if r is None:
+        return centre(c)
+    tx, ty, tw, th = r
+    cx, cy = int(tx + tw / 2), int(ty + th / 2)
+    if not elements:
+        return cx, cy
+
+    c_layer = bool(c.get("layer"))
+    occluders: list[tuple[int, int, int, int]] = []
+    for o in elements:
+        if o is c or not isinstance(o, dict) or o.get("side"):
+            continue
+        or_ = rect_of(o)
+        if or_ is None or or_ == r:
+            continue
+        ox, oy, ow, oh = or_
+        if ox + ow <= tx or ox >= tx + tw or oy + oh <= ty or oy >= ty + th:
+            continue
+        o_layer = bool(o.get("layer"))
+        if o_layer and not c_layer:
+            occluders.append(or_)
+            continue
+        if o_layer != c_layer:
+            continue
+        role = o.get("role")
+        if role not in INTERACTIVE or role in STATIC_TEXT:
+            continue
+        o_contains_c = ox <= tx and oy <= ty and ox + ow >= tx + tw and oy + oh >= ty + th
+        c_contains_o = tx <= ox and ty <= oy and tx + tw >= ox + ow and ty + th >= oy + oh
+        if not o_contains_c and not c_contains_o:
+            occluders.append(or_)
+
+    if not occluders or not any(ox <= cx < ox + ow and oy <= cy < oy + oh for ox, oy, ow, oh in occluders):
+        return cx, cy
+
+    if tw < min_side or th < min_side:
+        return None
+    step = 1 if tw * th <= 16384 else max(2, int(((tw * th) / 16384) ** 0.5) + 1)
+    cols = tw // step
+    rows = th // step
+    need = max(1, (min_side + step - 1) // step)
+    if cols < need or rows < need:
+        return None
+
+    prev = [0] * cols
+    best_side = 0
+    best_r = 0
+    best_c = 0
+    half = step // 2
+    for row in range(rows):
+        py = ty + row * step + half
+        cur = [0] * cols
+        for col in range(cols):
+            px = tx + col * step + half
+            if any(ox <= px < ox + ow and oy <= py < oy + oh for ox, oy, ow, oh in occluders):
+                continue
+            val = 1 if row == 0 or col == 0 else 1 + min(prev[col], cur[col - 1], prev[col - 1])
+            cur[col] = val
+            if val > best_side:
+                best_side = val
+                best_r = row
+                best_c = col
+        prev = cur
+
+    if best_side < need:
+        return None
+    sq_x = tx + (best_c - best_side + 1) * step
+    sq_y = ty + (best_r - best_side + 1) * step
+    sq_px = best_side * step
+    return int(sq_x + sq_px // 2), int(sq_y + sq_px // 2)
+
+
 def _reading_order(c: dict) -> tuple[int, int]:
     return round(c.get("y", 0) / 8), c.get("x", 0)
 
@@ -1097,10 +1179,25 @@ class Resolver:
             return known
         return await self.refresh()
 
-    def _found(self, c: dict, via: str, t0: float, score: float) -> Found:
+    def _found(
+        self, c: dict, via: str, t0: float, score: float, *, elements: list[dict] | None = None
+    ) -> Found:
+        pt = clear_point(c, elements) if elements and not c.get("side") else centre(c)
+        if pt is None:
+            return Found(
+                -1,
+                -1,
+                describe(c),
+                via,
+                (time.perf_counter() - t0) * 1000,
+                score,
+                c.get("role", ""),
+                rect_of(c),
+                error=f"{describe(c)} is covered by another control on screen",
+            )
         return Found(
-            int(c["x"] + c["w"] / 2),
-            int(c["y"] + c["h"] / 2),
+            pt[0],
+            pt[1],
             describe(c),
             via,
             (time.perf_counter() - t0) * 1000,
@@ -1205,7 +1302,7 @@ class Resolver:
                     weak = (c, s, "ax_known")
                 else:
                     self.stats["ax_known"] += 1
-                    return self._found(c, "ax", t0, s)
+                    return self._found(c, "ax", t0, s, elements=known)
         cands: list[dict] | None = None
         while weak is None and self.ax_query is not None:
             # A table can arrive while the client is answering ax.query.
@@ -1222,7 +1319,7 @@ class Resolver:
                     weak = (c, s, "ax")
                     break
                 self.stats["ax"] += 1
-                return self._found(c, "ax", t0, s)
+                return self._found(c, "ax", t0, s, elements=cands)
             if getattr(cands, "final", False):
                 break
             remaining = deadline - time.perf_counter()
@@ -1253,14 +1350,14 @@ class Resolver:
                 why += f" ({note})" if note else ""
                 return Found(-1, -1, target, "ax", (time.perf_counter() - t0) * 1000, error=why)
             self.stats[via] += 1
-            return self._found(c, "ax", t0, s)
+            return self._found(c, "ax", t0, s, elements=self.known() if via == "ax_known" else cands)
         # The choice question is over the window's elements; a final answer
         # holds none of them (only the taskbar's, already matched by name).
         if cands and self.chooser is not None and not getattr(cands, "final", False):
             c = await self._choose(target, cands)
             if c is not None:
                 self.stats["ax_choice"] += 1
-                return self._found(c, "ax+choice", t0, 0.8)
+                return self._found(c, "ax+choice", t0, 0.8, elements=cands)
         frame = self.frame()
         if self.grounder is not None and frame is not None:
             digest = hashlib.sha256(frame.jpeg).digest()
