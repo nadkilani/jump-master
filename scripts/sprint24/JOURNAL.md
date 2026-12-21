@@ -1857,3 +1857,191 @@ sensors. Stop prioritizing parse optimization if higher replacement
 eliminates the small savings. Next free training seed 219, development
 seed 2122. Blind range still untouched. The next two-hour review
 and repository triage are due at 07:25 UTC.
+
+## 06:24 UTC — eight-minute checkpoint
+
+At e7fb149 the worker was active on fit 216. It completed 216 and
+217, then paused at the block boundary at 06:18:11. First two
+[selection training](README.md#training-for-likely-selection) blocks
+2090–2099 and 2100–2109. Both interventions reduced selected ECE10
+but **lost useful checks**. Against their own matched controls, pooled
+weighting lost 23 and 42 hits including 19 and 32 failed opportunities.
+Randomized weighting lost 28 and 63 including 38 and 41 failed.
+Effective training size by squared weight concentration fell from 128k
+to about 74.3k. Stop tuning this weighting rule. Preserve the third
+prespecified replication in the queue.
+
+The [ordered receipt](README.md#ordered-synchronous-receipt) at 9fe77b6
+passed 112 Linux tests and scoped Ruff checks. The unchanged repository
+lint failure matched the previous log. No other worker ran during
+browser measurements. Seed 2122 disqualified the new policy. The
+first read saw a gap, with no outcomes and no attempted clicks,
+63.8 ms elapsed at collection. The page already showed a preview.
+Attaching after the page starts leaves a window where an initial
+wait can disappear before subscription. This is a plausible mechanism.
+The raw row does not identify why the driver stalled. Retain the
+3,000 ms penalty, do not replay the seed and do not pool the failed
+arm in a promotion comparison. At this checkpoint 2123 was running.
+Predeclare 2154 and 2155 to test subscribing before the start.
+
+**External check.** [OpenDyv issue 339](https://github.com/OttoOps/opendyv/issues/339)
+reports a successful click at 6.6 s and the expected button exit
+code but a timeout at 40 s in a Skydive session on Linux. The
+[referenced handler](https://github.com/OttoOps/opendyv/blob/d20e6a4aa65302c9d6b273ebf916fc92052f1f37/crates/opendyv-app/src/mcp.rs#L369-L406)
+distinguishes individual commands from task completion. Its
+[deadline handling](https://github.com/OttoOps/opendyv/blob/d20e6a4aa65302c9d6b273ebf916fc92052f1f37/crates/opendyv-app/src/mcp.rs#L474-L501)
+can return a timeout. This is an individual third-party report
+and a source inspection, without a matched run or a verified cause.
+Measure application evidence separately from acknowledgement and
+final reporting. Silence cannot authorize a retry or prove success.
+
+## 06:26 UTC — reject late subscription
+
+Isolated Chromium 156.0.8078.79 from 06:18:38 through 06:25:48.
+Seeds 2122 and 2123. Regenerated 1,000 expected receipt sequences.
+All policies preserved 20/20 exact cancellations, with no unsafe or
+refused proposals. The only gap was job 94 (zero-based) on 2122 in
+ordered receipt. The paired tool rejected this comparison. No seed
+was discarded. Used the unchanged standalone scheduler for 2122.
+The fixed fifth measure is independent of the browser trials.
+
+| Observer + scheduler | Reaction p95 ms | Workflow median ms | Exact ≤500 | Corrected ≤40 | Useful / 1,646 | Wasted / 4,000 | Python CPU ms/job |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.3 | 502.40 | 86/180 | 60/80 | 855 | 3,145 | 17.31 |
+| Event + boosted | 10.3 | 393.70 | 162/180 | 80/80 | 1,181 | 2,819 | 13.62 |
+| Captured + boosted | 0.4 | 372.30 | 176/180 | 80/80 | 1,181 | 2,819 | 8.67 |
+| Continuous + boosted | 0.4 | 374.00 | 175/180 | 80/80 | 1,181 | 2,819 | 13.66 |
+| Ordered receipt + boosted, ineligible | 0.4 | 375.55 | 173/180 | 80/80 | 1,181 | 2,819 | 11.04 |
+
+Ordered receipt cost less driver CPU than continuous but failed the
+eligibility condition. Retain captured. In these runs 111 of 900
+captured latencies rounded to zero before paint.
+
+## 06:30 UTC — arrival forecast versus the value of an earlier read
+
+Revision 77c6ff4. [Commands](README.md#forecast-the-observation-time),
+06:26:21–06:29:30. Fits 219, 220 and 221, validation seeds 1000219,
+1000220 and 1000221, fresh simulated groups 2124–2153. The network
+had 8,288 parameters. Epochs 11, 6 and 6 won on validation. Web
+validation chose 300 ms for ETA and direct on all fits, 300/350/300
+for boosted and 250/300/300 for forecast. The supervised ranker
+uses only the 500 ms output. Joint maximizes expected time saved
+over all four jobs and seven possible times. No new browser scores
+in this subsection. Keep the 06:26 first four measures.
+
+Across 60,000 groups and 24,012 opportunities, parentheses denote
+failed outcomes. Earlier evidence assumes no notice before the
+fallback at 500 ms. The final two columns are counterfactual ms
+saved per group before charging inference, probe or verifier cost.
+A dash retains the named job choice from the corresponding baseline.
+
+| Ranker and time | Useful (failed) | Wasted | Earlier (failed) | No notice | Notice lag 50 ms |
+|---|---:|---:|---:|---:|---:|
+| ETA + validation | 12,993 (1,279) | 47,007 | 6,760 (625) | 22.53 | .768 |
+| Boosted + validation | 17,283 (2,327) | 42,717 | 9,926 (1,295) | 29.94 | .987 |
+| Direct + validation | 17,792 (2,441) | 42,208 | 9,528 (1,293) | 31.76 | 1.042 |
+| Forecast + validation | 17,818 (2,640) | 42,182 | 8,693 (1,301) | 30.94 | 1.031 |
+| Joint job and time | 17,718 (2,921) | 42,282 | 9,562 (1,531) | 31.74 | 1.075 |
+| Boosted + 300 | — | — | 9,197 (1,214) | 30.66 | 1.011 |
+| Boosted + extrapolation | — | — | 5,140 (1,074) | 19.80 | 1.084 |
+| Boosted + learned time | — | — | 9,333 (1,230) | 30.36 | 1.061 |
+| Forecast + learned time | — | — | 9,580 (1,410) | 31.25 | 1.100 |
+
+Forecast gained 535 hits vs boosted, including 313 failed and
+222 ready. The paired 95% intervals in points were [1.44, 3.06],
+[.82, 2.38] and [2.09, 3.66]. Against direct the aggregate gain was
+only 26 with 173 fewer ready. Late clocks reduced forecast to 17,451
+vs direct at 17,637. Joint gained 594 failed but lost 159 ready
+vs boosted. Its modeled savings vs boosted with missing notifications
+were 1.03 [.38, 1.67], 2.95 [2.27, 3.63] and 1.41 [.75, 2.06]
+ms/group. Direct with a constant tied it within .03 ms in aggregate.
+With 50 ms delivery, joint gained only .061 [−.034, .157], .093
+[−.011, .196] and .109 [.017, .201]. Prompt independent delivery
+leaves no upside. Do not put this model in the response path.
+
+Conditional mean absolute timing error improved from 100.87 ms at
+the 300 ms midpoint to 95.21. On separate homogeneous cohorts,
+midpoint → model was 102.55 → 92.66 for Word, 102.27 → 93.09 for
+Excel, 100.87 → 99.45 for PowerPoint and 99.79 → 95.37 for media.
+The same loopback transfers evaluated under each fit showed a reversal.
+Average error was 140.49 vs 100.90 ms on variable and 143.23 vs
+98.00 on burst. These are repeated measurements of the same jobs.
+On variable links, changing only boosted's time lost 19.55, 24.55 and
+18.49 ms/group in the missing-notice scenario. Do not generalize web
+timing to downloads. At 8d692bd, queue a [paired transfer test](README.md#does-timing-transfer-across-sensors)
+using fits 222–224 and 2156–2185. Preserve the matched controls and
+check the same-job comparison separately from joint selection.
+
+## 06:35 UTC — subscribe before starting work
+
+Revision 69ff1fd. [Early subscription commands](README.md#subscribe-before-work-starts).
+The controlled test on seed 109 advanced the page to its first
+preview before Python returned. The late reader rejected a missing
+initial wait. The early reader preserved it and returned a single
+verified receipt on the next call. Another test refused to inherit
+a previous job's wait in the absence of a new start. This demonstration
+depends on the isolated single-source fixture.
+
+Timed in Chromium 156.0.8078.79 in isolation from 06:29:30 through
+06:35:19. At the 06:32 checkpoint 2154 had passed and 2155 started.
+Regenerated all 800 expected sequences and checked each outcome,
+including 20/20 exact cancellations per policy. No gaps reported,
+refusals, incorrect jobs or unsafe proposals. The second set of trials
+does not rehabilitate the earlier failed ordered receipt trial.
+
+| Observer + scheduler | Reaction p95 ms | Workflow median ms | Exact ≤500 | Corrected ≤40 | Useful / 1,633 | Wasted / 4,000 | Python CPU ms/job |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 865 | 3,135 | 17.12 |
+| Captured + boosted | 0.4 | 366.30 | 176/180 | 80/80 | 1,183 | 2,817 | 9.06 |
+| Ordered receipt + boosted | 0.5 | 366.35 | 176/180 | 79/80 | 1,183 | 2,817 | 10.65 |
+| Armed + boosted | 0.5 | 363.80 | 176/180 | 80/80 | 1,183 | 2,817 | 10.94 |
+
+Armed minus captured, paired 95% intervals, reaction +.10 [−.10, .20]
+ms, workflow −2.50 [−4.85, 2.75] ms, deadline unchanged [−2.22,
+2.22 points] and correction unchanged. Both delivered 2,200 snapshots.
+CPU increased 1.88 [1.26, 2.55] ms/job. Installation precedes the
+workflow clock but is charged to Python CPU. Pre-paint timing rounded
+66 armed and 127 captured reactions to zero. Keep captured as the
+synthetic incumbent. Take early registration and loss detection to
+a separate Windows shadow test. Stop tuning submillisecond DOM
+dispatch on this fixture.
+
+At 06:25:48–06:26:21 all 120 lab tests passed on Linux. After adding
+the paired transfer diagnostic, reran the eight timing and budget
+tests and the other worker's full 114-test suite. Scoped Ruff lint,
+formatting and diff checks passed. `make ci` still stops on the same
+25 unrelated Ruff issues. The failure log matched the earlier one
+byte for byte. No CI changes.
+
+```sh
+python -m unittest scripts.sprint24.test_{timing,selection,payoff,budget,calibrate,blend,shared_link,temporal,fence,meter,local,preparse,profile_shift,source_mix,interrupt,verifier,failure_rank,shadow,adapt,bench,receipt,stream,reliability,uncertainty,window}
+```
+
+**Next checkpoint.** Inspect `.scratch/s24/pipeline` and the logs under
+`.scratch/s24`. The early-subscription trials held the exclusive lock
+until 06:35:22. Then `selection.sh` resumed fit
+218 before worksheet seeds 2082–2085. The waiting `transfer-time.sh`
+runs 222, 223 and 224 only after selection prints done. Do not
+restart a waiting process. Check the process list, timestamps,
+`armed.log`, `selection.log`, `transfer-time.log` and the latest
+`.part` file first. If a worker is absent **and** incomplete, run
+`bash .scratch/s24/start-selection.sh` or
+`bash .scratch/s24/start-transfer-time.sh` as appropriate. These
+resume completed blocks under the lock and stop at 00:41 UTC.
+Use `.scratch/s24/pipeline/pause` between blocks before another
+timed measurement. A pause can require resuming both workers in
+order. Use the README for complete reproduction from scratch.
+
+Inspect with `python .scratch/s24/sum-selection.py`,
+`python .scratch/s24/sum-payoff.py`,
+`python .scratch/s24/aggregate-timing.py` and
+`python .scratch/s24/brief-transfer-time.py`. Check the latency
+benefit of changing only time on the same selection against a
+simple midpoint. Compare earlier failure checks. Drop transfer
+timing if it does not recover under common queue contention or
+if the benefit disappears under short delivery lag. Next free
+training seed 225, development seed 2186. The blind range is intact.
+Reassess and review open work at 07:25 UTC.
+
+Both [previous Windows jobs](https://github.com/nadkilani/jump-master/actions/runs/50741351442)
+on e7fb149 passed before the next push. They do not test the lab.

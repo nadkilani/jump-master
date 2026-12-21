@@ -144,3 +144,29 @@ with a corrupt last cell. Time copying and acquiring the final bytes
 separately from parsing. The Linux experiment starts with bytes in
 memory. Extra CPU outstripped the latency saved, even when 75% of
 the provisional artifacts were unchanged.
+
+## Separate completion evidence from acknowledgement
+
+Use a generated local operation with a known application outcome.
+Timestamp command acknowledgement, the first independently verified
+postcondition, arrival of the ordinary notice and the final inert report
+on comparable clocks. Include a missing notice, an early acknowledgement
+with a later failure and a stop during verification. Report incomplete
+evidence explicitly. Do not repeat a completed operation just because
+task reporting timed out.
+
+First test whether the observer can subscribe before requesting work
+and retain ordered changes during a driver stall. Count installation
+time and CPU from before subscription. Replay the same visible label
+on a different operation. Require fresh source identity and a witnessed
+start even if the screen looks identical. Never infer continuity from
+label, path, elapsed time or a forecast.
+
+The [timing study](README.md#forecast-the-observation-time) estimates
+the value of a single extra check. Replay actual notice delays on
+disposable fixtures before prototyping it. Compare that estimate with
+a fixed 300 ms read, measured inference cost, the read itself and the
+cost of queueing other checks. With a simulated 50 ms delay, joint
+selection added less than 0.1 ms/group on average over boosted with
+a fixed time. Do not alter the independent notification, cancellation
+or failure paths to make speculative work useful.
