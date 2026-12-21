@@ -50,6 +50,7 @@ class ChangeMemory:
         self.scope = None
         self.thumb = None
         self.last = None
+        self.last_seq = None
 
     def expire(self, now: float) -> None:
         if self.last is not None and now - self.last >= self.seconds:
@@ -66,6 +67,7 @@ class ChangeMemory:
         self.scope = view(frame)
         self.thumb = thumb
         self.last = frame.t
+        self.last_seq = frame.seq
 
     def recent(self, now: float) -> list[dict]:
         self.expire(now)

@@ -183,3 +183,49 @@ def test_hold_during_comparison_invalidates_the_inflight_result(monkeypatch):
             await s.live_stop()
 
     asyncio.run(run())
+
+
+def test_identical_frame_after_metadata_timeout_recovers_only_same_view_changes(monkeypatch):
+    async def run():
+        s, _ = local_session()
+        s.cfg.live_visual_changes = True
+        timed_out = asyncio.Event()
+        wait_for = s.ring.wait_for
+
+        async def watch_timeout(predicate, timeout, poll=None):
+            result = await wait_for(predicate, timeout, poll)
+            if timeout == live.META_GRACE_S and result is None:
+                timed_out.set()
+            return result
+
+        monkeypatch.setattr(s.ring, "wait_for", watch_timeout)
+        await s.live_start()
+        a = s.live
+
+        async def missed_then_repeated(flash, display):
+            timed_out.clear()
+            late = capture(s.clock.now(), flash)
+            late.meta["client_ts"] = 1
+            s.ring.push(late)
+            await asyncio.wait_for(timed_out.wait(), 3)
+            assert not (await a.tool_recent_changes())["ok"]
+            late.meta.update(display=display, meta_received=True)
+            s.ring.notify()
+            repeat = capture(s.clock.now(), flash, display)
+            repeat.meta.update(client_ts=2, meta_received=True)
+            repeat.changed = repeat.jpeg != late.jpeg
+            assert not repeat.changed
+            s.ring.push(repeat)
+            await until(lambda: a.changes.last == repeat.t)
+
+        try:
+            s.ring.push(capture(s.clock.now()))
+            await until(lambda: a.changes.thumb is not None)
+            await missed_then_repeated(True, 1)
+            assert [e["region"] for e in (await a.tool_recent_changes())["changes"]] == ["top left"]
+            await missed_then_repeated(False, 2)
+            assert (await a.tool_recent_changes())["changes"] == []
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())

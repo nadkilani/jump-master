@@ -1358,7 +1358,9 @@ class LiveAgent:
             scope = view(frame)
             if memory.scope != scope:
                 memory.clear()
-            if not frame.changed and memory.thumb is not None:
+            # Client JPEGs are compared to the previous ring frame. If we skipped
+            # that frame (e.g. late metadata), our thumbnail can still differ.
+            if not frame.changed and memory.thumb is not None and memory.last_seq == seq - 1:
                 memory.observe(frame, memory.thumb, None)
                 continue
             size = (frame.width, frame.height)
