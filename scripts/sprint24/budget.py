@@ -22,7 +22,17 @@ def replace(rows, prior, seed):
     return result
 
 
-def train(rows, trees, seed, *, weights=None):
+def binary_examples(x, targets):
+    """Represent Bernoulli cross entropy with fractional success and failure weights."""
+    import numpy as np
+
+    p = np.asarray(targets, dtype=float)
+    if p.shape != (len(x),) or not np.isfinite(p).all() or np.any((p < 0) | (p > 1)):
+        raise ValueError("expected one probability per example")
+    return np.repeat(x, 2, axis=0), np.tile([0, 1], len(p)), np.column_stack((1 - p, p)).ravel()
+
+
+def train(rows, trees, seed, *, weights=None, targets=None):
     import numpy as np
     from sklearn.ensemble import HistGradientBoostingClassifier
 
@@ -32,9 +42,14 @@ def train(rows, trees, seed, *, weights=None):
     order = np.random.default_rng(seed).permutation(len(rows))
     x = matrix(rows, "base")[order]
     sample_weight = None if weights is None else weights[order]
+    features, labels = x, useful(rows)[order]
+    if targets is not None:
+        if weights is not None or len(targets) != len(x):
+            raise ValueError("expected unweighted rows with one target each")
+        features, labels, sample_weight = binary_examples(x, np.asarray(targets)[order])
     estimator = HistGradientBoostingClassifier(
         max_iter=trees, max_leaf_nodes=15, early_stopping=False, random_state=42
-    ).fit(x, useful(rows)[order], sample_weight=sample_weight)
+    ).fit(features, labels, sample_weight=sample_weight)
     payload = export(estimator, "base")
     model = Shadow.load(payload)
     # Check a fixed training slice before independent evaluation on the reader.
@@ -92,8 +107,9 @@ def experiment(root, models, first, names=NAMES):
         print(json.dumps({key: report(samples, names, names)}), flush=True)
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_study(description, names, min_seed, min_first, prepare):
+    """Share the controls, exported cost checks and evaluation across equal-budget fits."""
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("root", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--train-seed", type=int)
@@ -102,16 +118,20 @@ if __name__ == "__main__":
     action.add_argument("--time", action="store_true")
     args = parser.parse_args()
     portable = args.root / "portable"
-    models = {k: Shadow.load((portable / f"{k}.json").read_bytes()) for k in NAMES[1:3]}
+    models = {k: Shadow.load((portable / f"{k}.json").read_bytes()) for k in names[1:3]}
     trees = len(models["boosted"].trees)
     if not args.time:
-        if not 2050 <= args.first <= 99999990 or args.train_seed is None or not 213 <= args.train_seed < 1000000:
+        if (
+            not min_first <= args.first <= 99999990
+            or args.train_seed is None
+            or not min_seed <= args.train_seed < 1000000
+        ):
             parser.error("expected fresh training and development seeds")
         from threadpoolctl import threadpool_limits
 
         with threadpool_limits(limits=1):
-            fit(args.root, args.out, args.train_seed, trees)
-    for key in NAMES[3:]:
+            prepare(args.root, args.out, args.train_seed, models)
+    for key in names[3:]:
         model = Shadow.load((args.out / f"{key}.json").read_bytes())
         if model.encoder != "base" or len(model.trees) != trees:
             raise ValueError("mismatched inference budget")
@@ -119,4 +139,10 @@ if __name__ == "__main__":
     if args.time:
         print(json.dumps(time_groups(portable, models)))
     else:
-        experiment(args.root, models, args.first)
+        experiment(args.root, models, args.first, names)
+
+
+if __name__ == "__main__":
+    run_study(
+        __doc__, NAMES, 213, 2050, lambda root, out, seed, models: fit(root, out, seed, len(models["boosted"].trees))
+    )
