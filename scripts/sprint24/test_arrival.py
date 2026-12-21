@@ -16,7 +16,7 @@ def wave():
     chosen = cadence.plan(start)[0][:4]
     checked = [-1.0] * 8
     rows = []
-    for i, end in zip(chosen, [40.0, 150.0, 150.25, 500.0], strict=True):
+    for i, end in zip(chosen, [40.0, 150.25, 150.5, 500.0], strict=True):
         checked[i] = end
         event = "failed" if cadence.schedule(start + i)[0] else "ready"
         rows.append(([[30, 0.5]], event, round(end), 5))
@@ -27,7 +27,7 @@ def wave():
         pending=4,
         checked_ms=checked,
         sampled_ms=0.25,
-        delivered_ms=50,
+        delivered_ms=50.25,
         done=[True, False, False, False],
         lag_ms=50,
         latest=[[35, -1]] * 4,
@@ -58,6 +58,7 @@ class ArrivalTests(unittest.TestCase):
             ("chosen", data["chosen"][::-1]),
             ("checked_ms", [float("nan")] * 8),
             ("sampled_ms", 51),
+            ("delivered_ms", 40.5),
             ("lag_ms", 0),
             ("latest", [[36.5, -1]] * 4),
         ):

@@ -56,6 +56,10 @@ def validate(wave, lag):
     delivered = wave["delivered_ms"]
     if wave["lag_ms"] != lag or not (0 <= wave["sampled_ms"] <= delivered < math.inf):
         raise ValueError("invalid delivery clock")
+    # Allow one microsecond for timer precision. A configured delay is
+    # not evidence that the delivery path actually incurred that delay.
+    if delivered - wave["sampled_ms"] + 0.001 < lag:
+        raise ValueError("shorter than configured delivery delay")
     for i, row, reading, done in zip(chosen, wave["rows"], wave["latest"], wave["done"], strict=True):
         p, event, delay, age = row
         expected = "failed" if cadence.schedule(wave["start"] + i)[0] else "ready"
