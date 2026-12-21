@@ -1,14 +1,15 @@
 """Observe one fixture continuously, including while Python is choosing.
 
-Create Stream(page) immediately after the fixture, call read(epoch) in
-place of the one-shot observation, and reset() in finally before reuse.
+Attach immediately after setup, or before a new isolated fixture starts.
+Call read(epoch) instead of the one-shot observation. Call reset() in
+finally before reuse.
 A Playwright error disqualifies the trial. Never retry a missed generation.
 """
 
 from playwright.sync_api import JSHandle, Page
 
 # Private per-case state. No page globals, fixture internals or dispatch.
-_OPEN = """() => {
+_OPEN = """beforeStart => {
     const fifo = [];
     let last, failure, wake, cursor = -1;
     const observer = new MutationObserver(sample);
@@ -48,10 +49,13 @@ _OPEN = """() => {
     }
 
     observer.observe(document.body, {childList: true, subtree: true, characterData: true});
-    sample();
+    if (!beforeStart) sample();
     return {
         async read(epoch, immediate = false) {
             if (epoch !== cursor || wake) throw new Error("out of sequence");
+            // An early subscription must witness the new scope's first mutation.
+            // Do not poll a prior fixture when no start has been observed.
+            if (beforeStart && !last && !failure) fail("start not witnessed");
             sample();
             if (immediate && !fifo.length && !failure) fail("missing synchronous receipt");
             if (!fifo.length && !failure && !last.stopped) {
@@ -80,9 +84,9 @@ _OPEN = """() => {
 class Stream:
     """One reader per fixture. Epochs can repeat across different fixtures."""
 
-    def __init__(self, page: Page):
+    def __init__(self, page: Page, *, before_start: bool = False):
         self.page = page
-        self._handle: JSHandle | None = page.evaluate_handle(_OPEN)
+        self._handle: JSHandle | None = page.evaluate_handle(_OPEN, before_start)
 
     def read(self, epoch: int) -> dict:
         if self._handle is None:

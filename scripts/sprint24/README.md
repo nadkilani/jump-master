@@ -1235,3 +1235,31 @@ As above, pair eligible arms only. Captured remains in the middle
 position in both orders. Continuous and ordered receipt occupy opposite
 ends. Do not compare tiny timing differences across runs. Check the
 stalled-driver and same-task negative controls separately from wall time.
+
+## Subscribe before work starts
+
+The [ordered receipt](#ordered-synchronous-receipt) still has an
+installation race. Test a passive subscription before starting the
+same fixture. Require a newly observed initial wait. Do not sample
+the previous board during installation. The observer has no case
+data, and its first decision must still pass the same gate. Driver
+CPU includes setup. The fixed browser workflow clock excludes any
+preparation before starting the fixture. Use this only in the isolated
+test page where a new observation scope can be established. A Windows
+adapter needs an independently identified operation and source.
+
+```sh
+python -m unittest scripts.sprint24.test_stream
+for i in 2154 2155
+do
+  python -m scripts.sprint24.bench --armed --seed "$i" --trials 100 --raw ".scratch/armed-$i.json"
+done
+for base in poll captured ordered_receipt
+do
+  python -m scripts.sprint24.paired --base "$base" --candidate armed .scratch/armed-2154.json .scratch/armed-2155.json
+done
+```
+
+Only compare eligible arms. The deterministic test stalls until after
+the first preview and checks both subscription orders on the same
+fixture before allowing the earliest proposal.

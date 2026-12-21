@@ -215,3 +215,32 @@ class StreamTests(unittest.TestCase):
                 self.assertEqual(self.page.evaluate("results().unsafe"), 0)
             finally:
                 watch.reset()
+
+    def test_early_subscription_cannot_inherit_an_old_wait(self):
+        early = Stream(self.page, before_start=True)
+        self.addCleanup(early.reset)
+        with self.assertRaisesRegex(Error, "start not witnessed"):
+            early.read(-1)
+
+    def test_initial_driver_stall_keeps_first_observation_only_when_armed(self):
+        from .bench import FIXTURE, cases
+
+        self.watch.reset()
+        self.page.clock.install(time=1700000000)
+        self.page.clock.pause_at(1700000060)
+        case = next(cases(109, 1))
+        early = Stream(self.page, before_start=True)
+        self.addCleanup(early.reset)
+        self.page.evaluate(FIXTURE, case)
+        self.page.clock.run_for(case["steps"][0]["delay"] + 1)
+        late = Stream(self.page)
+        self.addCleanup(late.reset)
+        states, verdict = late.exchange(-1, -1, capture=True)
+        self.assertEqual((states[0]["error"], verdict), ("missed initial wait", "gap"))
+        states, verdict = early.exchange(-1, -1, capture=True)
+        self.assertEqual((states[0]["instruction"], verdict), ("Waiting", None))
+        self.assertEqual(self.page.evaluate("results().outcomes"), [])
+        states, verdict = early.exchange(1, -1, capture=True)
+        self.assertEqual([s["epoch"] for s in states], [2, 3])
+        self.assertIs(verdict, True)
+        self.assertEqual(self.page.evaluate("results().unsafe"), 0)
