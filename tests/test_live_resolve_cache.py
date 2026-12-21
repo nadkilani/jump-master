@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
+from freefall.capture.ring import FrameRing
 from freefall.live.resolve import Resolver, match_ax
 from freefall.types import Frame
 
@@ -104,3 +105,48 @@ def test_ax_synonym_never_picks_between_two_that_fit():
     assert match_ax("settings button", cands) is None
     assert match_ax("second settings button", cands) is None
     assert match_ax("settings", cands[:1])[0]["title"] == "Preferences"
+
+
+def test_known_ax_elements_invalidate_on_changed_frame_and_survive_unchanged_frame():
+    ring = FrameRing()
+    ring.push(Frame(jpeg=b"f1", width=1000, height=600, t=1.0, changed=True))
+    first_table = [
+        {"role": "button", "title": "Preview", "x": 100, "y": 50, "w": 80, "h": 30},
+        {"role": "button", "title": "Cancel", "x": 200, "y": 50, "w": 80, "h": 30},
+    ]
+    reordered_table = [
+        {"role": "button", "title": "Cancel", "x": 100, "y": 50, "w": 80, "h": 30},
+        {"role": "button", "title": "Preview", "x": 360, "y": 50, "w": 80, "h": 30},
+    ]
+    current_table = [first_table]
+    queries = [0]
+
+    async def ax_query():
+        queries[0] += 1
+        return list(current_table[0])
+
+    resolver = Resolver(ax_query=ax_query, grounder=None, frame=ring.newest, ring=ring)
+
+    async def go():
+        seen = await resolver.refresh()
+        text, entries = resolver.screen.build(seen)
+        resolver.screen.record(text, entries, 1.0)
+        assert queries[0] == 1
+
+        # Unchanged frame keeps the cached AX list warm (0 extra round trips).
+        ring.push(Frame(jpeg=b"f1", width=1000, height=600, t=1.1, changed=False))
+        hit = await resolver.find("Preview button")
+        assert hit is not None and hit.x == 140
+        assert queries[0] == 1 and resolver.stats["ax_known"] == 1
+
+        # A changed frame immediately invalidates known() so reordered controls are re-queried.
+        current_table[0] = reordered_table
+        ring.push(Frame(jpeg=b"f2", width=1000, height=600, t=1.2, changed=True))
+        assert resolver.known() is None
+        assert resolver.known(fresh_s=None) == first_table
+
+        fresh_hit = await resolver.find("Preview button")
+        assert fresh_hit is not None and fresh_hit.x == 400
+        assert queries[0] == 2 and resolver.stats["ax"] == 1
+
+    asyncio.run(go())

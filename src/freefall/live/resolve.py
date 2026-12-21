@@ -1011,9 +1011,11 @@ class Resolver:
         self.max_choices = max_choices
         self.stats = {"ax": 0, "ax_known": 0, "ax_choice": 0, "grounder": 0, "grounder_cache": 0, "miss": 0, "list": 0, "weak_tie": 0}
         self.screen = ScreenList()
-        # The newest elements an ax.query returned, and when (time.monotonic).
+        # The newest elements an ax.query returned, when (time.monotonic), and
+        # the ring's changed-frame count at that read.
         self._seen: list[dict] | None = None
         self._seen_t = -1e9
+        self._seen_changes = 0
         # What the newest answer that asked held out of view (LIST_OUT_OF_VIEW).
         self._hidden: list[dict] = []
         # Frame-scoped grounding cache: (sha256(frame.jpeg), {normalized_target: (x, y)}).
@@ -1022,6 +1024,7 @@ class Resolver:
     def _note(self, cands: list[dict] | None) -> None:
         if cands is not None:
             self._seen, self._seen_t = cands, time.monotonic()
+            self._seen_changes = self.ring.changes if self.ring is not None else 0
             if self.lists_out_of_view:
                 self._hidden = out_of_view(cands)
 
@@ -1078,7 +1081,12 @@ class Resolver:
             t = self.elements.latest
             if f is None or t.fits(f.width, f.height):
                 return list(t.elements.values())
-        if self._seen is None or (fresh_s is not None and time.monotonic() - self._seen_t > fresh_s):
+        if self._seen is None:
+            return None
+        if fresh_s is not None and (
+            time.monotonic() - self._seen_t > fresh_s
+            or (self.ring is not None and self.ring.changes != self._seen_changes)
+        ):
             return None
         return self._seen
 
