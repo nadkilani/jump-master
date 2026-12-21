@@ -123,13 +123,13 @@ INTERACTIVE = (
 )
 
 
-_WORDS_RE = re.compile(r"[a-z0-9]+")
+_WORDS_RE = re.compile(r"[^\W_]+")
 
 
 @lru_cache(maxsize=2048)
 def _words_tuple(text: str) -> tuple[str, ...]:
     return tuple(
-        w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+        w[:-1] if w.isascii() and len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
         for w in _WORDS_RE.findall(text.lower())
     )
 
@@ -248,6 +248,19 @@ def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tup
     scored = [(score_candidate(content, roles, c), c) for c in candidates]
     scored = [(s, c) for s, c in scored if s > 0]
     best = max((s for s, _ in scored), default=0.0)
+    if best < threshold and not content and ordinal is None:
+        want = " ".join(target.casefold().split())
+        if want:
+            exact = [
+                (1.0, c)
+                for c in candidates
+                if c.get("w", 1) > 0
+                and c.get("h", 1) > 0
+                and (not roles or c.get("role", "") in roles)
+                and " ".join(element_name(c).casefold().split()) == want
+            ]
+            if exact:
+                scored, best = exact, 1.0
     if best < threshold:
         # Synonyms ("settings" for "Preferences") only when the words
         # themselves match nothing, so a direct name always wins, and only
