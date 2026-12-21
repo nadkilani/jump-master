@@ -364,6 +364,8 @@ class ElementStore:
         the table it names still holds for a newer frame, or `delta: true`
         applying incremental upserts/removals against `base_table`."""
         if data.get("unchanged") is True:
+            if data.get("delta") is True:
+                raise ValueError("conflicting element update modes")
             t, seq, frame = self.latest, data.get("frame_seq"), data.get("frame")
             if (
                 t is not None
@@ -388,14 +390,27 @@ class ElementStore:
                 or frame != [t.width, t.height]
             ):
                 return
+            if new_table == t.table:
+                raise ValueError("a changed table needs a new id")
             parsed = parse_table(data)
+            # A full table can stop parsing at the display cap. A delta
+            # must account for every changed number before reusing any row.
+            if len(data["elements"]) > MAX_ELEMENTS:
+                raise ValueError("oversized element delta")
+            changed = {entry["n"] for entry in data["elements"]}
+            removed = data.get("removed", [])
+            if not isinstance(removed, list) or len(removed) > MAX_ELEMENTS:
+                raise ValueError("invalid element removals")
+            for rid in removed:
+                n = _int(rid)
+                if n is None or n < 1 or n in changed:
+                    raise ValueError("invalid or conflicting element removal")
+                changed.add(n)
+            # parse_table drops off-screen and empty boxes. Their old
+            # coordinates must disappear even without an explicit removal.
             merged = dict(t.elements)
-            removed = data.get("removed")
-            if isinstance(removed, list):
-                for rid in removed:
-                    n = _int(rid)
-                    if n is not None:
-                        merged.pop(n, None)
+            for n in changed.difference(parsed.elements):
+                merged.pop(n, None)
             merged.update(parsed.elements)
             truncated = t.truncated or parsed.truncated
             if len(merged) > MAX_ELEMENTS:

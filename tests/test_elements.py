@@ -13,7 +13,7 @@ import pytest
 from freefall.brain.prompt import build_context, system_prompt
 from freefall.commands import Command, LineParser, Rejected, describe_command, parse_line
 from freefall.config import Config
-from freefall.elements import ElementStore, ElementTable, parse_table
+from freefall.elements import MAX_ELEMENTS, ElementStore, ElementTable, parse_table
 from freefall.providers.fake import FakeProvider
 from freefall.safety.gate import SafetyGate
 from freefall.server import Hub
@@ -725,3 +725,50 @@ def test_element_store_delta_rejects_stale_base_size_mismatch_and_backwards_seq(
     # Missing table id
     store.receive(dict(delta=True, base_table="t1", table="", frame_seq=6, frame=[W, H], elements=[dict(SEND)]))
     assert store.latest is initial
+
+
+@pytest.mark.parametrize("change", [dict(x=W), dict(y=-H), dict(w=0)])
+def test_delta_filtered_upsert_removes_previous_target(change):
+    store = ElementStore()
+    initial = table(FIELD, SEARCH, seq=1)
+    store.put(initial)
+    update = payload(dict(SEARCH, **change), SEND, table="t2", seq=2)
+    store.receive(dict(update, delta=True, base_table="t1"))
+    assert store.latest.elements == table(FIELD, SEND).elements
+    assert store.latest.frame_seq == 2
+    assert sorted(initial.elements) == [1, 2]
+
+
+def test_delta_duplicate_filtered_upsert_is_atomic():
+    store = ElementStore()
+    initial = table(FIELD, SEARCH, seq=1)
+    store.put(initial)
+    update = payload(dict(SEARCH, x=W), SEARCH, table="t2", seq=2)
+    with pytest.raises(ValueError):
+        store.receive(dict(update, delta=True, base_table="t1"))
+    assert store.latest is initial
+    assert sorted(initial.elements) == [1, 2]
+
+
+@pytest.mark.parametrize(
+    "conflict",
+    [
+        dict(unchanged=True, table="t1"),
+        dict(table="t1"),
+        dict(removed=[2]),
+        dict(removed=[True]),
+        dict(removed=[1, 1]),
+        dict(removed="1"),
+        dict(elements=[dict(FIELD, n=i + 10) for i in range(MAX_ELEMENTS)] + [dict(SEARCH, x=W)]),
+    ],
+)
+def test_delta_ambiguous_edits_do_not_advance_frame(conflict):
+    store = ElementStore()
+    initial = table(FIELD, SEARCH, seq=1)
+    store.put(initial)
+    update = payload(SEARCH, table="t2", seq=2)
+    update.update(conflict)
+    with pytest.raises(ValueError):
+        store.receive(dict(update, delta=True, base_table="t1"))
+    assert store.latest is initial
+    assert initial.frame_seq == 1
