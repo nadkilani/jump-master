@@ -2,7 +2,7 @@
 
 [UX scorecard · current numbers, matched comparisons and three sprint goals](UX.md)
 
-**First check the [between-review experiment](worker.md) and resume it if interrupted.**
+**Start with [the intervention benchmark](intervention/) and [the current allocation](worker.md). The CPU export study is retired.**
 
 Window 21 Dec 2026 01:26 UTC to 22 Dec 2026 01:26 UTC. Twelve cloud reviews scheduled two hours apart from 03:23 UTC, ending at 01:23 UTC next day. Published research starts at 5afbf65. See [journal](journal.md) for the current candidate. The PC is offline. Work only here, offline on synthetic tasks. No spend, publishing outside the research branch, releases, real desktop actions or personal activity.
 
@@ -38,7 +38,7 @@ Read ../README.md for the earlier studies. These exposed datasets are developmen
 
 ## How to run the next cycle
 
-1. Read the latest journal entry and verify continuity. Save each candidate as a new importable module with event, browser, timing and joint functions. Reuse unchanged functions. Write the scorer output to its own JSON file. Review the raw counters. Keep rejected trials.
+1. Read the latest journal entry and verify continuity. Freeze trial03 and the offline board. New candidates must test end-to-end wait, task correctness, safety and cost on the same cases as a strong simple control. Retain rejected candidates and raw counterexamples.
 2. Use the full interval intelligently. Run substantive experiments, collect independent synthetic dev tasks and challenge the leading method with different mechanisms. Avoid brute-force tuning on this small table. Prefer a robust cheap model when scores tie. Require no primary regression and no new safety failure for promotion. Treat a development gain as provisional until independently replicated. Include a separate safety test for each new path. The event stream check covers only the original filter.
 3. Prioritize an offline MiniWoB++ bridge with synthetic inputs and independent evaluators, interruption replay with a hard cancel latch, richer estimation of hidden state, timing under progress plateaus and missing evidence, and held-out editor tasks. Keep product-like evaluations separate from fixed development scores. Reorient each two-hour cycle toward the largest verified weakness.
 4. Before final evaluation freeze code and parameters. Reserve at least one entirely new UI implementation, new measured workload family and new validation schedule for final scoring. Generate fresh random seeds only after freezing, record them and evaluate baseline and champion on identical cases once. Report missing evidence and failures honestly. Never silently replace the development denominators.
@@ -52,8 +52,8 @@ For the offline MiniWoB++ harness clone https://github.com/Farama-Foundation/min
 
 ### Review and allocation
 
-The complementary benchmark branch research/anticipation-24h has a ten-minute scheduled checkpoint, the fastest interval accepted by this scheduler. The local timing experiment has eight-minute checkpoints. The two-hour review cadence on this branch is unchanged. At each review inspect [parallel research procedures](swarm.md), the [worker progress](worker.md), the sprint journal and the other branch's journal read-only. Report which hypotheses survived, the cost of coordination, any idle time and the next allocation. Give each worker separate files. Avoid rerunning a different team's search. Keep one integrator and serialize timing-sensitive comparisons.
+The complementary benchmark branch research/anticipation-24h has a ten-minute scheduled checkpoint, the fastest interval accepted by this scheduler. Use eight-minute checkpoints for ongoing experiments, including the bounded occlusion tests. The two-hour review cadence on this branch is unchanged. At each review inspect [parallel research procedures](swarm.md), the [worker progress](worker.md), the sprint journal and the other branch's journal read-only. Report which hypotheses survived, the cost of coordination, any idle time and the next allocation. Give each worker separate files. Avoid rerunning a different team's search. Keep one integrator and serialize timing-sensitive comparisons.
 
 ### Use existing models first
 
-Read the [reuse decisions and CPU experiment](reuse/README.md), [open model survey](open_gui_models.md) and [December research review](recent_research.md) before assigning another implementation. Treat NightWatch as an observation baseline and MiniCPM-V 4.7 1B as an experimental teacher for residual visual errors. Compare them with event-driven local extraction under an equal observation budget. Keep uncertain model terms and unverified submissions separate from tested artifacts. Never use personal activity as training or evaluation data.
+Read the [reuse decisions and CPU experiment](reuse/README.md), [open model survey](open_gui_models.md) and [December research review](recent_research.md) before assigning another implementation. Treat NightWatch as an observation baseline and MiniCPM-V 4.7 1B as an experimental teacher for residual visual errors. Only investigate on documented unknown-region failures. Compare with event-driven local extraction at equal cost. Keep uncertain model terms and unverified submissions separate from tested artifacts. Never use personal activity as training or evaluation data.

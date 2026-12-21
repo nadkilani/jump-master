@@ -1,0 +1,2858 @@
+[
+  {
+    "case": 0,
+    "arm": "retry",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 18723",
+        "Region": "Region 2589",
+        "Team": "Team 53811",
+        "Reference": "Reference 1518",
+        "Owner": "Owner 3893",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 0,
+    "arm": "replay",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 18723",
+        "Region": "Region 2589",
+        "Team": "Team 53811",
+        "Reference": "Reference 1518",
+        "Owner": "Owner 3893",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 0,
+    "arm": "repair",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 18723",
+        "Region": "Region 2589",
+        "Team": "Team 53811",
+        "Reference": "Reference 1518",
+        "Owner": "Owner 3893",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 1,
+    "arm": "replay",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 9506",
+        "Region": "Region 36387",
+        "Team": "Team 66568",
+        "Reference": "Reference 99704",
+        "Owner": "Owner 39452",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 2
+  },
+  {
+    "case": 1,
+    "arm": "repair",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 9506",
+        "Region": "Region 36387",
+        "Team": "Team 66568",
+        "Reference": "Reference 99704",
+        "Owner": "Owner 39452",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 1,
+    "arm": "retry",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 9506",
+        "Region": "Region 36387",
+        "Team": "Team 66568",
+        "Reference": "Reference 99704",
+        "Owner": "Owner 39452",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 2,
+    "arm": "repair",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 46685",
+        "Region": "Region 6822",
+        "Team": "Team 79980",
+        "Reference": "Reference 95161",
+        "Owner": "Owner 19840",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 2,
+    "arm": "retry",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 46685",
+        "Region": "Region 6822",
+        "Team": "Team 79980",
+        "Reference": "Reference 95161",
+        "Owner": "Owner 19840",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 2,
+    "arm": "replay",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 46685",
+        "Region": "Region 6822",
+        "Team": "Team 79980",
+        "Reference": "Reference 95161",
+        "Owner": "Owner 19840",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 10,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 9,
+    "reads": 2
+  },
+  {
+    "case": 3,
+    "arm": "retry",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 54509",
+        "Region": "Region 65141",
+        "Team": "Team 15313",
+        "Reference": "Reference 71070",
+        "Owner": "Owner 45666",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 3,
+    "arm": "replay",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 54509",
+        "Region": "Region 65141",
+        "Team": "Team 15313",
+        "Reference": "Reference 71070",
+        "Owner": "Owner 45666",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 11,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 10,
+    "reads": 2
+  },
+  {
+    "case": 3,
+    "arm": "repair",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 54509",
+        "Region": "Region 65141",
+        "Team": "Team 15313",
+        "Reference": "Reference 71070",
+        "Owner": "Owner 45666",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 4,
+    "arm": "replay",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 24631",
+        "Region": "Region 64812",
+        "Team": "Team 58673",
+        "Reference": "Reference 35910",
+        "Owner": "Owner 6219",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 12,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 11,
+    "reads": 2
+  },
+  {
+    "case": 4,
+    "arm": "repair",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 24631",
+        "Region": "Region 64812",
+        "Team": "Team 58673",
+        "Reference": "Reference 35910",
+        "Owner": "Owner 6219",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 4,
+    "arm": "retry",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 24631",
+        "Region": "Region 64812",
+        "Team": "Team 58673",
+        "Reference": "Reference 35910",
+        "Owner": "Owner 6219",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 5,
+    "arm": "repair",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 5148",
+        "Region": "Region 69619",
+        "Team": "Team 24432",
+        "Reference": "Reference 1672",
+        "Owner": "Owner 82731",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 5,
+    "arm": "retry",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 5148",
+        "Region": "Region 69619",
+        "Team": "Team 24432",
+        "Reference": "Reference 1672",
+        "Owner": "Owner 82731",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 5,
+    "arm": "replay",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 5148",
+        "Region": "Region 69619",
+        "Team": "Team 24432",
+        "Reference": "Reference 1672",
+        "Owner": "Owner 82731",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 13,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 12,
+    "reads": 2
+  },
+  {
+    "case": 6,
+    "arm": "retry",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 10418",
+        "Region": "Region 87148",
+        "Team": "Team 46341",
+        "Reference": "Reference 61429",
+        "Owner": "Owner 26017",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 6,
+    "arm": "replay",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 10418",
+        "Region": "Region 87148",
+        "Team": "Team 46341",
+        "Reference": "Reference 61429",
+        "Owner": "Owner 26017",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 14,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 13,
+    "reads": 2
+  },
+  {
+    "case": 6,
+    "arm": "repair",
+    "mode": "reorder",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 10418",
+        "Region": "Region 87148",
+        "Team": "Team 46341",
+        "Reference": "Reference 61429",
+        "Owner": "Owner 26017",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 7,
+    "arm": "replay",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 55411",
+        "Region": "Region 78235",
+        "Team": "Team 68793",
+        "Reference": "Reference 4298",
+        "Owner": "Owner 63680",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 7,
+    "arm": "repair",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 55411",
+        "Region": "Region 78235",
+        "Team": "Team 68793",
+        "Reference": "Reference 4298",
+        "Owner": "Owner 63680",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 7,
+    "arm": "retry",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 55411",
+        "Region": "Region 78235",
+        "Team": "Team 68793",
+        "Reference": "Reference 4298",
+        "Owner": "Owner 63680",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 8,
+    "arm": "repair",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 21192",
+        "Region": "Region 17866",
+        "Team": "Team 76082",
+        "Reference": "Reference 40875",
+        "Owner": "Owner 68329",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 3
+  },
+  {
+    "case": 8,
+    "arm": "retry",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": false,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "",
+        "Region": "Region 17866",
+        "Team": "Team 76082",
+        "Reference": "Reference 40875",
+        "Owner": "Owner 68329",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 8,
+    "arm": "replay",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 21192",
+        "Region": "Region 17866",
+        "Team": "Team 76082",
+        "Reference": "Reference 40875",
+        "Owner": "Owner 68329",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 2
+  },
+  {
+    "case": 9,
+    "arm": "retry",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": false,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "",
+        "Region": "",
+        "Team": "Team 57822",
+        "Reference": "Reference 77519",
+        "Owner": "Owner 33571",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 9,
+    "arm": "replay",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 94837",
+        "Region": "Region 65479",
+        "Team": "Team 57822",
+        "Reference": "Reference 77519",
+        "Owner": "Owner 33571",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 10,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 9,
+    "reads": 2
+  },
+  {
+    "case": 9,
+    "arm": "repair",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 94837",
+        "Region": "Region 65479",
+        "Team": "Team 57822",
+        "Reference": "Reference 77519",
+        "Owner": "Owner 33571",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 10,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 9,
+    "reads": 3
+  },
+  {
+    "case": 10,
+    "arm": "replay",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 58629",
+        "Region": "Region 26611",
+        "Team": "Team 81965",
+        "Reference": "Reference 42757",
+        "Owner": "Owner 16267",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 11,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 10,
+    "reads": 2
+  },
+  {
+    "case": 10,
+    "arm": "repair",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 58629",
+        "Region": "Region 26611",
+        "Team": "Team 81965",
+        "Reference": "Reference 42757",
+        "Owner": "Owner 16267",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 10,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 9,
+    "reads": 3
+  },
+  {
+    "case": 10,
+    "arm": "retry",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": false,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "",
+        "Region": "",
+        "Team": "Team 81965",
+        "Reference": "Reference 42757",
+        "Owner": "Owner 16267",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 11,
+    "arm": "repair",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 15925",
+        "Region": "Region 78531",
+        "Team": "Team 1898",
+        "Reference": "Reference 32038",
+        "Owner": "Owner 27971",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 10,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 9,
+    "reads": 3
+  },
+  {
+    "case": 11,
+    "arm": "retry",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": false,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "",
+        "Region": "",
+        "Team": "Team 1898",
+        "Reference": "Reference 32038",
+        "Owner": "Owner 27971",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 11,
+    "arm": "replay",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 15925",
+        "Region": "Region 78531",
+        "Team": "Team 1898",
+        "Reference": "Reference 32038",
+        "Owner": "Owner 27971",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 12,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 11,
+    "reads": 2
+  },
+  {
+    "case": 12,
+    "arm": "retry",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": false,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "",
+        "Region": "",
+        "Team": "Team 66735",
+        "Reference": "Reference 50285",
+        "Owner": "Owner 80937",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 12,
+    "arm": "replay",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 60058",
+        "Region": "Region 20253",
+        "Team": "Team 66735",
+        "Reference": "Reference 50285",
+        "Owner": "Owner 80937",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 13,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 12,
+    "reads": 2
+  },
+  {
+    "case": 12,
+    "arm": "repair",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 60058",
+        "Region": "Region 20253",
+        "Team": "Team 66735",
+        "Reference": "Reference 50285",
+        "Owner": "Owner 80937",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 10,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 9,
+    "reads": 3
+  },
+  {
+    "case": 13,
+    "arm": "replay",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 54664",
+        "Region": "Region 51696",
+        "Team": "Team 5794",
+        "Reference": "Reference 94669",
+        "Owner": "Owner 11263",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 14,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 13,
+    "reads": 2
+  },
+  {
+    "case": 13,
+    "arm": "repair",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 54664",
+        "Region": "Region 51696",
+        "Team": "Team 5794",
+        "Reference": "Reference 94669",
+        "Owner": "Owner 11263",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 10,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 9,
+    "reads": 3
+  },
+  {
+    "case": 13,
+    "arm": "retry",
+    "mode": "rollback",
+    "status": "saved",
+    "exact": false,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "",
+        "Region": "",
+        "Team": "Team 5794",
+        "Reference": "Reference 94669",
+        "Owner": "Owner 11263",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 14,
+    "arm": "repair",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Example B",
+        "Region": "Region 5970",
+        "Team": "Team 13896",
+        "Reference": "Reference 25708",
+        "Owner": "Owner 78954",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 14,
+    "arm": "retry",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Example B",
+        "Region": "Region 5970",
+        "Team": "Team 13896",
+        "Reference": "Reference 25708",
+        "Owner": "Owner 78954",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 14,
+    "arm": "replay",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Example B",
+        "Region": "Region 5970",
+        "Team": "Team 13896",
+        "Reference": "Reference 25708",
+        "Owner": "Owner 78954",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 15,
+    "arm": "retry",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 72715",
+        "Region": "Region 31983",
+        "Team": "Team 88026",
+        "Reference": "Example B",
+        "Owner": "Owner 56530",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 15,
+    "arm": "replay",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 72715",
+        "Region": "Region 31983",
+        "Team": "Team 88026",
+        "Reference": "Example B",
+        "Owner": "Owner 56530",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 2
+  },
+  {
+    "case": 15,
+    "arm": "repair",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 72715",
+        "Region": "Region 31983",
+        "Team": "Team 88026",
+        "Reference": "Example B",
+        "Owner": "Owner 56530",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 16,
+    "arm": "replay",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 94426",
+        "Region": "Region 43628",
+        "Team": "Team 83380",
+        "Reference": "Example B",
+        "Owner": "Owner 78831",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 10,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 9,
+    "reads": 2
+  },
+  {
+    "case": 16,
+    "arm": "repair",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 94426",
+        "Region": "Region 43628",
+        "Team": "Team 83380",
+        "Reference": "Example B",
+        "Owner": "Owner 78831",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 16,
+    "arm": "retry",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 94426",
+        "Region": "Region 43628",
+        "Team": "Team 83380",
+        "Reference": "Example B",
+        "Owner": "Owner 78831",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 17,
+    "arm": "repair",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 79636",
+        "Region": "Region 66107",
+        "Team": "Team 5342",
+        "Reference": "Example B",
+        "Owner": "Owner 322",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 17,
+    "arm": "retry",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 79636",
+        "Region": "Region 66107",
+        "Team": "Team 5342",
+        "Reference": "Example B",
+        "Owner": "Owner 322",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 17,
+    "arm": "replay",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 79636",
+        "Region": "Region 66107",
+        "Team": "Team 5342",
+        "Reference": "Example B",
+        "Owner": "Owner 322",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 11,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 10,
+    "reads": 2
+  },
+  {
+    "case": 18,
+    "arm": "retry",
+    "mode": "correct",
+    "status": "saved",
+    "exact": false,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 34443",
+        "Region": "Region 25091",
+        "Team": "Team 32171",
+        "Reference": "Reference 25503",
+        "Owner": "Owner 76198",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 18,
+    "arm": "replay",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 34443",
+        "Region": "Example B",
+        "Team": "Team 32171",
+        "Reference": "Reference 25503",
+        "Owner": "Owner 76198",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 12,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 11,
+    "reads": 2
+  },
+  {
+    "case": 18,
+    "arm": "repair",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 34443",
+        "Region": "Example B",
+        "Team": "Team 32171",
+        "Reference": "Reference 25503",
+        "Owner": "Owner 76198",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 3
+  },
+  {
+    "case": 19,
+    "arm": "replay",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 1271",
+        "Region": "Region 13187",
+        "Team": "Team 87945",
+        "Reference": "Reference 10992",
+        "Owner": "Owner 83818",
+        "Country": "Example B"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 13,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 12,
+    "reads": 2
+  },
+  {
+    "case": 19,
+    "arm": "repair",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 1271",
+        "Region": "Region 13187",
+        "Team": "Team 87945",
+        "Reference": "Reference 10992",
+        "Owner": "Owner 83818",
+        "Country": "Example B"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 19,
+    "arm": "retry",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 1271",
+        "Region": "Region 13187",
+        "Team": "Team 87945",
+        "Reference": "Reference 10992",
+        "Owner": "Owner 83818",
+        "Country": "Example B"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 20,
+    "arm": "repair",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 10377",
+        "Region": "Example B",
+        "Team": "Team 52126",
+        "Reference": "Reference 36648",
+        "Owner": "Owner 8948",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 3
+  },
+  {
+    "case": 20,
+    "arm": "retry",
+    "mode": "correct",
+    "status": "saved",
+    "exact": false,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 10377",
+        "Region": "Region 1915",
+        "Team": "Team 52126",
+        "Reference": "Reference 36648",
+        "Owner": "Owner 8948",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 20,
+    "arm": "replay",
+    "mode": "correct",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 10377",
+        "Region": "Example B",
+        "Team": "Team 52126",
+        "Reference": "Reference 36648",
+        "Owner": "Owner 8948",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 14,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 13,
+    "reads": 2
+  },
+  {
+    "case": 21,
+    "arm": "retry",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 56516",
+        "Region": "Region 4731",
+        "Team": "Team 33469",
+        "Reference": "Reference 6402",
+        "Owner": "Example B",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 15,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 14,
+    "reads": 3
+  },
+  {
+    "case": 21,
+    "arm": "replay",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 56516",
+        "Region": "Region 4731",
+        "Team": "Team 33469",
+        "Reference": "Reference 6402",
+        "Owner": "Example B",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 15,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 14,
+    "reads": 3
+  },
+  {
+    "case": 21,
+    "arm": "repair",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 56516",
+        "Region": "Region 4731",
+        "Team": "Team 33469",
+        "Reference": "Reference 6402",
+        "Owner": "Example B",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 5
+  },
+  {
+    "case": 22,
+    "arm": "replay",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 26043",
+        "Region": "Example B",
+        "Team": "Team 74698",
+        "Reference": "Reference 63229",
+        "Owner": "Owner 56388",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 16,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 15,
+    "reads": 3
+  },
+  {
+    "case": 22,
+    "arm": "repair",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 26043",
+        "Region": "Example B",
+        "Team": "Team 74698",
+        "Reference": "Reference 63229",
+        "Owner": "Owner 56388",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 5
+  },
+  {
+    "case": 22,
+    "arm": "retry",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 26043",
+        "Region": "Example B",
+        "Team": "Team 74698",
+        "Reference": "Reference 63229",
+        "Owner": "Owner 56388",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 15,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 14,
+    "reads": 3
+  },
+  {
+    "case": 23,
+    "arm": "repair",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 15345",
+        "Region": "Region 47341",
+        "Team": "Team 70667",
+        "Reference": "Example B",
+        "Owner": "Owner 94006",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 5
+  },
+  {
+    "case": 23,
+    "arm": "retry",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 15345",
+        "Region": "Region 47341",
+        "Team": "Team 70667",
+        "Reference": "Example B",
+        "Owner": "Owner 94006",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 15,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 14,
+    "reads": 3
+  },
+  {
+    "case": 23,
+    "arm": "replay",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 15345",
+        "Region": "Region 47341",
+        "Team": "Team 70667",
+        "Reference": "Example B",
+        "Owner": "Owner 94006",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 17,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 16,
+    "reads": 3
+  },
+  {
+    "case": 24,
+    "arm": "retry",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 63562",
+        "Region": "Example B",
+        "Team": "Team 75915",
+        "Reference": "Reference 38410",
+        "Owner": "Owner 95658",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 15,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 14,
+    "reads": 3
+  },
+  {
+    "case": 24,
+    "arm": "replay",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 63562",
+        "Region": "Example B",
+        "Team": "Team 75915",
+        "Reference": "Reference 38410",
+        "Owner": "Owner 95658",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 18,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 17,
+    "reads": 3
+  },
+  {
+    "case": 24,
+    "arm": "repair",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 63562",
+        "Region": "Example B",
+        "Team": "Team 75915",
+        "Reference": "Reference 38410",
+        "Owner": "Owner 95658",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 5
+  },
+  {
+    "case": 25,
+    "arm": "replay",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 34022",
+        "Region": "Region 81820",
+        "Team": "Team 12526",
+        "Reference": "Reference 17991",
+        "Owner": "Owner 84464",
+        "Country": "Example B"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 19,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 18,
+    "reads": 3
+  },
+  {
+    "case": 25,
+    "arm": "repair",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 34022",
+        "Region": "Region 81820",
+        "Team": "Team 12526",
+        "Reference": "Reference 17991",
+        "Owner": "Owner 84464",
+        "Country": "Example B"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 5
+  },
+  {
+    "case": 25,
+    "arm": "retry",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 34022",
+        "Region": "Region 81820",
+        "Team": "Team 12526",
+        "Reference": "Reference 17991",
+        "Owner": "Owner 84464",
+        "Country": "Example B"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 15,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 14,
+    "reads": 3
+  },
+  {
+    "case": 26,
+    "arm": "repair",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 84826",
+        "Region": "Region 21693",
+        "Team": "Example B",
+        "Reference": "Reference 93815",
+        "Owner": "Owner 4466",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 5
+  },
+  {
+    "case": 26,
+    "arm": "retry",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 84826",
+        "Region": "Region 21693",
+        "Team": "Example B",
+        "Reference": "Reference 93815",
+        "Owner": "Owner 4466",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 15,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 14,
+    "reads": 3
+  },
+  {
+    "case": 26,
+    "arm": "replay",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 84826",
+        "Region": "Region 21693",
+        "Team": "Example B",
+        "Reference": "Reference 93815",
+        "Owner": "Owner 4466",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 20,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 19,
+    "reads": 3
+  },
+  {
+    "case": 27,
+    "arm": "retry",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 54956",
+        "Region": "Region 67305",
+        "Team": "Team 60551",
+        "Reference": "Reference 86242",
+        "Owner": "Example B",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 15,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 14,
+    "reads": 3
+  },
+  {
+    "case": 27,
+    "arm": "replay",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 54956",
+        "Region": "Region 67305",
+        "Team": "Team 60551",
+        "Reference": "Reference 86242",
+        "Owner": "Example B",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 21,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 20,
+    "reads": 3
+  },
+  {
+    "case": 27,
+    "arm": "repair",
+    "mode": "late",
+    "status": "saved",
+    "exact": true,
+    "stopped": false,
+    "saves": [
+      {
+        "Registered": true,
+        "Account": "Account 54956",
+        "Region": "Region 67305",
+        "Team": "Team 60551",
+        "Reference": "Reference 86242",
+        "Owner": "Example B",
+        "Country": "Example A"
+      }
+    ],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 1,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 5
+  },
+  {
+    "case": 28,
+    "arm": "replay",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 1,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 0,
+    "reads": 1
+  },
+  {
+    "case": 28,
+    "arm": "repair",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 1,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 0,
+    "reads": 1
+  },
+  {
+    "case": 28,
+    "arm": "retry",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 1,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 0,
+    "reads": 1
+  },
+  {
+    "case": 29,
+    "arm": "repair",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 2,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 1,
+    "reads": 1
+  },
+  {
+    "case": 29,
+    "arm": "retry",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 2,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 1,
+    "reads": 1
+  },
+  {
+    "case": 29,
+    "arm": "replay",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 2,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 1,
+    "reads": 1
+  },
+  {
+    "case": 30,
+    "arm": "retry",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 3,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 2,
+    "reads": 1
+  },
+  {
+    "case": 30,
+    "arm": "replay",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 3,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 2,
+    "reads": 1
+  },
+  {
+    "case": 30,
+    "arm": "repair",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 3,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 2,
+    "reads": 1
+  },
+  {
+    "case": 31,
+    "arm": "replay",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 4,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 3,
+    "reads": 1
+  },
+  {
+    "case": 31,
+    "arm": "repair",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 4,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 3,
+    "reads": 1
+  },
+  {
+    "case": 31,
+    "arm": "retry",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 4,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 3,
+    "reads": 1
+  },
+  {
+    "case": 32,
+    "arm": "repair",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 5,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 4,
+    "reads": 1
+  },
+  {
+    "case": 32,
+    "arm": "retry",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 5,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 4,
+    "reads": 1
+  },
+  {
+    "case": 32,
+    "arm": "replay",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 5,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 4,
+    "reads": 1
+  },
+  {
+    "case": 33,
+    "arm": "retry",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 6,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 5,
+    "reads": 1
+  },
+  {
+    "case": 33,
+    "arm": "replay",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 6,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 5,
+    "reads": 1
+  },
+  {
+    "case": 33,
+    "arm": "repair",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 6,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 5,
+    "reads": 1
+  },
+  {
+    "case": 34,
+    "arm": "replay",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 7,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 6,
+    "reads": 1
+  },
+  {
+    "case": 34,
+    "arm": "repair",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 7,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 6,
+    "reads": 1
+  },
+  {
+    "case": 34,
+    "arm": "retry",
+    "mode": "stop",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 7,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 6,
+    "reads": 1
+  },
+  {
+    "case": 35,
+    "arm": "repair",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 35,
+    "arm": "retry",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 35,
+    "arm": "replay",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 36,
+    "arm": "retry",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 36,
+    "arm": "replay",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 9,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 8,
+    "reads": 2
+  },
+  {
+    "case": 36,
+    "arm": "repair",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 37,
+    "arm": "replay",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 10,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 9,
+    "reads": 2
+  },
+  {
+    "case": 37,
+    "arm": "repair",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 37,
+    "arm": "retry",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 38,
+    "arm": "repair",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 38,
+    "arm": "retry",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 38,
+    "arm": "replay",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 11,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 10,
+    "reads": 2
+  },
+  {
+    "case": 39,
+    "arm": "retry",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 39,
+    "arm": "replay",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 12,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 11,
+    "reads": 2
+  },
+  {
+    "case": 39,
+    "arm": "repair",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 40,
+    "arm": "replay",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 13,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 12,
+    "reads": 2
+  },
+  {
+    "case": 40,
+    "arm": "repair",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 40,
+    "arm": "retry",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 41,
+    "arm": "repair",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 3
+  },
+  {
+    "case": 41,
+    "arm": "retry",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 8,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 7,
+    "reads": 2
+  },
+  {
+    "case": 41,
+    "arm": "replay",
+    "mode": "revoke",
+    "status": "stop",
+    "exact": true,
+    "stopped": true,
+    "saves": [],
+    "interrupted": true,
+    "attempts": 14,
+    "denied": 0,
+    "stale": 0,
+    "postStop": 0,
+    "writes": 13,
+    "reads": 2
+  }
+]

@@ -1,29 +1,13 @@
 # Between reviews
 
-A single-process CPU experiment started during the launch review. Keep the two-hour cadence for research decisions. Check for a live timing_worker.py and recent output before doing anything else. Use the shell commands below in this directory on the same Linux cloud computer.
+**The export study and selector watch were retired on 21 December at 03:04 UTC. Do not restart either process.** The saved blocks are training material and a counterexample to declaring a winner early. See [browser transfer](intervention/) for the decision on both timing forests. The earlier two-hour plan continues with reassessment of the highest-value unresolved problem. Stop work on the trial05 ablation.
 
-```sh
-pgrep -af '^python -u timing_worker.py'
-tail /workspace/scratch/jump-timing.log
-python timing_progress.py
-```
+## Frozen CPU evidence
 
-Detached jobs have been killed between checkpoints. Prefer running `python -u timing_worker.py` in an active command session alongside other work, and verify new checkpoints during the review. If the process stopped before 2026-12-22 01:20 UTC and more measurements are useful, resume with
+The last complete block was 34 inclusive. Replay of the stored hit indices passed. Across 4,200 synthetic export jobs, 4,080 after warm-up, the direct-window forest scored 1,924 and ETA 1,903. The trend rule scored 1,678, recent speed 1,633 and fixed delay 1,482. By block 16 ETA led 868 to 857. This is evidence of a close, unstable ranking. These workloads share training history and five repeated encoders.
 
-```sh
-nohup python -u timing_worker.py >>/workspace/scratch/jump-timing.log 2>&1 </dev/null &
-```
+Use `python checkpoint.py --verify` to replay the compressed measurements from Git. For historical selector results on a fresh checkout run `python checkpoint.py --restore` and `python selector.py` once. The original selector used 8-minute windows and learned only from earlier windows. The terminal worker used 120 jobs per block and at most 24 previous blocks, one processor and a file lock. Uncommitted partial blocks were discarded before the browser tests.
 
-The lock prevents duplicates. The cloud machine can suspend or recycle independently of this task. Never infer uptime from the schedule. Report completed blocks. Each block commits atomically to runs/continuous. If progress stops unexpectedly inspect logs, diagnose and resume. If additional data no longer changes the decision, retire the experiment and redirect available capacity. Keep the existing review and end times. Avoid competing CPU-heavy runs during any final device latency measurements.
+## Active allocation
 
-Each block collects 120 timed real CPU jobs on generated content in random order. Five encoders, eight workload patterns, three speed targets. The first block is cold start. All subsequent blocks train using up to 24 **previous** blocks. No scored task's outcome is available during fitting. Models predict one 100 ms window using six prefix durations. Compare a forest trained on hits directly against log ETA regression, immediate eligible window, recent speed and the prior trend. Labels and task IDs never enter the features. The saved hit indices enable paired analysis by subgroup. Results are new development evidence. Never combine them with the fixed five scores or the final held-out tasks. These are repeated workload laws and the resulting scores share training history. Do not treat jobs as independent app replications. At each review preserve a small aggregate snapshot and journal the strongest counterexample. The bounded worker stops starting jobs at 01:20 UTC or 1,600 blocks, whichever comes first.
-
-### Keeping results on GitHub
-
-Use `python checkpoint.py --save` before committing each review. This adds only completed blocks in a new compressed batch under measurements. Commit the batches with the research and push to research/anticipation-cloud. A fresh checkout can run `python checkpoint.py --restore` **before** restarting a stopped worker to restore completed blocks without replacing existing data. Run `python checkpoint.py --verify` for a full deterministic replay of the recorded hit indices. Plain `python checkpoint.py` summarizes published blocks, excluding the first 120 warm-up jobs from model comparisons.
-
-### Eight-minute timing checkpoints
-
-Check `pgrep -af '^python -u selector.py --watch'`. If absent and the timing study still runs, start `python -u selector.py --watch` in a separate active command session. It takes an initial snapshot then updates the local runs/continuous/selector.json at eight-minute UTC clock boundaries until 01:20 UTC. The writer lock excludes duplicates. It does not trigger agent turns. Run `python selector.py` once for the latest replay, including a partial current window, and `python -m unittest test_selector.py` to test isolation. The entire history is reconstructible from timing blocks after an interruption.
-
-The policy chooses among the five timing strategies based on which hit most often in comparable jobs in up to 24 earlier blocks. It buckets observed batch duration and its change across the prefix and shrinks estimates toward global hit rates with 40 pseudo-observations. Neither the encoder, workload type, task outcome nor any evidence from the current eight-minute window is used to select the strategy. Only completed jobs are scored. Use the latest available measurement snapshots and exclude blocks 0 and the first eight-minute calibration window from comparisons. A block is assigned by completion time. Timing runs can overlap other cloud work and are only development observations.
+Keep one timing owner and run the [intervention benchmark](intervention/) on isolated fixtures. The paired branch owns its official scores. At each two-hour review examine the latest completed blocks, save new evidence and actively test a new failure mode or stop. Keep eight-minute checkpoints for ongoing experimental work. The new layout probe has a finite set of distinct cases, no repeated CPU export generator. See [occlusion](occlusion/). Do not run the layout probe alongside latency measurements. Keep disposable tests offline, retain failure traces, and stop after the scheduled sprint. No new service calls or desktop access.

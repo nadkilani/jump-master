@@ -1,5 +1,7 @@
 # Jump Master · 24-hour UX scorecard
 
+**[Browser stress test](intervention/) · 03:12 UTC.** Neither timing forest demonstrated a shorter complete workflow. The [interrupted form test](forms/) found 28/28 exact drafts with either full replay or targeted repair, versus 20/28 with retry alone. The [occlusion check](occlusion/) recovered both prior MiniWoB++ probe failures. These are separate development tests. All five original scores, sprint targets and product comparison cells remain unchanged.
+
 **[New paired baseline using released 0.5.19 tools](live_now/) · 03:02 UTC.** With an explicit list refresh on synthetic inputs, 151/180 jobs finished within 500 ms, reaction p95 was 18.5 ms, workflow median was 419.45 ms and 77/80 revisions met 40 ms. All jobs finished correctly and all 20 stops held. [Preparation recall](slots_now/) is measurable only in simulation at 1,161/1,585. No end-to-end Windows score is available. See the [interruption probe](interrupt/) for limits of the scripted audio controls. The initial goals and earlier prototype evidence below remain unchanged.
 
 **Decision at 02:44 UTC, 21 December 2026.** Keep the event-driven observer with boosted preparation. It finished 171/180 five-step jobs correctly within half a second, compared with 97/180 for polling. Suppressing empty updates saved 960 reads but cost five on-time completions. Prioritize reliable completion and useful preparation over shaving another millisecond from a simple click.

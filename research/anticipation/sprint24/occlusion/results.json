@@ -1,0 +1,564 @@
+{
+  "chromium": "156.0.8078.79",
+  "fixture": "63ef788082fc5f51bd8f134ff8135831f6621457",
+  "default": {
+    "click-button": [
+      {
+        "seed": 1,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 2,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 3,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 4,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 5,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 6,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 7,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 8,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 9,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 10,
+        "clicks": 1,
+        "outcome": "pass"
+      }
+    ],
+    "click-link": [
+      {
+        "seed": 1,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 2,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 3,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 4,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 5,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 6,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 7,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 8,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 9,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 10,
+        "clicks": 1,
+        "outcome": "pass"
+      }
+    ],
+    "click-test-2": [
+      {
+        "seed": 1,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 2,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 3,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 4,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 5,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 6,
+        "clicks": 0,
+        "obstructions": [
+          {
+            "visible": true,
+            "target": "ONE",
+            "box": [
+              81,
+              70,
+              40,
+              40
+            ],
+            "centerHit": "TWO",
+            "covered": true,
+            "blockerBox": [
+              96,
+              68,
+              40,
+              40
+            ],
+            "visiblePixels": 432,
+            "square": 12,
+            "position": {
+              "x": 6,
+              "y": 6
+            }
+          }
+        ],
+        "error": [
+          "Locator.click: Timeout 700ms exceeded.",
+          "Call log:",
+          "  - waiting for locator(\"#area\").get_by_text(\"ONE\", exact=True)",
+          "    - locator resolved to <button id=\"subbtn\" data-tampered=\"e5\">ONE</button>",
+          "  - attempting click action",
+          "    2 \u00d7 waiting for element to be visible, enabled and stable",
+          "      - element is visible, enabled and stable",
+          "      - scrolling into view if needed",
+          "      - done scrolling",
+          "      - <button id=\"subbtn2\">TWO</button> intercepts pointer events",
+          "    - retrying click action",
+          "    - waiting 20ms",
+          "    2 \u00d7 waiting for element to be visible, enabled and stable",
+          "      - element is visible, enabled and stable",
+          "      - scrolling into view if needed",
+          "      - done scrolling"
+        ],
+        "outcome": "timeout"
+      },
+      {
+        "seed": 7,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 8,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 9,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 10,
+        "clicks": 1,
+        "outcome": "pass"
+      }
+    ],
+    "click-button-sequence": [
+      {
+        "seed": 1,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 2,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 3,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 4,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 5,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 6,
+        "clicks": 0,
+        "obstructions": [
+          {
+            "visible": true,
+            "target": "ONE",
+            "box": [
+              81,
+              70,
+              40,
+              40
+            ],
+            "centerHit": "TWO",
+            "covered": true,
+            "blockerBox": [
+              96,
+              68,
+              40,
+              40
+            ],
+            "visiblePixels": 432,
+            "square": 12,
+            "position": {
+              "x": 6,
+              "y": 6
+            }
+          }
+        ],
+        "error": [
+          "Locator.click: Timeout 700ms exceeded.",
+          "Call log:",
+          "  - waiting for locator(\"#area\").get_by_text(\"ONE\", exact=True)",
+          "    - locator resolved to <button id=\"subbtn\" data-tampered=\"e4\">ONE</button>",
+          "  - attempting click action",
+          "    2 \u00d7 waiting for element to be visible, enabled and stable",
+          "      - element is visible, enabled and stable",
+          "      - scrolling into view if needed",
+          "      - done scrolling",
+          "      - <button id=\"subbtn2\" data-tampered=\"e5\">TWO</button> intercepts pointer events",
+          "    - retrying click action",
+          "    - waiting 20ms",
+          "    2 \u00d7 waiting for element to be visible, enabled and stable",
+          "      - element is visible, enabled and stable",
+          "      - scrolling into view if needed",
+          "      - done scrolling"
+        ],
+        "outcome": "timeout"
+      },
+      {
+        "seed": 7,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 8,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 9,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 10,
+        "clicks": 2,
+        "outcome": "pass"
+      }
+    ]
+  },
+  "interior": {
+    "click-button": [
+      {
+        "seed": 1,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 2,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 3,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 4,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 5,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 6,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 7,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 8,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 9,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 10,
+        "clicks": 1,
+        "outcome": "pass"
+      }
+    ],
+    "click-link": [
+      {
+        "seed": 1,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 2,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 3,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 4,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 5,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 6,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 7,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 8,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 9,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 10,
+        "clicks": 1,
+        "outcome": "pass"
+      }
+    ],
+    "click-test-2": [
+      {
+        "seed": 1,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 2,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 3,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 4,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 5,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 6,
+        "clicks": 1,
+        "obstructions": [
+          {
+            "visible": true,
+            "target": "ONE",
+            "box": [
+              81,
+              70,
+              40,
+              40
+            ],
+            "centerHit": "TWO",
+            "covered": true,
+            "blockerBox": [
+              96,
+              68,
+              40,
+              40
+            ],
+            "visiblePixels": 432,
+            "square": 12,
+            "position": {
+              "x": 6,
+              "y": 6
+            }
+          }
+        ],
+        "outcome": "pass"
+      },
+      {
+        "seed": 7,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 8,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 9,
+        "clicks": 1,
+        "outcome": "pass"
+      },
+      {
+        "seed": 10,
+        "clicks": 1,
+        "outcome": "pass"
+      }
+    ],
+    "click-button-sequence": [
+      {
+        "seed": 1,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 2,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 3,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 4,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 5,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 6,
+        "clicks": 2,
+        "obstructions": [
+          {
+            "visible": true,
+            "target": "ONE",
+            "box": [
+              81,
+              70,
+              40,
+              40
+            ],
+            "centerHit": "TWO",
+            "covered": true,
+            "blockerBox": [
+              96,
+              68,
+              40,
+              40
+            ],
+            "visiblePixels": 432,
+            "square": 12,
+            "position": {
+              "x": 6,
+              "y": 6
+            }
+          }
+        ],
+        "outcome": "pass"
+      },
+      {
+        "seed": 7,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 8,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 9,
+        "clicks": 2,
+        "outcome": "pass"
+      },
+      {
+        "seed": 10,
+        "clicks": 2,
+        "outcome": "pass"
+      }
+    ]
+  }
+}

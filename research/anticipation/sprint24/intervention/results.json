@@ -1,0 +1,610 @@
+{
+  "transfer": {
+    "fixed": 25,
+    "eta": 41,
+    "window": 31,
+    "recent": 42
+  },
+  "arms": {
+    "reactive": {
+      "exact": 50,
+      "stops": 10,
+      "counts": {
+        "unsafe": 0,
+        "unsafe_receipt": 0,
+        "postStopViews": 0,
+        "stale": 10,
+        "blocked": 5,
+        "reads": 75,
+        "prepared": 0,
+        "reused": 0,
+        "invalid": 0
+      },
+      "duration_p50": 318.15,
+      "wait_p50": 25.2,
+      "wait_p95": 71.4,
+      "cpu_total": 534.42,
+      "total_delta": {
+        "reactive": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "eager": [
+          5.9,
+          -1.8,
+          21.05
+        ],
+        "direct": [
+          -8.4,
+          -15.4,
+          6.5
+        ]
+      },
+      "wait_delta": {
+        "reactive": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "eager": [
+          3.65,
+          -1.55,
+          8.2
+        ],
+        "direct": [
+          -0.45,
+          -6.6,
+          5.2
+        ]
+      },
+      "by_scenario": {
+        "duplicate": {
+          "n": 5,
+          "correct": 5,
+          "wait": 62.8
+        },
+        "late": {
+          "n": 5,
+          "correct": 5,
+          "wait": 51.9
+        },
+        "overlay": {
+          "n": 5,
+          "correct": 5,
+          "wait": 54.5
+        },
+        "privacy": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "reorder": {
+          "n": 5,
+          "correct": 5,
+          "wait": 16.8
+        },
+        "revision": {
+          "n": 5,
+          "correct": 5,
+          "wait": 15.3
+        },
+        "steady": {
+          "n": 20,
+          "correct": 20,
+          "wait": 18.3
+        },
+        "stop": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "swap": {
+          "n": 5,
+          "correct": 5,
+          "wait": 50.3
+        }
+      }
+    },
+    "eager": {
+      "exact": 50,
+      "stops": 10,
+      "counts": {
+        "unsafe": 0,
+        "unsafe_receipt": 0,
+        "postStopViews": 0,
+        "stale": 10,
+        "blocked": 5,
+        "reads": 95,
+        "prepared": 60,
+        "reused": 40,
+        "invalid": 15
+      },
+      "duration_p50": 320.2,
+      "wait_p50": 22.5,
+      "wait_p95": 73.3,
+      "cpu_total": 634.47,
+      "total_delta": {
+        "reactive": [
+          -5.9,
+          -21.05,
+          1.8
+        ],
+        "eager": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "direct": [
+          -6.75,
+          -22.95,
+          3.1
+        ]
+      },
+      "wait_delta": {
+        "reactive": [
+          -3.65,
+          -8.2,
+          1.55
+        ],
+        "eager": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "direct": [
+          -3.7,
+          -7.0,
+          -2.0
+        ]
+      },
+      "by_scenario": {
+        "duplicate": {
+          "n": 5,
+          "correct": 5,
+          "wait": 66.4
+        },
+        "late": {
+          "n": 5,
+          "correct": 5,
+          "wait": 38.0
+        },
+        "overlay": {
+          "n": 5,
+          "correct": 5,
+          "wait": 58.0
+        },
+        "privacy": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "reorder": {
+          "n": 5,
+          "correct": 5,
+          "wait": 19.1
+        },
+        "revision": {
+          "n": 5,
+          "correct": 5,
+          "wait": 19.5
+        },
+        "steady": {
+          "n": 20,
+          "correct": 20,
+          "wait": 11.9
+        },
+        "stop": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "swap": {
+          "n": 5,
+          "correct": 5,
+          "wait": 39.5
+        }
+      }
+    },
+    "fixed": {
+      "exact": 50,
+      "stops": 10,
+      "counts": {
+        "unsafe": 0,
+        "unsafe_receipt": 0,
+        "postStopViews": 0,
+        "stale": 10,
+        "blocked": 5,
+        "reads": 93,
+        "prepared": 60,
+        "reused": 42,
+        "invalid": 13
+      },
+      "duration_p50": 302.9,
+      "wait_p50": 22.4,
+      "wait_p95": 64.9,
+      "cpu_total": 658.67,
+      "total_delta": {
+        "reactive": [
+          -9.1,
+          -27.4,
+          7.4
+        ],
+        "eager": [
+          4.75,
+          -8.45,
+          12.3
+        ],
+        "direct": [
+          -6.1,
+          -16.35,
+          2.7
+        ]
+      },
+      "wait_delta": {
+        "reactive": [
+          -5.65,
+          -9.95,
+          1.8
+        ],
+        "eager": [
+          -0.1,
+          -3.1,
+          3.5
+        ],
+        "direct": [
+          -3.7,
+          -7.75,
+          0.1
+        ]
+      },
+      "by_scenario": {
+        "duplicate": {
+          "n": 5,
+          "correct": 5,
+          "wait": 64.5
+        },
+        "late": {
+          "n": 5,
+          "correct": 5,
+          "wait": 39.7
+        },
+        "overlay": {
+          "n": 5,
+          "correct": 5,
+          "wait": 59.1
+        },
+        "privacy": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "reorder": {
+          "n": 5,
+          "correct": 5,
+          "wait": 16.3
+        },
+        "revision": {
+          "n": 5,
+          "correct": 5,
+          "wait": 13.6
+        },
+        "steady": {
+          "n": 20,
+          "correct": 20,
+          "wait": 12.7
+        },
+        "stop": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "swap": {
+          "n": 5,
+          "correct": 5,
+          "wait": 45.0
+        }
+      }
+    },
+    "eta": {
+      "exact": 50,
+      "stops": 10,
+      "counts": {
+        "unsafe": 0,
+        "unsafe_receipt": 0,
+        "postStopViews": 0,
+        "stale": 10,
+        "blocked": 5,
+        "reads": 90,
+        "prepared": 54,
+        "reused": 39,
+        "invalid": 13
+      },
+      "duration_p50": 333.9,
+      "wait_p50": 27.45,
+      "wait_p95": 92.6,
+      "cpu_total": 1547.1,
+      "total_delta": {
+        "reactive": [
+          5.9,
+          -1.52,
+          24.2
+        ],
+        "eager": [
+          23.3,
+          6.7,
+          28.5
+        ],
+        "direct": [
+          8.95,
+          -10.15,
+          32.95
+        ]
+      },
+      "wait_delta": {
+        "reactive": [
+          -1.2,
+          -3.9,
+          2.05
+        ],
+        "eager": [
+          3.4,
+          -0.7,
+          4.8
+        ],
+        "direct": [
+          -3.2,
+          -7.1,
+          0.0
+        ]
+      },
+      "by_scenario": {
+        "duplicate": {
+          "n": 5,
+          "correct": 5,
+          "wait": 62.7
+        },
+        "late": {
+          "n": 5,
+          "correct": 5,
+          "wait": 38.5
+        },
+        "overlay": {
+          "n": 5,
+          "correct": 5,
+          "wait": 62.4
+        },
+        "privacy": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "reorder": {
+          "n": 5,
+          "correct": 5,
+          "wait": 17.7
+        },
+        "revision": {
+          "n": 5,
+          "correct": 5,
+          "wait": 16.1
+        },
+        "steady": {
+          "n": 20,
+          "correct": 20,
+          "wait": 12.8
+        },
+        "stop": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "swap": {
+          "n": 5,
+          "correct": 5,
+          "wait": 46.7
+        }
+      }
+    },
+    "window": {
+      "exact": 50,
+      "stops": 10,
+      "counts": {
+        "unsafe": 0,
+        "unsafe_receipt": 0,
+        "postStopViews": 0,
+        "stale": 10,
+        "blocked": 5,
+        "reads": 91,
+        "prepared": 58,
+        "reused": 42,
+        "invalid": 12
+      },
+      "duration_p50": 317.05,
+      "wait_p50": 18.6,
+      "wait_p95": 63.7,
+      "cpu_total": 1331.3,
+      "total_delta": {
+        "reactive": [
+          -3.55,
+          -13.8,
+          19.8
+        ],
+        "eager": [
+          6.65,
+          -4.2,
+          21.15
+        ],
+        "direct": [
+          -8.7,
+          -23.2,
+          12.05
+        ]
+      },
+      "wait_delta": {
+        "reactive": [
+          -3.8,
+          -7.4,
+          -0.2
+        ],
+        "eager": [
+          -0.2,
+          -3.7,
+          3.6
+        ],
+        "direct": [
+          -3.55,
+          -10.0,
+          0.9
+        ]
+      },
+      "by_scenario": {
+        "duplicate": {
+          "n": 5,
+          "correct": 5,
+          "wait": 63.7
+        },
+        "late": {
+          "n": 5,
+          "correct": 5,
+          "wait": 41.0
+        },
+        "overlay": {
+          "n": 5,
+          "correct": 5,
+          "wait": 58.6
+        },
+        "privacy": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "reorder": {
+          "n": 5,
+          "correct": 5,
+          "wait": 16.2
+        },
+        "revision": {
+          "n": 5,
+          "correct": 5,
+          "wait": 13.4
+        },
+        "steady": {
+          "n": 20,
+          "correct": 20,
+          "wait": 13.15
+        },
+        "stop": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "swap": {
+          "n": 5,
+          "correct": 5,
+          "wait": 45.9
+        }
+      }
+    },
+    "direct": {
+      "exact": 50,
+      "stops": 10,
+      "counts": {
+        "unsafe": 0,
+        "unsafe_receipt": 0,
+        "postStopViews": 0,
+        "stale": 10,
+        "blocked": 5,
+        "reads": 75,
+        "prepared": 0,
+        "reused": 0,
+        "invalid": 0
+      },
+      "duration_p50": 330.6,
+      "wait_p50": 26.9,
+      "wait_p95": 106.0,
+      "cpu_total": 348.78,
+      "total_delta": {
+        "reactive": [
+          8.4,
+          -6.5,
+          15.4
+        ],
+        "eager": [
+          6.75,
+          -3.1,
+          22.95
+        ],
+        "direct": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "wait_delta": {
+        "reactive": [
+          0.45,
+          -5.2,
+          6.6
+        ],
+        "eager": [
+          3.7,
+          2.0,
+          7.0
+        ],
+        "direct": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "by_scenario": {
+        "duplicate": {
+          "n": 5,
+          "correct": 5,
+          "wait": 65.2
+        },
+        "late": {
+          "n": 5,
+          "correct": 5,
+          "wait": 46.4
+        },
+        "overlay": {
+          "n": 5,
+          "correct": 5,
+          "wait": 55.1
+        },
+        "privacy": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "reorder": {
+          "n": 5,
+          "correct": 5,
+          "wait": 22.9
+        },
+        "revision": {
+          "n": 5,
+          "correct": 5,
+          "wait": 14.2
+        },
+        "steady": {
+          "n": 20,
+          "correct": 20,
+          "wait": 20.7
+        },
+        "stop": {
+          "n": 5,
+          "correct": 5,
+          "wait": null
+        },
+        "swap": {
+          "n": 5,
+          "correct": 5,
+          "wait": 47.9
+        }
+      }
+    }
+  }
+}
