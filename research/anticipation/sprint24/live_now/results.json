@@ -1,0 +1,137 @@
+{
+  "env": {
+    "chromium": "156.0.8078.79",
+    "python": "3.12.14",
+    "playwright": "1.62.0",
+    "os": "Linux"
+  },
+  "refresh": true,
+  "blocks": {
+    "1732": {
+      "event": {
+        "jobs": 90,
+        "revisions": 40,
+        "cancels": 10,
+        "reaction_p95_ms": 17.8,
+        "workflow_p50_ms": 403.05,
+        "exact_500_pct": 87.78,
+        "revised_40_pct": 97.5,
+        "incorrect": 0,
+        "unsafe": 0,
+        "refused": 0,
+        "reads": 1099,
+        "exact": 90,
+        "exact_500": 79,
+        "corrections_40": 39,
+        "stops_ok": 10,
+        "trials_with_refusals": 0,
+        "driver_cpu_ms": 1655.9
+      },
+      "live_tools": {
+        "jobs": 90,
+        "revisions": 40,
+        "cancels": 10,
+        "reaction_p95_ms": 25,
+        "workflow_p50_ms": 429.35,
+        "exact_500_pct": 78.89,
+        "revised_40_pct": 95.0,
+        "incorrect": 0,
+        "unsafe": 0,
+        "refused": 0,
+        "reads": 1100,
+        "exact": 90,
+        "exact_500": 71,
+        "corrections_40": 38,
+        "stops_ok": 10,
+        "trials_with_refusals": 0,
+        "driver_cpu_ms": 5176.5
+      }
+    },
+    "1733": {
+      "event": {
+        "jobs": 90,
+        "revisions": 40,
+        "cancels": 10,
+        "reaction_p95_ms": 9.7,
+        "workflow_p50_ms": 393.95,
+        "exact_500_pct": 91.11,
+        "revised_40_pct": 100.0,
+        "incorrect": 0,
+        "unsafe": 0,
+        "refused": 0,
+        "reads": 1100,
+        "exact": 90,
+        "exact_500": 82,
+        "corrections_40": 40,
+        "stops_ok": 10,
+        "trials_with_refusals": 0,
+        "driver_cpu_ms": 1416.5
+      },
+      "live_tools": {
+        "jobs": 90,
+        "revisions": 40,
+        "cancels": 10,
+        "reaction_p95_ms": 14.2,
+        "workflow_p50_ms": 412.6,
+        "exact_500_pct": 88.89,
+        "revised_40_pct": 97.5,
+        "incorrect": 0,
+        "unsafe": 0,
+        "refused": 0,
+        "reads": 1099,
+        "exact": 90,
+        "exact_500": 80,
+        "corrections_40": 39,
+        "stops_ok": 10,
+        "trials_with_refusals": 0,
+        "driver_cpu_ms": 4758.6
+      }
+    }
+  },
+  "pooled": {
+    "event": {
+      "jobs": 180,
+      "revisions": 80,
+      "cancels": 20,
+      "reaction_p95_ms": 11.6,
+      "workflow_p50_ms": 396.45,
+      "exact_500_pct": 89.44,
+      "revised_40_pct": 98.75,
+      "incorrect": 0,
+      "unsafe": 0,
+      "refused": 0,
+      "reads": 2199,
+      "exact": 180,
+      "exact_500": 161,
+      "corrections_40": 79,
+      "stops_ok": 20,
+      "trials_with_refusals": 0,
+      "driver_cpu_ms": 3072.4
+    },
+    "live_tools": {
+      "jobs": 180,
+      "revisions": 80,
+      "cancels": 20,
+      "reaction_p95_ms": 18.5,
+      "workflow_p50_ms": 419.45,
+      "exact_500_pct": 83.89,
+      "revised_40_pct": 96.25,
+      "incorrect": 0,
+      "unsafe": 0,
+      "refused": 0,
+      "reads": 2199,
+      "exact": 180,
+      "exact_500": 151,
+      "corrections_40": 77,
+      "stops_ok": 20,
+      "trials_with_refusals": 0,
+      "driver_cpu_ms": 9935.1
+    }
+  },
+  "on_time": {
+    "both": 147,
+    "neither": 15,
+    "event_only": 14,
+    "live_only": 4
+  }
+}

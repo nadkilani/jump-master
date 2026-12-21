@@ -1,0 +1,56 @@
+{
+  "release_score": null,
+  "development_blocks": [
+    {
+      "seed": 1732,
+      "groups": 2000,
+      "opportunities": 778,
+      "eligible_jobs": 922,
+      "eta_hits": 432,
+      "boosted_hits": 582,
+      "eta_recall_pct": 55.526992287917736,
+      "boosted_recall_pct": 74.80719794344473,
+      "history_hits": 594,
+      "history_recall_pct": 76.34961439588689,
+      "history_vs_boosted_only": 28,
+      "boosted_vs_history_only": 16,
+      "eta_only": 43,
+      "boosted_only": 193,
+      "null_selections": 0,
+      "null_hits": 0
+    },
+    {
+      "seed": 1733,
+      "groups": 2000,
+      "opportunities": 807,
+      "eligible_jobs": 961,
+      "eta_hits": 424,
+      "boosted_hits": 579,
+      "eta_recall_pct": 52.540272614622054,
+      "boosted_recall_pct": 71.74721189591078,
+      "history_hits": 588,
+      "history_recall_pct": 72.86245353159852,
+      "history_vs_boosted_only": 35,
+      "boosted_vs_history_only": 26,
+      "eta_only": 52,
+      "boosted_only": 207,
+      "null_selections": 0,
+      "null_hits": 0
+    }
+  ],
+  "pooled": {
+    "groups": 4000,
+    "opportunities": 1585,
+    "null_selections": 0,
+    "null_hits": 0,
+    "eta_hits": 856,
+    "boosted_hits": 1161,
+    "history_hits": 1182,
+    "eta_only": 95,
+    "boosted_only": 400,
+    "null_recall_pct": 0.0,
+    "eta_recall_pct": 54.00630914826498,
+    "boosted_recall_pct": 73.24921135646687,
+    "history_recall_pct": 74.57413249211356
+  }
+}

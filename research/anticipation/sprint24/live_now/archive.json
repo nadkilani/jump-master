@@ -1,0 +1,58 @@
+{
+  "source": "4dca7df40bc95acd8d237815e9009f5b18838481",
+  "short": {
+    "correct": 294,
+    "total": 300
+  },
+  "first_action_at_or_after_final_speech_end": {
+    "n": 279,
+    "median_ms": 690.0,
+    "p95_ms": 3640.0,
+    "within_100_ms": 0,
+    "within_500_ms": 0
+  },
+  "no_post_speech_action": 21,
+  "named_ready": {
+    "n": 10,
+    "median_ms": 21.0,
+    "p95_ms": 23.0,
+    "within_100_ms": 10,
+    "within_500_ms": 10
+  },
+  "unexpected": {
+    "n": 60,
+    "median_ms": 403.0,
+    "p95_ms": 1497.0,
+    "within_100_ms": 0,
+    "within_500_ms": 49
+  },
+  "sequence_reactions": {
+    "n": 50,
+    "median_ms": 432.5,
+    "p95_ms": 1640.0,
+    "within_100_ms": 0,
+    "within_500_ms": 40
+  },
+  "sequence_speech_end_to_last_action": {
+    "n": 10,
+    "median_ms": 15515.0,
+    "p95_ms": 18220.0,
+    "within_100_ms": 0,
+    "within_500_ms": 0
+  },
+  "sequence_sum_of_reactions": {
+    "n": 10,
+    "median_ms": 2323.5,
+    "p95_ms": 4596.0,
+    "within_100_ms": 0,
+    "within_500_ms": 0
+  },
+  "long": {
+    "correct": 46,
+    "total": 50
+  },
+  "interrupted": {
+    "correct": 7,
+    "total": 10
+  }
+}

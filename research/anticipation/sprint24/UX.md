@@ -1,5 +1,7 @@
 # Jump Master · 24-hour UX scorecard
 
+**[New paired baseline using released 0.5.19 tools](live_now/) · 03:02 UTC.** With an explicit list refresh on synthetic inputs, 151/180 jobs finished within 500 ms, reaction p95 was 18.5 ms, workflow median was 419.45 ms and 77/80 revisions met 40 ms. All jobs finished correctly and all 20 stops held. [Preparation recall](slots_now/) is measurable only in simulation at 1,161/1,585. No end-to-end Windows score is available. See the [interruption probe](interrupt/) for limits of the scripted audio controls. The initial goals and earlier prototype evidence below remain unchanged.
+
 **Decision at 02:44 UTC, 21 December 2026.** Keep the event-driven observer with boosted preparation. It finished 171/180 five-step jobs correctly within half a second, compared with 97/180 for polling. Suppressing empty updates saved 960 reads but cost five on-time completions. Prioritize reliable completion and useful preparation over shaving another millisecond from a simple click.
 
 These are the five measures of the [existing sprint protocol](https://github.com/nadkilani/jump-master/blob/e596e138cb01b04959adac4b25e20793a00c8563/scripts/sprint24/README.md). They describe a synthetic Chromium research prototype. The installed Windows app has no comparable end-to-end results for these five tests. The cloud model [diagnostics](journal.md) stay separate. The goals below are engineering targets chosen now, before final testing.

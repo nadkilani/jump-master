@@ -62,3 +62,11 @@ Checkpoint replay through block 16 matched all stored hit indices. Among 1,920 s
 ### 02:45 UTC · UX goals frozen
 
 [UX scorecard](UX.md) records the five complementary sprint metrics, development counts, public product evidence and final thresholds. At the two-hour reviews, read the other branch's journal and add a dated UX change entry when there are new comparable trials. Leave the original snapshot and the five model diagnostics intact. Report any new failures even if the timing improves. At close use the paired branch's sealed results, without re-running or tuning on them. If some scores have not yet been reported, mark those pending.
+
+### 03:02 UTC · Release tool baseline and adverse result
+
+[Paired measurements and archived Live model timings](live_now/) now distinguish release code, synthetic observations and direct event control. The first adapter omitted screen list notifications and yielded 288 rejected proposals in a 25-trial checkpoint. A forced list refresh for each new request restored exact results on 180 jobs and 20 stops. Live tools met 151/180 deadlines and 77/80 revision deadlines with 18.5 ms p95 reaction and 419.45 ms median workflow. The matched direct event control met 161/180. [Useful prep recall](slots_now/) was 73.25% for the boosted scheduler against 54.01% for earliest ETA. There is no comparable release selector. The [cut-in probe](interrupt/) also found that the duplicate guard suppressed 1,278/1,362 scripted attempts. Keep that protection in place.
+
+For the Windows owner, test explicit refresh and changed-list invalidation under quick target reordering with disposable controls. The adapter lacks normal Windows frame updates. The result does not diagnose a shipped Windows bug. Archived Live service trials show 10/10 named-status reactions under 100 ms and 0/60 unexpected reactions under 100 ms. Test whether locally preparing **observations** can close this gap while preserving the need for fresh authority. No changes to runtime, privacy, cancellation or release code.
+
+The CPU timing worker stopped during the browser replay and resumed from committed block boundaries. Blocks 0–33 cover 4,080 jobs, 3,960 after warm-up. The direct window forest caught 1,887 and the ETA forest 1,860. No final seeds were used.
