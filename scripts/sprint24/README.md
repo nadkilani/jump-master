@@ -264,3 +264,124 @@ for i in $(seq 0 5); do
 done
 python -m scripts.sprint24.replicate .scratch/refine
 ```
+
+## Portable scheduler and distillation
+
+Use the pinned training environment above and a fresh output directory
+under ignored scratch space. The optional transfer input is the completed
+early-arrival replication. No network access is needed for fitting or scoring.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_shadow
+python -m scripts.sprint24.distill --first 1846 --student-seed 204 \
+  --out .scratch/portable --transfers .scratch/refine --stress
+python -S -m scripts.sprint24.latency .scratch/portable
+```
+
+The direct teacher learns from 128k masked web histories (seed 201).
+Two 24-round, 12-leaf students share a separate 32k web sample. Hard
+uses the observed useful-slot labels, soft regresses teacher logits.
+Both use the same 29 features. All labels require independent success
+or failure in (100, 500] ms. A selected failure counts as a useful check.
+No transfer or Office labels enter these models. The 16-feature boosted
+incumbent and shortest ETA remain fixed. Each candidate always spends
+one slot per four pending jobs, including groups without opportunities.
+
+The score script checks each exported probability to 1e-12 absolute
+tolerance and all first-maximum choices against the fitted implementation.
+It reports paired 95% intervals over matched eight-job blocks, failed hits,
+changes from direct, Brier scores and equal-width ten-bin expected
+calibration error on all jobs and on selected jobs. Check selection bias
+before treating a high-ranked score as a usable probability. With
+`--stress`, replay each development group under missing and stale readings,
+then score 2,000 separate homogeneous groups per unseen profile using
+the first seed plus 2³³. These are secondary diagnostics.
+
+Export reads private scikit-learn 1.8 numeric tree fields. Pin the training
+version and require parity on any upgrade. The portable evaluator accepts
+bounded, data-only JSON with finite numeric thresholds, forward children,
+one scalar logit per leaf and a scalar initial bias. Use only locally
+generated artifacts. In a fresh standard-library process, measure four
+models in rotating order over the same 1,000 groups after 50 warmups.
+The clock includes input validation, features, scoring and selection.
+Loaded and peak allocations use tracemalloc during JSON decoding and
+model construction only, excluding serialized input, imports and interpreter
+overhead. No tracing during timing. Browser timers must be idle.
+
+### Windows shadow handoff
+
+Start with the [Windows checklist](../forecast/HANDOFF.md). Run the
+following on a background worker fed only by synthetic observations.
+Load once outside the watch loop. Each prefix contains strictly increasing
+elapsed milliseconds, visible progress from zero to one or −1 for unknown,
+busy, warning, retry count and unrelated activity. Keep the last eight.
+
+```python
+from pathlib import Path
+from scripts.sprint24.shadow import Shadow
+
+model = Shadow.load(Path(".scratch/portable/direct.json").read_bytes())
+# Exactly four anonymous pending jobs in one authorized synthetic scope.
+prefixes = [[(0, p, True, False, 0, False)] for p in (0.2, 0.3, -1, 0.7)]
+hypothetical_slot = model.pick(prefixes)
+```
+
+Log only whether the ranking would have prepared a useful verifier.
+Discard stale results on any pause, correction, cancellation, lost
+evidence, identity change or model error. Keep normal failure detection,
+current permission and independent verification running regardless of
+the rank. No dispatch is available. Measure verified completion, focus
+preservation and overhead against a shared warm worker before considering
+a product path. Linux scorer time cannot be subtracted from Windows latency.
+
+## Transfer supervision diagnostic
+
+The earlier [calibration study](../forecast/adapt.py) rescales neural
+probabilities after training. Here, replace a random subset of seed 201
+web training rows with the same number of verified historical loopback
+jobs, using seed 205. Keep total training size (128k), features, learner
+settings and one-slot budget. Internal validation splits and the number
+of trees can change with automatic early stopping. Refit the web reference and compare to
+ETA, boosted and the early group override. No app, link, filename or outcome metadata in features.
+
+Prepare `.scratch/pipeline` as in the sparse-meter search, `.scratch/shift`
+as in the variable-link study, and `.scratch/refine` as in the early-arrival
+replication. Only the first two directories supply historical labels.
+The last supplies familiar development cohorts. A separate stress link
+flushes 1–8 blocks at a time with variable packet delays and occasional
+stalls. As before, an early completion by the cut excludes its whole
+eight-job block. Verify each completed file against the collector's
+retained and discarded counts. A partial file can contain whole blocks.
+A retained failed result requires a byte mismatch. Each download clock
+starts independently. Offline groups need not be simultaneous live choices.
+
+```sh
+python -m unittest scripts.sprint24.test_adapt
+mkdir -p .scratch/burst
+for i in $(seq 0 11); do
+  offset=$((80000 + 256 * i))
+  python -m scripts.sprint24.burst_link --offset "$offset" > ".scratch/burst/$offset.part" || exit 1
+  mv ".scratch/burst/$offset.part" ".scratch/burst/$offset.jsonl"
+done
+python -m scripts.sprint24.adapt .scratch --first 1856
+```
+
+## Why separate actions from verification
+
+A second offline check used ActTempo's [macOS desktop records](https://github.com/lexmount/acttempo-site/blob/382df0aac477a8034944b4cdcee4f6cedb93aea2/results/mac-desktop.json)
+with SHA-256 `af9f4cd9e02fe61f16b403bd25b1539bd447129b6e70f7c773ac3eb98b697373`.
+Join `runs.skydive` by the [published dialog-to-clean ID pairs](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/scripts/desktop/remote.py#L27-L46).
+Restrict both sides to build 1002610, excluding the mixed-build pair
+61f875 / 0e224b. For each of 17 pairs, remove screen-only commands,
+take first and last logged action times, and subtract clean from dialog.
+
+The median paired changes were −478 ms for the first action frame,
++3,309 ms for the last and +2 inputs. Nine pairs had an earlier first
+and later last frame. Clean passed 14/17 and dialog 13/17. Seven of
+the 13 passing dialog runs also had a [distracted response](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/scripts/desktop/remote.py#L1304-L1310).
+The [driver waits 800 ms](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/scripts/desktop/remote.py#L1128-L1147)
+after input before recording a screenshot. The [grade comes separately](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/scripts/desktop/remote.py#L1514-L1539).
+These single paired trials cannot isolate causation, verified latency
+or Windows performance. They motivate measuring intermediate responses
+and outcomes separately. No Jump Master head-to-head took place.

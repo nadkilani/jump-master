@@ -406,3 +406,143 @@ scheduler tests passed including the additional override case. The
 existing Windows jobs for [c25863e](https://github.com/nadkilani/jump-master/actions/runs/50718914939)
 finished before this push. The repository-wide `make ci` still stops at
 the same 25 unrelated Ruff errors. Native Windows validation remains open.
+
+## 03:46 UTC — can a compact ranker preserve useful checks?
+
+Started at fb916e9 on #342. Continued the active collector, paused at
+the boundary after 70768, ran 27 tests, then resumed at 61024. No other
+experiment ran during browser measurements. The next phase holds the
+same exclusive lock. See [reproduction and Windows handoff](README.md#portable-scheduler-and-distillation).
+
+**Decision before scoring.** Compare direct, boosted and ETA to two
+24-tree challengers. Give both students exactly the same 32k web jobs,
+disjoint from the teacher's 128k. Compare direct supervision against
+regression on teacher logits with paired intervals. Measure the whole
+four-job decision in a fresh standard-library process. Prefer the smaller
+model only if its cost matters and it preserves transfer and failure
+coverage. Use seeds 1846–1855, plus matched meter perturbations, separate
+homogeneous Office and media groups and the two transfer replications.
+No changes to browser policy, score, budgets or permission boundaries.
+
+The [independent desktop evidence](README.md#why-separate-actions-from-verification)
+showed earlier first and later last input frames in 9/17 paired Skydive
+trials. We checked the record hash and recomputed the comparison from
+the published mapping. Preserve both latency and correctness checks.
+Those timestamps do not measure Jump Master's reaction clock.
+
+**Next test, predeclared.** Replace up to 6,144 training examples with
+verified stable and variable outcomes from the earlier offsets 30000
+and 46000. Reuse the 60000 and 70000 series only as development replays.
+Collect a third series with clustered writes at 80000 + 256i for i
+from 0 through 11. Test again on fresh mixed groups 1856–1865. Require
+a gain over the direct teacher on the new transfer series and no credible
+regression on simulated jobs, steady links or failure coverage. This
+is a diagnostic of training on verified outcomes, outside final evaluation.
+
+## 03:48 UTC — early-arrival replication
+
+At 03:47:02 the last of twelve Chromium batches completed. Verified every
+saved event count against the collector. All 1,536 steady jobs were
+retained. On the variable link 216/1,536 jobs were dropped in eight-job
+blocks under the same cut rule. Of 1,320 retained, 67 arrived within
+100 ms. These are conditional transfer estimates. The independent clocks
+start at each download. No claim of simultaneous live eligibility.
+
+| Ranker | Stable / 131 | Variable / 250 | Variable failed hits | 1826–1835 / 8,142 | 1836–1845 / 7,931 |
+|---|---:|---:|---:|---:|---:|
+| ETA | 123 | 180 | 24 | 4,328 | 4,245 |
+| Boosted | 113 | 182 | 24 | 5,914 | 5,655 |
+| Direct | 120 | 180 | 24 | 6,020 | 5,859 |
+| Local | 123 | 208 | 37 | 5,914 | 5,760 |
+| Group | 121 | 206 | 37 | 6,020 | 5,859 |
+| Early local | 120 | 204 | 33 | 6,016 | 5,854 |
+| Early group | 120 | 204 | 33 | 6,020 | 5,859 |
+
+The narrower policies both changed 118/330 variable decisions, improved
+recall over direct by 9.6 points [4.37, 15.04] and wasted 126 slots.
+They left all 384 steady choices unchanged (264 wasted). Early local
+changed 48 simulated choices and lost nine hits. Early group changed
+zero of 40,000, wasting 28,121. Both tied direct with 1,592 simulated
+failed hits in aggregate. No promotion. An inactive rule cannot establish
+transfer to unseen apps. Include early group as a separate comparator on
+the new burst series, before collecting any burst data.
+
+## 03:49 UTC — ranking, cost and export results
+
+Experiment code ee7709a, with 255876d adding the next transfer test.
+The optional early-group comparison was added for that next test while
+the original distillation command was running. It is off for distillation.
+The [commands](README.md#portable-scheduler-and-distillation) use
+`.scratch/s24/{refine,portable}` in this workspace. Exported four models.
+Across 274,856 observations **per model**, including repeat views under
+meter stress, maximum absolute probability difference was zero and all
+68,714 first-maximum choices matched the corresponding sklearn fit.
+This tests serialization fidelity, not agreement between models.
+
+| Policy | p95 reaction ms | Workflow median ms | Exact ≤500 ms | Corrected ≤40 ms | Useful slots / 8,025 |
+|---|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.2 | 503.6 | 83/180 | 49/80 | 4,318 (53.81%) |
+| Event + boosted | 7.9 | 389.30 | 168/180 | 80/80 | 5,783 (72.06%) |
+| Event + direct | 7.9 | 389.30 | 168/180 | 80/80 | 5,898 (73.50%) |
+| Event + hard | 7.9 | 389.30 | 168/180 | 80/80 | 5,878 (73.25%) |
+| Event + soft | 7.9 | 389.30 | 168/180 | 80/80 | 5,846 (72.85%) |
+
+The four browser columns carry forward the last isolated pair (1824–1825,
+fb916e9). Only the fifth was measured again, on 20,000 fresh simulated
+groups across 1846–1855. No scheduler ran in the browser. In table order
+the policies wasted 15,682 / 14,217 / 14,102 / 14,122 / 14,154 slots
+and captured 418 / 707 / 753 / 739 / 723 useful failure checks.
+
+| Diagnostic hits | Opportunities | ETA | Boosted | Direct | Hard | Soft |
+|---|---:|---:|---:|---:|---:|---:|
+| Missing | 8,025 | 4,235 | 5,375 | 5,798 | 5,813 | 5,747 |
+| Stale | 8,025 | 4,177 | 5,440 | 5,707 | 5,602 | 5,611 |
+| Word only | 1,079 | 630 | 755 | 779 | 777 | 770 |
+| Excel only | 547 | 348 | 434 | 439 | 439 | 441 |
+| PowerPoint only | 552 | 199 | 353 | 377 | 359 | 378 |
+| Media only | 1,111 | 749 | 771 | 794 | 792 | 806 |
+| Stable downloads | 131 | 123 | 113 | 120 | 121 | 120 |
+| Variable downloads | 250 | 180 | 182 | 180 | 183 | 182 |
+
+| Model | Trees | JSON bytes | Traced live / peak KiB | Median / p95 µs | Median CPU µs | Clean Brier | Selected ECE |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Boosted | 57 | 35,896 | 173 / 329 | 80 / 168 | 81 | 0.08210 | 0.0302 |
+| Direct | 100 | 63,511 | 304 / 577 | 156 / 339 | 156 | 0.07977 | 0.0231 |
+| Hard | 24 | 12,112 | 62 / 108 | 89 / 186 | 89 | 0.08050 | 0.0318 |
+| Soft | 24 | 12,062 | 62 / 108 | 91 / 182 | 92 | 0.08065 | 0.0247 |
+
+Direct beat boosted on clean groups by 1.43 points [0.81, 2.08].
+Soft disagreed with direct less often than hard (1,562 vs 2,023 choices)
+but lost 52 hits versus direct [−1.19, −0.11 points]. Soft minus hard
+was −0.40 points [−0.94, 0.15] on clean, negative on missing and positive
+on PowerPoint. These exploratory intervals do not adjust for multiple
+comparisons. The extra 0.16 ms at p95 for the full direct scorer over
+soft leaves little reason to pursue compression for one four-job decision.
+Revisit if concurrency or Windows overhead changes the cost.
+
+Direct's selected ECE climbed to 0.279 on stable and 0.403 on variable
+links. A useful ranking can still be badly calibrated. Never use this
+score to clear a check. Retain boosted as the fixed incumbent, direct as
+research reference. Prioritize learning from verified transfers and test
+for lost failure coverage on unseen profiles. Native reaction time and
+product gains remain unmeasured. No blind seeds used.
+
+**Checks and resume.** 31 scoped Linux tests passed using
+`python -m unittest scripts.sprint24.test_{shadow,adapt,reliability,uncertainty,window,bench,stream}`
+in Bash. Scoped Ruff and diff checks passed. `make ci` stopped at the
+same 25 unrelated Ruff errors with byte-identical output to the last
+checkpoint. Both [previous Windows jobs](https://github.com/nadkilani/jump-master/actions/runs/50721728149)
+passed before this push. They did not exercise these new experiments.
+
+The exclusive worker began offset 80000 at 03:49:26. Inspect
+`.scratch/s24/burst.log` and `.scratch/s24/burst/`. If absent, verify
+no process holds `.scratch/s24/pipeline/lock` before
+`bash .scratch/s24/start-burst.sh`. The pause file in pipeline stops it
+between batches. It resumes completed offsets and stops by 00:41 UTC
+on 22 December. After the twelve batches it runs
+`python -m scripts.sprint24.adapt .scratch/s24 --first 1856` once.
+Verify retained counts with `python .scratch/s24/check-batches.py burst`
+and inspect `burst/result.jsonl`. Reserve 1856–1865, next free seed 1866.
+If calibration improves but ranking does not, separate within-group
+ordering from probability shifts before trying larger models. Next
+two-hour review at 05:25 UTC.
