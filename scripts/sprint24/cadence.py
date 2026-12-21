@@ -55,7 +55,7 @@ def verify_wave(start, verdicts):
             raise ValueError("unexpected verified outcome")
 
 
-async def wave(workers, start):
+async def wave(workers, start, *, refresh=False):
     order, duration, intervals = plan(start)
     prefixes = [[] for _ in workers]
     async with asyncio.TaskGroup() as tasks:
@@ -74,6 +74,14 @@ async def wave(workers, start):
         now = time.monotonic()
         pending = [i for i in order if not transfers[i][2].done()]
         chosen = pending[:4] if len(pending) >= 4 else []
+        extra = {}
+        if refresh:
+            # Keep the periodic readings for paired replay. Do not yield
+            # between the pending check, final reads and common decision.
+            latest = [sample(workers[i][1], transfers[i][0]) for i in chosen]
+            finished = time.monotonic()
+            extra = dict(latest=latest, read_us=(finished - now) * 1e6)
+            now = finished
     rows = []
     for i in chosen:
         opened, _, check = transfers[i]
@@ -84,10 +92,10 @@ async def wave(workers, start):
     verify_wave(start, verdicts)
     failed = verdicts.count("failed")
     await asyncio.gather(*(d.delete() for _, d, _ in transfers))
-    return dict(start=start, pending=len(pending), failed=failed, rows=rows)
+    return dict(start=start, pending=len(pending), failed=failed, rows=rows, **extra)
 
 
-async def collect(url, offset):
+async def collect(url, offset, *, refresh=False):
     async with async_playwright() as pw, AsyncExitStack() as stack:
         workers = []
         for _ in range(8):
@@ -98,19 +106,19 @@ async def collect(url, offset):
             await page.goto(url)
             workers.append((page, Path(folder)))
         for i in range(WAVES):
-            result = await asyncio.wait_for(wave(workers, offset + i * 8), timeout=20)
+            result = await asyncio.wait_for(wave(workers, offset + i * 8, refresh=refresh), timeout=20)
             print(json.dumps(result), flush=True)
 
 
-def load(root):
+def load(root, *, first=FIRST, folder="cadence", transform=None):
     counts = dict(waves=0, pending=0, failed=0, full=0)
     rows = []
     for b in range(BATCHES):
-        first = FIRST + b * WAVES * 8
-        lines = (root / "cadence" / f"{first}.jsonl").read_text().splitlines()
+        offset = first + b * WAVES * 8
+        lines = (root / folder / f"{offset}.jsonl").read_text().splitlines()
         for i, line in zip(range(WAVES), lines, strict=True):
             d = json.loads(line)
-            start = first + i * 8
+            start = offset + i * 8
             expected = sum(schedule(start + j)[0] for j in range(8))
             if d["start"] != start or d["failed"] != expected:
                 raise ValueError("verification mismatch or wave out of order")
@@ -120,7 +128,7 @@ def load(root):
             counts["pending"] += d["pending"]
             counts["failed"] += d["failed"]
             counts["full"] += d["pending"] == 8
-            rows.extend(d["rows"])
+            rows.extend(d["rows"] if transform is None else transform(d))
     return counts, rows
 
 
@@ -159,6 +167,16 @@ def score(root):
             print(json.dumps({"mixed" if transfers else "web": report}))
 
 
+def run_batch(offset, *, refresh=False):
+    with ThreadingHTTPServer(("127.0.0.1", 0), SharedLink) as server:
+        server.link = Link()
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            asyncio.run(collect(f"http://127.0.0.1:{server.server_port}", offset, refresh=refresh))
+        finally:
+            server.shutdown()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -170,10 +188,4 @@ if __name__ == "__main__":
     elif args.offset not in range(FIRST, FIRST + BATCHES * WAVES * 8, WAVES * 8):
         parser.error("expected a development batch offset")
     else:
-        with ThreadingHTTPServer(("127.0.0.1", 0), SharedLink) as server:
-            server.link = Link()
-            Thread(target=server.serve_forever, daemon=True).start()
-            try:
-                asyncio.run(collect(f"http://127.0.0.1:{server.server_port}", args.offset))
-            finally:
-                server.shutdown()
+        run_batch(args.offset)
