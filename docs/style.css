@@ -11,7 +11,7 @@
   --blue: #0071e3;
   --blue-hover: #0077ed;
   --link: #0066cc;
-  --signal: #c2410c;
+  --signal: #505054;
   --night: #000;
   --night-ink: #f5f5f7;
   --night-ink-2: #a1a1a6;
@@ -75,7 +75,7 @@ h3 { font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -.015e
 /* Buttons */
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  background: var(--blue); color: #fff; border-radius: 980px; padding: 12px 23px;
+  background: var(--blue); color: #fff; border-radius: 12px; padding: 12px 23px;
   font-size: 17px; font-weight: 400; line-height: 1.2; letter-spacing: -.01em;
 }
 .button:hover { background: var(--blue-hover); text-decoration: none }
@@ -209,8 +209,8 @@ dialog {
 dialog::backdrop { background: rgba(0, 0, 0, .72) }
 .movie-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 12px 18px }
 .movie-tabs { display: flex; gap: 6px; flex-wrap: wrap }
-.movie-tabs button { padding: 7px 15px; border-radius: 980px; font-size: 14px; color: var(--night-ink-2) }
-.movie-tabs button[aria-selected=true] { background: #3a3a3c; color: #fff }
+.movie-tabs button { padding: 7px 15px; border-radius: 8px; font-size: 14px; color: var(--night-ink-2) }
+.movie-tabs button[aria-pressed=true] { background: #3a3a3c; color: #fff }
 .movie-close { font-size: 26px; line-height: 1; padding: 2px 10px; color: var(--night-ink-2); border-radius: 8px }
 .movie-close:hover { color: #fff }
 dialog video { width: 100%; max-height: 70dvh; background: #000 }
@@ -253,15 +253,15 @@ footer nav a:hover { color: var(--ink); text-decoration: underline }
 .compare td { color: var(--ink-2) }
 .compare td:last-child { color: var(--ink) }
 
-/* Windows preview */
-.home .hero { padding-top: clamp(50px, 6vw, 86px) }
+/* Windows home page */
+.home .hero { padding-block: clamp(50px, 6vw, 86px) }
 .home h1 { font-size: clamp(38px, 6.7vw, 80px); letter-spacing: -.045em; text-wrap: balance }
 .home .lede { max-width: 28em; color: #505054; font-weight: 400; margin-top: 22px }
 .home .meta { color: #606066; margin-top: 16px; text-wrap: balance }
 .home .actions { margin-top: 24px }
 .home .actions .more { margin-top: 0; font-size: 17px }
 .home .section { padding-block: clamp(68px, 9vw, 116px) }
-.home .button { background: #0069d4 }
+.home .button { color: white; background: #0069d4 }
 .home .button:hover { background: #005dbb }
 .research { max-width: 900px; margin: clamp(42px, 5vw, 64px) auto 0; text-align: center }
 .sample {
@@ -270,7 +270,7 @@ footer nav a:hover { color: var(--ink); text-decoration: underline }
   border-radius: 28px;
 }
 .sample-label { color: #b8bbc0; font-size: 15px; font-weight: 600 }
-.sample h2 { margin: 10px 0 24px; font-size: clamp(26px, 3.2vw, 40px); text-wrap: pretty }
+.sample h3 { margin: 10px 0 24px; font-size: clamp(26px, 3.2vw, 40px); text-wrap: pretty }
 .sample input { accent-color: #3395ff; width: 19px; height: 19px; vertical-align: middle; margin: 0 5px 0 0; cursor: pointer }
 .sample label { cursor: pointer; display: inline-block; padding: 10px 0; vertical-align: middle; font-size: 16px }
 .sample table { width: 100%; border-collapse: collapse; margin-top: 14px; font-variant-numeric: tabular-nums }
@@ -284,11 +284,11 @@ footer nav a:hover { color: var(--ink); text-decoration: underline }
 .home .fine { max-width: 38em; margin: 26px auto 0; color: #505054; text-wrap: pretty }
 .product-shot { margin: 52px auto 0; max-width: 721px }
 .product-shot img { border-radius: 18px; box-shadow: 0 12px 42px #18192618, 0 0 0 1px #18192619 }
-.product-shot .meta, .film .meta { margin-top: 24px }
-.film { max-width: 860px; margin: 42px auto 0 }
-.film video { width: 100%; border-radius: 16px; background: #141414 }
-.home .night .meta { color: #babac0 }
-.home .night a { color: #71baff }
+.companion { margin: 20px auto 0 }
+.home .night .lede { color: var(--night-ink) }
+.home .night .meta, .home .night .fine { color: #babac0 }
+.home .night a:not(.button) { color: #71baff }
+#film { overflow-y: auto }
 @media (max-width: 700px) {
   .home h1 br { display: none }
   .home h1 { font-size: clamp(36px, 9.5vw, 58px) }

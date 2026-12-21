@@ -9,12 +9,12 @@ if (movie) {
     reel: {
       src: 'assets/jump-master-demo.mp4',
       vtt: 'assets/jump-master-demo.vtt',
-      note: 'Made from screenshots of Jump Master 0.5.13. The second recording is unedited.'
+      note: 'A tour made from screenshots of Jump Master 0.5.13.'
     },
     raw: {
       src: 'assets/voice-office.mp4',
       vtt: 'assets/voice-office.vtt',
-      note: 'An unedited Windows recording from version 0.5.6: four spoken requests in Excel and Word at their real speed.'
+      note: 'Four commands in Excel and Word, recorded on Windows with generated speech in Jump Master 0.5.6.'
     }
   };
 
@@ -24,7 +24,7 @@ if (movie) {
     video.src = clip.src;
     if (track) track.src = clip.vtt;
     if (note) note.textContent = clip.note;
-    for (const tab of tabs) tab.setAttribute('aria-selected', tab.dataset.clip === key);
+    for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.clip === key);
     if (autoplay) video.play().catch(() => {});
   }
 
