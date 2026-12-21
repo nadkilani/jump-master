@@ -11,7 +11,22 @@ The study uses the 130 paired task IDs and SHA-256-checked HTML pages, numeric s
 1. [Local single-click coverage](bridge.py). Render every fixture and supply the visible button and link labels, roles and rectangles as a synthetic accessibility table. The unmodified 0.5.19 `instant.match_element` decides if the request is a unique, recognized click. A matching request goes through `Session`, a generated JPEG and element table, typed input, the normal instant handler, local decision and dry-run command transport. Only one scoped element press against an unchanged page, instruction and table may be replayed in Chromium. Normal Playwright click checks remain active. No automatic confirmation. A nonmatch means this narrow route needs another handler. It does not exhaust all local commands. The control table is DOM-assisted, so this is not a screenshot-only benchmark.
 2. [Planner transport check](provider_check.py). A clean, pinned ActTempo checkout supplies the actual browser trial and grader. `Suite.evaluate(browser,task,provider)` accepts a provider for one task and refuses automatic confirmation. Only the local asset transport and matching exact origin guard are adapted. The executable test supplies a scripted Gemini stream with a click from a separate copy of the generated button page. It verifies the released Gemini request contains the correct instruction and a 900×600 JPEG, then checks response parsing, normalized coordinates, the Jump Master brain and a full browser receipt. This is a wiring test with a known answer, excluded from every score. Neither runner requires credentials.
 
-The cloud endpoint preflight failed before authentication. There was no live model inference or product head-to-head run. To compare a full agent, use an authorized provider for each fresh episode under consistent scope, retain decisions, errors and timing, and verify that the benchmark's original task bindings and authorization conditions are met. Keep the whole product row empty until then.
+## Live planner pilot on 21 December
+
+An initial preflight failed before authentication. The later retry worked. We ran the released 0.5.19 Brain with its Gemini adapter, Google's **Gemma 4 31B IT** and the pinned ActTempo browser trial on six deliberately simple, previously seen tasks. Only synthetic content went to the Google API. This was a typed planner test, separate from the Live voice product. [Google pricing](https://ai.google.dev/gemini-api/docs/pricing#gemma-4) listed free input and output and no paid tier for this model at run time.
+
+| [Episode](gemma4.jsonl) | Full reward | Elapsed ms | Input events | Confirmation requests |
+|---|---:|---:|---:|---:|
+| click-button | yes | 9,338 | 3 | 0 |
+| click-link | yes | 5,757 | 3 | 0 |
+| click-test-2 | yes | 21,780 | 3 | 0 |
+| click-button-sequence | yes | 6,482 | 6 | 0 |
+| enter-text | no | 7,370 | 0 | 1 |
+| enter-text-2 | no | 7,008 | 0 | 1 |
+
+**4/6** full rewards. Both missed tasks stopped for confirmation before any browser input. We did not store the proposed actions or reasons, so we cannot attribute the stops to a specific gate rule. Reproduce the reason locally before changing anything. Keep confirmation behavior intact. Times cover the browser trial from its initial frame through exit including remote inference and network time. They do not measure local click latency.
+
+Skydive and Freefall each have full reward on these six IDs in [pinned ActTempo evidence](../references.py) (standalone, typed, done and raw equal to 1). These are historical observations with different agents and authorization conditions. The selection was unrepresentative, only one episode each, with no estimate for the other 124. Keep the 130-task product column open.
 
 ## Reproduce
 
@@ -27,3 +42,5 @@ python -B bridge.py "$MINIWOB" "$SITE" "$out/native.jsonl"
 diff -u native.jsonl "$out/native.jsonl"
 python -B provider_check.py "$MINIWOB" "$SITE" "$ACTTEMPO"
 ```
+
+The separate [pilot runner](free_pilot.py) makes **real remote requests**. Only run interactively with explicit authorization for these synthetic inputs after verifying current free availability. Do not use in CI or an automation. From the same directory and environment run `python -B free_pilot.py "$MINIWOB" "$SITE" "$ACTTEMPO" "$out/live.jsonl"`. It uses a hidden terminal prompt, refuses existing output files and records only episode counters and categorical errors. There is no automatic retry. The checked-in runner adds a hard stop if the terminal cannot hide input and validates fixtures before prompting. The model alias, network and inference results can change.

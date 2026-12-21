@@ -1,0 +1,6 @@
+{"task": "click-button", "model": "gemma-4-31b-it", "chromium": "156.0.8078.79", "status": "graded", "done": true, "raw": 1, "elapsed_ms": 9338, "actions": 3, "confirmations": 0, "turns": 1}
+{"task": "click-link", "model": "gemma-4-31b-it", "chromium": "156.0.8078.79", "status": "graded", "done": true, "raw": 1, "elapsed_ms": 5757, "actions": 3, "confirmations": 0, "turns": 1}
+{"task": "click-test-2", "model": "gemma-4-31b-it", "chromium": "156.0.8078.79", "status": "graded", "done": true, "raw": 1, "elapsed_ms": 21780, "actions": 3, "confirmations": 0, "turns": 1}
+{"task": "click-button-sequence", "model": "gemma-4-31b-it", "chromium": "156.0.8078.79", "status": "graded", "done": true, "raw": 1, "elapsed_ms": 6482, "actions": 6, "confirmations": 0, "turns": 1}
+{"task": "enter-text", "model": "gemma-4-31b-it", "chromium": "156.0.8078.79", "status": "stopped", "done": false, "raw": null, "elapsed_ms": 7370, "actions": 0, "confirmations": 1, "turns": 1}
+{"task": "enter-text-2", "model": "gemma-4-31b-it", "chromium": "156.0.8078.79", "status": "stopped", "done": false, "raw": null, "elapsed_ms": 7008, "actions": 0, "confirmations": 1, "turns": 1}
