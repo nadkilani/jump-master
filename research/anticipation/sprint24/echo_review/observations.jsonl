@@ -1,0 +1,48 @@
+{"bound": true, "case": "stable", "edits": 0, "good": true, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 110}
+{"bound": true, "case": "stable", "edits": 0, "good": true, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 200}
+{"bound": true, "case": "stable", "edits": 0, "good": true, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 280}
+{"bound": true, "case": "status", "edits": 0, "good": true, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 110}
+{"bound": true, "case": "status", "edits": 0, "good": true, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 200}
+{"bound": true, "case": "status", "edits": 0, "good": true, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 280}
+{"bound": false, "case": "repaint", "edits": 0, "good": true, "history": false, "reads": 1, "same": false, "trusted": 0, "valid": true, "x": 110}
+{"bound": false, "case": "repaint", "edits": 0, "good": true, "history": false, "reads": 1, "same": false, "trusted": 0, "valid": true, "x": 200}
+{"bound": false, "case": "repaint", "edits": 0, "good": true, "history": false, "reads": 1, "same": false, "trusted": 0, "valid": true, "x": 280}
+{"bound": true, "case": "quiet_gap", "edits": 0, "good": true, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 110}
+{"bound": true, "case": "quiet_gap", "edits": 0, "good": true, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 200}
+{"bound": true, "case": "quiet_gap", "edits": 0, "good": true, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 280}
+{"bound": true, "case": "blur_return", "edits": 0, "good": true, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 110}
+{"bound": true, "case": "blur_return", "edits": 0, "good": true, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 200}
+{"bound": true, "case": "blur_return", "edits": 0, "good": true, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 280}
+{"bound": false, "case": "clone", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 110}
+{"bound": false, "case": "clone", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 200}
+{"bound": false, "case": "clone", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 280}
+{"bound": false, "case": "record", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 110}
+{"bound": false, "case": "record", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 200}
+{"bound": false, "case": "record", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 280}
+{"bound": false, "case": "disabled", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 110}
+{"bound": false, "case": "disabled", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 200}
+{"bound": false, "case": "disabled", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 280}
+{"bound": false, "case": "cover", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 110}
+{"bound": false, "case": "cover", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 200}
+{"bound": false, "case": "cover", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 280}
+{"bound": false, "case": "detour", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 110}
+{"bound": false, "case": "detour", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 200}
+{"bound": false, "case": "detour", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 280}
+{"bound": true, "case": "edit_undo", "edits": 2, "good": false, "history": false, "reads": 1, "same": true, "trusted": 2, "valid": true, "x": 110}
+{"bound": true, "case": "edit_undo", "edits": 2, "good": false, "history": false, "reads": 1, "same": true, "trusted": 2, "valid": true, "x": 200}
+{"bound": true, "case": "edit_undo", "edits": 2, "good": false, "history": false, "reads": 1, "same": true, "trusted": 2, "valid": true, "x": 280}
+{"bound": true, "case": "gap_edit_undo", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 110}
+{"bound": true, "case": "gap_edit_undo", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 200}
+{"bound": true, "case": "gap_edit_undo", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 280}
+{"bound": true, "case": "silent_edit_undo", "edits": 0, "good": false, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 110}
+{"bound": true, "case": "silent_edit_undo", "edits": 0, "good": false, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 200}
+{"bound": true, "case": "silent_edit_undo", "edits": 0, "good": false, "history": true, "reads": 1, "same": true, "trusted": 0, "valid": true, "x": 280}
+{"bound": false, "case": "renamed", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 110}
+{"bound": false, "case": "renamed", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 200}
+{"bound": false, "case": "renamed", "edits": 0, "good": false, "history": false, "reads": 1, "same": true, "trusted": 0, "valid": false, "x": 280}
+{"bound": false, "case": "private", "good": false, "history": false, "reads": 0, "same": false, "x": 110}
+{"bound": false, "case": "private", "good": false, "history": false, "reads": 0, "same": false, "x": 200}
+{"bound": false, "case": "private", "good": false, "history": false, "reads": 0, "same": false, "x": 280}
+{"bound": false, "case": "stop", "good": false, "history": false, "reads": 0, "same": false, "x": 110}
+{"bound": false, "case": "stop", "good": false, "history": false, "reads": 0, "same": false, "x": 200}
+{"bound": false, "case": "stop", "good": false, "history": false, "reads": 0, "same": false, "x": 280}

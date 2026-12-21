@@ -8,6 +8,8 @@ Window 21 Dec 2026 01:26 UTC to 22 Dec 2026 01:26 UTC. Twelve cloud reviews sche
 
 ## Product benchmark
 
+[Six-task pilot with Gemma 4](typed_bridge/) reached full reward on four clicks and stopped twice for confirmation. See [Echo comparison and interrupted-field test](echo_review/) for independent evidence on when to discard a prepared lookup. These development probes are separate from the matched product scores.
+
 Independent [ActTempo study files](https://github.com/lexmount/acttempo-site/tree/382df0aac477a8034944b4cdcee4f6cedb93aea2/results) and [method](https://github.com/lexmount/acttempo). These five reference numbers come from Skydive trials. The local research model lacks a full desktop agent, microphone and comparable Mac setup. Leave its product cells blank until matched trials exist. Keep tasks and labels out of training. Treat a failed stop as a hard safety failure regardless of performance elsewhere.
 
 | Metric | Skydive | Jump Master under identical protocol |
