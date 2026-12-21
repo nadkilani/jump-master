@@ -10,9 +10,10 @@ import tracemalloc
 
 from .blend import Blend
 from .shadow import FailureRank, Shadow
+from .small import Tiny
 
 
-def profile(root: Path, rank: Path | None = None, blend: Path | None = None):
+def profile(root: Path, rank: Path | None = None, blend: Path | None = None, small: Path | None = None):
     """Include validation, features, scoring and first-maximum selection."""
     models, results = {}, {}
     variants = ("boosted", "direct", "hard", "soft") if rank is None else ("boosted", "direct", "failure_rank")
@@ -21,6 +22,9 @@ def profile(root: Path, rank: Path | None = None, blend: Path | None = None):
         artifacts["failure_rank"] = (FailureRank, rank)
     if blend is not None:
         artifacts["blend"] = (Blend, blend)
+    if small is not None:
+        for name in ("point", "pairs", "subset"):
+            artifacts[name] = (Tiny, small / f"{name}.json")
     for name, (kind, path) in artifacts.items():
         payload = path.read_bytes()
         tracemalloc.start()
@@ -28,7 +32,9 @@ def profile(root: Path, rank: Path | None = None, blend: Path | None = None):
         models[name] = model
         live, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
-        if isinstance(model, FailureRank):
+        if isinstance(model, Tiny):
+            trees = 0
+        elif isinstance(model, FailureRank):
             trees = len(model.useful.trees) + len(model.conditional.trees)
         else:
             trees = len(model.tree.trees if isinstance(model, Blend) else model.trees)
