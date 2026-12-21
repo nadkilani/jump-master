@@ -1099,3 +1099,49 @@ names = budget.NAMES + ("mixed",)
 print(json.dumps(temporal.report(blocks, names, names)))
 PY
 ```
+
+## Does preparation save time under contention?
+
+After exporting boosted and training [the matched tree models](#matched-tree-cost)
+at seed 213, run on an idle machine. Each job gets a generated ZIP/XML
+worksheet, independent of its app profile. This measures a specific cost
+distribution, with no live Office process or disk I/O.
+
+```sh
+root=.scratch
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_payoff
+python -m scripts.sprint24.payoff "$root" --seed 2080 --replacement 0.25
+python -m scripts.sprint24.payoff "$root" --seed 2081 --replacement 0.25
+```
+
+Each run retains the 2,000 four-job groups and useful window. Only ETA,
+boosted and masked are comparable with the fifth primary score. The other
+policies are diagnostics. The no-preparation control verifies everything
+on commit. Three others know the requested cell count in advance, drawn
+uniformly from 1,000, 3,000 and 12,000. Largest ignores timing. Value
+multiplies the boosted probability by cell count. Discounted subtracts a
+fixed 0.25 from probability before multiplying, to penalize wasted work.
+Even if all scores are negative it still spends one slot. No policy sees
+staged data before ranking. No receipt, outcome or end time is a feature.
+
+Time ranking, provisional parsing and both verification paths locally.
+Shuffle the ranking order and alternate the verification order. Replay
+the same measured service times on one simulated serial worker per policy.
+Charge ranking and all chosen preparation, including unused work. A commit
+can queue behind those or another verification. Keep actual ready and
+failed events even outside the useful window. A revision, interruption
+or quiet prefix has no commit to check. Independently add a stop to one
+in eight watches on average at 1–500 ms. A stop before verification,
+preparation finishing after 100 ms or service starting after 500 ms
+prevents reuse. A stop through completion prevents inert attribution.
+Preserve the final result separately in all cases. A changed byte forces
+fresh parsing. Assert both verification paths against the known manifest.
+
+Each JSON run ends with latency per commit, CPU and ranking per group,
+raw useful hits, actual reuse, failures and suppressed attributions.
+Savings are differences in **summed response time per four-job group**,
+including waiting. Extra CPU is charged in the opposite direction.
+Triples are the estimate and 95% interval from 2,000 paired bootstrap
+resamples of adjacent group pairs. Timing uncertainty across machines
+and variation in real staging availability are outside these intervals.
