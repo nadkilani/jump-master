@@ -11,6 +11,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from .policy import OBSERVE, choose
+from .stream import Stream
 
 FIXTURE = Path(__file__).with_name("fixture.js").read_text(encoding="utf-8")
 
@@ -42,17 +43,22 @@ def run(page, case, policy):
     limit = time.monotonic() + 3
     epoch = -1
     reads = refusals = 0
-    while time.monotonic() < limit:
-        state = page.evaluate(OBSERVE[policy], epoch)
-        reads += 1
-        if state["stopped"]:
-            break
-        epoch = state["epoch"]
-        proposal = choose(state)
-        if proposal and not page.evaluate("p => window.propose(p)", proposal):
-            refusals += 1
-        if policy == "poll":
-            time.sleep(0.05)
+    stream = Stream(page) if policy == "stream" else None
+    try:
+        while time.monotonic() < limit:
+            state = stream.read(epoch) if stream else page.evaluate(OBSERVE[policy], epoch)
+            reads += 1
+            if state["stopped"]:
+                break
+            epoch = state["epoch"]
+            proposal = choose(state)
+            if proposal and not page.evaluate("p => window.propose(p)", proposal):
+                refusals += 1
+            if policy == "poll":
+                time.sleep(0.05)
+    finally:
+        if stream:
+            stream.reset()
     result = page.evaluate("() => window.results()")
     expected = []
     for row in case["steps"]:
@@ -97,10 +103,12 @@ def main():
     parser.add_argument("--seed", type=int, default=1729)
     parser.add_argument("--trials", type=int, default=100)
     parser.add_argument("--raw", type=Path)
+    parser.add_argument("--stream", action="store_true", help="test persistent observation in place of coalescing")
     args = parser.parse_args()
     if args.trials < 10 or args.trials % 10:
         parser.error("use complete blocks of ten trials")
-    results = {policy: [] for policy in OBSERVE}
+    policies = ("poll", "event", "stream") if args.stream else OBSERVE
+    results = {policy: [] for policy in policies}
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
         page = browser.new_page()
