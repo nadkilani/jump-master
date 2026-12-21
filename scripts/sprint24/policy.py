@@ -33,3 +33,16 @@ def choose(state: dict) -> dict | None:
     if state["labels"].count(name) == 1:
         return {"epoch": state["epoch"], "label": name}
     return None
+
+
+# Install one bounded decision beside the observer. The fixture's independent
+# synchronous gate remains the only way to make a synthetic choice.
+LOCAL = """async ([epoch, attempted]) => {
+    const state = await (OBSERVER)(epoch);
+    const label = state.instruction;
+    if (state.stopped || state.epoch <= attempted ||
+        state.labels.filter(value => value === label).length !== 1) {
+        return [state, null];
+    }
+    return [state, window.propose({epoch: state.epoch, label})];
+}""".replace("OBSERVER", OBSERVE["event"])

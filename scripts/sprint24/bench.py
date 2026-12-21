@@ -10,7 +10,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from .policy import OBSERVE, choose
+from .policy import LOCAL, OBSERVE, choose
 from .stream import Stream
 
 FIXTURE = Path(__file__).with_name("fixture.js").read_text(encoding="utf-8")
@@ -58,6 +58,16 @@ def run(page, case, policy):
     attempted = -1
     try:
         while time.monotonic() < limit:
+            if policy == "local":
+                state, accepted = page.evaluate(LOCAL, [epoch, attempted])
+                reads += 1
+                if state["stopped"]:
+                    break
+                epoch = state["epoch"]
+                if accepted is not None:
+                    attempted = epoch
+                    refusals += int(not accepted)
+                continue
             if pending is None:
                 state = stream.read(epoch) if stream else page.evaluate(OBSERVE[observer], epoch)
                 reads += 1
@@ -130,11 +140,14 @@ def main():
     variants = parser.add_mutually_exclusive_group()
     variants.add_argument("--stream", action="store_true", help="test persistent observation in place of coalescing")
     variants.add_argument("--receipt", action="store_true", help="return an observation with each accepted proposal")
+    variants.add_argument("--local", action="store_true", help="evaluate one proposal beside the observer")
     args = parser.parse_args()
     if args.trials < 10 or args.trials % 10:
         parser.error("use complete blocks of ten trials")
     policies = OBSERVE
-    if args.stream or args.receipt:
+    if args.local:
+        policies = ("poll", "event", "local")
+    elif args.stream or args.receipt:
         policies = ("poll", "event", "stream" if args.stream else "receipt")
     results = {policy: [] for policy in policies}
     with sync_playwright() as pw:
