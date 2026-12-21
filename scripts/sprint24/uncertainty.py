@@ -9,34 +9,10 @@ import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 from threadpoolctl import threadpool_limits
 
-from .slots import WEB, _jobs, features, history, sim
+from .observations import encode
+from .slots import WEB, _jobs, sim
 
 CANDIDATES = ("base", "history", "quality", "robust", "sequence", "masked", "robust_masked", "sequence_masked")
-
-
-def encode(prefix, name):
-    if name == "base":
-        return features(prefix)
-    row = history(prefix)
-    if name in ("history", "masked"):
-        return row
-    recent = prefix[-8:]
-    now = recent[-1][0]
-    meter = [(t, p) for t, p, *_ in recent if p >= 0]
-    # Quantify ambiguity of progress separately from the rate estimate.
-    slopes = sorted((q - p) * 1000 / (b - a) for i, (a, p) in enumerate(meter) for b, q in meter[i + 1 :])
-    row += [len(meter), now - meter[-1][0] if meter else -1, sum(v < 0 for v in slopes), sum(v == 0 for v in slopes)]
-    if name == "quality":
-        return row
-    speed = slopes[len(slopes) // 2] if slopes else 0
-    eta = (1 - meter[-1][1]) * 1000 / speed - (now - meter[-1][0]) if speed > 0 else -1
-    row += [speed, eta, slopes[-1] - slopes[0] if slopes else -1]
-    if name.startswith("sequence"):
-        # Right align past samples. Padding is distinct from an absent meter.
-        row += [-2] * 4 * (8 - len(recent))
-        for t, p, busy, warning, *_ in recent:
-            row.extend((now - t, p, int(busy), int(warning)))
-    return row
 
 
 def perturb(prefix, rng, mode):

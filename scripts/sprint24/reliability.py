@@ -91,6 +91,13 @@ def evaluate(rows, model, *, early=False):
 
 def report(blocks, *, early=False):
     names = POLICIES + ("early_local", "early_group") if early else POLICIES
+    return paired_report(blocks, names)
+
+
+def paired_report(blocks, names, *, references=POLICIES[:3]):
+    """Preserve the ETA, boosted, direct reference order for every comparison."""
+    if names[:3] != POLICIES[:3]:
+        raise ValueError("unexpected reference order")
     possible, counts = (np.concatenate(a) for a in zip(*blocks))
     pairs = np.column_stack([possible, counts[:, :, 0]]).reshape(-1, 2, len(names) + 1).sum(axis=1)
     rng = np.random.default_rng(621)
@@ -100,7 +107,8 @@ def report(blocks, *, early=False):
     for i, policy in enumerate(names):
         hits, errors, changes = counts[:, i].sum(axis=0).tolist()
         record = {"hits": hits, "failed_hits": errors, "different_from_direct": changes}
-        for j, ref in enumerate(POLICIES[:3]):
+        for ref in references:
+            j = names.index(ref)
             if len(draws):
                 delta = 100 * (draws[:, i + 1] - draws[:, j + 1]) / draws[:, 0]
                 record[f"points_vs_{ref}"] = np.quantile(delta, [0.025, 0.975]).round(3).tolist()

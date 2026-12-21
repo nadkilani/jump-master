@@ -18,24 +18,7 @@ from scripts.forecast import challenge, sim
 from scripts.forecast.predict import features
 from scripts.forecast.train import OFFICE, WEB, label, mixed
 
-
-def history(prefix: tuple[sim.Sample, ...]) -> list[float]:
-    # Treat a reading with simultaneous distraction and missing busy signal
-    # as unreliable. Preserve the original inputs for comparison.
-    recent = prefix[-8:]
-    now = recent[-1][0]
-    meter = [(t, p) for t, p, b, _, _, noise in recent if p >= 0 and (b or not noise)]
-    if not meter:
-        return features(prefix) + [-1] * 6
-    t, p = meter[-1]
-    changed = t
-    for previous, v in reversed(meter[:-1]):
-        if v != p:
-            break
-        changed = previous
-    advances = [v - u for (_, u), (_, v) in zip(meter, meter[1:]) if v > u]
-    peak = max(v for _, v in meter)
-    return features(prefix) + [p, now - t, now - changed, peak - p, len(advances), max(advances, default=0)]
+from .observations import history
 
 
 @cache

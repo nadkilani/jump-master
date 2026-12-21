@@ -22,14 +22,18 @@ def labels(rows):
     return by_end, useful(rows)
 
 
-def train(per_app, seed):
-    """Hold prefixes and capacity per tree fixed between the two objectives."""
+def training_rows(per_app, seed):
     rng = Random(seed + 1)
-    rows = [
+    return [
         (perturb(p, rng, rng.choice(("clean", "clean", "missing", "stale"))), e, d)
         for app in WEB
         for p, e, d in sim.generate(app, per_app, seed)
     ]
+
+
+def train(per_app, seed):
+    """Hold prefixes and capacity per tree fixed between the two objectives."""
+    rows = training_rows(per_app, seed)
     x = matrix(rows, "robust_masked")
     by_end, hit = labels(rows)
     order = np.random.default_rng(seed).permutation(len(x))
