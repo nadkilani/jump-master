@@ -17,6 +17,8 @@ class ManifestTests(unittest.TestCase):
                 self.assertEqual(ordinary(data, expected), event)
                 self.assertEqual(check(data, expected), event)
                 self.assertEqual(check(data, expected, Plan.build(expected)), event)
+                self.assertEqual(check(data, expected, once=True), event)
+                self.assertEqual(check(data, expected, Plan.build(expected), once=True), event)
 
     def test_reference_bound_to_manifest_even_when_token_repeats(self):
         old = (b"id", (11, 20, 31))
@@ -46,3 +48,12 @@ class ManifestTests(unittest.TestCase):
                 self.assertEqual(a.useful, event in ("ready", "failed"))
                 self.assertTrue(a.build)
                 self.assertEqual(bool(a.plain and a.demand and a.planned), a.commits)
+
+    def test_single_pass_defers_reference_and_never_reopens(self):
+        expected = (b"test", (101, 202))
+        old = produce(expected, "stale", False)
+        with patch.object(Plan, "build", side_effect=AssertionError):
+            self.assertEqual(check(old, expected, once=True), "stale")
+        with patch.object(manifest, "ordinary", side_effect=AssertionError):
+            self.assertEqual(check(produce(expected, "corrupt", False), expected, once=True), "corrupt")
+            self.assertEqual(check(produce(expected, "ready", True), expected, once=True), "ready")

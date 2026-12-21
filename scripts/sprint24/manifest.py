@@ -10,6 +10,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 from random import Random
+from xml.etree import ElementTree
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
 from .interrupt import Watch
@@ -34,9 +35,10 @@ class Plan:
         return cls(expected, ("<sheet><v>" + values + "</v></sheet>").encode())
 
 
-def check(data, expected, plan=None):
+def check(data, expected, plan=None, once=False):
     """Precompute the reference only. Always verify the actual generation and body."""
-    if plan is None or plan.expected is not expected:
+    build = plan is None or plan.expected is not expected
+    if build and not once:
         plan = Plan.build(expected)
     try:
         with ZipFile(BytesIO(data)) as archive:
@@ -46,9 +48,14 @@ def check(data, expected, plan=None):
         return "truncated"
     if token != expected[0]:
         return "stale"
+    if build and once:
+        plan = Plan.build(expected)
     if body == plan.body:
         return "ready"
     # Different serialization may still describe the right values.
+    if once:
+        cells = tuple(int(node.text) for node in ElementTree.fromstring(body))
+        return "ready" if cells == expected[1] else "corrupt"
     return ordinary(data, expected)
 
 
@@ -97,7 +104,7 @@ class Job:
         return self.commits and 100 < self.delay <= 500
 
 
-def measure(row, rng, rewrite_rate):
+def measure(row, rng, rewrite_rate, once=False):
     _, kind, delay = row
     event = rng.choice(OUTCOMES[1:]) if kind == "failed" else kind
     stop = rng.randint(1, 500) if rng.random() < 0.125 else None
@@ -109,7 +116,9 @@ def measure(row, rng, rewrite_rate):
     if event in OUTCOMES:
         data = produce(expected, event, rewrite)
         arms = dict(
-            plain=(ordinary, data, expected), demand=(check, data, expected), planned=(check, data, expected, plan)
+            plain=(ordinary, data, expected),
+            demand=(check, data, expected, None, once),
+            planned=(check, data, expected, plan, once),
         )
         for name in rng.sample(list(arms), len(arms)):
             verdict, *cost = timed(*arms[name])
@@ -119,7 +128,7 @@ def measure(row, rng, rewrite_rate):
     return Job(event, delay, stop, rewrite, size, tuple(build), **costs)
 
 
-def collect(root, seed, rewrite_rate):
+def collect(root, seed, rewrite_rate, once):
     from .shadow import Shadow
     from .slots import _eta, _jobs
 
@@ -135,7 +144,7 @@ def collect(root, seed, rewrite_rate):
         rows = [next(stream) for _ in range(4)]
         prefixes = [p for p, _, _ in rows]
         choices = {name: timed(rank[name], prefixes) for name in rng.sample(RANKERS, len(rank))}
-        jobs = [asdict(measure(row, rng, rewrite_rate)) for row in rows]
+        jobs = [asdict(measure(row, rng, rewrite_rate, once)) for row in rows]
         print(json.dumps(dict(choices=choices, jobs=jobs)), flush=True)
 
 
@@ -144,7 +153,8 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--rewrite", type=float, required=True)
+    parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
     if not 2396 <= args.seed < 100000000 or not 0 <= args.rewrite <= 1:
         parser.error("expected a development seed and a probability")
-    collect(args.root, args.seed, args.rewrite)
+    collect(args.root, args.seed, args.rewrite, args.once)
