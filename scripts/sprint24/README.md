@@ -1319,3 +1319,32 @@ is boosted with its validated constant, except that timed forecast
 uses its own fixed-time version. Report earlier failures separately.
 Slot intervals use the original block bootstrap. Rebased and original
 data share outcomes. Repeated transfer sets are not independent runs.
+
+## Does timing transfer across sensors?
+
+Use the [timing commands](#forecast-the-observation-time) with a new
+pair of fits per seed. Prepare the historical data and shared test
+batches as in [transfer contention](#transfer-contention). For one
+member of the pair substitute historical stable and variable transfers
+from offsets 30000 and 46000 for the same number of simulated examples
+at random. Keep the other on web simulation only. The total remains
+128,000 per fit. Both models use identical web validation jobs. No
+earlier transfer test cohort enters either fit.
+
+```sh
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+for i in 222 223 224
+do
+  python -m scripts.sprint24.timing "$root" --paired-transfer --train-seed "$i" --first "$((2156+(i-222)*10))"
+done
+```
+
+The first two records describe training. Each subsequent record contains
+both model reports for one cohort. At the top level, timed boosted
+isolates a change in time on the same selected job. Joint lets both
+job and time change. Their delta triples give additional time saved
+by transfer training vs web alone. The evaluator verifies identical
+opportunities, control hits and reference fallback savings. Look for
+degradation on simulated jobs alongside transfer gains. Shared reads
+are held out of fitting but have been used for other development studies.

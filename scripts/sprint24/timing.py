@@ -40,8 +40,14 @@ def standardize(x, center, scale):
     return np.clip((x - center) / scale, -5, 5)
 
 
-def train(root, seed):
+def train(root, seed, *, transfers=False):
     rows = randomized_rows(32000, seed)
+    prior = []
+    if transfers:
+        from .budget import replace
+
+        prior = [r for key in ("prior_stable", "prior_variable") for block in batches(root, key) for r in block]
+        rows = replace(rows, prior, seed)
     validation = randomized_rows(2000, 1000000 + seed)
     x = design(rows)
     center = x.mean(0)
@@ -60,7 +66,12 @@ def train(root, seed):
     picks, _, _ = decide([p for p, _, _ in validation], design(validation), provisional)
     gain = targets(validation)[:, 1:] * (500 - TIMES)
     fixed = TIMES[gain[picks[:, :4]].mean(axis=0).argmax(axis=1)]
-    print(json.dumps(dict(seed=seed, fixed=dict(zip(NAMES[:4], fixed.tolist(), strict=True)), **stats)), flush=True)
+    print(
+        json.dumps(
+            dict(seed=seed, historical=len(prior), fixed=dict(zip(NAMES[:4], fixed.tolist(), strict=True)), **stats)
+        ),
+        flush=True,
+    )
     return model, center, scale, fixed, *readers
 
 
@@ -168,18 +179,49 @@ def report(blocks):
     return result
 
 
-def experiment(root, seed, first):
+def compare(clean, mixed):
+    """Do not confound changes of job with changes of read time."""
+    result = {"clean": report(clean), "mixed": report(mixed)}
+    for left, right in zip(clean, mixed, strict=True):
+        # Validate identical opportunities, reference outcomes and baseline
+        # timing. The validation corpus for those controls has not changed.
+        np.testing.assert_array_equal(left[0][0], right[0][0])
+        np.testing.assert_array_equal(left[0][1][:, :3], right[0][1][:, :3])
+        np.testing.assert_array_equal(left[1][:, :3], right[1][:, :3])
+    for key in ("timed_boosted", "joint"):
+        i = PLANS.index(key)
+        result[key] = {
+            label: delta(np.concatenate([b[j][:, i] - a[j][:, i] for a, b in zip(clean, mixed, strict=True)]))
+            for j, label in ((1, "fallback_delta"), (2, "lag50_delta"))
+        }
+    return result
+
+
+def experiment(root, seed, first, *, paired=False):
     models = train(root, seed)
+    mixed = train(root, seed, transfers=True) if paired else None
+
+    def emit(key, groups):
+        clean, other = [], []
+        for rows in groups:
+            clean.append(evaluate(rows, models))
+            if mixed is not None:
+                other.append(evaluate(rows, mixed))
+        result = compare(clean, other) if paired else report(clean)
+        print(json.dumps({key: result}), flush=True)
+
     for view in ("original", "late"):
-        blocks = []
-        for i in range(first, first + 10):
-            rows = list(_jobs(i, 2000))
-            blocks.append(evaluate(rows if view == "original" else rebase(rows), models))
-        print(json.dumps({view: report(blocks)}), flush=True)
+        groups = (list(_jobs(i, 2000)) for i in range(first, first + 10))
+        emit(view, groups if view == "original" else map(rebase, groups))
     for app in (*OFFICE, "media"):
-        print(json.dumps({app: report([evaluate(homogeneous(app, first), models)])}), flush=True)
+        emit(app, [homogeneous(app, first)])
     for key in ("stable", "variable", "replication"):
-        print(json.dumps({key: report([evaluate(rows, models) for rows in batches(root, key)])}), flush=True)
+        emit(key, batches(root, key))
+    if paired:
+        from .shared_link import BATCHES, FIRST
+
+        files = [root / "shared" / f"{FIRST + 256 * i}.jsonl" for i in range(BATCHES)]
+        emit("shared", ([json.loads(line) for line in f.read_text().splitlines()] for f in files))
 
 
 if __name__ == "__main__":
@@ -187,8 +229,11 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--train-seed", type=int, required=True)
     parser.add_argument("--first", type=int, required=True)
+    parser.add_argument("--paired-transfer", action="store_true")
     args = parser.parse_args()
+    if args.paired_transfer and (args.train_seed < 222 or args.first < 2156):
+        parser.error("use fresh seeds for transfer training")
     if not 219 <= args.train_seed < 1000000 or not 2124 <= args.first <= 99999990:
         parser.error("use fresh training and development seeds")
     with threadpool_limits(limits=1):
-        experiment(args.root, args.train_seed, args.first)
+        experiment(args.root, args.train_seed, args.first, paired=args.paired_transfer)

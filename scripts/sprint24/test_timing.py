@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import numpy as np
 
-from .timing import TIMES, decide, delta, evaluate, median_time, report, saved, targets, value
+from .timing import TIMES, compare, decide, delta, evaluate, median_time, report, saved, targets, value
 
 
 class TimingTests(unittest.TestCase):
@@ -71,7 +71,15 @@ class TimingTests(unittest.TestCase):
         net.predict_proba.return_value = np.full((16, 8), 0.1)
         models = net, 0, 1, [300] * 4, tree, tree
         rows = [(((0, 0.0, True, False, 0, False),), "failed", 500)] * 16
-        result = report([evaluate(rows, models)])
+        block = evaluate(rows, models)
+        result = report([block])
         self.assertEqual(result["opportunities"], 4)
         self.assertEqual(result["joint"]["failed_hits"], 4)
         self.assertEqual(result["joint"]["earlier_failed"], 0)
+        paired = compare([block], [block])
+        self.assertEqual(paired["joint"]["fallback_delta"], [0, 0, 0])
+        changed = list(block)
+        changed[1] = changed[1].copy()
+        changed[1][0, 1] += 1
+        with self.assertRaises(AssertionError):
+            compare([block], [changed])
