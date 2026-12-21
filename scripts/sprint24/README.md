@@ -199,6 +199,13 @@ over 500 ms past nominal clip end on 7/30 and 13/382 respectively.
 Nominal end does not locate actual playback, recognition, cancellation
 receipt or release of in-flight input. Keep the original grades intact.
 
+The [button instructions](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/acttempo/action_live.py#L15-L22)
+also specify one Red click. The grader permits additional Red clicks.
+Among successful switches 4/30 and 14/382 respectively had a second
+Red within the grading window, with median gaps of 963 and 1,003 ms.
+Audit exact multiplicity and delayed resumption separately. This says
+nothing about which component generated any particular click.
+
 For an offline audit place the two linked JSON files in one directory as
 `actions.json` and `fdb-action.json`. Run
 `python -m scripts.sprint24.acttempo PATH_TO_DIRECTORY`. The script checks
@@ -1713,3 +1720,109 @@ triple gives reference minus policy in summed response ms per group
 and a paired 95% bootstrap interval over whole episodes (2,000 draws).
 These intervals describe queue variability given measured samples.
 They do not capture systematic host jitter. Compare within seeds.
+
+## Learn which meter estimates to trust
+
+A partial byte count, a progress animation and a stalled meter can
+imply very different odds at the same extrapolated time. Learn the
+observed chance that a pending job will qualify for a preparation
+slot. Use at most eight recent samples. Bin the coarse, clipped ETA
+from the base encoder, then successively condition on warnings and
+retries, progress decile, movement over the whole window and last
+step, and time since start. The first ETA bin includes completed
+meters with positive speed. Missing or nonpositive speed uses the
+encoder's four-second fallback. The original ETA comparator remains
+unchanged.
+
+Each occupied cell stores one probability. Smooth the root with one
+positive and one negative, then add 16 pseudo-observations at each
+parent's rate to its child. These are regularized frequencies, with
+overlapping parent and child support. Use the deepest available cell
+at inference. The ETA-only controls stop at the first split. No
+network, application identity, future observations or verification
+results enter the reader. The exported table only ranks watches.
+
+Use [the portable controls](#portable-scheduler-and-distillation),
+[the historical cohorts](#transfer-supervision-diagnostic),
+[contention](#transfer-contention) and [cadence](#measure-observation-ages-during-downloads).
+Train web on 128,000 masked web histories. Train byte only on the
+previously verified transfers at offsets 30000 and 46000. Substitute
+the same transfers into web for pooled, keeping 128,000 jobs. Each
+reader ranks *every* candidate, without access to the source.
+Repeated byte fits and transfer replays supply no new samples.
+
+```sh
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_backoff
+for i in 247 248 249
+do
+  python -m scripts.sprint24.backoff "$root" "$root/backoff/$i" --train-seed "$i" --first "$((2402+(i-247)*10))"
+done
+python -S -m scripts.sprint24.backoff "$root" "$root/backoff/247" --time
+```
+
+## Replace the last periodic observation
+
+Use new loopback waves with the same link, scheduling distribution
+and independent verification as cadence. Immediately before recording
+the decision, synchronously sample each of the four chosen watches.
+There is no event-loop yield between choosing pending jobs and taking
+the timestamp. Measure this whole interval. The collector pays for
+both views. One policy sees the original periodic samples. The other
+sees the same count with only the last sample replaced. Missing files
+remain missing observations. Both use the same decision time, verified
+outcome and job order. This isolates information value at one instant.
+It cannot measure how changing a running scheduler affects actual
+resource use or completion time.
+
+Use the frozen controls, the [mixed export](#which-failures-deserve-a-preparation-slot),
+and the byte, byte ETA-only and pooled tables from 247. Compare
+each fresh policy with its own periodic version on whole paired waves,
+including failed hits. Report the missing count and sample ages. This
+stress test remains separate from the primary benchmark.
+
+```sh
+set -e
+root=.scratch
+mkdir -p "$root/refresh"
+python -m unittest scripts.sprint24.test_{cadence,refresh}
+for i in $(seq 150000 256 155888)
+do
+  dest="$root/refresh/$i"
+  if [ -s "$dest.jsonl" ]; then continue; fi
+  python -u -m scripts.sprint24.refresh --offset "$i" > "$dest.part"
+  test "$(wc -l < "$dest.part")" -eq 32
+  mv "$dest.part" "$dest.jsonl"
+done
+python -m scripts.sprint24.refresh --score "$root"
+```
+
+## Correction between approval checks and acknowledgement
+
+Extend [the lookup probe](#interruption-while-a-target-is-resolving)
+through the actual dry-run Session, safety gate and WireSink. The
+transport is an in-memory function. The described target, frame,
+provider and acknowledgement are synthetic. No system input, sockets
+or real application are used.
+
+```sh
+set -e
+for ref in 0edfbae cac0f18bc7cb3a3ae64f73e16d952664ef2820e6 c78760b5d6721b38e1fb6e1ebdd8952ce0773d9b
+do
+  tmp=$(mktemp -d)
+  git archive "$ref" src tests/test_live_stop_any_model.py | tar -x -C "$tmp"
+  HOME="$tmp" PYTHONPATH="$tmp/src:$tmp/tests" .venv/bin/python -m scripts.sprint24.post_probe
+done
+```
+
+Pause during the Working label send, then in separate trials after the
+recorder sees the request and before a synthetic acknowledgement.
+Submit each cue at each boundary. Record whether the dry-run command
+arrived and whether the model got a success report. Two independent
+one-use tickets log whether a conservative hold would still allow
+each record. They never change the answer, suppress a receipt or
+authorize dispatch. Before receipt a hold can withhold a proposal.
+After receipt preserve the original evidence even if the result no
+longer belongs to the active instruction. A cancelled request can
+still have reached its destination. Check state before retrying.

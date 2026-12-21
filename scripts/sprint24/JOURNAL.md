@@ -2587,3 +2587,155 @@ labels, delays, stops and sizes. The second producer changes whitespace
 and stores the generation without compression. Interpret the contrast
 as a serializer change. New seeds start at 2402 and fit 247. Next
 two-hour review 09:25 UTC. Locked draws remain untouched.
+
+## 08:04 UTC checkpoint — calibrate ETA by sensor
+
+Started from 0edfbae at 07:56. The original cadence collector finished
+07:54:51. The clock and matched training worker finished 07:57:54.
+No duplicate jobs. All 6,144 downloads independently verified, including
+1,247 expected failures. Of 768 waves, 358 had all eight pending and
+40 had fewer than four. Kept the first four pending in the predetermined
+order on 728 waves. Their last signals had median age 60 ms, p95 270 ms
+and maximum 377 ms. 98 of 2,912 retained jobs had fewer than two unique
+meter readings. Of these 2,912 jobs, 241 finished too early.
+
+[Cadence](README.md#measure-observation-ages-during-downloads) and
+[matched commands](README.md#forecast-at-a-later-decision-time) used
+seeds 234 and 238. Individual timestamps got 423/633 hits on web
+training and 426 with historical transfers. Ignoring age got 427
+and 432. The matched narrow, broad and forward arms got 427/416/418
+on web and 433/428/429 with transfers. On primary seeds 2306–2315
+the corresponding counts were 5,976/5,954/5,934 and 5,932/5,932/5,900
+of 8,125. Every age variant lost to ETA on the measured transfers.
+None of the clock adjustments across 244–246 exceeded 436 hits.
+Focus on what ETA means on each sensor, then test observation timing.
+
+**Format check.** [Commands](README.md#verify-without-a-provisional-file)
+at 36be3e1. Verified paired choices, event, delay, size and stop
+across serializers on 2400 and 2401 in opposite orders. Each producer
+had the same 7,810 commits including 1,852 failures. On canonical
+sheets paced mean ms for plain / demand / boosted were
+4.612 / 1.183 / 1.115 and 4.293 / 1.149 / 1.091. With the alternate
+producer they were 4.419 / 4.346 / 4.105 and 4.584 / 4.297 / 4.392.
+Demand saved 6.681 and 6.151 ms per four-job group vs plain on
+canonical sheets. Savings fell to .141 [−1.105, 1.299] and
+.561 [−.655, 1.801] under rewriting. Full comparison needs a reliable
+format contract. Do not optimize that shortcut further. The paired
+serializers represent just 4,000 distinct groups, 1,643 opportunities
+and 897 / 1,186 / 1,192 hits for ETA / boosted / hard.
+
+**Five fixed scores.** [Sparse meter tables](README.md#learn-which-meter-estimates-to-trust)
+at d9cd455. Fits 247–249 with disjoint primary development blocks
+2402–2431, 60,000 groups, 24,343 opportunities. At the eight-minute
+checkpoint the first two fits were complete. Third completed 08:04:45.
+The first four columns carry the isolated browser evidence from
+06:35 on 2154/2155. No new primary browser timing. All 20 cancellations
+per browser arm exact. Pre-paint clock with 127/900 captured steps
+rounding to zero. ETA-only variants use just the first table level.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact ≤500 | Corrected ≤40 | Useful recall | Failed hits | Wasted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 13,136 (53.96%) | 1,325 | 46,864 |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,473 (71.78%) | 2,329 | 42,527 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,985 (73.88%) | 2,471 | 42,015 |
+| Captured + web ETA only | .4 | 366.30 | 176/180 | 80/80 | 14,077 (57.83%) | 2,065 | 45,923 |
+| Captured + web | .4 | 366.30 | 176/180 | 80/80 | 16,854 (69.24%) | 2,298 | 43,146 |
+| Captured + byte ETA only | .4 | 366.30 | 176/180 | 80/80 | 12,697 (52.16%) | 1,779 | 47,303 |
+| Captured + byte | .4 | 366.30 | 176/180 | 80/80 | 12,297 (50.52%) | 2,344 | 47,703 |
+| Captured + pooled | .4 | 366.30 | 176/180 | 80/80 | 16,696 (68.59%) | 2,268 | 43,304 |
+
+Linux 247 median / p95 µs per validated choice on 1,000 groups
+after 50 warmups, alternating order. Boosted 78.76 / 179.06, direct
+160.32 / 339.76, web 31.82 / 65.87, byte 30.53 / 77.26, pooled
+29.15 / 66.02. The byte table is 3,795 bytes with 125 cells fit on
+5,640 earlier transfers. The times cover full tables only. Web lost
+195, 212 and 212 primary hits vs boosted. Direct gained 191, 192
+and 129 with 55, 68 and 19 more failures prepared, but still costs
+twice the median ranking time. Retain captured + boosted.
+
+**Transfer diagnostic.** One replay per cohort. Cells give useful
+hits (failed hits). Byte tables use the same earlier data across
+seeds. These repeated cohorts are for development only.
+
+| Cohort | Opportunities | ETA | Boosted | Direct | Byte ETA only | Byte |
+|---|---:|---:|---:|---:|---:|---:|
+| Stable | 131 | 123 (30) | 113 (29) | 120 (30) | 122 (32) | 124 (34) |
+| Variable | 250 | 180 (24) | 182 (24) | 180 (24) | 211 (33) | 212 (33) |
+| Burst replication | 351 | 247 (54) | 239 (50) | 244 (52) | 306 (66) | 300 (65) |
+| Shared | 347 | 271 (51) | 239 (50) | 263 (48) | 298 (58) | 300 (57) |
+| Cadence | 633 | 438 (89) | 392 (77) | 427 (92) | 482 (97) | 475 (99) |
+
+Byte ETA-only vs ETA on cadence gained 6.95 percentage points
+[4.15, 9.88] paired by wave. Its selected ECE10 was still .236 vs
+boosted .413. A read-only replay replacing every observation with
+itself tied exactly across both views. Mixed got 435 (88) and the
+ETA-only table's advantage over mixed was [4.35, 10.63] points.
+This supports testing the transfer specialist on new waves. Its
+general workflow regression rules out a universal replacement.
+
+## 08:06 UTC — the last wait changes the interruption result
+
+[Post probe](README.md#correction-between-approval-checks-and-acknowledgement)
+8ba9b4f. Ran all 18 cases on each of 0edfbae, #337 cac0f18 and
+#347 c78760b. A fake backend drove the real dry-run Session and
+WireSink into an in-memory recorder. One deterministic trial per
+cell. In each pair the first digit counts command receipts if the
+cue arrives during the Working label wait. The second counts success
+reports in a different run when it arrives after receipt but before
+the acknowledgement. All latter trials had one receipt. Shadow
+counts only records a more conservative ticket would retain for
+the current instruction.
+
+| Cue | Sprint | #337 | #347 | Shadow |
+|---|---:|---:|---:|---:|
+| No cue or different cancellation, each | 1/1 | 1/1 | 1/1 | 1/1 |
+| Matching cancellation, activity or spoken stop, each | 0/0 | 0/0 | 0/0 | 0/0 |
+| Server interruption | 1/1 | 1/1 | 0/0 | 0/0 |
+| New utterance correction without activity | 1/1 | 1/1 | 1/1 | 0/0 |
+| Same utterance correction | 1/1 | 1/1 | 1/1 | 0/0 |
+| Same utterance adds “please” | 1/1 | 1/1 | 1/1 | 0/0 |
+
+[The earlier lookup check](https://github.com/nadkilani/jump-master/blob/c78760b5d6721b38e1fb6e1ebdd8952ce0773d9b/src/freefall/live/agent.py#L2579-L2585)
+on #347 held the new utterance at the earlier barrier. Moving the
+same transcript-only cue into the label wait allowed the original
+dry-run command through. A new activity event separately cancelled
+it. Confirm real event ordering before inferring exposure. A blanket
+hold also withheld a harmless continuation. No client, real input,
+provider behavior or verified application response tested. Do not
+close #347 on the strength of the earlier barrier alone.
+
+**Third-party check.** Reran
+`python -S -m scripts.sprint24.acttempo .scratch/s24/public` at
+8ba9b4f. [The fixture asks for a single replacement click](README.md#independent-interruption-evidence).
+Among successful switches 4/30 and 14/382 had another Red click,
+720–1,750 ms later across both files. Count exact multiplicity
+separately from earlier-task resumption. No changes to upstream
+grades. No Jump Master comparison.
+
+**Checks and continuation.** Ran the previous Linux lab list with
+`test_backoff` and `test_refresh` added, 160 passed. Four Live stop
+tests passed. Scoped Ruff checks including formatting and diff checks
+passed. Full `make ci` produced the identical 25 pre-existing lint
+findings. No changes to product, dependencies, fixtures, CI or gates.
+
+After the wire, backoff and check756 workers finished, started the
+[paired refresh collector](README.md#replace-the-last-periodic-observation)
+at 08:05:22 on 8235892. First 256 transfers completed 08:06:18.
+Inspect processes, `.scratch/s24/pipeline`, `.scratch/s24/refresh.log`
+and timestamps under `.scratch/s24/refresh`. Only if absent and
+incomplete run `bash .scratch/s24/start-refresh.sh`. It resumes
+complete batches through 155888 and scores all 24. Use the pause
+file only between batches. Keep the CPU free for timing. Hard stop
+00:41 UTC for the worker. Local summaries are
+`python .scratch/s24/summary756.py` and
+`python .scratch/s24/show-backoff.py`. For reproduction above
+use `root=.scratch/s24`.
+
+Next compare byte ETA-only against ETA, mixed and boosted separately
+on periodic and decision-aligned readings. Check all failure counts,
+missing meters and read cost before considering a gain. Then test
+whether a calibrated byte specialist can compete with simulated
+workflows in the same group. Prefer trusted source metadata to
+inferring the application. Use new primary seeds from 2432 and
+training seeds from 250. Next two-hour review at 09:25 UTC. No
+blind draws yet.

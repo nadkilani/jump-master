@@ -191,10 +191,29 @@ utterance. Keep a local revocation marker even if task cancellation
 was requested. Recheck the original marker at the last trusted
 boundary after waits. Test the cost of holding an innocuous trailing
 word and require a trusted resolution before resuming. A provider's
-voice interruption alone has ambiguous scope. These mock trials
-end at the session boundary. Repeat with an inert recorder after
-the last wait inside the session before drawing conclusions about
-downstream behavior.
+voice interruption alone has ambiguous scope.
+
+The [second probe](README.md#correction-between-approval-checks-and-acknowledgement)
+pauses during the Working label or after an in-memory transport
+receives the dry-run request. Even on #347 a transcript correction
+during Working reached the recorder. Recheck after the final wait
+both before submitting to the client and before attributing success.
+Test with an inert Windows receiver, including acknowledgement loss,
+duplicate replacement calls and a fresh utterance. Keep a receipt
+even if the task is cancelled. Require independent state verification
+before considering any retry.
+
+## Choose a download predictor separately
+
+On verified loopback downloads a small [ETA table](README.md#learn-which-meter-estimates-to-trust)
+beat both plain extrapolation and the general model on several links.
+It performed poorly on the general workflow benchmark. Only compare
+this specialist on trusted byte counters, with an independent job
+identifier, verified length and a known transfer origin. Start in
+shadow mode. Log stale meters, missing files, zero-length intervals,
+restarts and changes of source. Compare equal numbers of samples on
+shared links and test early failures. Preserve all normal notices.
+Never use a predicted time to identify, open or accept a file.
 
 ## Check whether anticipation pays for itself
 
