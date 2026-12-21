@@ -22,7 +22,7 @@ def replace(rows, prior, seed):
     return result
 
 
-def train(rows, trees, seed):
+def train(rows, trees, seed, *, weights=None):
     import numpy as np
     from sklearn.ensemble import HistGradientBoostingClassifier
 
@@ -31,9 +31,10 @@ def train(rows, trees, seed):
 
     order = np.random.default_rng(seed).permutation(len(rows))
     x = matrix(rows, "base")[order]
+    sample_weight = None if weights is None else weights[order]
     estimator = HistGradientBoostingClassifier(
         max_iter=trees, max_leaf_nodes=15, early_stopping=False, random_state=42
-    ).fit(x, useful(rows)[order])
+    ).fit(x, useful(rows)[order], sample_weight=sample_weight)
     payload = export(estimator, "base")
     model = Shadow.load(payload)
     # Check a fixed training slice before independent evaluation on the reader.
@@ -72,7 +73,7 @@ def evaluate(rows, models):
     return assess(rows, scores)
 
 
-def experiment(root, models, first):
+def experiment(root, models, first, names=NAMES):
     from .adapt import batches, rebase
     from .profile_shift import degraded
     from .slots import _jobs
@@ -85,10 +86,10 @@ def experiment(root, models, first):
             data = rows if key == "original" else rebase(rows) if key == "late" else list(degraded(rows, key))
             blocks[key].append(evaluate(data, models))
     for key, samples in blocks.items():
-        print(json.dumps({key: report(samples, NAMES, NAMES)}), flush=True)
+        print(json.dumps({key: report(samples, names, names)}), flush=True)
     for key in ("stable", "variable", "replication"):
         samples = [evaluate(rows, models) for rows in batches(root, key)]
-        print(json.dumps({key: report(samples, NAMES, NAMES)}), flush=True)
+        print(json.dumps({key: report(samples, names, names)}), flush=True)
 
 
 if __name__ == "__main__":

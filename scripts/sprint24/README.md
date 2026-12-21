@@ -1145,3 +1145,33 @@ including waiting. Extra CPU is charged in the opposite direction.
 Triples are the estimate and 95% interval from 2,000 paired bootstrap
 resamples of adjacent group pairs. Timing uncertainty across machines
 and variation in real staging availability are outside these intervals.
+
+## Training for likely selection
+
+Test whether a fixed-size tree should spend more training capacity on
+examples that the inference policy is likely to select. Use the prior
+boosted model trained at 107 as a frozen pilot. Estimate a prefix's
+quantile from the training set only. With independent rivals, the
+maximum of four scores has CDF `F(x)^4`. Divide the increase across
+a tied score by its empirical mass to get the weight. Mix 75% of that
+distribution with 25% uniform mass to retain low-ranked examples.
+The actual evaluation groups have correlated rivals, so the weighting
+is a heuristic. The pilot cannot inspect any evaluation labels.
+
+Use 128k randomized web jobs or pool 64k randomized with 64k masked
+web jobs. Within each pair keep rows, split, shuffle, tree count and
+features identical. Compare weighted and unweighted exports including
+calibration after selection, late watches and degraded signals.
+Use the previous portable artifacts and loopback cohorts from
+[matched tree cost](#matched-tree-cost). Run one process at a time.
+
+```sh
+root=.scratch
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_selection
+for i in 216 217 218
+do
+  python -m scripts.sprint24.selection "$root" "$root/selection/$i" --train-seed "$i" --first "$((2090+(i-216)*10))"
+done
+python -S -m scripts.sprint24.selection "$root" "$root/selection/216" --time
+```
