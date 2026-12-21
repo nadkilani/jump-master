@@ -91,7 +91,7 @@ static class UpdateFiles {
             foreach(var row in table.Rows.Take(4)){
                 var values=table.Columns.Zip(row.Cells,(c,v)=>String.IsNullOrWhiteSpace(v)?"":Line(c)+" "+Line(v))
                     .Where(x=>x!="").Take(3);
-                mail.AppendLine("- "+Line(row.Item)+" — "+String.Join(" | ",values)+" ("+Line(row.Outcome)+")");
+                mail.AppendLine("- "+Line(row.Item)+" – "+String.Join(" | ",values)+" ("+Line(row.Outcome)+")");
             }
         }
         else{

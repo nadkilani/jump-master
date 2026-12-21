@@ -46,14 +46,14 @@ static class UpdateInput {
                 throw new InvalidDataException("Keep each heading on 1 line with up to "+DeskSheet.ColumnChars+" characters.");
             if(name.Equals("Outcome",StringComparison.OrdinalIgnoreCase) || (i==0 &&
                 (name.Equals(DeskSheet.SourceName,StringComparison.OrdinalIgnoreCase) || name.Equals("Notes",StringComparison.OrdinalIgnoreCase))))
-                throw new InvalidDataException("Rename column "+(i+1)+". The output already includes Source, Notes and Outcome.");
+                throw new InvalidDataException("Rename column "+(i+1)+". The output already includes source, notes and outcome.");
             if(i==0)continue;
             if(name.Equals(DeskSheet.SourceName,StringComparison.OrdinalIgnoreCase))source=i;
             else if(name.Equals("Notes",StringComparison.OrdinalIgnoreCase))notes=i;
             else facts.Add(i);
         }
         if(facts.Count<1 || facts.Count>MaxFacts)
-            throw new InvalidDataException("After the item column, include 1 to "+MaxFacts+" facts. Source and Notes are optional.");
+            throw new InvalidDataException("After the item column, include 1 to "+MaxFacts+" facts. Source and notes are optional.");
 
         var table=new DeskSheet.Table{ItemHeading=header[0], FromFile=true, Columns=facts.Select(i=>header[i]).ToArray()};
         for(int r=1;r<rows.Count;r++){
@@ -116,7 +116,7 @@ static class UpdateInput {
                 row.Add(field.ToString());
                 field.Clear();
                 closed=false;
-                if(row.Count>MaxFacts+3)throw new InvalidDataException("Use 1 item column, up to "+MaxFacts+" facts and optional Source and Notes.");
+                if(row.Count>MaxFacts+3)throw new InvalidDataException("Use 1 item column, up to "+MaxFacts+" facts and optional source and notes.");
                 if(c==separator)continue;
                 if(c=='\r' && i+1<text.Length && text[i+1]=='\n')i++;
                 if(rows.Count>MaxRows)throw new InvalidDataException("Choose up to "+MaxRows+" items for the slides.");

@@ -112,7 +112,7 @@ partial class Desktop {
                 throw new Exception("Notes privacy or length check failed.");
             cfg.Vendor=0;
             if(NotesDraftProblem("Draft")==null)throw new Exception("Notes require a ChatGPT plan.");
-            var table=ReadLiveDraft("Project\tProgress\nWebsite\t85%",NotesDraftOrigin);
+            var table=ReadLiveDraft("Project\tprogress\nWebsite\t85%",NotesDraftOrigin);
             if(table==null || table.LocalOrigin!=NotesDraftOrigin || table.Rows[0].Outcome!=NotesDraftOrigin)
                 throw new Exception("The proposal lost its source.");
         }finally{cfg.Vendor=vendor;cfg.LocalTasksOnly=local;cfg.DraftCheck=check;}

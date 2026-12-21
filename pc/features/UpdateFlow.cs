@@ -92,13 +92,13 @@ partial class Desktop {
             PlacementTarget=deskImport,
             Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom
         };
-        var file=new MenuItem{Header="From a CSV or TSV file…"};
+        var file=new MenuItem{Header="From a CSV or TSV file"};
         file.Click+=delegate{PickUpdateFile(deskWindow);};
-        var cells=new MenuItem{Header="From Excel or pasted cells…"};
+        var cells=new MenuItem{Header="From Excel or pasted cells"};
         cells.Click+=delegate{OpenUpdatePaste();};
-        var notes=new MenuItem{Header="From notes…"};
+        var notes=new MenuItem{Header="From notes"};
         notes.Click+=delegate{OpenNotesDraft();};
-        var edit=new MenuItem{Header="Edit a file first…"};
+        var edit=new MenuItem{Header="Edit a file first"};
         edit.Click+=delegate{PickUpdateToEdit();};
         menu.Items.Add(file);
         menu.Items.Add(cells);
@@ -168,7 +168,7 @@ partial class Desktop {
         string title=path==null?deskTopic:Path.GetFileNameWithoutExtension(path);
         savingUpdate=true;
         SetUpdateButtons(false);
-        ReportUpdate(view,"Saving","Creating your workbook, slides and email draft…",false);
+        ReportUpdate(view,"Saving","Creating your workbook, slides and email draft.",false);
         try{
             string parent=deskOutFolder??JumpMasterDocuments();
             string folder=await Task.Run(delegate{
@@ -187,7 +187,7 @@ partial class Desktop {
         }catch(InvalidDataException e){
             ReportUpdate(view,"Problem",e.Message,true);
         }catch(Exception){
-            ReportUpdate(view,"Problem","Couldn’t save the update. Check the source file and your Documents folder.",true);
+            ReportUpdate(view,"Problem","Couldn’t save the update. Check the source file and your documents folder.",true);
         }finally{
             savingUpdate=false;
             SetUpdateButtons(true);
@@ -199,11 +199,11 @@ partial class Desktop {
         Directory.CreateDirectory(dir);
         try{
             string file=Path.Combine(dir,"Weekly update.csv");
-            const string data="Team,Progress,Notes\r\n\"Design, London\",75%,Review on Friday\r\n";
+            const string data="Team,progress,notes\r\n\"Design, engineering\",75%,review this week\r\n";
             File.WriteAllText(file,data);
             var table=UpdateInput.Load(file);
             string folder=UpdateFiles.Save(dir,"Weekly update",table);
-            if(!table.FromFile || table.ItemHeading!="Team" || table.Rows[0].Item!="Design, London" ||
+            if(!table.FromFile || table.ItemHeading!="Team" || table.Rows[0].Item!="Design, engineering" ||
                 !File.Exists(Path.Combine(folder,"Update.xlsx")) || !File.Exists(Path.Combine(folder,"Update.pptx")) ||
                 !File.ReadAllText(Path.Combine(folder,"Draft.txt")).Contains("75%") || File.ReadAllText(file)!=data)
                 throw new InvalidOperationException("Incomplete update from a local table");

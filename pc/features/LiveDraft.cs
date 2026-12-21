@@ -103,11 +103,11 @@ partial class Desktop {
     }
 
     Task Check_LiveDraft(){
-        const string sample="Project\tProgress\nWebsite\t85%";
+        const string sample="Project\tprogress\nWebsite\t85%";
         var table=ReadLiveDraft(sample);
         if(table==null || table.LocalOrigin!=LiveDraftOrigin || table.Rows[0].Cells[0]!="85%" ||
-            ReadLiveDraft("Project\tProgress\tNotes\nWebsite\t85%\thidden")!=null ||
-            ReadLiveDraft("Project\tProgress\nWebsite\t\"85%\nextra\"")!=null)
+            ReadLiveDraft("Project\tprogress\tnotes\nWebsite\t85%\thidden")!=null ||
+            ReadLiveDraft("Project\tprogress\nWebsite\t\"85%\nextra\"")!=null)
             throw new InvalidOperationException("Live must only propose fully visible cells.");
         Dispatch(new Dictionary<string,object>{{"kind","live_draft"},{"text",sample}});
         if(liveDraft!=null || liveDraftCards.Any(card=>card.Visibility==Visibility.Visible))

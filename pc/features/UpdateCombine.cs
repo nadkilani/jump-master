@@ -114,7 +114,7 @@ partial class Desktop {
         var menu=new ContextMenu{PlacementTarget=deskCombine,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
         var last=new MenuItem{Header="Use last table ("+DeskShort(recentUpdateTitle,40)+")"};
         last.Click+=delegate{CombineWithDesks(true);};
-        var file=new MenuItem{Header="Choose CSV or TSV..."};
+        var file=new MenuItem{Header="Choose CSV or TSV"};
         file.Click+=delegate{CombineWithDesks(false);};
         menu.Items.Add(last);
         menu.Items.Add(file);
@@ -162,7 +162,7 @@ partial class Desktop {
                 catch(InvalidOperationException){}
             }
         }catch(InvalidDataException e){if(view==deskWindow && startedIn==epoch)DeskSay(e.Message);}
-        catch(Exception){if(view==deskWindow)DeskSay("Could not combine these tables. Check the file and your Documents folder.");}
+        catch(Exception){if(view==deskWindow)DeskSay("Could not combine these tables. Check the file and your documents folder.");}
         finally{savingUpdate=false;SetUpdateButtons(true);}
     }
 
