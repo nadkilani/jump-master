@@ -1175,3 +1175,35 @@ do
 done
 python -S -m scripts.sprint24.selection "$root" "$root/selection/216" --time
 ```
+
+## Ordered observation during driver stalls
+
+Test whether the [continuous observer](stream.py) can preserve intervening
+states and decide locally within the existing budget. It consumes one
+snapshot per call. A new unambiguous choice can make at most one proposal
+through the unchanged synchronous gate. No proposal is driven by a timer
+alone. A reader error, lost update or superseded board disqualifies the
+trial. The bounded FIFO never recovers missing states by guessing. Reads
+count delivered snapshots. They exclude internal mutation notifications
+and watchdog sampling, so they do not measure browser CPU.
+
+In a separate deterministic test, stall the driver across the transition
+from pause to replacement or cancellation. The observer must subsequently
+deliver the wait and pause, with no additional receipt until a fresh
+replacement. A missing generation and a refused proposal each have a
+negative control. Virtual time is confined to tests.
+
+```sh
+python -m unittest scripts.sprint24.test_stream
+for i in 2120 2121
+do
+  python -m scripts.sprint24.bench --continuous --seed "$i" --trials 100 --raw ".scratch/ordered-$i.json"
+done
+python -m scripts.sprint24.paired --base captured --candidate continuous .scratch/ordered-2120.json .scratch/ordered-2121.json
+```
+
+Use the paired command only for eligible policies. In the timed trial
+captured now runs first on the forward pass. Poll and event are the
+other controls. Nothing changes in the fixture or scoring. If any arm
+is ineligible, preserve its raw results and score the independent
+scheduler separately with `scripts.sprint24.slots.score(seed)`.

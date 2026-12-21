@@ -88,6 +88,27 @@ class Stream:
             raise RuntimeError("observer closed")
         return self.page.evaluate("([watch, epoch]) => watch.read(epoch)", [self._handle, epoch])
 
+    def decide(self, epoch: int, attempted: int):
+        """Consume at most one ordered observation beside the fixture gate."""
+        if self._handle is None:
+            raise RuntimeError("observer closed")
+        return self.page.evaluate(
+            """async ([watch, epoch, attempted]) => {
+                let state;
+                try {
+                    state = await watch.read(epoch);
+                } catch (error) {
+                    return [{error: error.message}, "gap"];
+                }
+                const label = state.instruction;
+                if (state.stopped || state.epoch <= attempted || label === "Paused" ||
+                    state.labels.filter(v => v === label).length !== 1)
+                    return [state, null];
+                return [state, window.propose({epoch: state.epoch, label})];
+            }""",
+            [self._handle, epoch, attempted],
+        )
+
     def reset(self) -> None:
         handle, self._handle = self._handle, None
         if handle is not None:

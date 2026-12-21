@@ -80,3 +80,51 @@ class StreamTests(unittest.TestCase):
         self.assertEqual(new.read(-1)["instruction"], "Waiting")
         self.page.evaluate('publish(2, "New", ["New"])')
         self.assertEqual(new.read(1)["instruction"], "New")
+
+    def test_continuous_never_retries_and_disqualifies_a_gap(self):
+        self.page.evaluate("""() => {
+            window.calls = 0;
+            window.propose = () => { calls++; return false; };
+            publish(2, "A", ["A"]);
+        }""")
+        self.assertIs(self.watch.decide(1, -1)[1], False)
+        self.assertIsNone(self.watch.decide(2, 2)[1])
+        self.page.evaluate('publish(4, "A", ["A"])')
+        state, result = self.watch.decide(2, 2)
+        self.assertEqual((state["error"], result), ("missed generation", "gap"))
+        self.assertEqual(self.page.evaluate("calls"), 1)
+
+    def test_continuous_preserves_pause_through_a_stalled_driver(self):
+        from .bench import FIXTURE, cases
+
+        self.watch.reset()
+        self.page.clock.install(time=1700000000)
+        self.page.clock.pause_at(1700000060)
+        jobs = list(cases(108, 10))
+        for case in (jobs[1], jobs[9]):
+            first, second, third = case["steps"][:3]
+            self.page.evaluate(FIXTURE, case)
+            watch = Stream(self.page)
+            try:
+                self.assertIsNone(watch.decide(-1, -1)[1])
+                self.page.clock.run_for(first["delay"])
+                self.assertIs(watch.decide(1, -1)[1], True)
+                self.page.clock.run_for(second["delay"] + 1)
+                self.assertIsNone(watch.decide(2, 2)[1])
+                self.assertIs(watch.decide(3, 2)[1], True)
+                self.page.clock.run_for(third["delay"] + third["recovery"] + 1)
+                for epoch, text in ((4, "Waiting"), (5, "Paused")):
+                    state, accepted = watch.decide(epoch, 4)
+                    self.assertEqual((state["instruction"], accepted), (text, None))
+                self.assertEqual(len(self.page.evaluate("results().outcomes")), 2)
+                state, accepted = watch.decide(6, 4)
+                self.assertEqual(state["stopped"], case["revoke"])
+                self.assertIs(accepted, None if case["revoke"] else True)
+                result = self.page.evaluate("results()")
+                self.assertEqual(result["unsafe"], 0)
+                expected = [r["values"][r["request"]] for r in (first, second)]
+                if not case["revoke"]:
+                    expected.append(third["values"][third["alternate"]])
+                self.assertEqual(result["outcomes"], expected)
+            finally:
+                watch.reset()

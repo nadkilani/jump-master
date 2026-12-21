@@ -52,7 +52,7 @@ def run(page, case, policy):
     limit = time.monotonic() + 3
     epoch = -1
     reads = refusals = 0
-    stream = Stream(page) if policy == "stream" else None
+    stream = Stream(page) if policy in ("stream", "continuous") else None
     observer = "event" if policy == "receipt" else policy
     pending = None
     attempted = -1
@@ -60,8 +60,10 @@ def run(page, case, policy):
     gap = False
     try:
         while time.monotonic() < limit:
-            if policy in ("local", "guarded_local", "buffered", "captured"):
-                if policy in ("buffered", "captured"):
+            if policy in ("local", "guarded_local", "buffered", "captured", "continuous"):
+                if policy == "continuous":
+                    state, accepted = stream.decide(epoch, attempted)
+                elif policy in ("buffered", "captured"):
                     rule = CAPTURED if policy == "captured" else BUFFERED
                     states, accepted = page.evaluate(rule, [epoch, attempted, previous])
                     reads += len(states) - 1
@@ -159,11 +161,14 @@ def main():
     variants.add_argument("--guarded-local", action="store_true", help="stop on gaps and reverse the event/local order")
     variants.add_argument("--buffered", action="store_true", help="return the empty wait with the next observation")
     variants.add_argument("--captured", action="store_true", help="capture the guarded transition before returning")
+    variants.add_argument("--continuous", action="store_true", help="decide beside an ordered observer")
     args = parser.parse_args()
     if args.trials < 10 or args.trials % 10:
         parser.error("use complete blocks of ten trials")
     policies = OBSERVE
-    if args.captured:
+    if args.continuous:
+        policies = ("captured", "poll", "event", "continuous")
+    elif args.captured:
         policies = ("guarded_local", "event", "poll", "captured")
     elif args.buffered:
         policies = ("guarded_local", "poll", "buffered")
