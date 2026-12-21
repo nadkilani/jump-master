@@ -7,6 +7,21 @@ is held to the same bar as one written by hand, and a named person answers for i
 The aim of every rule here is the same: a reviewer can understand the change, trust the
 evidence, and back it out.
 
+## What to work on
+
+Jump Master is judged by three numbers from the [real-PC scorecard](benchmarks/realpc/README.md):
+tasks done right on real Windows apps, seconds from the end of speech to the task being done, and
+dollars per task. The `scorecard` workflow posts them for every green build on `main`.
+
+- Work that moves one of the three, without making another worse, comes first. Start from the
+  latest `scorecard` run on `main`: pick a task that is wrong or slow, find why from its run
+  record, and fix the cause in the product.
+- Name the task and the number in the pull request's first line, and give your branch's
+  scorecard numbers next to `main`'s. One task moving by one run in three is noise.
+- Do not start a new feature area the scorecard does not cover unless the maintainer asks for it.
+- A new task from real use is welcome in a pull request of its own. Never change a task, or its
+  check, to fit what the product does.
+
 ## Before writing code
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md). For `pc/`, also read
