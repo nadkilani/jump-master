@@ -52,7 +52,7 @@ def batch(family):
     rng=random.Random(601+FAMILIES.index(family))
     rows=[]
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path=shutil.which("chromium"))
+        browser=pw.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome"))
         page=browser.new_page(service_workers="block",accept_downloads=False)
         page.context.route("**/*",lambda route:route.abort())
         for i in range(8):

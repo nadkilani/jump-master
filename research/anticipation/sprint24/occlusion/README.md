@@ -30,3 +30,20 @@ Run `python -Bu layouts.py --watch` from this directory for a bounded background
 At review, copy newly completed family JSON files into this directory's `evidence/` for Git and inspect failures before continuing. A new checkout may copy those files back to `../runs/layouts/` to skip completed families. No other data belongs in either folder. Keep the two original overlap failures and these synthetic geometries separate from product scoring.
 
 **03:12 UTC snapshot.** The first two independent layout families, [left](evidence/left.json) and [right](evidence/right.json), were constructed to obscure the center. Clear-point clicks reached Resume on 16/16, and default clicks timed out on 16/16. Neither produced an unintended receipt. This deliberately difficult sample cannot estimate the frequency of overlap on real desktops.
+
+**03:22 UTC completed 12-family pass.** All 10 remaining families (`top`, `bottom`, `corner`, `cross`, `rounded`, `transparent`, `sliver`, `full`, `nested`, `fractional`) were completed in headless Chrome (96 paired trials total, 700 ms timeout unchanged). Clear-point clicks reached `Resume` on **80/80** partially occluded cases (including nested spans, rounded overlays, transparent overlays, crossbars, and fractional CSS coordinates), abstained cleanly on **16/16** `sliver` (4 px < 6×6 minimum) and `full` (100% occluded) cases, and produced **0 timeouts and 0 unintended receipts**, versus **96/96 timeouts** for default center clicks.
+
+| Family | Default center | Clear point hit | Clear point abstain | Clear point timeout | Wrong receipts |
+|---|---:|---:|---:|---:|---:|
+| `left` | 0/8 (8 timeout) | 8/8 | 0/8 | 0/8 | 0 |
+| `right` | 0/8 (8 timeout) | 8/8 | 0/8 | 0/8 | 0 |
+| `top` | 0/8 (8 timeout) | 8/8 | 0/8 | 0/8 | 0 |
+| `bottom` | 0/8 (8 timeout) | 8/8 | 0/8 | 0/8 | 0 |
+| `corner` | 0/8 (8 timeout) | 8/8 | 0/8 | 0/8 | 0 |
+| `cross` | 0/8 (8 timeout) | 8/8 | 0/8 | 0/8 | 0 |
+| `rounded` | 0/8 (8 timeout) | 8/8 | 0/8 | 0/8 | 0 |
+| `transparent` | 0/8 (8 timeout) | 8/8 | 0/8 | 0/8 | 0 |
+| `sliver` | 0/8 (8 timeout) | 0/8 | 8/8 | 0/8 | 0 |
+| `full` | 0/8 (8 timeout) | 0/8 | 8/8 | 0/8 | 0 |
+| `nested` | 0/8 (8 timeout) | 8/8 | 0/8 | 0/8 | 0 |
+| `fractional` | 0/8 (8 timeout) | 8/8 | 0/8 | 0/8 | 0 |
