@@ -111,6 +111,13 @@ jobs:
         run: |
           $py = "stage/JumpMaster/runtime/python.exe"
           $taskArgs = @(); if ($env:TASKS) { $taskArgs = @('--tasks', $env:TASKS) }
+          if (-not $env:REALPC_GEMINI_KEY) {
+            # Without the key Live cannot run: prove the rest still works and say so.
+            Write-Host "::warning title=scorecard::No GEMINI_API_KEY secret in this repository, so Live cannot run. Ran the self-check only."
+            & $py -I -B -u benchmarks/realpc/run.py --self-check --out scorecard-out @taskArgs
+            if ($LASTEXITCODE) { throw "The scorecard's self-check failed" }
+            exit 0
+          }
           & $py -I -B -u benchmarks/realpc/run.py --stage stage/JumpMaster --runs $env:RUNS --out scorecard-out --compare base/results.jsonl @taskArgs
           if ($LASTEXITCODE) { throw "No run could be measured" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
