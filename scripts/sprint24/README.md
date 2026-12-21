@@ -385,3 +385,103 @@ after input before recording a screenshot. The [grade comes separately](https://
 These single paired trials cannot isolate causation, verified latency
 or Windows performance. They motivate measuring intermediate responses
 and outcomes separately. No Jump Master head-to-head took place.
+
+## Return fresh observations with accepted proposals
+
+The `receipt` alternative returns the synchronous post-dispatch snapshot
+in the same call as a successful proposal. This can remove one trip through
+the browser driver per accepted step. The snapshot still counts as a read.
+Python consumes it once and uses the same choice rule. A refusal supplies
+no snapshot and the same epoch cannot be retried. A nonterminal receipt
+must have exactly the next generation. This assumes a synchronous fixture.
+A real app can defer updates, revoke work or fail after dispatch. A receipt
+alone cannot establish completion.
+
+Run on an idle Linux host. As before, alternate forward and reverse
+three-policy order. Event occupies the middle position in both orders.
+
+```sh
+mkdir -p .scratch/receipt
+python -m unittest scripts.sprint24.test_receipt scripts.sprint24.test_bench
+for seed in 1866 1867; do
+  python -m scripts.sprint24.bench --receipt --seed "$seed" --trials 100 \
+    --raw ".scratch/receipt/$seed.json" || exit 1
+done
+python -m scripts.sprint24.paired --base event --candidate receipt .scratch/receipt/{1866,1867}.json
+python -m scripts.sprint24.paired --base poll --candidate event .scratch/receipt/{1866,1867}.json
+```
+
+## Is the job start known?
+
+Use the same files as the transfer supervision diagnostic. To train all
+variants together run the following in place of the last scoring command.
+
+```sh
+python -m unittest scripts.sprint24.test_adapt scripts.sprint24.test_shadow scripts.sprint24.test_reliability
+python -m scripts.sprint24.adapt .scratch --first 1856 --clocks 1868
+```
+
+Two additional learners share the mixed model's exact rows, order and
+training budget. Each positive progress pair in the last eight readings
+projects a finish time at constant speed. Subtract current time even if
+the latest meter is missing. Supply the lower, middle and upper order
+statistics (indices floor of 0.25n, 0.5n and 0.75n), plus the fractions
+arriving by 100 ms and in (100, 500] ms. Correlated pairs are features,
+never independent samples or calibrated probabilities.
+
+* **Relative** drops absolute elapsed time. Shifting the time origin must
+  leave every prediction unchanged.
+* **Anchored** retains elapsed time and adds a projection through zero
+  progress at job start. This assumption can fail on a late watch.
+
+The first ten seeds test all policies on the standard mixed groups.
+The ten further seeds test original and rebased copies of the same
+groups. Rebasing sets the earliest retained reading to zero and preserves
+intervals, signals and labels. It changes what the observer knows about
+elapsed time. No new sample is acquired. Analyze separately from the
+primary score. Compare challengers to the mixed learner to isolate the
+encoder change. The two alternatives differ in more than one column.
+
+Failure gains and losses count groups with a useful failed-result check
+for just one of the candidate and direct policies. The paired 95% interval
+on their net difference uses all slots per 1,000, including empty groups.
+A ranker cannot suppress an actual failure check, even on an unchosen job.
+
+## Other public Skydive measurements
+
+[Nexting's independent analysis](https://github.com/Nexting-ai/open-skydive-bench/blob/465705bb2d38bec4db9cf9b75c4a9852081ae0f9/Product/latency/README.md#L9-L19)
+reports demonstration end cards of 276 ms mean for Default and 178 ms
+for Fastest. The original measurements are unavailable here. Recomputed
+from the [third-party frame table](https://github.com/Nexting-ai/open-skydive-bench/blob/465705bb2d38bec4db9cf9b75c4a9852081ae0f9/Product/latency/visible.csv)
+on 21 December. Within each lane take consecutive frame differences
+starting at frame zero, multiply by 1,000/60 and use nearest rank for p95.
+
+| Lane | Changes | Mean ms | Median ms | p95 ms |
+|---|---:|---:|---:|---:|
+| Earlier ChatGPT | 12 | 4,659.72 | 4,491.67 | 6,833.33 |
+| Default | 210 | 284.68 | 266.67 | 383.33 |
+| Fastest | 322 | 186.18 | 183.33 | 216.67 |
+
+These are visible changes within one video, including redraw and video
+encoding. The initial target may predate frame zero. Unobserved misses,
+input timestamps and verified application responses cannot be recovered.
+
+[Pulse Lab's short Windows run](https://github.com/kkkk12233123/skydive-benchmark/blob/02b67ca0434cff25ea1f6167cf15d420e6b2c4fe/RESULTS.md#L5-L21)
+reported 522 ms median from drawing submission to click and 494 ms from
+estimated display to keypress. Each had eight correct responses and no
+false alarms in two no-go trials. Stationary and moving target hits were
+8/8 and 1/12. The [protocol](https://github.com/kkkk12233123/skydive-benchmark/blob/02b67ca0434cff25ea1f6167cf15d420e6b2c4fe/METHODS.md#L1-L30)
+uses Windows message dispatch, self-reported operator identity and an
+80 ms anticipation cutoff. The trial logs are unpublished. Do not infer
+a model's frame age from matching a prior target position after a miss.
+Keep fresh identity checks and record no-go outcomes separately. Neither
+source establishes a Jump Master head-to-head result.
+
+For one independent replication, repeat the transfer collection loop
+above in `.scratch/replication` with offsets `90000 + 256 * i` for
+i = 0 through 11, passing each actual offset to `burst_link` and using
+it for the output filename. Keep the historical supervision directories
+unchanged. Run `python -m scripts.sprint24.adapt .scratch --replication
+--first 1878 --clocks 1888`. This skips the previous three transfer
+sets and uses fresh development jobs. The models and ranking rules are
+unchanged. The new data test repeatability within one environment.

@@ -546,3 +546,186 @@ and inspect `burst/result.jsonl`. Reserve 1856–1865, next free seed 1866.
 If calibration improves but ranking does not, separate within-group
 ordering from probability shifts before trying larger models. Next
 two-hour review at 05:25 UTC.
+
+## 04:03 UTC — transport and timing assumptions
+
+At 03:56 UTC, 4e9fae2 matched remote and the download worker was making
+progress. Paused it cleanly after eight batches (offset 81792) at 03:59:42.
+An exclusive worker ran eight browser tests and then started two 100-job
+blocks at seeds 1866–1867. [Commands](README.md#return-fresh-observations-with-accepted-proposals)
+use `.scratch/s24/receipt` here. A post-proposal snapshot returned with
+the gate result should reduce driver CPU without skipping observation
+of failures, corrections or stops. Keep all five score definitions fixed.
+No new source of permission, target choice or evidence of completion.
+
+**Additional timing hypotheses, specified before model evaluation.**
+The burst worker will resume the four remaining batches after the browser
+comparison. Preserve the original training comparison and held-out
+development seeds 1856–1865. Add two models trained on exactly the same
+mixed rows, including prior verified transfers. Use many pairwise
+extrapolations to resolve uncertainty near both edges of the useful
+window. Compare a clock-independent model with one that assumes the
+observer knows job start. Test a second disjoint block 1868–1877 with
+and without clock origin. Require exact invariance for the relative
+model. Track group-level gains and losses for failed checks separately
+from net hit changes. Reject improvements that depend on assumed time
+zero or reduce coverage of failures. The [commands](README.md#is-the-job-start-known)
+fit once and reuse the models. No blind data used.
+
+**External evidence.** Verified every reported interval against the
+third-party [Skydive demo frame series](README.md#other-public-skydive-measurements)
+(SHA-256 `97f1483baa0935407e97312d5142e3f6f16e9c69aac355c51a7c7cabb5d1bbf4`).
+This provides evidence about target changes in an encoded video.
+The separately published Windows study measures to input dispatch,
+withholds raw logs and excludes sub-80 ms reactions from correct timing.
+Neither can validate the verified-response goal for Jump Master.
+
+## 04:05 UTC — paired results and handoff
+
+Linux Chromium 156.0.8078.79, Python 3.12.14, seeds 1866 and 1867,
+transport code d6a9e9e. At the eight-minute check the second seed was
+running. Completed 04:04:39. Compared exact opaque receipts, cancellation
+prefixes, latencies and revision flags against regenerated cases.
+All 600 workflows matched, including 20 cancellations per policy. Zero
+wrong, refused or unsafe proposals. The fifth score is an independent
+simulation on the same seed numbers. No prediction controlled a click.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact ≤500 ms | Revised ≤40 ms | Useful slots | Reads | Python CPU ms/job |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 503.35 | 87/180 | 51/80 | 865/1,650 | 2,108 | 18.18 |
+| Event + boosted | 9.6 | 384.40 | 170/180 | 80/80 | 1,180/1,650 | 2,197 | 14.17 |
+| Receipt + boosted | 9.9 | 382.05 | 166/180 | 79/80 | 1,180/1,650 | 2,200 | 12.01 |
+
+ETA and boosted wasted 3,135 and 2,820 of 4,000 slots. Event minus
+poll improved reaction by 45.9 ms [42.0, 47.7] and median workflow by
+118.95 ms [107.05, 127.5]. Receipt minus event gave +0.3 ms [−3.4, 2.6]
+p95, −2.35 ms [−10.75, 2.95] median, −2.22 points [−5, 0] exact,
+−1.25 points [−3.75, 0] corrected and −2.16 ms [−2.66, −1.72] Python
+CPU. All intervals paired 95%. CPU excludes Chromium and Node. The
+challenger gained one on-time job and lost five. On seed 1866, zero-based
+trial 11, the correct replacement took 61.1 ms. Keep event. Even if
+the latency differences are noise, neither block supports a consistent
+deadline improvement. Stop optimizing the number of browser calls for now.
+
+**Validation and worker.** At 04:04:56 the worker resumed at offset 82048.
+The next analysis uses revision 514e28f. After data collection, validate
+all 12 burst blocks and run `python -m scripts.sprint24.adapt .scratch/s24
+--first 1856 --clocks 1868` once. The worker does both automatically. Check
+`.scratch/s24/burst.log`, `burst/counts.log` and `burst/result.jsonl` under
+the same root. The earlier paused line records an intentional break.
+If absent, check the pipeline lock before `bash .scratch/s24/start-burst.sh`.
+The launcher still stops by 00:41 UTC on 22 December.
+
+The local suite passed 38 tests with `python -m unittest
+scripts.sprint24.test_{shadow,adapt,reliability,uncertainty,window,bench,stream,receipt}`.
+Scoped Ruff and diff checks passed. `make ci` stopped at the same 25
+unrelated lint errors, with byte-identical output to the previous run.
+Native Windows, speech and real application timing remain untested.
+
+**Next queue.** Check gains vs mixed on transfer and both clock settings,
+paired failure gains and losses vs direct, and calibration on selected jobs.
+A net gain of one hit in 1,000 four-job groups would save just 0.025 ms
+per job under a fixed 100 ms benefit per hit and zero contention. Test
+actual removable work before recommending integration. Next available
+development seed 1878. Next two-hour review 05:25 UTC.
+
+**Interruption lead.** Separately audited both linked JSONL files in
+[SkydiveLab's paired study](https://github.com/ZaychikLiu/SkydiveLab/blob/9dc88cb4522dc4649a4b07a1ecaf06ab874ea542/SPEECH.md#L5-L18).
+This is a third-party AppKit prototype, independent of OpenAI. For each
+of 32 traces, match each dispatch and receipt by order and command ID.
+Count a stale click if command one dispatched at or after the second
+detected onset and returned sent. There were 18 stale clicks across 16
+transcript-triggered trials and zero across 16 onset-triggered trials.
+Median detected onset to local version change was 1,548 ms versus
+0.02 ms. Detection itself took a median of about 91 ms from clip onset
+in each condition. These clocks exclude physical input delivery. The
+small synthetic study leaves false interruptions open. After the clock
+study, test reversible early holds on a separate inert replay with
+backchannels, noise, stop, correction and delayed completions. Never
+restore an old proposal on silence or let a hold suppress failure evidence.
+
+Existing [Live activity handling](../../src/freefall/live/agent.py#L1666-L1680)
+already calls [barge-in cancellation](../../src/freefall/live/agent.py#L1743-L1760)
+on speech activity. [The OpenAI adapter](../../src/freefall/live/openai.py#L241-L244)
+forwards the server's speech-start event. Preserve this behavior. Focus a
+future replay on what task cancellation alone cannot recall, especially
+a queued completion delivered across a generation change. Compare
+against the existing cancellation behavior as well as transcript-only
+timing. No need to rebuild speech onset handling.
+
+## 04:11 UTC — training on prior verified transfers
+
+At 04:10:03 all 12 burst batches finished. Matched saved counts against
+the collector. Of 3,072 jobs, 1,096 (35.68%) were excluded in whole
+eight-job blocks, a large selection effect. Of the remaining 1,976 jobs,
+117 completed within 100 ms, and 411 ready and 98 failed jobs were in
+the useful window. Model training replaced 5,640 of 128,000 web jobs with
+verified outcomes from the two distinct prior transfer series. All five
+primary measures are in the preceding browser table. Only the fifth
+measure was retested for these learners.
+
+| Ranker | Stable / 131 | Variable / 250 | Burst / 344 | Burst failed hits | 1856–1865 / 7,923 | Simulated failed hits |
+|---|---:|---:|---:|---:|---:|---:|
+| ETA | 123 | 180 | 260 | 50 | 4,229 | 423 |
+| Boosted | 113 | 182 | 244 | 48 | 5,661 | 755 |
+| Direct | 120 | 180 | 258 | 52 | 5,836 | 825 |
+| Mixed | 122 | 205 | 279 | 55 | 5,835 | 793 |
+| Relative | 122 | 212 | 262 | 51 | 5,877 | 811 |
+| Anchored | 123 | 213 | 267 | 52 | 5,906 | 842 |
+| Early group | 120 | 204 | 263 | 53 | 5,836 | 825 |
+
+Mixed beat direct on the new burst link by 6.10 points [3.04, 9.18]
+and boosted by 10.17 [6.36, 14.24]. It wasted 215/494 slots vs 236 for
+direct. Under the optimistic fixed benefit above that is 1.06 ms per
+transfer on average. Brier fell from 0.2173 to 0.1711. Selected ECE fell
+from 0.475 to 0.292, still too high to rely on. Mixed captured six new
+failed checks and lost three on this link. The net gain is uncertain.
+
+Mixed wasted 14,165/20,000 simulation slots, one more than direct.
+But this near tie hides a loss of **32** simulated failure checks, gaining
+37 and losing 69, paired difference −1.60 per thousand slots [−2.60, −0.60].
+Do not promote it. Anchored gained 70 hits over direct on these groups
+[+0.40, +1.37 points] but lost 12 to mixed on burst [−5.78, −1.42].
+Relative lost 17 to mixed on burst [−8.09, −2.02]. A reliable job clock
+cannot be assumed to repair an unfamiliar progress pattern.
+
+## 04:12 UTC — hidden cost of a late watch
+
+The disjoint 1868–1877 block finished at 04:12:30. Each column uses
+20,000 groups, 8,038 opportunities and the same future labels. No new
+training. All four browser measures remain the 04:05 rows.
+
+| Ranker | Original hits | Late-watch hits | Original failed hits | Late-watch failed hits |
+|---|---:|---:|---:|---:|
+| ETA | 4,301 | 4,301 | 426 | 426 |
+| Boosted | 5,819 | 5,810 | 751 | 747 |
+| Direct | 5,992 | 5,937 | 806 | 758 |
+| Mixed | 5,964 | 5,867 | 793 | 721 |
+| Relative | 5,963 | 5,963 | 791 | 791 |
+| Anchored | 5,965 | 5,846 | 781 | 710 |
+| Early group | 5,992 | 5,937 | 806 | 758 |
+
+The anchored gain did not replicate, losing 27 hits to direct
+[−0.82, +0.14 points] on unchanged inputs. Under the late clock it
+lost 91 [−1.71, −0.57]. Relative predictions stayed identical for all
+80,000 jobs and recovered 96 hits over mixed [0.67, 1.74 points] under
+rebasing. Its 26-hit gain over direct there was inconclusive
+[−0.19, +0.83]. All export checks matched exactly. Retain event and
+boosted for the five primary benchmarks. In Windows shadow tests, record
+whether the trusted source supplied a job start or just first observation.
+
+**Replication queue.** Freeze these classifiers. Collect fresh burst
+offsets 90000 + 256i, i from 0 through 11. Compare mixed to direct on
+burst recall, check for a repeated loss of simulation failure checks and
+repeat the time-origin ablation. The [replication commands](README.md#is-the-job-start-known)
+use `.scratch/s24` as root and reserve 1878–1897. Next free seed 1898.
+Inspect `.scratch/s24/replication.log` and `replication/result.jsonl`
+under that root. The previous burst worker has finished. If interrupted,
+check that the pipeline lock is free and use
+`bash .scratch/s24/start-replication.sh`. Pause between batches via
+`.scratch/s24/pipeline/pause`. Keep the 00:41 UTC cutoff, and check
+before starting other timers. After this replication redirect to the
+interruption replay and scarce verifier economics. The prior
+[Windows run](https://github.com/nadkilani/jump-master/actions/runs/50723898793)
+finished both jobs successfully before the next push. It did not run
+these Linux research scripts.
