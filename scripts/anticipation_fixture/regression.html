@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Report export fixture checks</title>
+<pre id="result">Running…</pre>
+<iframe title="Fixture under test" width="1280" height="800"></iframe>
+<script>
+"use strict";
+const frame = document.querySelector("iframe");
+const result = document.getElementById("result");
+const view = frame.contentWindow;
+const get = id => view.document.getElementById(id);
+const harness = () => view.__ANTICIPATION_HARNESS__;
+const payload = () => harness().getLastPayload();
+
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+
+function openFixture(query) {
+  return new Promise(resolve => {
+    frame.onload = resolve;
+    frame.src = "index.html?" + query;
+  });
+}
+
+function change(id, value) {
+  get(id).value = value;
+  get(id).dispatchEvent(new Event("change"));
+}
+
+async function until(condition, message) {
+  const deadline = performance.now() + 10000;
+  while (!condition()) {
+    check(performance.now() < deadline, message);
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+}
+
+async function run() {
+  await openFixture("");
+  check(payload() === null && get("btn-download-json").disabled && get("btn-copy-json").disabled,
+    "Measured mode offered a recording before playback");
+  for (const button of ["btn-stop", "btn-reset"]) {
+    get("btn-run-all").click();
+    await until(() => payload(), "No opening event");
+    get(button).click();
+    await until(() => !get("btn-run-all").disabled, "Suite did not settle");
+    check(view.__ANTICIPATION_SUITE_RESULTS__.length === 0, "Cancelled case counted");
+    check(button === "btn-stop" ? payload().events.length === 1 : !payload(), "Wrong partial recording");
+  }
+
+  await openFixture("timingMode=scheduled&autorun=1");
+  await until(() => get("run-status-badge").textContent === "Complete", "Autorun did not finish");
+  check(payload().events.map(e => e.t_ms).join() === "0,850,1100", "Scheduled URL ignored");
+  const trace = JSON.stringify(harness().getRecordedEvents());
+  for (const clock of ["measured", "scheduled", "measured"]) {
+    change("input-timing-mode", clock);
+    check(JSON.stringify(harness().getRecordedEvents()) === trace, "Clock change cleared trace");
+    check(get("run-status-badge").textContent === "Complete", "Clock change reset status");
+    const field = clock === "measured" ? "actual_t_ms" : "scheduled_ms";
+    check(payload().events.every((e, i) => e.t_ms === JSON.parse(trace)[i][field]), "Wrong clock");
+  }
+
+  change("input-timing-mode", "scheduled");
+  get("btn-toggle-oracle").click();
+  const oracle = () => get("oracle-preview").textContent;
+  await until(() => oracle().includes("notify"), "Canonical oracle missing");
+  change("input-deadline-ms", 850);
+  check(oracle().includes("unavailable"), "Answer shown at deadline");
+  change("input-deadline-ms", 500);
+  check(oracle().includes("unavailable"), "Expired answer shown");
+  change("input-delay-scale", 0.25);
+  get("btn-run-all").click();
+  await until(() => !get("btn-run-all").disabled, "Suite stuck");
+  check(view.__ANTICIPATION_SUITE_RESULTS__.length === 8 &&
+    view.__ANTICIPATION_SUITE_RESULTS__.every(r => r.validation.valid), "Suite invalid");
+  check(payload().scenario === "unknown" && JSON.parse(oracle()).decision === "abstain", "Stale suite oracle");
+
+  change("scenario-select", "switched");
+  get("tab-book-b").click();
+  get("btn-export").click();
+  check(payload().scope === "book-b" && payload().events.map(e => e.scope).join() === "book-b,book-a,book-b",
+    "Manual scope switch lost");
+  get("btn-reset").click();
+  check(payload().scope === "book-a" && payload().events.map(e => e.scope).join() === "book-a,book-b,book-a",
+    "Harness switched schedule changed");
+
+  await openFixture("mode=agent&delayScale=0.25");
+  get("tab-book-b").click();
+  get("btn-export").click();
+  await until(() => get("status-card").dataset.visualState === "ready", "Budget export stuck");
+  check(get("desktop-window").dataset.activeScope === "book-b" &&
+    get("status-detail").textContent.includes("FY26_Budget_Forecast.pdf"), "Wrong workbook exported");
+  check(!harness() && !get("tester-harness") && !view.performance.getEntriesByType("resource")
+    .some(r => r.name.includes("expected_oracle")), "Tester data exposed to agent");
+}
+
+run().then(() => result.textContent = "PASS", error => result.textContent = "FAIL " + error.message);
+</script>

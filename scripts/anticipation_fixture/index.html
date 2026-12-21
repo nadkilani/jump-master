@@ -257,8 +257,8 @@
         </div>
         <pre class="json-preview" id="json-preview">{}</pre>
         <div class="export-json-actions">
-          <button type="button" class="btn-chip" id="btn-download-json">Download JSON</button>
-          <button type="button" class="btn-chip" id="btn-copy-json">Copy JSON</button>
+          <button type="button" class="btn-chip" id="btn-download-json" disabled>Download JSON</button>
+          <button type="button" class="btn-chip" id="btn-copy-json" disabled>Copy JSON</button>
           <button type="button" class="btn-chip" id="btn-run-all">Run All 8</button>
         </div>
       </div>
@@ -266,7 +266,7 @@
       <!-- Separate Ground-Truth Oracle Drawer (never present in Agent View) -->
       <div class="harness-section oracle-section">
         <div class="section-row">
-          <span class="harness-label">Expected Oracle (Separate)</span>
+          <span class="harness-label">Canonical Oracle (Separate)</span>
           <button type="button" class="btn-chip" id="btn-toggle-oracle">Reveal</button>
         </div>
         <div class="oracle-box hidden" id="oracle-box">

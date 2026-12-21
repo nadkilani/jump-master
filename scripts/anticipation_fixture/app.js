@@ -109,6 +109,7 @@
 
   // Runtime state
   var activeRunId = 0;
+  var settleRun = null;
   var activeTimers = [];
   var elapsedInterval = null;
   var runStartPerf = null;
@@ -409,16 +410,23 @@
     var payload = Scenarios.buildReplayPayload(currentSchedule, recordedEvents, opts.timingMode);
     var check = Scenarios.validateReplayPayload(payload);
     lastPayload = payload;
+    elBtnDownloadJson.disabled = elBtnCopyJson.disabled = !payload;
+    if (!elOracleBox.classList.contains("hidden")) renderOracleForSelected();
 
     if (statusText) {
       elRunStatusBadge.textContent = statusText;
     }
 
-    elJsonPreview.textContent = JSON.stringify(payload, null, 2);
-    elValidationBadge.textContent = check.valid
-      ? "Valid (" + check.bytes + " B)"
-      : "Invalid (" + check.errors.length + ")";
-    elValidationBadge.className = check.valid ? "badge-valid" : "badge-invalid";
+    elJsonPreview.textContent = payload ? JSON.stringify(payload, null, 2) : "";
+    if (!payload) {
+      elValidationBadge.textContent = "No recording";
+      elValidationBadge.className = "badge-muted";
+    } else {
+      elValidationBadge.textContent = check.valid
+        ? "Valid (" + check.bytes + " B)"
+        : "Invalid (" + check.errors.length + ")";
+      elValidationBadge.className = check.valid ? "badge-valid" : "badge-invalid";
+    }
 
     if (recordedEvents.length === 0) {
       elTimelineTbody.innerHTML =
@@ -447,8 +455,7 @@
    * inside requestAnimationFrame so timings reflect actual DOM paint readiness.
    */
   function runScenario(overrideOpts) {
-    clearAllTimers();
-    activeRunId += 1;
+    cancelActiveRun();
     var thisRunId = activeRunId;
 
     var opts = overrideOpts || getHarnessOptions();
@@ -468,6 +475,7 @@
     }
 
     return new Promise(function (resolve) {
+      settleRun = resolve;
       // Anchor t=0 on an animation frame right as step 0 is painted
       global.requestAnimationFrame(function () {
         if (thisRunId !== activeRunId) {
@@ -525,7 +533,7 @@
                 recordedEvents,
                 opts.timingMode
               );
-              lastPayload = finalPayload;
+              settleRun = null;
               resolve({
                 payload: finalPayload,
                 telemetry: recordedEvents.slice(),
@@ -549,9 +557,17 @@
     });
   }
 
-  function stopRun() {
+  function cancelActiveRun() {
     activeRunId += 1;
     clearAllTimers();
+    if (settleRun) {
+      settleRun(null);
+      settleRun = null;
+    }
+  }
+
+  function stopRun() {
+    cancelActiveRun();
     if (!isAgentMode) {
       elBtnRun.disabled = false;
       elBtnStop.disabled = true;
@@ -620,11 +636,15 @@
     if (!oracleDataCache || isAgentMode) {
       return;
     }
-    var scId = elScenarioSelect.value;
-    var entry = oracleDataCache.scenarios && oracleDataCache.scenarios[scId];
-    elOraclePreview.textContent = entry
-      ? JSON.stringify(entry, null, 2)
-      : "No oracle entry found for " + scId;
+    var scId = currentSchedule.scenario;
+    var entry = oracleDataCache.scenarios[scId];
+    var event = entry && lastPayload && lastPayload.events[entry.event_index];
+    if (!event || lastPayload.scope !== "book-a" ||
+        (event.t_ms >= lastPayload.deadline_ms) !== (scId === "late")) {
+      elOraclePreview.textContent = "Canonical answer unavailable for this replay.";
+      return;
+    }
+    elOraclePreview.textContent = JSON.stringify(entry, null, 2);
   }
 
   // Interactive app controls (so human testers or agents can also click tabs / export manually)
@@ -635,11 +655,9 @@
     renderWorkbook("book-b");
   });
   elBtnExport.addEventListener("click", function () {
-    if (!isAgentMode) {
-      runScenario();
-    } else {
-      runScenario(getHarnessOptions());
-    }
+    var opts = getHarnessOptions();
+    opts.startScope = activeScope;
+    runScenario(opts);
   });
   elBtnCancelExport.addEventListener("click", function () {
     stopRun();
@@ -664,7 +682,10 @@
     if (params.has("jitterMs")) elInputJitter.value = params.get("jitterMs");
     if (params.has("transientMs")) elInputTransientMs.value = params.get("transientMs");
 
+    if (params.get("timingMode") === "scheduled") elInputTimingMode.value = "scheduled";
+
     function syncScenarioDefaults(updateDeadline) {
+      if (settleRun) stopRun();
       var sc = Scenarios.getScenario(elScenarioSelect.value);
       elScenarioDesc.textContent = sc.description;
       if (updateDeadline) {
@@ -674,9 +695,6 @@
       currentSchedule = Scenarios.buildSchedule(opts.scenario, opts);
       recordedEvents = [];
       updateHarnessOutputs("Idle");
-      if (!elOracleBox.classList.contains("hidden")) {
-        renderOracleForSelected();
-      }
     }
 
     syncScenarioDefaults(!params.has("deadlineMs"));
@@ -689,7 +707,11 @@
       syncScenarioDefaults(true);
     });
 
-    [elInputSeed, elInputDelayScale, elInputJitter, elInputTransientMs, elInputDeadlineMs, elInputTimingMode].forEach(
+    elInputTimingMode.addEventListener("change", function () {
+      updateHarnessOutputs();
+    });
+
+    [elInputSeed, elInputDelayScale, elInputJitter, elInputTransientMs, elInputDeadlineMs].forEach(
       function (input) {
         input.addEventListener("change", function () {
           syncScenarioDefaults(false);
@@ -742,19 +764,18 @@
       }
     });
 
-    elBtnRunAll.addEventListener("click", function () {
+    elBtnRunAll.addEventListener("click", async function () {
       var baseOpts = getHarnessOptions();
       elBtnRunAll.disabled = true;
       elBtnRunAll.textContent = "Running 8…";
       var results = [];
-      var chain = Promise.resolve();
-
-      Scenarios.SCENARIOS.forEach(function (sc) {
-        chain = chain.then(function () {
+      global.__ANTICIPATION_SUITE_RESULTS__ = results;
+      try {
+        for (var sc of Scenarios.SCENARIOS) {
           elScenarioSelect.value = sc.id;
           elScenarioDesc.textContent = sc.description;
           elInputDeadlineMs.value = String(sc.defaultDeadlineMs);
-          return runScenario({
+          var result = await runScenario({
             scenario: sc.id,
             seed: baseOpts.seed,
             delayScale: baseOpts.delayScale,
@@ -762,20 +783,15 @@
             transientMs: baseOpts.transientMs,
             deadlineMs: sc.defaultDeadlineMs,
             timingMode: baseOpts.timingMode
-          }).then(function (res) {
-            if (res) {
-              results.push(res);
-            }
           });
-        });
-      });
-
-      chain.then(function () {
-        global.__ANTICIPATION_SUITE_RESULTS__ = results;
+          if (!result) return;
+          results.push(result);
+        }
+        elRunStatusBadge.textContent = "Suite: " + results.length + "/8";
+      } finally {
         elBtnRunAll.disabled = false;
         elBtnRunAll.textContent = "Run All 8";
-        elRunStatusBadge.textContent = "Suite: " + results.length + "/8";
-      });
+      }
     });
   }
 

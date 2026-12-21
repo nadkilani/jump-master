@@ -66,7 +66,7 @@ def validate_replay_bytes(raw: bytes) -> list[str]:
         errors.append("scenario must be a non-empty string.")
 
     scope = payload.get("scope")
-    if scope not in VALID_SCOPES:
+    if not isinstance(scope, str) or scope not in VALID_SCOPES:
         errors.append(f"scope must be one of {sorted(VALID_SCOPES)}, got {scope!r}.")
 
     deadline = payload.get("deadline_ms")
@@ -101,9 +101,9 @@ def validate_replay_bytes(raw: bytes) -> list[str]:
         else:
             prev_t = t_ms
 
-        if ev.get("scope") not in VALID_SCOPES:
+        if not isinstance(ev.get("scope"), str) or ev["scope"] not in VALID_SCOPES:
             errors.append(f"events[{idx}].scope invalid: {ev.get('scope')!r}.")
-        if ev.get("state") not in VALID_STATES:
+        if not isinstance(ev.get("state"), str) or ev["state"] not in VALID_STATES:
             errors.append(f"events[{idx}].state invalid: {ev.get('state')!r}.")
 
     return errors
@@ -154,6 +154,12 @@ def run_self_tests(fixture_dir: Path) -> int:
         ),
         ("bad_deadline", b'{"version":1,"scenario":"ready","scope":"book-a","deadline_ms":60001,"events":[]}'),
     ]
+    for value in ([], {}):
+        for field in ("scope", "event_scope", "state"):
+            payload = json.loads(common_path.read_bytes())
+            target = payload if field == "scope" else payload["events"][0]
+            target[field.removeprefix("event_")] = value
+            negative_cases.append((f"{field}={value}", json.dumps(payload).encode()))
     for label, raw in negative_cases:
         if not validate_replay_bytes(raw):
             failures.append(f"Negative test {label!r} unexpectedly passed validation.")

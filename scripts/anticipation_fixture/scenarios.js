@@ -210,6 +210,7 @@
       deadlineMs: deadlineMs
     });
 
+    var swapBooks = opts.startScope === "book-b";
     var steps = [];
     var prevT = 0;
 
@@ -235,7 +236,7 @@
       steps.push({
         index: i,
         scheduled_ms: scheduledMs,
-        scope: step.scope,
+        scope: swapBooks ? (step.scope === "book-a" ? "book-b" : "book-a") : step.scope,
         state: step.state,
         note: step.note
       });
@@ -243,7 +244,7 @@
 
     return {
       scenario: scenario.id,
-      scope: scenario.scope,
+      scope: steps[0].scope,
       deadline_ms: deadlineMs,
       seed: seed,
       delayScale: delayScale,
@@ -261,7 +262,8 @@
     var events = [];
     var prevT = 0;
 
-    if (useMeasured && recordedEvents && recordedEvents.length > 0) {
+    if (useMeasured) {
+      if (!recordedEvents || !recordedEvents.length) return null;
       for (var i = 0; i < recordedEvents.length; i++) {
         var ev = recordedEvents[i];
         var t = Math.max(prevT, Math.max(0, Math.round(ev.actual_t_ms)));

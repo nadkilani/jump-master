@@ -19,6 +19,10 @@ Then open in any desktop browser:
 - **Clean Agent View (zero harness chrome, zero scenario labels, zero oracle data — for testing Jump Master / visual agents):**
   `http://127.0.0.1:8787/?mode=agent&scenario=ready&seed=0&autorun=1`
 
+Open [regression.html](http://127.0.0.1:8787/regression.html) in a foreground tab on the same server. It exercises suite cancellation and restart, clock selection, oracle visibility, workbook scope and Agent View isolation. Look for `PASS` above the fixture.
+
+Measured export starts with the first observation. Stop preserves only the observed prefix and Reset clears it. Switching JSON Clock preserves the measurements. Choose Scheduled explicitly to export the full plan, including unplayed events. The canonical oracle is withheld when the decisive observation is missing, its deadline relationship changes or a manual export starts in the other workbook.
+
 ### Direct `file://` usage
 
 Open `scripts/anticipation_fixture/index.html` directly in a browser. All 8 scenarios, `performance.now()` timing logs, and Replay Format 1 JSON downloads work offline under `file://`. (Browser CORS blocks `fetch("expected_oracle.json")` on `file://`; read `expected_oracle.json` directly or serve over `127.0.0.1`.)
