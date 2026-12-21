@@ -191,6 +191,14 @@ followed, the last at +7,766 ms. That failed trial motivates checking
 for resumed work even after a correct response. Do not compare these
 clocks with DOM latency or infer Windows performance.
 
+Using [the clip clock](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/acttempo/action_live.py#L238-L252),
+count Blue strictly after onset plus clip duration and before the first
+Red among successful switches. Cekura had 23 such clicks across 13/30
+trials and Full-Duplex-Bench had 46 across 23/382. At least one occurred
+over 500 ms past nominal clip end on 7/30 and 13/382 respectively.
+Nominal end does not locate actual playback, recognition, cancellation
+receipt or release of in-flight input. Keep the original grades intact.
+
 For an offline audit place the two linked JSON files in one directory as
 `actions.json` and `fdb-action.json`. Run
 `python -m scripts.sprint24.acttempo PATH_TO_DIRECTORY`. The script checks
@@ -1635,3 +1643,73 @@ for i in (244, 245, 246):
     print(json.dumps({str(i): wave_report(data, scores, NAMES, NAMES)}))
 PY
 ```
+
+## Verify without a provisional file
+
+Can the worker prepare something useful when no uncommitted bytes
+are available? In this synthetic diagnostic the expected generation
+and **all** integer values are trusted and immutable. The producer
+independently generates a ZIP containing a generation and a small XML
+sheet of 1,000, 3,000 or 12,000 cells. The alternate producer changes
+whitespace and stores the generation uncompressed. A
+failure changes the generation or last cell, or truncates the ZIP.
+No Office document, filesystem watch or untrusted archive is involved.
+
+Measure each ranker on the four prefixes in randomized order before
+constructing diagnostic jobs. Time building the canonical reference
+and shuffle the three checks on each committed file. Each check must
+match the independently assigned outcome.
+
+- Plain uses the existing full parser with its local ticket.
+- Demand builds a reference on commit, checks the generation and
+  compares the complete inflated sheet. A mismatch requires full
+  semantic verification. With `--once` it defers reference creation
+  until generation matches and parses the already inflated bytes
+  on mismatch.
+- Planned uses the same checks with a prebuilt reference bound to
+  that exact expected tuple. A hit cannot establish success.
+
+Use the [portable export](#portable-scheduler-and-distillation) and
+[hard control](#remove-reliance-on-a-known-job-start) from seed 244.
+Collect without competing computation. These commands use Bash.
+
+```sh
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{manifest,dispatch}
+mkdir -p "$root/manifest"
+measure_sheet() {
+  local stem="$root/manifest/$1-$2"
+  python -u -m scripts.sprint24.manifest "$root" --seed "$1" --rewrite "$2" "${@:3}" >"$stem.jsonl" &&
+  python -m scripts.sprint24.dispatch "$stem.jsonl" >"$stem.json"
+}
+for i in 2396 2397; do measure_sheet "$i" 0.25; done
+for i in 2398 2399; do measure_sheet "$i" 0.25 --once; done
+# Counterbalance two serialization extremes on identical jobs.
+for rate in 0 1; do measure_sheet 2400 "$rate" --once; done
+for rate in 1 0; do measure_sheet 2401 "$rate" --once; done
+```
+
+The primary hit count uses the unchanged one-slot rule. Separately
+replay 100 independent episodes of 20 consecutive groups each on one
+serial worker. Inter-group gaps are 25 ms (paced), zero (burst), or
+5 ms with an artificial eightfold wall slowdown (limited). Rank and
+build costs are nonpreemptible. Replay bookkeeping and simulated
+ticket operations are outside service time. The latter apply to
+every arm. Compare plain and demand without ranking against ETA,
+boosted and hard in arrival order. Priority uses boosted but serves
+ready checks first and drops preparation if a check becomes ready
+during ranking. Committed checks win ties. Plans must finish within
+100 ms, before retirement. Reuse requires a live useful job whose
+check starts by 500 ms. Reuse counts semantic fallback too.
+
+A separate simulated stop arrives uniformly in 1–500 ms on one in
+eight jobs in expectation. Stop wins ties even after a wait. Every
+commit retains independent evidence. Suppression concerns attribution
+only. Drain measures remaining build time at stop, excluding mandatory
+checks. This assumes immediate revocation on receipt. Latencies include
+queueing for all commits. CPU is measured per group. Each saved-time
+triple gives reference minus policy in summed response ms per group
+and a paired 95% bootstrap interval over whole episodes (2,000 draws).
+These intervals describe queue variability given measured samples.
+They do not capture systematic host jitter. Compare within seeds.

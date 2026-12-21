@@ -2499,3 +2499,91 @@ order. Both scripts enforce 00:41 UTC. Check complete records with
 development 2396. Inspect coverage and measured signal ages before
 drawing conclusions. Next two-hour review 09:25 UTC. Final draw
 range remains untouched.
+
+## 07:47 UTC — does preparation beat a cheaper verifier?
+
+From fcf169a, [immutable references and shared queue](README.md#verify-without-a-provisional-file)
+at 774149b, single decompression at 36be3e1. The earlier staging
+experiment relied on provisional file availability. This time the
+only advance information is a trusted specification of every cell.
+It is deliberately favorable to speculative verification. Compare an
+ordinary parse with an on-demand reference before crediting prediction.
+
+**Five fixed scores.** Browser columns carry the isolated 06:35
+2154/2155 trials. All 20 cancellations per arm were exact and 127 of
+900 captured steps rounded to zero on the pre-paint clock. New paired
+development seeds 2396–2399 had 3,292 opportunities in 8,000 groups.
+The additional diagnostic stops do not alter these labels.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact ≤500 | Corrected ≤40 | Useful recall | Failed hits | Wasted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 1,811 (55.01%) | 203 | 6,189 |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 2,397 (72.81%) | 303 | 5,603 |
+| Captured + hard | .4 | 366.30 | 176/180 | 80/80 | 2,405 (73.06%) | 301 | 5,595 |
+
+**Measured CPU, simulated queue.** Each row compares the same jobs,
+with one in four producers expected to rewrite. Mean response and
+failed p95 include queueing on a worker receiving groups 25 ms apart.
+Time in ms. Each triple is plain / demand / boosted. Savings are
+summed over committed results per group, demand minus boosted, with
+paired 95% intervals. Compare each challenger with its own control.
+Changes between rows confound seed, host jitter and implementation.
+
+| Seed | Commits (failures) | Mean response | Failed p95 | CPU/group | Extra savings from boosting vs demand |
+|---|---:|---:|---:|---:|---:|
+| 2396 | 3,931 (893) | 4.407 / 2.481 / 2.458 | 9.681 / 9.793 / 10.015 | 7.289 / 4.064 / 4.701 | .046 [−.379, .484] |
+| 2397 | 3,849 (924) | 4.377 / 2.141 / 2.097 | 8.778 / 9.385 / 9.455 | 6.917 / 3.739 / 4.315 | .084 [−.079, .181] |
+| 2398 once | 3,897 (916) | 4.481 / 1.992 / 1.924 | 9.797 / 8.985 / 8.985 | 7.230 / 3.482 / 4.044 | .134 [.105, .164] |
+| 2399 once | 3,972 (938) | 4.257 / 1.932 / 1.889 | 8.486 / 7.976 / 7.889 | 7.233 / 3.504 / 4.148 | .086 [−.136, .327] |
+
+The original fallback opened the ZIP twice and failure tails regressed
+on both seeds. The next version checks generation before constructing
+an on-demand reference and parses the already inflated body on mismatch.
+All arms retained 15,649 independent outcomes including 3,671 failures.
+After stops only 541 and 576 boosted references were reused on the last
+two paced blocks, out of 596 and 619 useful picks. Reuse still pays for
+parsing noncanonical bodies. ETA had fewer hits but a lower mean than
+boosted in three of four paced blocks. Keep captured + boosted in the
+fixed protocol. Do not deploy a speculative worker for this workload.
+
+Under artificially limited service, prioritizing committed checks over
+boosted FIFO saved .632 [.395, .897], .697 [.326, 1.210],
+.728 [.394, 1.162] and .748 [.445, 1.171] ms/group. Against demand
+alone the same policy saved −4.217, −1.237, +1.543 and −.203.
+Priority's interrupted builds continued up to 9.169 ms past simulated
+stop. Attribution was revoked on receipt. Neither actual input release
+nor Office verification was timed. Test queueing and the all-cells-known
+assumption on disposable Windows exports before more model work here.
+
+**Independent evidence.** At 4768253 ran
+`python -S -m scripts.sprint24.acttempo .scratch/s24/public`.
+[The two pinned third-party Skydive datasets](README.md#independent-interruption-evidence)
+had 13/30 and 23/382 successful switches with prior-task clicks past
+nominal clip end before switching. Seven and thirteen respectively had
+at least one over 500 ms later. Keep separate clocks for receipt and
+drain. No inference about intent, product safety or relative speed.
+
+**Reproduce and resume.** Follow the linked commands using
+`root=.scratch/s24`. Here traces are named by seed under `manifest/`.
+Paused Chromium after 16 of 24 batches at 07:38:44. First paired blocks
+finished 07:41:12. At the eight-minute checkpoint 2398 was finishing.
+2399 completed 07:44:59. Ran the previous lab suite adding
+`test_manifest` and `test_dispatch` for 153 passing tests. Scoped Ruff,
+formatting and diff checks passed. The full `make ci` log matched the
+previous 25 lint errors byte for byte. No checks changed.
+
+Chromium resumed 07:45:42. Check `.scratch/s24/pipeline`, processes,
+and the cadence, future and wire logs there under `.scratch/s24`.
+One lock serializes all work. Only if absent and incomplete restart in
+order via `bash .scratch/s24/start-cadence.sh`, then
+`bash .scratch/s24/start-future.sh`, then
+`bash .scratch/s24/start-wire.sh`. All stop by 00:41 UTC. Pause
+between batches using the pipeline pause file before other timing.
+Inspect cadence ages and the matched training reversal with
+`python .scratch/s24/inspect-waves.py` after collection. Next
+compare on-demand vs plain within each producer on 2400/2401 with
+0% and 100% rewrites in opposite orders. Require identical choices,
+labels, delays, stops and sizes. The second producer changes whitespace
+and stores the generation without compression. Interpret the contrast
+as a serializer change. New seeds start at 2402 and fit 247. Next
+two-hour review 09:25 UTC. Locked draws remain untouched.

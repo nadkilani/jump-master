@@ -196,6 +196,27 @@ end at the session boundary. Repeat with an inert recorder after
 the last wait inside the session before drawing conclusions about
 downstream behavior.
 
+## Check whether anticipation pays for itself
+
+For a generated export with every expected value known, time three
+paths on the same files. Compare full parsing, a reference computed on
+demand, and the same reference prepared on a predicted job. Include the
+cost of ranking, misses, reference creation, memory and work left
+running when a stop arrives. Require all committed failures in every
+path. Measure time from commit through verified response and the
+failure tail separately. Preserve ordinary verification for unknown
+content, encoding changes and partial evidence. The [lab reference](manifest.py)
+only handles a generated integer sheet. Never substitute this parser
+for Office validation. Check actual queue contention before reserving
+a worker. The synthetic gain over on-demand was small and inconsistent.
+
+For corrections record nominal cue end, authoritative receipt,
+revocation, last prior-task input, worker completion and first correct
+response on separate timestamps. Inject receipt delay and stop during
+a nonpreemptible check. Use an inert recorder. Check that revoked work
+cannot report success even if its computation finishes. A successful
+switch can still have late old-task inputs.
+
 ## Future paired comparison
 
 Use identical disposable tasks, independently judged postconditions
