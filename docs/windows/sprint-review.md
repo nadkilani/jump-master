@@ -1,5 +1,43 @@
 # Independent review of the Jump Master queue
 
+## Changes at 02:59 UTC on 21 December 2026
+
+Main is still `13159a7`. GitHub lists 42 open PRs and five open issues.
+The earlier review below describes the old heads. This section supersedes its
+recommendations where work has since landed on a development branch.
+
+### Closed or integrated
+
+- Closed [#324](https://github.com/nadkilani/jump-master/pull/324) and [#329](https://github.com/nadkilani/jump-master/pull/329) as superseded after confirming that both heads are ancestors of [#334](https://github.com/nadkilani/jump-master/pull/334). First moved [#336](https://github.com/nadkilani/jump-master/pull/336) onto [#334](https://github.com/nadkilani/jump-master/pull/334) and verified its two-file diff. All branches retained.
+- Integrated [#308](https://github.com/nadkilani/jump-master/pull/308) into [#306](https://github.com/nadkilani/jump-master/pull/306) at `58e4d3c`. The workbook ZIP creator field is deterministic. Carried the same correction through [#310](https://github.com/nadkilani/jump-master/pull/310) at `56e4479`. The original Windows byte mismatch reproduced with a simulated Windows ZIP platform. The corrected combined cases passed 255 and 302 tests with [#299](https://github.com/nadkilani/jump-master/pull/299).
+- Integrated [#320](https://github.com/nadkilani/jump-master/pull/320) into [#318](https://github.com/nadkilani/jump-master/pull/318) at `73a2f5f`. A compiled C# reader check failed before the fix and passed with all three trailing whitespace patterns. [#316](https://github.com/nadkilani/jump-master/pull/316) already quotes some examples. The new reader preserves raw replies too.
+- Integrated [#325](https://github.com/nadkilani/jump-master/pull/325) into [#321](https://github.com/nadkilani/jump-master/pull/321) at `f62f3ad`. PowerShell 7.4.19 reproduced binding failures on the first success and first failure in the old harness. The fixed self-test passed 3/3. Four synthetic worker replies matched expectations. Run the staged harness with [#316](https://github.com/nadkilani/jump-master/pull/316) and Windows PowerShell 5.1 before promoting this stack.
+
+These three integrations advanced draft parents to the exact child commits. GitHub shows the child PRs merged. No changes landed on main. No branch protection, workflow or test threshold was changed.
+
+### Published fixes still under review
+
+| PR | New head | Evidence and outstanding check |
+|---|---|---|
+| [#291](https://github.com/nadkilani/jump-master/pull/291) | `cf9309d` | A skipped frame triggers a fresh comparison. The original regression failed before the fix. All 628 scoped Python cases passed across runs. Check gap recovery and cross-display clearing on Windows. |
+| [#294](https://github.com/nadkilani/jump-master/pull/294) | `ea42f65` | Addressed eight fixture findings. Chromium regression and validator checks passed. Check measured exports against [#295](https://github.com/nadkilani/jump-master/pull/295). |
+| [#295](https://github.com/nadkilani/jump-master/pull/295) | `7e3dc09` | Reject duplicate cases and fix sampling offsets. 92 tests and eight scheduled canonical traces passed. The separate browser schedule keeps its own answer key. |
+| [#312](https://github.com/nadkilani/jump-master/pull/312) | `368d714` | Copied the LF rule from [#315](https://github.com/nadkilani/jump-master/pull/315). Simulated Windows checkout and 159 tests passed. Both [#315](https://github.com/nadkilani/jump-master/pull/315) and [#316](https://github.com/nadkilani/jump-master/pull/316) still contain distinct work. |
+| [#313](https://github.com/nadkilani/jump-master/pull/313) | `7f4bfcf` | Reject five baseline-only false passes, require same-observation evidence and count stray false positives. 16 intact simulations passed. Linux passed 26 tests plus a separate Roslyn check. Run both real Windows toolkits before adopting this into [#311](https://github.com/nadkilani/jump-master/pull/311). |
+| [#334](https://github.com/nadkilani/jump-master/pull/334) | `c70bdd2` | Reject stale picker and approval results when scope changes, block tasks during private review and fix interface wording. Exercise session changes during native dialogs. |
+| [#336](https://github.com/nadkilani/jump-master/pull/336) | `6747460` | Bound setup by the original watch clock, ignore raw event payloads and clean up partial subscriptions. Both branches together compiled and passed 13 focused checks. Exercise slow UI Automation providers and Stop on Windows. |
+| [#337](https://github.com/nadkilani/jump-master/pull/337) | `cac0f18` | Reconciled main's password-mask hold with the Live early capture. GitHub reports the conflict resolved. Linux passed 517 Live tests, focused Rust regressions and Windows-target Clippy. Native capture, timing and focus remain unverified. |
+
+### Issues and verification
+
+- [#27](https://github.com/nadkilani/jump-master/issues/27) has [draft [#344](https://github.com/nadkilani/jump-master/pull/344)](https://github.com/nadkilani/jump-master/pull/344). Simulate session lock against the packaged gateway and prevent the reader from scheduling late callbacks. Linux passed 57 focused tests with thread warnings treated as errors. Actual session lock and safety review of observe and act remain open.
+- [#43](https://github.com/nadkilani/jump-master/issues/43) has [draft [#345](https://github.com/nadkilani/jump-master/pull/345)](https://github.com/nadkilani/jump-master/pull/345). All nine existing parity tests pass on Linux Python 3.13.17 and 3.14.11. Four speech preprocessing graphs passed. Review the stricter malformed-role rejection, then test the Windows interpreter, DLLs and offline recognition. No pin changed.
+- [#35](https://github.com/nadkilani/jump-master/issues/35) still needs the owner's signing setup and verified clean-machine install lifecycle. [#36](https://github.com/nadkilani/jump-master/issues/36) needs interactive and SSH Windows capture and Notepad binding. [#65](https://github.com/nadkilani/jump-master/issues/65) requires hands-on Windows 11 and upgrade checks.
+- [Draft [#343](https://github.com/nadkilani/jump-master/pull/343)](https://github.com/nadkilani/jump-master/pull/343) clears the 25 existing Ruff diagnostics. The next gate, formatting, still reports 158 files, identical to the original main archive. Full Linux PC checks encountered a managed Chromium policy that blocks the DeskLink test's local data URL. Keep the test intact. Two missing-CLI tests require a PATH without the installed host CLI.
+- At the next review, check fresh Windows runs by head SHA, including [#306](https://github.com/nadkilani/jump-master/pull/306), [#310](https://github.com/nadkilani/jump-master/pull/310) and [#312](https://github.com/nadkilani/jump-master/pull/312). Earlier green runs do not certify the new heads. Keep issue closure tied to acceptance evidence on main.
+
+## Initial review
+
 Snapshot 21 December 2026, 02:36 UTC. Main `13159a7`, 44 open PRs, 40 drafts and five open issues. All PR head hashes matched the fetched GitHub refs. I checked changed paths against each PR's declared base, commit ancestry, trial merges against main, selected pairwise merges, relevant source hunks, checks and failure annotations. This review prioritizes the queue. It grants no approvals. Windows CI alone does not establish the documented `make ci` gate. The latest [#342](https://github.com/nadkilani/jump-master/pull/342) run was in progress at inventory time.
 
 ## Merge decision
