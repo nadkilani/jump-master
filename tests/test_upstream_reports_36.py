@@ -28,7 +28,7 @@ from brain_host import as_brain_host
 from test_elements import client, payload
 from test_gate_bypasses import el
 from test_server import frame, send, until
-from test_voice_local import offline  # noqa: F401  (fixture)
+from test_voice_local import offline as offline  # pytest fixture
 from ws_test_server import socket_dir, ws_connection
 
 FIELD = el(1, "field", "Message", 2, 2, w=60)

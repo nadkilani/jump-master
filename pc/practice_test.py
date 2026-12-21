@@ -21,6 +21,16 @@ async def check():
         stdout=asyncio.subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW,
     )
     original = events.report
+
+    def report_for(seen, approval):
+        def report(kind, text="", **attrs):
+            seen.append(kind)
+            original(kind, text, **attrs)
+            if kind == "review":
+                review.reply(dict(id=attrs["id"], approve=approval is True))
+
+        return report
+
     try:
         assert (await asyncio.wait_for(child.stdout.readline(), 90)).strip() == b"ready"
         ctypes.windll.kernel32.OpenProcess.restype = ctypes.c_void_p
@@ -44,13 +54,7 @@ async def check():
         ]:
             seen = []
 
-            def report(kind, text="", **attrs):
-                seen.append(kind)
-                original(kind, text, **attrs)
-                if kind == "review":
-                    review.reply(dict(id=attrs["id"], approve=approval is True))
-
-            events.report = report
+            events.report = report_for(seen, approval)
             status = await asyncio.wait_for(bridge.run(dict(req, mode=mode, task=task)), 20)
             assert (status == 0) == (approval is not False), (task, status)
             assert seen.count("review") == int(approval is not None), (task, seen)
