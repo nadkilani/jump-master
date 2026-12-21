@@ -40,7 +40,7 @@ class VariableLink(Fixture):
             self.wfile.write(b"X" * len(BLOCK) if corrupt and i == CHUNKS - 1 else BLOCK)
 
 
-def score(root):
+def score(root, *, models=None):
     from threadpoolctl import threadpool_limits
 
     from .window import compare, report, train
@@ -48,7 +48,8 @@ def score(root):
     blocks = []
     retained = early = 0
     with threadpool_limits(limits=1):
-        models = train(32000, 201)
+        if models is None:
+            models = train(32000, 201)
         for i in range(12):
             path = root / f"{46000 + i * 256}.jsonl"
             rows = [json.loads(line) for line in path.read_text().splitlines()]
