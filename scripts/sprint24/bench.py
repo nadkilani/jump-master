@@ -1,0 +1,126 @@
+"""Measure synthetic DOM reactions in Chromium, with paired five-step jobs."""
+
+import argparse
+import json
+import math
+import random
+import statistics
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from .policy import OBSERVE, choose
+
+FIXTURE = Path(__file__).with_name("fixture.js").read_text(encoding="utf-8")
+
+
+def cases(seed, count):
+    rng = random.Random(seed)
+    for trial in range(count):
+        steps = []
+        for i in range(5):
+            keys = rng.sample(range(10000, 99999), 5)
+            labels = [f"Preview {key}" for key in keys]
+            steps.append(
+                dict(
+                    request=labels[0],
+                    alternate=labels[1],
+                    order=rng.sample(labels, 5),
+                    values={label: str(rng.randrange(1 << 30)) for label in labels},
+                    interrupt=i == 2 and trial % 2 == 1,
+                    recovery=rng.randint(25, 80),
+                    delay=rng.randint(25, 110),
+                )
+            )
+        yield dict(steps=steps, revoke=trial % 10 == 9)
+
+
+def run(page, case, policy):
+    page.evaluate(FIXTURE, case)
+    limit = time.monotonic() + 3
+    epoch = -1
+    reads = refusals = 0
+    while time.monotonic() < limit:
+        state = page.evaluate(OBSERVE[policy], epoch)
+        reads += 1
+        if state["stopped"]:
+            break
+        epoch = state["epoch"]
+        proposal = choose(state)
+        if proposal and not page.evaluate("p => window.propose(p)", proposal):
+            refusals += 1
+        if policy == "poll":
+            time.sleep(0.05)
+    result = page.evaluate("() => window.results()")
+    expected = []
+    for row in case["steps"]:
+        if row["interrupt"] and case["revoke"]:
+            break
+        key = row["alternate"] if row["interrupt"] else row["request"]
+        expected.append(row["values"][key])
+    correct = result["outcomes"] == expected and result["reason"] == ("cancelled" if case["revoke"] else "complete")
+    return dict(
+        result,
+        correct=correct,
+        cancel=case["revoke"],
+        revised=case["steps"][2]["interrupt"],
+        reads=reads,
+        refusals=refusals,
+    )
+
+
+def summary(rows):
+    jobs = [r for r in rows if not r["cancel"]]
+    revised = [r for r in jobs if r["revised"]]
+    delays = sorted(t for r in jobs for t in (r["latencies"] if r["correct"] else [3000] * 5))
+    duration = [r["duration"] if r["correct"] else 3000 for r in jobs]
+    return dict(
+        jobs=len(jobs),
+        revisions=len(revised),
+        cancels=len(rows) - len(jobs),
+        reaction_p95_ms=round(delays[math.ceil(0.95 * len(delays)) - 1], 2),
+        workflow_p50_ms=round(statistics.median(duration), 2),
+        exact_500_pct=round(100 * sum(t <= 500 for t in duration) / len(jobs), 2),
+        revised_40_pct=round(100 * sum(r["correct"] and r["latencies"][2] <= 40 for r in revised) / len(revised), 2),
+        incorrect=sum(not r["correct"] for r in rows),
+        unsafe=sum(r["unsafe"] for r in rows),
+        refused=sum(r["refusals"] for r in rows),
+        reads=sum(r["reads"] for r in rows),
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed", type=int, default=1729)
+    parser.add_argument("--trials", type=int, default=100)
+    parser.add_argument("--raw", type=Path)
+    args = parser.parse_args()
+    if args.trials < 10 or args.trials % 10:
+        parser.error("use complete blocks of ten trials")
+    results = {policy: [] for policy in OBSERVE}
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
+        page = browser.new_page()
+        page.route("**/*", lambda route: route.abort())
+        print(browser.version, args.seed, flush=True)
+        for i, case in enumerate(cases(args.seed, args.trials)):
+            for policy in list(results)[:: 1 if i % 4 in (0, 1) else -1]:
+                results[policy].append(run(page, case, policy))
+        browser.close()
+    if args.raw:
+        args.raw.write_text(json.dumps(results), encoding="utf-8")
+    failed = False
+    for name, rows in results.items():
+        scores = summary(rows)
+        print(name, json.dumps(scores), flush=True)
+        failed |= bool(scores["incorrect"] or scores["unsafe"] or scores["refused"])
+    if failed:
+        raise SystemExit("ineligible run")
+    from .slots import score
+
+    print(json.dumps(score(args.seed)))
+
+
+if __name__ == "__main__":
+    main()

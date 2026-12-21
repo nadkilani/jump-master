@@ -1,0 +1,54 @@
+# Anticipation sprint journal
+
+## 21 December 2026, first block
+
+Main 13159a7 still reports 0.5.19. Stacked on #341 (a4f1061). Reviewed the
+benchmark notes, Live wait path, #337 and two secondary Skydive sources.
+See [method](README.md). Use this branch for later experiments and retain
+the reference implementation. These are development results.
+
+**Hypothesis.** Waking on a DOM change can avoid waiting for the next
+50 ms observation. A scheduler trained on the probability of needing a
+shared verifier could recover opportunities missed by shortest ETA.
+
+An initial smoke run failed all 20 policy attempts. The fixture compared
+a DOM dataset string to an integer. Made receipt types consistently strings
+and ended the workflow timer at the last handler, excluding time until
+Python noticed completion. Reran from scratch. Chromium 156.0.8078.79,
+Python 3.12.14, Xeon Platinum 8573C, four CPU quota. Use README commands
+with the seeds below. Labels and events are synthetic.
+
+| Seed and policy | p95 ms | Workflow ms | Exact ≤500 ms | Revised ≤40 ms | Slot recall | Reads |
+|---|---:|---:|---:|---:|---:|---:|
+| 1729 poll + ETA | 56.1 | 497.7 | 52.22% | 77.50% | 415/802 | 1054 |
+| 1729 event + boosted | 8.3 | 386.3 | 96.67% | 100% | 579/802 | 1099 |
+| 1731 poll + ETA | 54.3 | 496.15 | 56.67% | 65.00% | 400/777 | 1059 |
+| 1731 event + boosted | 9.0 | 387.05 | 97.78% | 100% | 544/777 | 1100 |
+
+Across both seeds, p95 fell from 55.5 to 8.6 ms, a paired 95% bootstrap
+interval of −48.2 to −45.7 ms for the change. Median workflow duration
+fell from 496.45 to 386.55 ms (−116.95 to −104.30). Deadline success rose
+from 98 to 175 of 180 (+36.11 to +49.44 percentage points). Corrected
+success rose from 57 to 80 of 80 (+18.75 to +38.75 points). All 20 stops
+per policy preserved the expected prefix. Zero wrong, unsafe or refused
+proposals. Event used 2,199 observations versus 2,113. Keep event as the
+incumbent, with a cost caveat. Timers dominate overall workflow length.
+
+Slot recall rose from 815 to 1,123 of 1,579 opportunities. Boosting still
+wasted 2,877 of 4,000 slots. Additional slots-only smoke seed 1730 gave
+445 versus 548 of 777. Do not infer real transfer gains from simulations.
+The separate #341 download trials favored ETA by one opportunity.
+
+## Queue for subsequent runs
+
+1. Reduce redundant observations while preserving the independent gate.
+   Compare with event as well as poll. Check CPU and p95 on matched blocks.
+2. Try better history features for missing progress, retries and conflicting
+   signals. Model conditional verifier utility and keep training web-only.
+   Report which profiles regress. Compare against boosted and ETA.
+3. Test correction races, transient controls and noise in separate stress
+   fixtures. Guard against harness artifacts. Challenge optimistic timing
+   with actual loopback downloads and new synthetic byte patterns.
+4. Prefer risky experimental ideas that address observed misses to more
+   tuning on saturated scores. Keep raw results local, document negative
+   findings and update this queue. Preserve the final blind split.
