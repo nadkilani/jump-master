@@ -3369,3 +3369,211 @@ tests including two new cases and scoped Ruff, format and diff
 checks. Full lint log matched the previous 25 findings. Resumed
 at 09:28:33. On completion repeat this diagnostic on drop and recover,
 unchanged. Keep the same development seed queue and locked sample.
+
+## 09:43 UTC — when is the last observation worth waiting for?
+
+Started 09:35 UTC from d5b7ec2 with a clean tree and 35/48 capacity
+batches complete. Observed one worker making progress. Paused at
+39/48 for the [acquisition study](README.md#learn-the-value-of-the-last-observation)
+at 7760250. Training seeds 266–268, development 2609–2638.
+Training and scoring ran 09:39:47–09:40:30. Three fits, each on
+8,000 groups of web histories. Each forecast asks whether the next
+read will *change which job gets a useful preparation*. It sees the
+previous group before requesting any additional information. One
+boosted ranking per chosen view. All possible choices were scored
+offline to preserve paired comparisons.
+
+For this entry and the next, carry forward the matched 06:35 browser
+runs 2154/2155. All 20 cancellations per arm were exact. Reaction
+time is pre-paint with 127/900 captured steps rounded to zero.
+Scheduling was measured separately. No browser speed gain inferred.
+There were 23,974 opportunities in 60,000 fresh four-job groups.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact by 500 ms | Correct by 40 ms | Useful hits (recall) | Failed hits | Wasted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 12,892 (53.77%) | 1,256 | 47,108 |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,241 (71.92%) | 2,245 | 42,759 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,726 (73.94%) | 2,414 | 42,274 |
+| Captured + previous | .4 | 366.30 | 176/180 | 80/80 | 16,854 (70.30%) | 2,391 | 43,146 |
+| Captured + learned | .4 | 366.30 | 176/180 | 80/80 | 17,196 (71.73%) | 2,269 | 42,804 |
+
+The gate requested the final group read on 14,377, 4,190 and
+13,772 of the 20,000 groups per block. It skipped 46.1% overall.
+Relative to always refreshing it gained 10, lost 68 and gained
+13 hits. Paired bootstrap 95% intervals in points were [−.28, .57],
+[−1.53, −.19], [−.28, .58]. Reject promotion. There is some signal.
+A random gate with the same read count per block would average the
+previous and latest hit totals weighted by the observed read rate.
+Learned beat that expectation by 42.3, 30.0 and 59.1 hits. With
+50 ms added only to the read path in sensitivity replay, it skipped
+every final read. That tied the previous-only rule at 16,854 hits
+vs 14,681 always refreshing. No need for a model in that case.
+
+**Eight-minute checkpoint.** Paused again after 41 batches. Added
+an independent [delivery measurement](README.md#verify-during-delivery)
+at 0e88e30. Verification can now run during the final read. A
+synchronized test blocked the sampler until a verifier finished.
+The recorded terminal mask, fractional time boundaries and the
+no-refill rule passed. All 188 lab tests passed via
+`python -m unittest scripts/sprint24/test_*.py` on Linux.
+Resumed at 09:43:02. Queue a second gate to address the unstable
+read rates, then score the planned transfer cohorts.
+
+## 09:45 UTC — require independent evidence before skipping
+
+At 8c0ce79 trained on seeds 269–271 and evaluated 2639–2668 with
+the [confirmation commands](README.md#learn-the-value-of-the-last-observation).
+Paused after 43 batches from 09:45:04 to 09:45:37. Kept each group's
+four cost variants on the same side of the training split. No
+development jobs in confirmation. There were 24,108 opportunities
+in the next 60,000 groups. Same independent browser measurements.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact by 500 ms | Correct by 40 ms | Useful hits (recall) | Failed hits | Wasted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 12,949 (53.71%) | 1,268 | 47,051 |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,250 (71.55%) | 2,225 | 42,750 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,758 (73.66%) | 2,368 | 42,242 |
+| Captured + previous | .4 | 366.30 | 176/180 | 80/80 | 16,920 (70.18%) | 2,355 | 43,080 |
+| Captured + full | .4 | 366.30 | 176/180 | 80/80 | 17,280 (71.68%) | 2,314 | 42,720 |
+| Captured + half | .4 | 366.30 | 176/180 | 80/80 | 17,137 (71.08%) | 2,316 | 42,863 |
+| Captured + confirmed | .4 | 366.30 | 176/180 | 80/80 | 17,333 (71.90%) | 2,226 | 42,667 |
+
+Confirmed requested 48,927 final reads, 18.5% fewer than boosted.
+It gained 32/51/0 total and −2/+3/0 failed preparations. Paired
+95% intervals vs boosted in points [0, .81], [.21, 1.07] and
+[0, 0]. The third fit read every time. Compared with its half-size
+control, confirmation bought 196 hits with 32,757 extra group
+reads and lost 90 failed preparations. At simulated 50 ms the full
+model again chose the previous readings throughout. Confirmed spent
+26,204 reads to get 16,552 hits including 2,094 failures. That
+lost 368 total and 261 failed picks against previous only.
+Keep boosted. Do not pay for confirmation without testing delay
+and checking the failure tradeoff. The read counts are hypothetical
+decisions on known traces, with no measured CPU or power savings.
+
+Five targeted tests passed including two new sign-test cases.
+Scoped Ruff, format and diff checks passed. Both lab batches
+encountered the same 25 pre-existing lint findings in `make ci`
+with logs identical to d5b7ec2. Both [Windows jobs at d5b7ec2](https://github.com/nadkilani/jump-master/actions/runs/50770301362)
+passed. They do not run these lab experiments.
+
+### Third-party refresh evidence
+
+Recomputed the [screen-pair audit](README.md#screens-after-an-input-in-third-party-skydive-runs)
+from the pinned macOS digest and matched **all six** driver digests
+to historical source. On Skydive build 1002610 there were 41 explicit
+screen requests immediately after a non-screen input across 24 of
+158 runs. JPEGs changed in 34, split 17 each across full and zero
+grades. Seven unchanged pairs included two in full grades. The median
+frame-log gap was 1,965 ms (470–8,190). A new picture can be useful
+even after the driver's built-in wait, but image equality cannot
+decide whether to retry. This is descriptive third-party evidence,
+with multiple pairs per run and no matched Jump Master comparison.
+
+## 09:51 UTC checkpoint — a local refresh helps on both links
+
+The remaining capacity batches finished at 09:50:56. The worker had
+paused after 47/48 at 09:49:45. Independent review found one missing
+check. Replay accepted a 40.25 ms wait labelled 50 ms. Added a red
+case and rejected early delivery at 863be9f, with one microsecond
+timer tolerance. Nine targeted tests passed and full lint output
+matched the previous log. The worker resumed at 09:49:54. The
+synchronous collector still uses its original schedule.
+
+Ran the [capacity study](README.md#unexpected-capacity-changes)
+through 165888 and 175888. Scored through 09:51:12 using the
+prescribed development seeds 2463/2464 for mixed-source simulation.
+Each regime had 768 waves, 6,144 verified downloads and 1,220/1,246
+corrupt files respectively. The number of pending jobs was 4,567
+on drop and 5,359 on recovery. Only 176 and 434 waves had all
+eight still pending. The preregistered four-pending rule retained
+682 and 730, with 521 and 655 useful opportunities. Compare policies
+within a regime. The two regimes use different jobs.
+
+**Paired readings at the same decision time.** Cells give useful
+hits (failed hits). Last columns give paired 95% intervals in points
+for refreshing versus the periodic readings on that regime.
+
+| Ranker | Drop periodic | Drop fresh | Drop interval | Recovery periodic | Recovery fresh | Recovery interval |
+|---|---:|---:|---:|---:|---:|---:|
+| ETA | 358 (84) | 349 (80) | −3.91 to .40 | 426 (73) | 422 (72) | −3.16 to 2.02 |
+| Boosted | 352 (85) | 351 (82) | −2.87 to 2.61 | 365 (68) | 385 (66) | 0 to 6.39 |
+| Direct | 351 (86) | 347 (78) | −2.85 to 1.51 | 373 (74) | 398 (74) | .46 to 7.20 |
+| Byte ETA table | 405 (84) | 443 (100) | 4.02 to 10.66 | 406 (78) | 474 (89) | 7.13 to 13.75 |
+| Full byte table | 401 (86) | 442 (92) | 4.57 to 11.36 | 423 (83) | 484 (87) | 6.11 to 12.67 |
+
+The refreshed readings had four and nine missing final file sizes.
+Measurements of the whole group read in ms (median, p95, max) were
+.229/1.041/250.980 on drop and .236/1.114/58.051 on recovery.
+Kept the 251 ms outlier at 163528. Two jobs verified 29 and 30 ms
+after that read. No transport completion time is available.
+
+**Mixed sources.** On the refreshed view, leaving the sensor selected
+by ETA unchanged but reranking its two jobs increased 615 → 675 of
+917 on drop, including 116 → 127 failures. Visual failures 14 → 15
+with 369 visual picks unchanged. On recovery 745 → 787 of 1,144,
+including 111 → 122 failures. Visual failures 7 → 10 with 472 visual
+picks. Paired 95% intervals +4.63 to +8.53 and +1.86 to +5.55
+points. On the periodic view the same control gained 30 and nine
+hits, with the latter interval crossing zero. Beware aggregate
+rankings. Local byte calibration on the refreshed view got 722 and
+871 hits but covered only one visual failure on each regime, out
+of 86 and 78 visual offers with failures.
+
+**Charged deadline.** Ran `python -m scripts.sprint24.lead "$root"
+drop` and the same on recover, followed by `python -m
+scripts.sprint24.acquire "$root"`. Trained only on 730 earlier
+refresh waves. Baseline and always-refresh counts checked against the
+independent lead report at every delay. All eligible waves remain
+in scope. Expiry now runs from the beginning of the read. These
+sensitivity results do not replace the primary or same-clock tables.
+
+| Regime | Extra ms | Periodic | Always | Below .5 | Learned | Learned reads |
+|---|---:|---:|---:|---:|---:|---:|
+| Drop | 0 | 404 (88) | 440 (92) | 416 (90) | 438 (93) | 636/682 |
+| Drop | 25 | 404 (88) | 410 (87) | 416 (90) | 408 (88) | 636/682 |
+| Drop | 50 | 404 (88) | 376 (76) | 414 (90) | 404 (88) | 0/682 |
+| Drop | 100 | 404 (88) | 303 (57) | 407 (89) | 404 (88) | 0/682 |
+| Recovery | 0 | 425 (83) | 484 (87) | 452 (86) | 483 (89) | 670/730 |
+| Recovery | 25 | 425 (83) | 421 (82) | 435 (86) | 426 (84) | 670/730 |
+| Recovery | 50 | 425 (83) | 374 (74) | 421 (85) | 425 (83) | 0/730 |
+| Recovery | 100 | 425 (83) | 274 (56) | 378 (77) | 425 (83) | 0/730 |
+
+At local cost the gate avoided 106 of 1,412 final group reads for
+three fewer total hits and three additional failure picks. Paired
+95% intervals for its hit difference vs always were [−6, 2] and
+[−6, 4]. This does not establish equivalence. The .5 rule requested
+193 and 399 reads. Always-refresh vs periodic went from +36 [18, 55]
+and +59 [38, 81] to −28 [−51, −3] and −51 [−77, −23] with 50 ms
+additional lag. The learned policy just used old evidence in the
+latter condition. Retain the simple rules for comparison. A fast
+read from a source-specific meter looks more promising than another
+gate sweep.
+
+### Next experiment and worker
+
+At 09:51:18 the [independent delivery collector](README.md#verify-during-delivery)
+took over the exclusive lock. First 256 Chromium transfers complete
+and their masks validated at 09:52:18. The next 256 have an added
+50 ms delay. No blind seeds used. No change to production or CI.
+
+1. Inspect `.scratch/s24/pipeline`, active processes and
+   `.scratch/s24/arrive.log`. Only if absent and incomplete, resume
+   with `bash .scratch/s24/start-arrive.sh`. It skips complete
+   batches and validates the saved groups. Pause with
+   `touch .scratch/s24/pipeline/pause`, wait for the logged pause,
+   and remove the pause file before restarting. Keep other compute
+   idle while timing. This worker stops before 00:41 UTC.
+2. Compare fresh vs old at matched delivery and terminal mask.
+   Separate the cost of waiting from the value of updated readings.
+   Count lost failures, tails of observed wait and all-complete waves.
+   Use `cat .scratch/s24/arrival{0,50}/report.jsonl` after 48 batches.
+   The preceding checks can be reviewed with
+   `python .scratch/s24/show-transfer935.py`,
+   `python .scratch/s24/read935.py` and
+   `python .scratch/s24/confirm/read.py`.
+3. Test whether the within-source gains survive stale status during
+   a handoff. A replacement must invalidate old rank results without
+   changing an independent verified failure. No further weight sweep.
+   Development seeds from 2669, training from 272. Next two-hour
+   review at 11:25 UTC. Previous issue/PR review 09:12 UTC.

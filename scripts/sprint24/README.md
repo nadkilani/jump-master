@@ -2166,3 +2166,166 @@ python -m scripts.sprint24.lead .scratch refresh
 python -m scripts.sprint24.lead .scratch drop
 python -m scripts.sprint24.lead .scratch recover
 ```
+
+## Learn the value of the last observation
+
+The ranker may have to choose between using a periodic reading now
+and requesting one last reading. Train a small regression tree on the
+paired difference in useful preparations from those two decisions.
+The observation policy sees only the four previous histories and a
+configured delivery delay. It gets the leading ETA candidate's speed
+estimate expressed as remaining time, progress, sample span, number
+of observed meter values, busy and warning/retry flags, the ETA gap,
+maximum progress and number of flagged watches. The gate cannot
+inspect a new reading, read duration, job identity or outcome.
+A missing history requires the new read. One slot is spent either way.
+All mandatory checks continue independently.
+
+Fit a tree with at most 16 leaves and minimum leaf fraction .02.
+Each training group contributes both choices at 0, 25, 50 and 100 ms
+of simulated lag. The same verified future supplies the two labels.
+Waiting needs a strictly positive predicted gain. Constrain that
+gain to be nonincreasing in the lag. Offline evaluation computes
+both hypothetical rankings for paired analysis. Any actual savings
+in collection or CPU time need a live experiment.
+
+**Synthetic comparison.** Freeze the portable boosted model. Use
+the last eight samples for the original arm and omit the final
+sample from that window for the previous arm. The original decision
+cut stays fixed. Shuffle 32,000 masked web histories into groups of
+four for fitting. Evaluate ten fresh development seeds per fit with
+the original mix of seven apps and media. For primary recall use
+exactly the original labels. For the separate 50 ms sensitivity
+test only, require more than 100 ms of lead *after* the simulated
+delay, still expiring at the initial cut plus 500 ms. A choice
+using existing readings pays no delivery cost.
+
+**Confirmation experiment.** The full model uses all 8,000 training
+groups. Fit a control on half, keeping each group's four lag variants
+together. For the confirmed policy, use this same half-size fit and
+count held training disagreements in its leaves separately at each
+lag. Skip only when the point estimate favors skipping or ties and
+a one-sided binomial sign test supports skipping at .05. Carry skips
+forward to higher costs. This is a training heuristic across multiple
+leaves, with no simultaneous error guarantee. The decision at zero
+lag only consults that lag. Output triples count useful hits, their
+failed subset and requested final group reads.
+
+```sh
+set -e
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{acquire,confirm,lead}
+for i in 266 267 268
+do
+  python -m scripts.sprint24.acquire "$root" --train-seed "$i" --first "$((2609+(i-266)*10))"
+done
+for i in 269 270 271
+do
+  python -m scripts.sprint24.confirm "$root" --train-seed "$i" --first "$((2639+(i-269)*10))"
+done
+```
+
+**Measured transfers.** Fit the same first tree recipe separately
+on the 730 [refresh waves](#replace-the-last-periodic-observation)
+with four pending jobs. Use the existing byte table fit 247. The new
+reading replaces the most recent one as in the original transfer
+study. Evaluate on the [capacity cohorts](#unexpected-capacity-changes)
+using the [charged deadline](#charge-the-final-read-against-preparation-time).
+Run `python -m scripts.sprint24.acquire .scratch` after collection.
+The two rows of each delta interval give its lower and upper endpoints,
+with columns for useful and failed hits. Resample whole transfer waves
+or pairs of simulated groups 2,000 times. Never pool repeated views.
+
+## Verify during delivery
+
+Use two new isolated loopback cohorts. Each wave keeps eight Chromium
+downloads and the shared link's stalls, packet service and corruptions.
+Freeze the first four pending jobs in planned order. Run the four
+final file measurements on a separate thread, then either deliver
+immediately or add a 50 ms wait. All activity remains local. The
+Playwright loop continues verifying the complete files throughout.
+Record one clock for sampling, delivery and all eight verified outcomes,
+relative to the decision cut. Take the terminal mask at delivery.
+Reconstruct membership and check the mask on replay. No record of
+transport completion or physical display time is available.
+
+Compare immediate periodic choice, waiting for the old readings plus
+the terminal mask, and waiting for refreshed readings with the same
+mask. The learned policy uses the historical transfer gate above.
+Compare fresh with masked to isolate the value of new measurements.
+Masked versus immediate periodic combines waiting and notification
+effects. The two cohorts contain different transfers, so compare
+choices only within each cohort. Reject a delivery interval shorter
+than the configured wait by more than one microsecond. Never refill
+the group from a fifth job. An empty remaining group earns zero. A useful job must verify
+strictly more than 100 ms after the decision and within 500 ms of the
+original cut, using unrounded clocks. These are replayed choices on
+a real delayed observation stream. Model computation and actual Windows
+dispatch are outside this diagnostic.
+
+```sh
+set -e
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{arrival,cadence,acquire}
+for i in $(seq 0 23)
+do
+  for cohort in arrival0 arrival50
+  do
+    first=180000
+    if [ "$cohort" = arrival50 ]; then first=190000; fi
+    offset=$((first+256*i))
+    mkdir -p "$root/$cohort"
+    out="$root/$cohort/$offset"
+    if [ -s "$out.jsonl" ]; then continue; fi
+    python -u -m scripts.sprint24.arrival "$cohort" --offset "$offset" > "$out.part"
+    test "$(wc -l < "$out.part")" -eq 32
+    mv "$out.part" "$out.jsonl"
+  done
+done
+for cohort in arrival0 arrival50
+do
+  python -m scripts.sprint24.arrival "$cohort" --score "$root"
+done
+```
+
+## Screens after an input in third-party Skydive runs
+
+Use the pinned [ActTempo desktop results](https://github.com/lexmount/acttempo-site/blob/382df0aac477a8034944b4cdcee4f6cedb93aea2/results/mac-desktop.json)
+and the `current` records from [the grade audit](#lost-acknowledgement-after-a-receipt).
+Append the following inside its Python block.
+
+```python
+import statistics
+
+pairs = [
+    (r["id"], r["score"], a[2] != b[2], round(1000 * (b[0] - a[0])))
+    for r in current
+    for a, b in zip(r["actions"], r["actions"][1:])
+    if a[1] != "screen" and b[1] == "screen"
+]
+print(len({p[0] for p in pairs}), collections.Counter((s, changed) for _, s, changed, _ in pairs))
+print(statistics.median(p[3] for p in pairs))
+print(collections.Counter(r["profile"]["code"]["remote.py"] for r in current))
+```
+
+Match the file digests against the six versions of
+[`scripts/desktop/remote.py`](https://github.com/lexmount/acttempo/blob/3730d9a6f72c5b343ce23d6e2f907260b4119706/scripts/desktop/remote.py#L1082-L1126)
+in lexmount/acttempo at these commits.
+
+```text
+070f1e5b487506cc5b0b196eb6db625d70003dfa
+464e9538dd0b942253a3c1ee9542dfa22b4705a5
+7c2ca81a6454f1e495de8b075c8861c20d77728b
+7a0116b9f8d703abc70de9fa48638a52839b00d2
+d996d2a307e53262afd4e7b03e7dc8220989a435
+3730d9a6f72c5b343ce23d6e2f907260b4119706
+```
+
+All six wait 800 ms after a non-screen command before requesting
+the image. The log timestamp follows capture. An explicit screen
+request skips that wait. Frame gaps also include agent and driver
+work, and these are self-selected follow-ups. A different JPEG can
+reflect an unrelated redraw. Neither the hash nor the time gap
+identifies the outcome or cost of any particular operation.

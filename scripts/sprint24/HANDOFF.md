@@ -6,6 +6,17 @@ Keep the existing desktop behavior and permission checks intact. The
 The 111–179 ms Windows medians are historical reports from another
 machine. We have no comparable Skydive run.
 
+## Current decision
+
+Keep the existing product checks. Use the captured observer and boosted
+ranker as **lab controls**. The [confirmed read policy](README.md#learn-the-value-of-the-last-observation)
+requested 18.5% fewer group reads in simulation, with no saving in one
+of three fits. Test the [delivery experiment](README.md#verify-during-delivery)
+on disposable downloads before attempting to reduce reads. Compare
+old and fresh observations at the same delivery time with the same
+list of independently verified completions. Never put a stop or a
+failure alert behind that measurement.
+
 ## First experiment
 
 Repeat the [five-app baseline](../forecast/HANDOFF.md) with typing in
@@ -85,8 +96,9 @@ tracks correctness, time from end of speech and cost. Keep those
 separate from the application event clock. Do not run paid tasks as part
 of this lab. [The interruption stress harness](https://github.com/nadkilani/jump-master/pull/359)
 has useful scenarios. In the [reviewed revision](https://github.com/nadkilani/jump-master/blob/640cf5f8a1d0a8890c3de00e3ea9c9bd67e64a8d/scripts/sprint24/stress_interruption.py#L66-L74),
-two early accepts can end a trial before the final correction fires.
-Require evidence that each intervention actually arrived before crediting
+two early accepts could end a trial before the final correction fired.
+Use the [corrected harness](https://github.com/nadkilani/jump-master/commit/0b07b472ee4f0ccb0b5410634567e5205a73e73b)
+for the four stress cases. Require evidence that each intervention actually arrived before crediting
 the corresponding test. Never penalize a correct response retroactively
 for an instruction that had yet to arrive.
 
