@@ -1,0 +1,124 @@
+# Runs the real-PC scorecard (benchmarks/realpc) on GitHub's Windows runner
+# against the packaged app from the green `windows` build of the same commit.
+# Each run is a set of short paid Live sessions on the Gemini key (about 54 at
+# the default 3 runs per task). It measures and never fails on a wrong task;
+# it fails only when no run could be measured at all.
+name: scorecard
+
+on:
+  workflow_run:
+    workflows: [windows]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: ["claude/**"]
+    paths:
+      - benchmarks/realpc/**
+      - .github/workflows/scorecard.yml
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit to score (default the branch head). Its windows run must have passed.
+        required: false
+      runs:
+        description: Runs per task
+        default: "3"
+      tasks:
+        description: Task ids, comma-separated (default all)
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: scorecard-${{ github.event.workflow_run.head_sha || inputs.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: find the green Windows build
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    outputs:
+      sha: ${{ steps.find.outputs.sha }}
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || inputs.sha || github.sha }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          if [ -n "$RUN" ]; then echo "run=$RUN" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # A push starts the windows build at the same time: wait for it (about 25 minutes).
+          for _ in $(seq 1 65); do
+            got=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/windows.yml/runs?head_sha=$SHA&per_page=1" \
+              --jq '.workflow_runs[0] | "\(.id) \(.status) \(.conclusion)"' || true)
+            read -r id status conclusion <<< "${got:-x x x}"
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" != "success" ]; then
+                echo "::error::The windows run for $SHA ended $conclusion; nothing to score."
+                exit 1
+              fi
+              echo "run=$id" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "::error::No finished windows run for $SHA after 65 minutes."
+          exit 1
+
+  score:
+    name: real apps, real Live
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+      - name: The packaged app from that build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ needs.build.outputs.run }}
+        run: |
+          gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name jump-master --dir art
+          if ($LASTEXITCODE) { throw "No jump-master artifact in run $env:RUN" }
+          Expand-Archive art/dist/JumpMaster-Portable-x64.zip -DestinationPath stage
+          if (!(Test-Path stage/JumpMaster/runtime/bridge.py)) { throw "No packaged worker in the portable ZIP" }
+      - name: The latest scorecard on main, to compare with
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $last = gh run list --repo $env:GITHUB_REPOSITORY --workflow scorecard.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+          if ($last) { gh run download $last --repo $env:GITHUB_REPOSITORY --name realpc-scorecard --dir base }
+          if (!(Test-Path base/results.jsonl)) { Write-Host "No earlier scorecard on main: no baseline row." }
+          exit 0
+      - name: Score
+        env:
+          REALPC_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
+          REALPC_COMMIT: ${{ needs.build.outputs.sha }}
+          REALPC_MACHINE: GitHub windows-latest runner
+          RUNS: ${{ inputs.runs || '3' }}
+          TASKS: ${{ inputs.tasks || '' }}
+        run: |
+          $py = "stage/JumpMaster/runtime/python.exe"
+          $taskArgs = @(); if ($env:TASKS) { $taskArgs = @('--tasks', $env:TASKS) }
+          & $py -I -B -u benchmarks/realpc/run.py --stage stage/JumpMaster --runs $env:RUNS --out scorecard-out --compare base/results.jsonl @taskArgs
+          if ($LASTEXITCODE) { throw "No run could be measured" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: realpc-scorecard
+          if-no-files-found: ignore
+          retention-days: 90
+          path: |
+            scorecard-out/results.jsonl
+            scorecard-out/SCORECARD.md
