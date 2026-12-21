@@ -1677,3 +1677,183 @@ sensor provenance justifies separate calibration before combining
 ranks. Drop further model compression unless it improves total
 verified time. First free development seed 2080, training seed 216.
 Blind range untouched. Next scheduled two-hour review at 07:25 UTC.
+
+## 06:04 UTC — common link and matched training replications
+
+At the eight-minute checkpoint the 12 [contention batches](README.md#transfer-contention)
+had finished at 05:59:36, the three matched fits at 06:03:26 and the
+[worksheet experiment](README.md#does-preparation-save-time-under-contention)
+at afdbefa was running. Used 4e6d1bc and the
+[matched tree commands](README.md#matched-tree-cost) for 214/2060
+and 215/2070. Same training protocol as 213. No blind data.
+
+The original Chromium collector retained 1,664/3,072 transfers. One
+short or completed observation could exclude all eight. This heavily
+selects slower cohorts. Exact uses each once. The other columns each
+use the same transfers twice under complementary sensor assignments.
+No pooling. Count useful hits with failed hits in parentheses.
+
+| Ranker | Exact / 347 | Deciles / 694 | Varied / 694 |
+|---|---:|---:|---:|
+| ETA | 271 (51) | 533 (105) | 539 (99) |
+| Boosted | 239 (50) | 457 (92) | 468 (96) |
+| Direct | 263 (48) | 517 (96) | 518 (93) |
+| Mixed | 293 (55) | 539 (106) | 570 (105) |
+| Routed | — | 529 (101) | 534 (105) |
+| Dual | — | 547 (114) | 559 (107) |
+| Precision | — | 572 (117) | 569 (110) |
+
+Precision vs mixed repeated the earlier pattern. +33 [2.46, 7.02
+points] on deciles but −1 [−2.07, 1.70] on unfamiliar resolutions.
+Hybrid at the smaller budget got 296 (59), 291 (57), 294 (54) on
+the same exact transfers across fits. All three paired intervals
+against mixed include zero. No transfer superiority claim.
+
+Across the three disjoint 20k simulated blocks 2050–2079, 24,031
+opportunities, compare the smaller challengers with boosted. Keep
+the first four columns from the 05:42 table. Larger direct included
+for scale. These counts refer to preparation, never suppression of
+independent failure detection.
+
+| Ranker | Hits | Ready | Failed | Wasted | Selected ECE10 range |
+|---|---:|---:|---:|---:|---:|
+| ETA | 12,791 | 11,522 | 1,269 | 47,209 | — |
+| Boosted | 17,328 | 15,021 | 2,307 | 42,672 | .023–.029 |
+| Direct | 17,797 | 15,325 | 2,472 | 42,203 | .018–.022 |
+| Clean | 17,403 | 15,049 | 2,354 | 42,597 | .018–.026 |
+| Masked | 17,449 | 15,108 | 2,341 | 42,551 | .019–.027 |
+| Randomized | 17,552 | 15,036 | 2,516 | 42,448 | .052–.059 |
+| Hybrid | 17,508 | 15,032 | 2,476 | 42,492 | .051–.058 |
+
+Randomized beat boosted on all three blocks with intervals above
+zero but traded away 13 ready hits on the first. Masked lost 26
+failed hits on the second and nine total hits with late clocks on
+the third. Hybrid lost 74 and 58 on the first and third late blocks.
+Retain boosted. Test whether shifting training weight toward likely
+winners can help selected calibration without adding inference work.
+
+**Evidence audit.** A [third-party Skydive evaluation](https://github.com/HaochengWang23/SkydivetoLab/blob/61322502a3d1b498b5aaa2c3d1dd6835c7a9e1ff/docs/evaluation/EDS_AUDIT_20261219.md#L3-L22)
+retired seven invalid attempts. Mutually exclusive branches, reloads
+clearing checker state and an ambiguous substring match could defeat
+normal completion. Its replacement required trusted interaction and
+rendered output in the same document. The [three replacement records](https://github.com/HaochengWang23/SkydivetoLab/blob/61322502a3d1b498b5aaa2c3d1dd6835c7a9e1ff/dist/research/results.json#L1145-L1224)
+show three passes and 15.25 s median task time via Freefall, unknown
+model ID. No comparable reaction latency or head-to-head measurement.
+Keep positive and idle controls per task version and bind evidence
+to the same operation even after a reload.
+
+## 06:08 UTC — what is a useful hit worth?
+
+Revision afdbefa. [Worksheet commands](README.md#does-preparation-save-time-under-contention),
+seeds 2080 and 2081, 25% replacement, 06:03:54–06:07:32. Matched
+ranking and actual parsing costs, simulated arrival and queue times.
+The first four scores below are the earlier 2028–2029 browser comparison.
+The fifth uses the new 4,000 groups only. The browser never consumes a
+slot forecast. All three browser policies preserved 20/20 stops.
+
+| Observer + ranker | p95 ms | Median ms | Exact ≤500 | Corrected ≤40 | Useful / 1,608 | Wasted |
+|---|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.7 | 507.00 | 79/180 | 51/80 | 888 | 3,112 |
+| Event + boosted | 11.3 | 402.05 | 169/180 | 79/80 | 1,189 | 2,811 |
+| Captured + boosted | 0.5 | 375.25 | 178/180 | 80/80 | 1,189 | 2,811 |
+| Captured + masked | 0.5 | 375.25 | 178/180 | 80/80 | 1,201 | 2,799 |
+
+Every replay preserved all 7,727 commits including 1,801 failures.
+Depending on finishing times, 823 or 824 inert attributions were
+suppressed by stop. Both plain and prepared verification matched the
+independent manifests. CPU includes all ranking and charged work for
+each policy. Saved time is the reduction in summed commit response
+times per group against plain verification. Paired values are in
+2080 / 2081 order. This is a synthetic diagnostic. Largest, value
+and discounted additionally use known size and cannot compete for
+the primary score.
+
+| Selector | Reused (failed) | Prep >100 ms incl. rank | Mean CPU ms/group | Saved ms/group | p95 ms/commit |
+|---|---:|---:|---:|---:|---:|
+| None | 0 | 0 | 6.01 / 6.41 | 0 / 0 | 7.62 / 7.82 |
+| ETA | 634 (51) | 3 | 9.12 / 9.49 | .589 / .597 | 7.44 / 7.58 |
+| Largest | 344 (69) | 4 | 11.35 / 11.88 | .484 / .608 | 7.43 / 7.50 |
+| Boosted | 848 (111) | 3 | 8.81 / 9.26 | .829 / .838 | 7.38 / 7.48 |
+| Masked | 842 (111) | 3 | 8.88 / 9.46 | .868 / .777 | 7.38 / 7.52 |
+| Value | 717 (110) | 4 | 10.06 / 10.73 | .950 / .861 | 7.33 / 7.46 |
+| Discounted | 790 (85) | 2 | 8.31 / 8.65 | .776 / .750 | 7.42 / 7.49 |
+
+Masked gained 12 hits but lost six actual reuses. The value rule
+gained .121 ms [.038, .234] and .023 [−.073, .090] vs boosted while
+spending an extra 1.25 and 1.47 CPU ms/group. Discounting saved .50
+and .61 CPU ms/group but lost .052 and .088 ms of summed response
+time. No replacement. Even boosted spent 2.80 and 2.86 extra CPU ms
+over no preparation. Measure staging availability before investing
+in speculative parsing. Probe replacement rates 0 on 2082 and 2084,
+.75 on 2083 and 2085 with the same commands and changed arguments.
+These are independent blocks, not matched estimates of the rate effect.
+
+## 06:10 UTC — test an ordered local decision
+
+At 5567519 the observer consumes at most one queued snapshot before
+returning to the driver. It preserves the existing gate and can
+only propose once. [Commands and limitations](README.md#ordered-observation-during-driver-stalls).
+The controlled test at 108 stalled across the third board and its
+entire pause. The earlier captured policy stopped on the gap. The
+ordered policy delivered the wait and the pause before the new
+request. It accepted exactly the replacement on correction, retained
+the two-receipt prefix on cancellation and did not retry a refusal.
+Synthetic DOM events only. A same-task disappearance can still lose
+a generation and must disqualify the trial.
+
+On Linux at 06:07:32–06:08:03 all 108 tests below, scoped Ruff
+lint and formatting, and diff checks passed. Repository-wide
+`make ci` stopped at the same 25 unrelated Ruff errors. Verified
+byte-identical output against the earlier log. Both [prior Windows jobs](https://github.com/nadkilani/jump-master/actions/runs/50738337574)
+on 4e6d1bc passed. Neither runs this Linux lab.
+
+```sh
+python -m unittest scripts.sprint24.test_{selection,payoff,budget,calibrate,blend,shared_link,temporal,fence,meter,local,preparse,profile_shift,source_mix,interrupt,verifier,failure_rank,shadow,adapt,bench,receipt,stream,reliability,uncertainty,window}
+```
+
+Isolated Chromium 156.0.8078.79, 06:08:04–06:13:59 UTC. Seeds
+2120 and 2121. Reconstructed all 800 expected receipt sequences from
+the seeded cases. Each policy had 20/20 exact stop prefixes, zero
+incorrect jobs, no refusals or unsafe proposals. Neither ordered
+nor captured reported gaps. The scheduler ran independently.
+
+| Observer + scheduler | Reaction p95 ms | Workflow median ms | Exact ≤500 | Corrected ≤40 | Useful / 1,590 | Wasted / 4,000 | Python CPU ms/job |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 56.0 | 507.10 | 72/180 | 48/80 | 892 | 3,108 | 17.73 |
+| Event + boosted | 10.5 | 392.30 | 168/180 | 79/80 | 1,187 | 2,813 | 14.52 |
+| Captured + boosted | 0.4 | 363.20 | 177/180 | 80/80 | 1,187 | 2,813 | 9.45 |
+| Continuous + boosted | 0.4 | 362.55 | 175/180 | 80/80 | 1,187 | 2,813 | 13.72 |
+
+Continuous vs captured, paired 95% intervals, p95 difference 0
+[−.2, .2] ms, workflow −.65 [−6.65, 4.90] ms, exact −1.11
+[−2.78, 0] points, correction unchanged. Both delivered 2,200
+snapshots. Python CPU rose 4.28 [3.50, 5.13] ms/job. Pre-paint
+timing rounded 86/900 captured and 67/900 continuous reactions to
+zero. Neither establishes Windows latency. Reject promotion.
+Next combine ordered delivery with returning the immediate post-click
+receipt in the same call. Preserve all earlier pending states, the
+one-proposal bound and fail-closed gap checks. Compare cost per
+verified result and stress pauses without optimizing clock noise.
+
+**Queue.** Commit cd46398 implements [training for likely selection](README.md#training-for-likely-selection).
+The 06:12 UTC checkpoint found the second isolated Chromium run in
+progress, with no training worker competing for the CPU. The first
+window completed. After the second the same exclusive lock protects
+the paired report, then the training and replacement sensitivity jobs.
+See `.scratch/s24/continuous.log`, `order-report.log`, `selection.log`,
+`selection/{216,217,218}.jsonl`, `selection/latency.json` and
+`payoff/{2082,2083,2084,2085}.jsonl` under the same root. Check
+`ps` for `selection.sh` and active children before restarting any work.
+If absent and unfinished, `bash .scratch/s24/start-selection.sh`
+resumes completed blocks, with a hard stop at 00:41 UTC. Pause via
+`.scratch/s24/pipeline/pause` between blocks before any timed trials.
+Read the summaries with `python .scratch/s24/sum-selection.py` and
+`python .scratch/s24/sum-payoff.py`.
+
+Use 216/2090, 217/2100, 218/2110. Evaluate weighting against its
+own matched unweighted control. Drop it if it fails to improve hits
+and selected calibration. Recheck ready and failed hits on shifted
+sensors. Stop prioritizing parse optimization if higher replacement
+eliminates the small savings. Next free training seed 219, development
+seed 2122. Blind range still untouched. The next two-hour review
+and repository triage are due at 07:25 UTC.

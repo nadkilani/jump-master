@@ -120,3 +120,27 @@ Linux temporal blend took about 0.6 ms longer per group than boosted.
 Do not delay a stop, failure check or ordinary verification for a
 ranking. The confidence study only recalibrates simulated outcomes.
 Neither probability nor rank proves a document is ready.
+
+## Stalls and speculative parsing
+
+First run the [ordered observer test](README.md#ordered-observation-during-driver-stalls).
+Use a separate synthetic window to pause and correct a request while
+the driver is blocked. Repeat with a stop. Log whether the ordered
+source retained the pause, whether the host saw it, which generation
+each result came from and the first irreversible boundary. A latest
+snapshot can look correct while missing an earlier revocation. If
+ordering is uncertain invalidate the plan, preserve failures and
+wait for fresh trusted state. Never infer a missing transition was idle.
+
+Run [the worksheet experiment](README.md#does-preparation-save-time-under-contention)
+before considering read-ahead. In a disposable export fixture first
+measure the fraction of jobs with a **complete immutable** provisional
+artifact legally available at the decision point. Do not read an open
+user document, follow file paths from model output or weaken a lock.
+Group by size, staging time and replacement rate. Same name or size
+is insufficient. Check final identity, permission, bytes and expected
+content independently. Include stop during parsing and replacement
+with a corrupt last cell. Time copying and acquiring the final bytes
+separately from parsing. The Linux experiment starts with bytes in
+memory. Extra CPU outstripped the latency saved, even when 75% of
+the provisional artifacts were unchanged.
