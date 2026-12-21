@@ -4,7 +4,7 @@
 
 Ask Jump Master to sort a column in Excel, format a paragraph in Word or explain a chart as it changes. While you work, up to five browser Desks can research a question and bring the sources back in one table.
 
-[**Download for Windows 11 x64**](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Setup-x64.msi) · [Portable ZIP](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Portable-x64.zip) · [SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/SHA256SUMS.txt) · [Release notes for 0.5.19](https://github.com/nadkilani/jump-master/releases/tag/v0.5.19) · [Website](https://nadkilani.github.io/jump-master/)
+[**Download for Windows 11 x64**](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Setup-x64.msi) · [Portable ZIP](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Portable-x64.zip) · [SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/SHA256SUMS.txt) · [Release v0.5.19](https://github.com/nadkilani/jump-master/releases/tag/v0.5.19) · [Website](https://nadkilani.github.io/jump-master/)
 
 Free and open source. The installer and portable app are unsigned, so Windows may warn about an unknown publisher. Hosted models may charge for use.
 
