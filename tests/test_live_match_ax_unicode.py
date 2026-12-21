@@ -31,3 +31,19 @@ def test_match_ax_resolves_cjk_katakana_accented_and_symbol_buttons():
     for label in ("ÖK", "Cancél", "♥♥♥", "确定", "取消", "ヘルプ", "Télécharger", "Закрыть"):
         hit = match_ax(label, cands)
         assert hit is not None and hit[0]["title"] == label, f"failed to match {label!r}: {hit}"
+
+
+def test_preserve_combining_marks_and_prefer_the_whole_label():
+    assert words("Te\u0301le\u0301charger") == words("Télécharger")
+    assert words("खोलें") != words("खेलें")
+    for label, other in (("保存", "保存して閉じる"), ("删除", "删除全部"), ("खोलें", "खेलें")):
+        exact = _btn(label, 40)
+        longer = _btn(other, 10)
+        assert match_ax(label, [longer, exact])[0] is exact
+        assert match_ax(label, [longer]) is None
+        assert match_ax(label, [exact, _btn(label, 110)]) is None
+    assert match_ax("Te\u0301le\u0301charger", [_btn("Télécharger", 10)]) is not None
+
+
+def test_ordinal_and_role_alone_cannot_identify_symbol():
+    assert match_ax("second + button", [_btn("Save", 10), _btn("Delete", 90)]) is None
