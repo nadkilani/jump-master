@@ -10,7 +10,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from .policy import BUFFERED, GUARDED_LOCAL, LOCAL, OBSERVE, choose
+from .policy import BUFFERED, CAPTURED, GUARDED_LOCAL, LOCAL, OBSERVE, choose
 from .stream import Stream
 
 FIXTURE = Path(__file__).with_name("fixture.js").read_text(encoding="utf-8")
@@ -60,9 +60,10 @@ def run(page, case, policy):
     gap = False
     try:
         while time.monotonic() < limit:
-            if policy in ("local", "guarded_local", "buffered"):
-                if policy == "buffered":
-                    states, accepted = page.evaluate(BUFFERED, [epoch, attempted, previous])
+            if policy in ("local", "guarded_local", "buffered", "captured"):
+                if policy in ("buffered", "captured"):
+                    rule = CAPTURED if policy == "captured" else BUFFERED
+                    states, accepted = page.evaluate(rule, [epoch, attempted, previous])
                     reads += len(states) - 1
                     previous = state = states[-1]
                 elif policy == "guarded_local":
@@ -78,7 +79,7 @@ def run(page, case, policy):
                     break
                 epoch = state["epoch"]
                 if accepted is not None:
-                    attempted = epoch
+                    attempted = states[0]["epoch"] if policy == "captured" else epoch
                     refusals += int(not accepted)
                 continue
             if pending is None:
@@ -157,11 +158,14 @@ def main():
     variants.add_argument("--local", action="store_true", help="evaluate one proposal beside the observer")
     variants.add_argument("--guarded-local", action="store_true", help="stop on gaps and reverse the event/local order")
     variants.add_argument("--buffered", action="store_true", help="return the empty wait with the next observation")
+    variants.add_argument("--captured", action="store_true", help="capture the guarded transition before returning")
     args = parser.parse_args()
     if args.trials < 10 or args.trials % 10:
         parser.error("use complete blocks of ten trials")
     policies = OBSERVE
-    if args.buffered:
+    if args.captured:
+        policies = ("guarded_local", "event", "poll", "captured")
+    elif args.buffered:
         policies = ("guarded_local", "poll", "buffered")
     elif args.guarded_local:
         policies = ("event", "poll", "guarded_local")

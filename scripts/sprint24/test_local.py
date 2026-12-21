@@ -5,7 +5,7 @@ import unittest
 from playwright.sync_api import sync_playwright
 
 from .bench import cases, run
-from .policy import BUFFERED, GUARDED_LOCAL, LOCAL, choose
+from .policy import BUFFERED, CAPTURED, GUARDED_LOCAL, LOCAL, choose
 
 
 class LocalTests(unittest.TestCase):
@@ -138,3 +138,53 @@ class LocalTests(unittest.TestCase):
             )
             self.assertEqual(self.page.evaluate(BUFFERED, [-1, -1, None]), [[first], expected])
             self.assertEqual(self.page.evaluate("calls"), int(expected is False))
+
+    def test_synchronous_receipt_closes_gap_before_delayed_driver_returns(self):
+        self.page.evaluate("""() => {
+            window.reset = () => {
+                window.state = {epoch: 1, instruction: "A", labels: ["A"], stopped: false};
+                window.snapshot = () => state;
+                window.calls = 0;
+                window.propose = () => {
+                    calls++;
+                    state = {epoch: 2, instruction: "Waiting", labels: [], stopped: false};
+                    return true;
+                };
+            };
+            window.advance = () => {
+                state = {epoch: 3, instruction: "B", labels: ["B"], stopped: false};
+            };
+            reset();
+        }""")
+        first, _ = self.page.evaluate(GUARDED_LOCAL, [-1, -1, None])
+        self.page.evaluate("advance()")
+        self.assertEqual(self.page.evaluate(GUARDED_LOCAL, [1, 1, first])[1], "gap")
+        self.page.evaluate("reset()")
+        states, accepted = self.page.evaluate(CAPTURED, [-1, -1, None])
+        self.assertIs(accepted, True)
+        self.assertEqual([s["epoch"] for s in states], [1, 2])
+        self.assertEqual(self.page.evaluate("calls"), 1)
+        self.page.evaluate("advance()")
+        self.assertIs(self.page.evaluate(GUARDED_LOCAL, [2, 1, states[-1]])[1], True)
+
+    def test_receipt_rejects_lost_or_unexpected_transition_and_never_retries(self):
+        for epoch, text, stopped, expected in (
+            (2, "Export failed", False, "gap"),
+            (3, "Waiting", False, "gap"),
+            (2, "complete", True, "gap"),
+            (1, "complete", True, True),
+        ):
+            receipt = dict(epoch=epoch, instruction=text, labels=[], stopped=stopped)
+            self.page.evaluate(
+                """receipt => {
+                let state = {epoch: 1, instruction: "A", labels: ["A"], stopped: false};
+                window.snapshot = () => state;
+                window.calls = 0;
+                window.propose = () => { calls++; state = receipt; return true; };
+            }""",
+                receipt,
+            )
+            states, accepted = self.page.evaluate(CAPTURED, [-1, -1, None])
+            self.assertEqual(states[-1], receipt)
+            self.assertEqual(accepted, expected)
+            self.assertEqual(self.page.evaluate("calls"), 1)

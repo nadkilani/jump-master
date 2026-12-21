@@ -79,3 +79,15 @@ BUFFERED = """async args => {
     const [next, result] = await once([state.epoch, args[1], state]);
     return [[state, next], result];
 }""".replace("GUARDED", GUARDED_LOCAL)
+
+# Capture the synchronous transition before yielding to another browser task.
+# Never propose a second time from a receipt.
+CAPTURED = """async args => {
+    const [state, accepted] = await (GUARDED)(args);
+    if (accepted !== true) return [[state], accepted];
+    const receipt = window.snapshot();
+    const expected = receipt.stopped ? receipt.epoch === state.epoch :
+        receipt.epoch === state.epoch + 1 &&
+        receipt.instruction === "Waiting" && receipt.labels.length === 0;
+    return [[state, receipt], expected ? true : "gap"];
+}""".replace("GUARDED", GUARDED_LOCAL)
