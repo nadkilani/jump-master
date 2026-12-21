@@ -44,3 +44,15 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(len(rows), 40)
         self.assertEqual(rows, ps.randomized_rows(10, 201))
         self.assertTrue(np.isfinite(ps.matrix(rows, ps.ROBUST)).all())
+
+    def test_capability_is_separate_from_observed_false_and_jobs_stay_in_place(self):
+        rows = list(ps._jobs(1958, 10))
+        mixed, known = ps.partial(rows, 1958)
+        np.testing.assert_array_equal(known.reshape(-1, 4).sum(axis=1), 2)
+        x = ps.matrix(rows, ps.ROBUST)
+        actual = ps.mark(ps.matrix(mixed, ps.ROBUST), known)
+        np.testing.assert_array_equal(actual, ps.mark(x, known))
+        np.testing.assert_array_equal(actual[known], x[known])
+        np.testing.assert_array_equal(actual[np.ix_(~known, ps.CUES)], -1)
+        np.testing.assert_array_equal(ps.mark(x, np.ones(len(rows), dtype=bool)), x)
+        self.assertEqual([r[1:] for r in rows], [r[1:] for r in mixed])

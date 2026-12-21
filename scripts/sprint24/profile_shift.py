@@ -10,7 +10,8 @@ import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 from threadpoolctl import threadpool_limits
 
-from .distill import ROBUST, calibration, export
+from .adapt import batches
+from .distill import ROBUST, calibration, export, homogeneous
 from .failure_rank import train as fit_conditional
 from .reliability import paired_report
 from .shadow import FailureRank
@@ -20,6 +21,7 @@ from .window import training_rows
 
 APPS = WEB + OFFICE + ("media",)
 NAMES = ("eta", "boosted", "direct", "weighted", "blind_cues", "randomized", "randomized_blind")
+EXTRA = ("specialists", "marked")
 # Current warning, current retries, fraction of warnings in the last eight.
 CUES = [4, 5, 13]
 
@@ -83,14 +85,25 @@ def without_cues(x):
     return clean
 
 
-def train_pair(rows, seed):
+def mark(x, known):
+    """Represent missing status separately from observing no warning and no retries."""
+    features = x.copy()
+    features[np.ix_(~known, CUES)] = -1
+    return features
+
+
+def train_pair(rows, seed, *, status=False):
     order = np.random.default_rng(seed).permutation(len(rows))
     x, y = matrix(rows, ROBUST)[order], useful(rows)[order]
 
     def fit(features):
         return HistGradientBoostingClassifier(max_leaf_nodes=15, random_state=42).fit(features, y)
 
-    return fit(x), fit(without_cues(x))
+    models = fit(x), fit(without_cues(x))
+    if status:
+        known = np.random.default_rng(seed + 1).random(len(rows)) >= 0.5
+        models += (fit(mark(x, known)),)
+    return models
 
 
 def degraded(rows, mode):
@@ -111,8 +124,17 @@ def degraded(rows, mode):
         yield tuple(reversed(readings)), event, delay
 
 
-def evaluate(rows, models):
-    boosted, direct, conditional, blind, randomized, random_blind = models
+def partial(rows, seed):
+    """Per group two job-bound channels, two from a different job, assigned before scoring."""
+    known = np.zeros(len(rows), dtype=bool)
+    rng = Random(f"scope/{seed}")
+    for i in range(0, len(rows), 4):
+        known[rng.sample(range(i, i + 4), 2)] = True
+    return [r if k else other for r, other, k in zip(rows, degraded(rows, "unrelated"), known, strict=True)], known
+
+
+def evaluate(rows, models, known=None):
+    boosted, direct, conditional, blind, randomized, random_blind = models[:6]
     x = matrix(rows, ROBUST)
     censored = without_cues(x)
     p = direct.predict_proba(x)[:, 1]
@@ -127,7 +149,11 @@ def evaluate(rows, models):
             random_blind.predict_proba(censored)[:, 1],
         )
     )
-    indices = values.reshape(-1, 4, len(NAMES)).argmax(axis=1)
+    if known is not None:
+        routed = np.where(known, values[:, 5], values[:, 6])
+        marked = models[6].predict_proba(mark(x, known))[:, 1]
+        values = np.column_stack([values, routed, marked])
+    indices = values.reshape(-1, 4, values.shape[1]).argmax(axis=1)
     selected = indices + np.arange(len(indices))[:, None] * 4
     y = useful(rows)
     failures = y & np.array([e == "failed" for _, e, _ in rows])
@@ -135,35 +161,54 @@ def evaluate(rows, models):
     return (y.reshape(-1, 4).any(axis=1), matched), y, values
 
 
-def report(blocks):
+def report(blocks, names=NAMES):
     matched, labels, values = zip(*blocks)
-    result = paired_report(matched, NAMES, references=NAMES[:5])
-    for name, p in zip(NAMES, np.concatenate(values).T, strict=True):
+    result = paired_report(matched, names, references=names)
+    for name, p in zip(names, np.concatenate(values).T, strict=True):
         if name not in ("eta", "weighted"):
             result[name]["all_jobs"] = calibration(np.concatenate(labels), p)
     return result
 
 
-def experiment(root, first):
+def experiment(root, first, status_seed=None):
     seed = 201
     direct, blind = train_pair(training_rows(32000, seed), seed)
     if export(direct, ROBUST) != (root / "portable/direct.json").read_bytes():
         raise ValueError("different direct fit")
     conditional, _ = fit_conditional()
-    randomized, random_blind = train_pair(randomized_rows(32000, seed), seed)
-    models = _model(), direct, conditional, blind, randomized, random_blind
-    print(json.dumps({"trees": [model.n_iter_ for model in models]}), flush=True)
-    blocks = {mode: [] for mode in ("clean", "silent", "unrelated", "coarse")}
+    study = status_seed is not None
+    if study:
+        seed = status_seed
+    models = (_model(), direct, conditional, blind) + train_pair(randomized_rows(32000, seed), seed, status=study)
+    print(json.dumps({"trees": [model.n_iter_ for model in models], "random_seed": seed}), flush=True)
+    modes = ("clean", "partial", "misbound") if study else ("clean", "silent", "unrelated", "coarse")
+    names = NAMES + EXTRA if study else NAMES
+    blocks = {mode: [] for mode in modes}
     for i in range(first, first + 10):
         jobs = list(_jobs(i, 2000))
         for mode, samples in blocks.items():
-            rows = jobs if mode == "clean" else list(degraded(jobs, mode))
-            block = evaluate(rows, models)
+            known = np.ones(len(jobs), dtype=bool) if study else None
+            if mode == "partial":
+                rows, known = partial(jobs, i)
+            elif mode == "misbound":
+                # The adapter falsely claims that both unrelated streams belong to the target.
+                rows = partial(jobs, i)[0]
+            else:
+                rows = jobs if mode == "clean" else list(degraded(jobs, mode))
+            block = evaluate(rows, models, known)
             if mode in ("silent", "unrelated"):
                 np.testing.assert_array_equal(block[2][:, [4, 6]], blocks["clean"][-1][2][:, [4, 6]])
             samples.append(block)
     for mode, samples in blocks.items():
-        print(json.dumps({mode: report(samples)}), flush=True)
+        print(json.dumps({mode: report(samples, names)}), flush=True)
+    if study:
+        for app in (*OFFICE, "media"):
+            rows = homogeneous(app, first)
+            result = evaluate(rows, models, np.ones(len(rows), dtype=bool))
+            print(json.dumps({app: report([result], names)}), flush=True)
+        for key in ("stable", "variable", "replication"):
+            checks = [evaluate(rows, models, np.zeros(len(rows), dtype=bool)) for rows in batches(root, key)]
+            print(json.dumps({key: report(checks, names)}), flush=True)
 
 
 if __name__ == "__main__":
@@ -172,11 +217,14 @@ if __name__ == "__main__":
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--first", type=int)
     action.add_argument("--attribute", action="store_true")
+    parser.add_argument("--status-seed", type=int, choices=(206, 207, 208))
     args = parser.parse_args()
+    if args.status_seed and args.first != 1958 + (args.status_seed - 206) * 10:
+        parser.error("use the fresh block reserved for this fit")
     with threadpool_limits(limits=1):
         if args.attribute:
             print(json.dumps(attribution(args.root)))
         elif 1948 <= args.first <= 99999990:
-            experiment(args.root, args.first)
+            experiment(args.root, args.first, args.status_seed)
         else:
             parser.error("use ten fresh development seeds")
