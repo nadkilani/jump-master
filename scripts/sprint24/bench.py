@@ -52,7 +52,7 @@ def run(page, case, policy):
     limit = time.monotonic() + 3
     epoch = -1
     reads = refusals = 0
-    stream = Stream(page) if policy in ("stream", "continuous") else None
+    stream = Stream(page) if policy in ("stream", "continuous", "ordered_receipt") else None
     observer = "event" if policy == "receipt" else policy
     pending = None
     attempted = -1
@@ -60,12 +60,13 @@ def run(page, case, policy):
     gap = False
     try:
         while time.monotonic() < limit:
-            if policy in ("local", "guarded_local", "buffered", "captured", "continuous"):
-                if policy == "continuous":
-                    state, accepted = stream.decide(epoch, attempted)
-                elif policy in ("buffered", "captured"):
-                    rule = CAPTURED if policy == "captured" else BUFFERED
-                    states, accepted = page.evaluate(rule, [epoch, attempted, previous])
+            if policy in ("local", "guarded_local", "buffered", "captured", "continuous", "ordered_receipt"):
+                if policy in ("buffered", "captured", "continuous", "ordered_receipt"):
+                    if stream:
+                        states, accepted = stream.exchange(epoch, attempted, capture=policy == "ordered_receipt")
+                    else:
+                        rule = CAPTURED if policy == "captured" else BUFFERED
+                        states, accepted = page.evaluate(rule, [epoch, attempted, previous])
                     reads += len(states) - 1
                     previous = state = states[-1]
                 elif policy == "guarded_local":
@@ -81,7 +82,7 @@ def run(page, case, policy):
                     break
                 epoch = state["epoch"]
                 if accepted is not None:
-                    attempted = states[0]["epoch"] if policy == "captured" else epoch
+                    attempted = states[0]["epoch"] if policy in ("captured", "ordered_receipt") else epoch
                     refusals += int(not accepted)
                 continue
             if pending is None:
@@ -162,11 +163,14 @@ def main():
     variants.add_argument("--buffered", action="store_true", help="return the empty wait with the next observation")
     variants.add_argument("--captured", action="store_true", help="capture the guarded transition before returning")
     variants.add_argument("--continuous", action="store_true", help="decide beside an ordered observer")
+    variants.add_argument("--ordered-receipt", action="store_true", help="return the synchronous FIFO receipt")
     args = parser.parse_args()
     if args.trials < 10 or args.trials % 10:
         parser.error("use complete blocks of ten trials")
     policies = OBSERVE
-    if args.continuous:
+    if args.ordered_receipt:
+        policies = ("continuous", "poll", "captured", "event", "ordered_receipt")
+    elif args.continuous:
         policies = ("captured", "poll", "event", "continuous")
     elif args.captured:
         policies = ("guarded_local", "event", "poll", "captured")

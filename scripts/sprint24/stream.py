@@ -50,9 +50,10 @@ _OPEN = """() => {
     observer.observe(document.body, {childList: true, subtree: true, characterData: true});
     sample();
     return {
-        async read(epoch) {
+        async read(epoch, immediate = false) {
             if (epoch !== cursor || wake) throw new Error("out of sequence");
             sample();
+            if (immediate && !fifo.length && !failure) fail("missing synchronous receipt");
             if (!fifo.length && !failure && !last.stopped) {
                 await new Promise(resolve => {
                     const timer = setTimeout(() => { sample(); wake?.(); }, 125);
@@ -90,23 +91,41 @@ class Stream:
 
     def decide(self, epoch: int, attempted: int):
         """Consume at most one ordered observation beside the fixture gate."""
+        states, accepted = self.exchange(epoch, attempted, capture=False)
+        return states[0], accepted
+
+    def exchange(self, epoch: int, attempted: int, *, capture: bool):
+        """An accepted proposal can return its immediate FIFO receipt in the same call."""
         if self._handle is None:
             raise RuntimeError("observer closed")
         return self.page.evaluate(
-            """async ([watch, epoch, attempted]) => {
+            """async ([watch, epoch, attempted, capture]) => {
                 let state;
                 try {
                     state = await watch.read(epoch);
                 } catch (error) {
-                    return [{error: error.message}, "gap"];
+                    return [[{error: error.message}], "gap"];
                 }
                 const label = state.instruction;
                 if (state.stopped || state.epoch <= attempted || label === "Paused" ||
                     state.labels.filter(v => v === label).length !== 1)
-                    return [state, null];
-                return [state, window.propose({epoch: state.epoch, label})];
+                    return [[state], null];
+                const accepted = window.propose({epoch: state.epoch, label});
+                if (!capture || accepted !== true) return [[state], accepted];
+                // read samples and advances the same cursor before yielding.
+                // A later unrelated transition cannot stand in for a receipt.
+                let receipt;
+                try {
+                    receipt = await watch.read(state.epoch, true);
+                } catch (error) {
+                    return [[state, {error: error.message}], "gap"];
+                }
+                const expected = !receipt.labels.length && (receipt.stopped
+                    ? receipt.epoch === state.epoch
+                    : receipt.epoch === state.epoch + 1 && receipt.instruction === "Waiting");
+                return [[state, receipt], expected ? true : "gap"];
             }""",
-            [self._handle, epoch, attempted],
+            [self._handle, epoch, attempted, capture],
         )
 
     def reset(self) -> None:

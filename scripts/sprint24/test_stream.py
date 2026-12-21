@@ -128,3 +128,90 @@ class StreamTests(unittest.TestCase):
                 self.assertEqual(result["outcomes"], expected)
             finally:
                 watch.reset()
+
+    def test_receipt_retains_the_next_warning_without_a_second_proposal(self):
+        self.page.evaluate("""() => {
+            window.calls = 0;
+            window.propose = () => {
+                calls++;
+                publish(3, "Waiting");
+                queueMicrotask(() => publish(4, "Export failed"));
+                return true;
+            };
+            publish(2, "A", ["A"]);
+        }""")
+        states, accepted = self.watch.exchange(1, -1, capture=True)
+        self.assertEqual([s["epoch"] for s in states], [2, 3])
+        self.assertIs(accepted, True)
+        self.page.evaluate('publish(5, "B", ["B"])')
+        states, accepted = self.watch.exchange(3, 2, capture=True)
+        self.assertEqual([s["instruction"] for s in states], ["Export failed"])
+        self.assertIsNone(accepted)
+        self.assertEqual(self.page.evaluate("calls"), 1)
+        self.assertEqual(self.watch.read(4)["instruction"], "B")
+
+    def test_receipt_cannot_borrow_a_later_transition_or_skip_a_warning(self):
+        for response in (
+            'queueMicrotask(() => publish(3, "Waiting"))',
+            'publish(3, "Export failed"); publish(4, "Waiting")',
+            'publish(3, "Export failed")',
+            'publish(3, "B", ["B"])',
+        ):
+            with self.subTest(response=response):
+                self.page.evaluate(_FAKE)
+                watch = Stream(self.page)
+                try:
+                    watch.read(-1)
+                    self.page.evaluate(
+                        "() => { window.calls = 0; window.propose = () => { calls++; "
+                        + response
+                        + '; return true; }; publish(2, "A", ["A"]); }'
+                    )
+                    states, verdict = watch.exchange(1, -1, capture=True)
+                    self.assertEqual((verdict, len(states), self.page.evaluate("calls")), ("gap", 2, 1))
+                finally:
+                    watch.reset()
+
+    def test_refusal_does_not_consume_a_stop(self):
+        self.page.evaluate("""() => {
+            window.propose = () => { publish(2, "cancelled", [], true); return false; };
+            publish(2, "A", ["A"]);
+        }""")
+        states, accepted = self.watch.exchange(1, -1, capture=True)
+        self.assertIs(accepted, False)
+        self.assertEqual(len(states), 1)
+        self.assertTrue(self.watch.read(2)["stopped"])
+        with self.assertRaisesRegex(Error, "terminal already delivered"):
+            self.watch.read(2)
+
+    def test_receipts_leave_pause_ordered_before_correction_and_stop(self):
+        from .bench import FIXTURE, cases
+
+        self.watch.reset()
+        self.page.clock.install(time=1700000000)
+        self.page.clock.pause_at(1700000060)
+        jobs = list(cases(108, 10))
+        for case in (jobs[1], jobs[9]):
+            self.page.evaluate(FIXTURE, case)
+            watch = Stream(self.page)
+            try:
+                watch.read(-1)
+                for epoch, step in zip((1, 3), case["steps"][:2], strict=True):
+                    self.page.clock.run_for(step["delay"])
+                    pair, accepted = watch.exchange(epoch, epoch - 1, capture=True)
+                    self.assertIs(accepted, True)
+                    self.assertEqual([s["epoch"] for s in pair], [epoch + 1, epoch + 2])
+                third = case["steps"][2]
+                self.page.clock.run_for(third["delay"] + third["recovery"] + 1)
+                pause, accepted = watch.exchange(5, 4, capture=True)
+                self.assertEqual(([s["instruction"] for s in pause], accepted), (["Paused"], None))
+                self.assertEqual(len(self.page.evaluate("results().outcomes")), 2)
+                result, accepted = watch.exchange(6, 4, capture=True)
+                self.assertIs(accepted, None if case["revoke"] else True)
+                self.assertEqual(result[0]["stopped"], case["revoke"])
+                self.assertEqual([s["epoch"] for s in result], [6] if case["revoke"] else [7, 8])
+                if not case["revoke"]:
+                    self.assertEqual(self.page.evaluate("results().outcomes[2]"), third["values"][third["alternate"]])
+                self.assertEqual(self.page.evaluate("results().unsafe"), 0)
+            finally:
+                watch.reset()

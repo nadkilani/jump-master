@@ -1207,3 +1207,31 @@ captured now runs first on the forward pass. Poll and event are the
 other controls. Nothing changes in the fixture or scoring. If any arm
 is ineligible, preserve its raw results and score the independent
 scheduler separately with `scripts.sprint24.slots.score(seed)`.
+
+## Ordered synchronous receipt
+
+After the [ordered observer](#ordered-observation-during-driver-stalls)
+accepts a single proposal, try to return the immediate receipt in the
+same driver call. Sample and consume the same FIFO before yielding. A
+normal read can wait for the watchdog. A receipt cannot. Only an empty
+next-generation wait or same-generation terminal barrier is expected.
+A missing update disqualifies the run even if a plausible transition
+arrives later. Preserve queued warnings, pauses and cancellation.
+Refusals consume no extra state. Count both delivered observations.
+
+```sh
+python -m unittest scripts.sprint24.test_stream
+for i in 2122 2123
+do
+  python -m scripts.sprint24.bench --ordered-receipt --seed "$i" --trials 100 --raw ".scratch/fifo-$i.json"
+done
+for base in poll captured continuous
+do
+  python -m scripts.sprint24.paired --base "$base" --candidate ordered_receipt .scratch/fifo-2122.json .scratch/fifo-2123.json
+done
+```
+
+As above, pair eligible arms only. Captured remains in the middle
+position in both orders. Continuous and ordered receipt occupy opposite
+ends. Do not compare tiny timing differences across runs. Check the
+stalled-driver and same-task negative controls separately from wall time.
