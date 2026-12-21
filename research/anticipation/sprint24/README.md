@@ -2,7 +2,7 @@
 
 **First check the [between-review experiment](worker.md) and resume it if interrupted.**
 
-Window 21 Dec 2026 01:26 UTC to 22 Dec 2026 01:26 UTC. Twelve cloud reviews scheduled two hours apart from 03:23 UTC, ending at 01:23 UTC next day. Setup starts from local commit 9d2e380. See [journal](journal.md) for the current candidate. The PC is offline. Work only here, offline on synthetic tasks. No spend, publishing, releases, real desktop actions or personal activity.
+Window 21 Dec 2026 01:26 UTC to 22 Dec 2026 01:26 UTC. Twelve cloud reviews scheduled two hours apart from 03:23 UTC, ending at 01:23 UTC next day. Published research starts at 5afbf65. See [journal](journal.md) for the current candidate. The PC is offline. Work only here, offline on synthetic tasks. No spend, publishing outside the research branch, releases, real desktop actions or personal activity.
 
 ## Product benchmark
 
@@ -40,7 +40,7 @@ Read ../README.md for the earlier studies. These exposed datasets are developmen
 2. Use the full interval intelligently. Run substantive experiments, collect independent synthetic dev tasks and challenge the leading method with different mechanisms. Avoid brute-force tuning on this small table. Prefer a robust cheap model when scores tie. Require no primary regression and no new safety failure for promotion. Treat a development gain as provisional until independently replicated. Include a separate safety test for each new path. The event stream check covers only the original filter.
 3. Prioritize an offline MiniWoB++ bridge with synthetic inputs and independent evaluators, interruption replay with a hard cancel latch, richer estimation of hidden state, timing under progress plateaus and missing evidence, and held-out editor tasks. Keep product-like evaluations separate from fixed development scores. Reorient each two-hour cycle toward the largest verified weakness.
 4. Before final evaluation freeze code and parameters. Reserve at least one entirely new UI implementation, new measured workload family and new validation schedule for final scoring. Generate fresh random seeds only after freezing, record them and evaluate baseline and champion on identical cases once. Report missing evidence and failures honestly. Never silently replace the development denominators.
-5. Append a concise evidence review to journal.md and mirror in the local .tools/anticipation/handoff-journal.md. Commit only research files. Refresh /workspace/shared/jump-master-sprint24.zip with `git archive --format=zip -o /workspace/shared/jump-master-sprint24.zip HEAD research/anticipation`. Verify the archive. No pushes. At the end include paired before/after results, safety failures, independent evidence, the five external references and remaining limits.
+5. Append a concise evidence review to journal.md and mirror in the local .tools/anticipation/handoff-journal.md. Commit only research files. Refresh /workspace/shared/jump-master-sprint24.zip with `git archive --format=zip -o /workspace/shared/jump-master-sprint24.zip HEAD research/anticipation`. Verify the archive. Push only to research/anticipation-cloud with the Codex no-reply identity and verify the remote SHA. Never force push. At the end include paired before/after results, safety failures, independent evidence, the five external references and remaining limits.
 
 ## Independent checks outside the five scores
 

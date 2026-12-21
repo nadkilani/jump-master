@@ -27,3 +27,9 @@ The first MiniWoB++ smoke test passed 38/40 synthetic episodes across four simpl
 ### Between-review work · 01:36 UTC
 
 The original two-hour automation created a gap between decisions. A separate Linux worker is now running with a hard stop before the sprint ends. Verified one completed 120-job cold-start block and continued process activity. The learned window and ETA methods begin on block two. See worker.md. Count completed jobs only, and resume from the last complete checkpoint if the instance suspends.
+
+### 02:22 UTC · Publication and recovery
+
+One block of 120 warm-up jobs survived before the 02:21 restart. No evidence of continued execution during the intervening 44 minutes. The first resumed block recorded 120 additional exports. The ETA forest caught 51, trend 48, direct window forest and recent speed 46 each, fixed 42. Replay reproduced the recorded hit indices. This single block cannot establish superiority. The detached job stopped again with SIGKILL and no cgroup OOM event. Its cause is unknown. Switched to a foreground session with checkpoint recovery. Future reviews must verify completed work rather than assuming background execution survives.
+
+Research is published to research/anticipation-cloud, separate from the related scripts/forecast and scripts/sprint24 work on research/anticipation-24h. No changes to the application or main branch.
