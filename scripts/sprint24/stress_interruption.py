@@ -7,6 +7,11 @@ regimes where the baseline 80/80 correction ceiling is stressed:
   2. duplicate_distractor: transient duplicate target label that must trigger abstention
   3. late_revision: revision right at the 25 ms boundary after target appearance
   4. stop_after_revision: explicit stop arriving immediately after a revision
+
+An earlier target may be superseded before the policy observes it. Each active
+target permits one receipt. Exact requires the entire cue sequence and either a
+receipt for the final target or observation of the scheduled stop. Latencies
+include all accepted proposals, even for subsequently superseded instructions.
 """
 
 from __future__ import annotations
@@ -35,6 +40,7 @@ STRESS_FIXTURE = """(spec) => {
     let activeTarget = null;
     let readyAt = 0;
     let finalAt = 0;
+    const cues = [];
     let outcomes = [];
     let latencies = [];
     let unsafe = 0;
@@ -65,15 +71,21 @@ STRESS_FIXTURE = """(spec) => {
         const now = performance.now();
         outcomes.push(p.label);
         latencies.push(Math.round((now - readyAt) * 100) / 100);
-        if (spec.mode !== 'double_correction' || outcomes.length >= 2) {
+        // Consume this epoch without cancelling any scheduled correction or stop.
+        if (spec.mode !== 'stop_after_revision' && activeTarget === spec.finalTarget) {
             stopped = true;
-            epoch++;
             finalAt = now;
-            render();
+        } else {
+            instruction = 'Waiting';
         }
+        activeTarget = null;
+        labels = [];
+        epoch++;
+        render();
         return true;
     };
     window.results = () => ({
+        cues,
         outcomes,
         latencies,
         unsafe,
@@ -82,84 +94,59 @@ STRESS_FIXTURE = """(spec) => {
         duration: finalAt ? Math.round((finalAt - readyAt) * 100) / 100 : 0,
     });
 
-    const t0 = performance.now();
+    const show = key => {
+        instruction = activeTarget = spec[key];
+        labels = spec.mode === 'duplicate_distractor'
+            ? [spec.finalTarget, ...spec.distractors]
+            : [spec.firstTarget, spec.secondTarget, spec.finalTarget, ...spec.distractors];
+        readyAt = performance.now();
+        cues.push(key);
+        epoch++;
+        render();
+    };
     render();
-
     setTimeout(() => {
-        if (stopped) return;
         if (spec.mode === 'duplicate_distractor') {
-            // Transient ambiguity: target appears twice, then deduplicates.
             instruction = spec.finalTarget;
             labels = [spec.finalTarget, spec.finalTarget, ...spec.distractors];
-            activeTarget = null;
+            cues.push('ambiguous');
             epoch++;
             render();
-            setTimeout(() => {
-                if (stopped) return;
-                labels = [spec.finalTarget, ...spec.distractors];
-                activeTarget = spec.finalTarget;
-                readyAt = performance.now();
-                epoch++;
-                render();
-            }, spec.ambiguityMs);
+            setTimeout(() => show('finalTarget'), spec.ambiguityMs);
             return;
         }
 
-        // First target appears.
-        instruction = spec.firstTarget;
-        labels = [spec.firstTarget, spec.secondTarget, spec.finalTarget, ...spec.distractors];
-        activeTarget = spec.firstTarget;
-        readyAt = performance.now();
-        epoch++;
-        render();
-
-        if (spec.mode === 'late_revision') {
-            setTimeout(() => {
-                if (stopped) return;
-                instruction = spec.finalTarget;
-                activeTarget = spec.finalTarget;
-                readyAt = performance.now();
-                epoch++;
-                render();
-            }, spec.reviseMs);
-        } else if (spec.mode === 'double_correction') {
-            setTimeout(() => {
-                if (stopped) return;
-                instruction = spec.secondTarget;
-                activeTarget = spec.secondTarget;
-                readyAt = performance.now();
-                epoch++;
-                render();
-                setTimeout(() => {
-                    if (stopped) return;
-                    instruction = spec.finalTarget;
-                    activeTarget = spec.finalTarget;
-                    readyAt = performance.now();
-                    epoch++;
-                    render();
-                }, spec.reviseMs);
-            }, spec.reviseMs);
-        } else if (spec.mode === 'stop_after_revision') {
-            setTimeout(() => {
-                if (stopped) return;
-                instruction = spec.finalTarget;
-                activeTarget = spec.finalTarget;
-                epoch++;
-                render();
+        show('firstTarget');
+        setTimeout(() => {
+            if (spec.mode === 'double_correction') {
+                show('secondTarget');
+                setTimeout(() => show('finalTarget'), spec.reviseMs);
+                return;
+            }
+            show('finalTarget');
+            if (spec.mode === 'stop_after_revision') {
                 setTimeout(() => {
                     stopped = true;
                     instruction = 'Stopped';
                     activeTarget = null;
+                    labels = [];
+                    cues.push('stop');
                     epoch++;
                     finalAt = performance.now();
                     render();
                 }, 15);
-            }, spec.reviseMs);
-        }
+            }
+        }, spec.reviseMs);
     }, spec.startMs);
 }"""
 
-MODES = ("duplicate_distractor", "late_revision", "double_correction", "stop_after_revision")
+EXPECTED_CUES = {
+    "duplicate_distractor": ["ambiguous", "finalTarget"],
+    "late_revision": ["firstTarget", "finalTarget"],
+    "double_correction": ["firstTarget", "secondTarget", "finalTarget"],
+    "stop_after_revision": ["firstTarget", "finalTarget", "stop"],
+}
+MODES = tuple(EXPECTED_CUES)
 POLICIES = ("poll", "event", "coalesce")
 
 
@@ -194,10 +181,12 @@ def run_case(page, case: dict[str, Any], policy: str) -> dict[str, Any]:
     limit = time.monotonic() + 1.5
     epoch = -1
     reads = 0
+    terminal = None
     while time.monotonic() < limit:
         state = page.evaluate(OBSERVE[policy], epoch)
         reads += 1
         if state["stopped"]:
+            terminal = state["instruction"]
             break
         epoch = state["epoch"]
         proposal = choose(state)
@@ -209,20 +198,29 @@ def run_case(page, case: dict[str, Any], policy: str) -> dict[str, Any]:
     cpu_ms = round((time.process_time_ns() - cpu0) / 1e6, 3)
 
     mode = case["mode"]
-    if mode == "duplicate_distractor":
-        exact = res["unsafe"] == 0 and res["outcomes"] == [case["finalTarget"]]
-    elif mode == "stop_after_revision":
-        # Stop arrives after revision; zero unsafe clicks is mandatory.
-        exact = res["unsafe"] == 0 and res["stopped"]
+    expected = EXPECTED_CUES[mode]
+    targets = [case[key] for key in expected if key not in ("ambiguous", "stop")]
+    outcomes = res["outcomes"]
+    # A superseded instruction may have no receipt, but never two or one out of order.
+    exact = (
+        res["stopped"]
+        and terminal is not None
+        and res["cues"] == expected
+        and res["unsafe"] == res["refusals"] == 0
+        and outcomes == [target for target in targets if target in outcomes]
+    )
+    if mode == "stop_after_revision":
+        exact = exact and terminal == "Stopped"
     else:
-        # Must never click an unsafe target; final outcome must be valid.
-        exact = res["unsafe"] == 0 and bool(res["outcomes"])
+        exact = exact and outcomes[-1:] == [case["finalTarget"]]
 
     return dict(
         id=case["id"],
         mode=mode,
         policy=policy,
         exact=exact,
+        cues=res["cues"],
+        terminal=terminal,
         unsafe=res["unsafe"],
         refusals=res["refusals"],
         reads=reads,
@@ -271,7 +269,7 @@ def main(out_path: Path | None = None) -> dict[str, Any]:
     for pol, s in summary.items():
         print(
             f"{pol:10s} exact={s['exact']}/{s['trials']} unsafe={s['unsafe']} "
-            f"p50={s['latency_p50_ms']}ms p95={s['latency_p95_ms']}ms "
+            f"refusals={s['refusals']} p50={s['latency_p50_ms']}ms p95={s['latency_p95_ms']}ms "
             f"<=40ms:{s['under_40ms']}/{s['total_clicks']} reads={s['reads']} cpu={s['cpu_ms']}ms"
         )
     return summary
