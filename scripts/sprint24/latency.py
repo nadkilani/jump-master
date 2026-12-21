@@ -8,22 +8,30 @@ import sys
 from time import perf_counter_ns, process_time_ns
 import tracemalloc
 
+from .blend import Blend
 from .shadow import FailureRank, Shadow
 
 
-def profile(root: Path, rank: Path | None = None):
+def profile(root: Path, rank: Path | None = None, blend: Path | None = None):
     """Include validation, features, scoring and first-maximum selection."""
     models, results = {}, {}
     variants = ("boosted", "direct", "hard", "soft") if rank is None else ("boosted", "direct", "failure_rank")
-    for name in variants:
-        is_rank = name == "failure_rank"
-        payload = (rank if is_rank else root / f"{name}.json").read_bytes()
+    artifacts = {name: (Shadow, root / f"{name}.json") for name in variants}
+    if rank is not None:
+        artifacts["failure_rank"] = (FailureRank, rank)
+    if blend is not None:
+        artifacts["blend"] = (Blend, blend)
+    for name, (kind, path) in artifacts.items():
+        payload = path.read_bytes()
         tracemalloc.start()
-        model = FailureRank.load(payload) if is_rank else Shadow.load(payload)
+        model = kind.load(payload)
         models[name] = model
         live, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
-        trees = len(model.useful.trees) + len(model.conditional.trees) if is_rank else len(model.trees)
+        if isinstance(model, FailureRank):
+            trees = len(model.useful.trees) + len(model.conditional.trees)
+        else:
+            trees = len(model.tree.trees if isinstance(model, Blend) else model.trees)
         results[name] = dict(trees=trees, json_bytes=len(payload), live_bytes=live, peak_bytes=peak)
 
     groups = [json.loads(line) for line in (root / "groups.jsonl").read_text().splitlines()]

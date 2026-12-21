@@ -70,3 +70,17 @@ def encode(prefix, name):
         for t, p, busy, warning, *_ in recent:
             row.extend((now - t, p, int(busy), int(warning)))
     return row
+
+
+def temporal(prefix):
+    """Right-aligned, observed changes with separate padding and missingness."""
+    recent = prefix[-8:]
+    now = recent[-1][0]
+    seq = [0.0] * (9 * (8 - len(recent)))
+    previous = None
+    for t, p, busy, warning, retries, noise in recent:
+        delta = 0 if p < 0 or previous is None else p - previous
+        seq.extend((1, (now - t) / 1000, p >= 0, max(p, 0), delta, busy, warning, min(retries, 4) / 4, noise))
+        if p >= 0:
+            previous = p
+    return seq

@@ -16,7 +16,7 @@ from threadpoolctl import threadpool_limits
 
 from .adapt import batches, rebase
 from .distill import ROBUST, calibration, export, homogeneous
-from .observations import encode
+from .observations import encode, temporal
 from .profile_shift import degraded, randomized_rows
 from .reliability import paired_report
 from .slots import OFFICE, _eta, _jobs, _model
@@ -24,20 +24,6 @@ from .uncertainty import matrix, useful
 from .window import training_rows
 
 NAMES = ("eta", "boosted", "direct", "randomized", "summary", "single", "multi", "blend")
-
-
-def temporal(prefix):
-    """Right-aligned, observed changes with separate padding and missingness."""
-    recent = prefix[-8:]
-    now = recent[-1][0]
-    seq = [0.0] * (9 * (8 - len(recent)))
-    previous = None
-    for t, p, busy, warning, retries, noise in recent:
-        delta = 0 if p < 0 or previous is None else p - previous
-        seq.extend((1, (now - t) / 1000, p >= 0, max(p, 0), delta, busy, warning, min(retries, 4) / 4, noise))
-        if p >= 0:
-            previous = p
-    return seq
 
 
 def inputs(prefixes, x):
@@ -139,10 +125,13 @@ def predict(prefixes, models):
 
 
 def evaluate(rows, models):
-    if not rows or len(rows) % 8:
+    return assess(rows, predict([p for p, _, _ in rows], models))
+
+
+def assess(rows, scores):
+    if not rows or len(rows) % 8 or scores.shape[0] != len(rows):
         raise ValueError("expected complete pairs of four-job groups")
-    scores = predict([p for p, _, _ in rows], models)
-    choices = scores.reshape(-1, 4, len(NAMES)).argmax(axis=1)
+    choices = scores.reshape(-1, 4, scores.shape[1]).argmax(axis=1)
     selected = choices + np.arange(len(choices))[:, None] * 4
     valid = useful(rows)
     failed = valid & np.array([e == "failed" for _, e, _ in rows])
@@ -150,11 +139,11 @@ def evaluate(rows, models):
     return (valid.reshape(-1, 4).any(axis=1), counts), valid, scores
 
 
-def report(blocks):
+def report(blocks, names=NAMES, references=NAMES[:6]):
     matched, labels, scores = zip(*blocks)
-    result = paired_report(matched, NAMES, references=NAMES[:6])
+    result = paired_report(matched, names, references=references)
     y = np.concatenate(labels)
-    for name, p in zip(NAMES[1:], np.concatenate(scores).T[1:], strict=True):
+    for name, p in zip(names[1:], np.concatenate(scores).T[1:], strict=True):
         chosen = p.reshape(-1, 4).argmax(1) + np.arange(len(p) // 4) * 4
         result[name].update(all_jobs=calibration(y, p), selected=calibration(y[chosen], p[chosen]))
     return result
