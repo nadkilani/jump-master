@@ -62,6 +62,8 @@ ROLE_WORDS: dict[str, set[str]] = {
     "checkbox": {"AXCheckBox", "checkbox"},
     "tab": {"AXTab", "AXRadioButton", "tab", "radio"},
     "menu": {"AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXMenuBarItem", "menuitem"},
+    "dropdown": {"AXPopUpButton", "AXComboBox", "combobox", "listbox"},
+    "combobox": {"AXPopUpButton", "AXComboBox", "combobox"},
     # "the last row": a list or table line on either client.
     "row": {"AXRow", "AXCell", "row", "cell"},
 }
@@ -260,6 +262,11 @@ def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tup
         # "text field" / "text box": when no control is literally named "Text",
         # treat "text" as a role modifier for an unlabeled text input.
         scored = [(score_candidate([], roles, c), c) for c in candidates]
+        scored = [(s, c) for s, c in scored if s > 0]
+        best = max((s for s, _ in scored), default=0.0)
+    if best < threshold and roles is None and not content and "list" in words(target):
+        list_roles = {"AXPopUpButton", "AXComboBox", "AXList", "combobox", "listbox", "list"}
+        scored = [(score_candidate([], list_roles, c), c) for c in candidates]
         scored = [(s, c) for s, c in scored if s > 0]
         best = max((s for s, _ in scored), default=0.0)
     if best < threshold:

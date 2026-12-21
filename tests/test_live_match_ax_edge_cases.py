@@ -40,3 +40,21 @@ def test_match_ax_matches_unlabeled_text_field_phrase_without_shadowing_named_te
     ]
     hit_named = match_ax("text field", named)
     assert hit_named is not None and hit_named[0]["title"] == "Text"
+
+
+def test_match_ax_matches_unlabeled_dropdown_and_list_without_penalizing_named_buttons():
+    cands = [
+        {"role": "AXPopUpButton", "title": "", "x": 10, "y": 10, "w": 150, "h": 24},
+        {"role": "AXButton", "title": "Submit", "x": 10, "y": 50, "w": 60, "h": 24},
+    ]
+    for query in ("the list", "dropdown", "combobox"):
+        hit = match_ax(query, cands)
+        assert hit is not None and hit[0]["role"] == "AXPopUpButton", query
+
+    # A button literally named "Reading List" must still match cleanly.
+    with_named = [
+        *cands,
+        {"role": "AXButton", "title": "Reading List", "x": 10, "y": 90, "w": 100, "h": 24},
+    ]
+    hit_btn = match_ax("Reading List", with_named)
+    assert hit_btn is not None and hit_btn[0]["title"] == "Reading List"
