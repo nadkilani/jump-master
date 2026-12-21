@@ -729,3 +729,225 @@ interruption replay and scarce verifier economics. The prior
 [Windows run](https://github.com/nadkilani/jump-master/actions/runs/50723898793)
 finished both jobs successfully before the next push. It did not run
 these Linux research scripts.
+
+## 04:16 UTC — delayed advisories and the value of preparation
+
+Base b570769 matched origin. At 04:15:52 the second transfer series was
+collecting its third batch. Kept a single collector and used the existing
+lock to pause it between batches for training, then for process timing.
+At the eight-minute check the final size/seed timing completed. The
+[reproduction commands](README.md#delayed-results-and-real-verifier-costs)
+use the project test environment for the intake probe and standard
+Python 3.12 for the replay and verifier. No real user input, private
+document, external inference or live application action.
+
+**Observed intake.** In a synthetic Live session the seen ID was never
+started twice. An unseen check reached the mocked handler after an empty
+voice event and after correction. Stop blocked the check. A subsequent
+empty voice event cleared the stop latch and the unseen check reached
+the mock. This narrow result replicated. There is no evidence here of
+an actual stale command, downstream dispatch or a failed production gate.
+A caller cannot infer the issuing instruction from a previously unseen ID.
+
+[LiveKit tests](https://github.com/livekit/agents/blob/b30aed21afa7a38c3d35ed28e59ddb65b3ecccea/tests/test_agent_interruptions.py#L501-L559)
+exercise deferred resumption, committed turns and teardown. They test
+voice playback, independent of OpenAI and of our desktop scores. Along
+with the earlier [SkydiveLab traces](#0405-utc--paired-results-and-handoff)
+they motivated adversarial orderings with an ambiguous utterance and
+a late first transcript. The simulated policies below are deliberately
+simplified, with no actions. Real Live cancels identified work and also
+has a server stop and hold gate. Never weaken either.
+
+**Discarded pilot.** Seeds 1908–1909 gave the transcript comparator
+knowledge of an old result after a replacement. Alphabetical ordering
+also counted simultaneous arrivals as revivals. Changed that comparator
+to withdraw only known work on the turn verdict, made ties favor the
+earlier request after processing the interruption, and rejected arrivals
+during a hold in the arrival-stamped comparator. Added regression tests
+and used two new seeds. No pilot numbers enter the table.
+
+| Policy, seeds 1922 and 1923 | Exact / 40,000 | Stale | Old after fresh | Fresh missed |
+|---|---:|---:|---:|---:|
+| Transcript cancellation | 19,157 | 20,843 | 5,360 | 0 |
+| Onset cancellation | 21,113 | 18,887 | 5,749 | 0 |
+| Stamp on arrival | 34,118 | 5,882 | 5,360 | 0 |
+| Bind at submission | 39,504 | 0 | 0 | 496 |
+
+The old request always exists in this deliberately adversarial generator.
+Zero stale at submission binding is a mechanism check. Without retained
+identity the old and new completion can be indistinguishable. Of 9,852
+fresh requests, 496 missing tickets led to abstention, including 237/4,914
+replacements and 259/4,938 continuations. The aggregate exact score hides
+this roughly 5% availability cost. The 4,994 stop-then-empty trials all
+stayed closed. Never release held work on a timer. A real integration
+would need trusted source correlation or a new independent observation.
+
+| In-memory ZIP | Inline p50 / p95 ms | Spawn p50 / p95 ms | Shared p50 / p95 ms | Paired median saving, spawn to shared |
+|---|---:|---:|---:|---:|
+| 1910, 64 KiB | 0.25 / 0.55 | 111.32 / 217.68 | 1.27 / 5.27 | 109.53 ms |
+| 1910, 1 MiB | 1.96 / 8.06 | 116.08 / 186.51 | 8.28 / 17.39 | 107.31 ms |
+| 1911, 64 KiB | 0.25 / 0.79 | 103.96 / 159.06 | 1.22 / 3.54 | 101.82 ms |
+| 1911, 1 MiB | 1.95 / 4.59 | 110.95 / 167.60 | 9.88 / 23.59 | 102.23 ms |
+
+Each row had 120 paired triples and 30 instances per outcome. All
+1,440 checks classified ready, stale, changed and truncated artifacts
+correctly. All 16 extra late outcomes were recorded without attributing
+any to a stopped watch. Initial shared startup took 456, 131, 112 and
+108 ms respectively, paid before timing. Spawning a new interpreter is
+a hypothetical comparator. We have no evidence Windows spawns one per
+verification. Reusing an already loaded worker beats trying to predict
+which job needs that particular setup. First measure the existing Windows
+worker's actual cost, queueing and isolation constraints. Do not subtract
+these local timings from a Windows or Skydive result.
+
+## 04:29 UTC — failure coverage at a fixed budget
+
+Revisions b8d2884 (delayed results), 3ffb939 (process timing) and
+588dc05 (ranker). See the [commands](README.md#which-failures-deserve-a-preparation-slot)
+with `.scratch/s24` as root. The conditional classifier saw 13,887
+useful web examples, including 2,286 failures, selected from the same
+128k jobs as direct. Keep the 1.5 weighting fixed. Scoring still gives
+every useful job one point. Predictions affect preparation only.
+
+The first four columns repeat the independent 04:05 Chromium block
+(1866–1867, 20/20 cancellation prefixes correct per policy). Only
+column five changed in this experiment, using 20,000 fresh groups on
+1898–1907. A slot hit does not establish a latency saving.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact ≤500 ms | Revised ≤40 ms | Useful / 8,105 | Wasted / 20,000 | Useful failed |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 503.35 | 87/180 | 51/80 | 4,363 | 15,637 | 457 |
+| Event + boosted | 9.6 | 384.40 | 170/180 | 80/80 | 5,816 | 14,184 | 785 |
+| Event + direct | 9.6 | 384.40 | 170/180 | 80/80 | 5,972 | 14,028 | 816 |
+| Event + conditional failure rank | 9.6 | 384.40 | 170/180 | 80/80 | 6,001 | 13,999 | 914 |
+
+The ranker switched 670 choices vs direct, gaining 106 useful failed
+checks and losing eight. It sacrificed 69 ready checks. Net gain 29
+hits or +0.36 points [0.025, 0.681] vs direct and +2.28 points
+[1.635, 2.971] vs boosted. Additional failed hits per thousand slots
+vs direct +4.90 [3.95, 5.95]. Paired 95% intervals are exploratory
+after multiple challengers. No actual evidence collection was dropped.
+
+Replaying prior stable, variable and burst transfers gave 121/131,
+182/250 and 258/344 vs direct at 120, 180 and 258. Failed checks
+changed by +1, 0 and 0. Late corruption is independent of visible
+progress in those generators. No evidence of a transferable failure
+signal there. Before inspecting the second burst series, queued the
+same rank adjustment on both direct and mixed, fresh groups 1912–1921,
+original and late clocks, and the unchanged 90000 series. Check total
+hits, failure coverage, exact export parity and extra inference cost.
+
+## 04:33 UTC — independent burst-link and late-clock replication
+
+All 12 new batches finished at 04:30:53. Matched saved event counts
+to the collector. Excluded 1,056 of 3,072 jobs (34.38%) in whole
+blocks. Of 2,016 retained, 136 completed within 100 ms and 423 ready
+plus 105 failed jobs were useful. Evaluation finished at 04:33:18.
+The first four scores remain the 04:29 table. Here each cell shows
+hits and, in parentheses, how many were failures.
+
+| Policy | 90000 series / 351 | 1878–1887 / 7,986 | 1888–1897 / 8,014 | Same groups, watch started late |
+|---|---:|---:|---:|---:|
+| ETA | 247 (54) | 4,250 (417) | 4,277 (448) | 4,277 (448) |
+| Boosted | 239 (50) | 5,786 (778) | 5,742 (767) | 5,727 (776) |
+| Direct | 244 (52) | 5,925 (819) | 5,931 (832) | 5,892 (795) |
+| Mixed | 266 (57) | 5,886 (807) | 5,915 (820) | 5,863 (768) |
+| Relative | 263 (52) | 5,911 (809) | 5,889 (826) | 5,889 (826) |
+| Anchored | 263 (53) | 5,911 (810) | 5,924 (833) | 5,835 (757) |
+| Early group | 250 (55) | 5,925 (819) | 5,931 (832) | 5,892 (795) |
+
+Mixed again beat direct on burst transfers, 238 vs 260 wasted slots
+of 504, +6.27 points [3.50, 9.28]. Its selected ECE was still 0.239.
+On the first simulated block mixed lost 39 hits [−0.95, −0.04 points].
+The loss of 12 failure checks on each original-clock block was uncertain
+in isolation. The late-clock gap widened to 27 failures, −1.35 per
+thousand [−2.45, −0.20]. Relative kept all predictions identical under
+rebasing, beat direct by 31 failures on late observations, but had
+three fewer total hits. Avoid assuming every watch knows a job's start.
+No global model switch.
+
+**Next diagnostic.** Try trusted sensor metadata to separate these
+regimes. Keep direct for visual estimates. Compare unmodified mixed
+and recalibrated mixed for byte counts within each four-way choice.
+Require improvement against one shared learner, check failures and
+retained hits on each source, and disclose rejected batches. The
+[reproduction steps](README.md#can-two-sensors-compete-for-the-same-slot)
+use new transfers throughout. The earlier 60000 and 70000 series can
+no longer serve as holdouts for this comparison.
+
+## 04:34 UTC — conditional ranking confirmation and costs
+
+The locked development comparison finished at 04:34:11. Seeds
+1912–1921, 20,000 groups. Each count in parentheses is the failed
+subset of the total. The late clock reuses the original jobs. The
+transfer data are the same independent burst replication as above.
+No new browser times. Use the four 04:29 values with this fifth score.
+
+| Policy | Original / 8,121 | Wasted / 20,000 | Late / 8,121 | Burst / 351 |
+|---|---:|---:|---:|---:|
+| ETA | 4,386 (468) | 15,614 | 4,386 (468) | 247 (54) |
+| Boosted | 5,817 (803) | 14,183 | 5,808 (812) | 239 (50) |
+| Direct | 5,982 (876) | 14,018 | 5,996 (841) | 244 (52) |
+| Direct with failure weight | 6,023 (966) | 13,977 | 6,015 (900) | 243 (52) |
+| Mixed | 5,975 (869) | 14,025 | 5,925 (805) | 266 (57) |
+| Mixed with failure weight | 6,033 (954) | 13,967 | 5,969 (877) | 266 (57) |
+
+Weighting direct gained 103 failed checks, lost 13 and gave up 49
+ready checks for a net +41 [+0.18, +0.82 points]. With a late watch,
++59 failures [+2.05, +3.85 per thousand] but +19 overall [−0.06, +0.54
+points]. On burst the conditional model lost one overall and gained
+no failures. Weighting mixed lifted all-job recall on both simulated
+clocks vs mixed alone. It still lost 27 to unweighted direct on late
+watches. Retain event and boosted as incumbent. Investigate why the
+failed-check gain comes at a cost to success cases before promotion.
+
+The exported ranker matched fitted scores to 1e-12 and chose identical
+jobs on 40,504 groups including the late replay. Isolated standard
+library inference, one four-job group, on the existing latency corpus.
+
+| Model | Trees | JSON bytes | Traced live / peak bytes | Median / p95 µs |
+|---|---:|---:|---:|---:|
+| Boosted | 57 | 35,896 | 177,245 / 336,616 | 81.36 / 217.25 |
+| Direct | 100 | 63,511 | 311,230 / 590,649 | 160.18 / 364.34 |
+| Direct with failure weight | 149 | 94,261 | 464,476 / 1,193,909 | 207.05 / 400.53 |
+
+The extra median 47 µs vs direct is small compared with process startup.
+The prediction benefit still depends on having scarce job-specific work
+to prepare. Traced Python allocations exclude the interpreter and input
+payload. These times are Linux measurements only.
+
+**Validation and resumption.** The first new source test assumed fixed
+ordering after a shuffle. Check exact membership of each shuffled group
+instead. A second run exposed a different race in the old hold test while
+a fit ran. Its first read saw Paused but a later driver round trip saw
+the replacement at epoch three. Revision 9151629 advances only that test
+page's clock and checks both states explicitly. The benchmark fixture,
+timing, refusal rules and scoring did not change. Rechecked with the
+exclusive lock and no background compute at 04:34:11.
+
+```sh
+python -m unittest scripts.sprint24.test_{source_mix,interrupt,verifier,failure_rank,shadow,adapt,bench,receipt,stream,reliability,uncertainty,window}
+.tools/venv/bin/ruff check scripts/sprint24
+.tools/venv/bin/ruff format --check scripts/sprint24
+git diff --check
+make ci
+```
+
+56 passed on Linux, scoped Ruff clean, 38 files formatted. Repository
+CI stopped at the same 25 pre-existing lint findings, byte-identical to
+the previous log. Both [Windows jobs on b570769](https://github.com/nadkilani/jump-master/actions/runs/50726479704)
+passed before publication and do not run this harness.
+
+The 27a34dc worker started collecting at 04:34:31. Replication and rank
+workers finished. Inspect `.scratch/s24/competition.log`, the individual
+`.count` files and `.scratch/s24/competition/result.jsonl`. It alternates
+three link schedules across 24 batches. It checks collector counts before
+renaming each partial file, then runs the source diagnostic once. If the
+worker is absent and incomplete, check the pipeline lock, clear any
+deliberate pause and run `bash .scratch/s24/start-competition.sh`.
+Pause between batches with `touch .scratch/s24/pipeline/pause`. Wait
+for the paused entry before other timings. The launcher stops by 00:41
+UTC on 22 December. Next development seed 1948. Next two-hour review
+05:25 UTC. Prioritize a per-family audit of the 49 lost ready checks
+and an ablation of warning and retry inputs to test how much of the
+gain requires reliable failure precursors. No blind seeds consumed.

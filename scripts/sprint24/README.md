@@ -485,3 +485,148 @@ unchanged. Run `python -m scripts.sprint24.adapt .scratch --replication
 --first 1878 --clocks 1888`. This skips the previous three transfer
 sets and uses fresh development jobs. The models and ranking rules are
 unchanged. The new data test repeatability within one environment.
+
+## Which failures deserve a preparation slot?
+
+The additional head fits on the useful subset of the direct learner's
+128k masked web examples. It predicts the conditional chance of failure
+given that the slot will be useful. Rank by the original probability of
+a useful slot multiplied by one plus half this conditional probability.
+A failure gets 1.5 times the preparation weight of a success. This is
+a decision weight, not a likelihood. The primary score still counts
+both equally. Every group spends one slot. Verify every result regardless
+of selection.
+
+Use the frozen portable exports and the earlier transfer directories.
+Run the second comparison only after collecting the independent burst
+series. Add `--export-mixed .scratch/replication/mixed.json` to the
+replication command above to reuse its actual fit. The new command
+checks exact first-maximum agreement and 1e-12 absolute score parity
+before saving the two-model direct ranker.
+
+```sh
+python -m unittest scripts.sprint24.test_failure_rank
+python -m scripts.sprint24.failure_rank --models .scratch/portable --first 1898 --root .scratch
+mkdir -p .scratch/rank
+python -m scripts.sprint24.failure_rank --models .scratch/portable --first 1912 --root .scratch \
+  --mixed .scratch/replication/mixed.json --export-rank .scratch/rank/rank.json
+python -S -m scripts.sprint24.latency .scratch/portable .scratch/rank/rank.json
+```
+
+A Windows shadow caller can use `FailureRank.load(payload).pick(prefixes)`
+from `scripts.sprint24.shadow` with the same restrictions as the direct
+learner. The combined artifact shares one validated input vector across
+both ensembles. No files or processes are touched inside the scoring call.
+
+## Delayed results and real verifier costs
+
+These are separate diagnostics. No desktop, speech, hosted service or
+scorer change. The intake probe uses the project test environment from
+CONTRIBUTING and the existing fake Live test fixture. The other commands
+need only Python 3.12. Run the process timing test alone on an idle host.
+
+```sh
+PYTHONPATH=src:tests .venv/bin/python -m scripts.sprint24.live_probe
+python -m unittest scripts.sprint24.test_interrupt scripts.sprint24.test_verifier
+for seed in 1922 1923; do python -m scripts.sprint24.interrupt --seed "$seed"; done
+for seed in 1910 1911; do
+  for size in 65536 1048576; do
+    python -m scripts.sprint24.verifier --seed "$seed" --size "$size" || exit 1
+  done
+done
+```
+
+The probe calls the [Live event handler](../../src/freefall/live/agent.py#L1565-L1605)
+with a mocked tool and a [fake session](../../tests/test_live_stop_any_model.py).
+It checks a seen and an unseen ID. The [speech activity path](../../src/freefall/live/agent.py#L1665-L1679)
+resets the stop latch. A provider can signal [activity with no transcript](../../src/freefall/live/interactions.py#L376-L400).
+There is no issued-turn field on [LiveEvent](../../src/freefall/live/base.py#L62-L78).
+This tests intake only. No old provider call, act guard, actual action or
+failure of downstream safety checks is demonstrated.
+
+The synthetic replay uses a separate oracle and one original completion
+with a distinct call ID on every trial. A speech onset is time zero.
+Independently draw arrival from −200 to 1,500 ms, queue time from 0 to
+500 ms, classification from 75 to 900 ms and new work from 10 to 500 ms.
+Sample eight cases equally, including cancellation followed by empty
+speech, overlapping instructions, ambiguity and manual takeover. No
+rates estimate real prevalence. A completion consumed before onset
+cannot be recalled. Inert records after onset must be empty except for
+a single fresh result after explicit replacement or continuation.
+Count full ordered matches, stale records, old records after a fresh
+one and missing replacements. Continue through all late events.
+
+Compare cancellation of known work on transcript or onset, binding on
+arrival, and binding at submission. These are policy models. All input
+IDs are distinct. Only the last model has a locally retained ticket
+from issuance. Five percent of fresh tickets are deliberately lost.
+Withhold unbound results even if this costs a match. The `Watch` object
+has a single owner. Keep the ticket alongside a local future, never in
+untrusted text. Invalidate on onset and accept explicit resolution only
+for the latest turn. Stops, takeover and disconnect close the watch.
+Even a late stop closes it. A new request needs a new watch. Neither a
+timeout nor silence can release it. Check the ticket at consumption
+after waits. Keep independent failure evidence even on a rejected ticket.
+Do not use a ticket as identity proof for a target or permission to act.
+
+The process probe generates ZIPs in memory with a generation marker and
+a random body. The expected token and digest are fixed before construction.
+All three policies check archive readability, identity and content for
+ready, stale, corrupt and truncated cases. Each sees the same bytes once
+in every execution order, repeated five times. Start at delivery to the
+checker after fixture generation and ticket issue. End at consumption
+before pool teardown. Include cold process creation and IPC. Report
+shared startup separately. For the cancellation probe, submit a check,
+stop before consuming its reply, drain it and record the outcome even
+if the worker completed first. No real-time audio deadline is simulated.
+Keep in-process work off a UI callback. This synthetic reader is unsuitable
+for untrusted documents.
+
+## Can two sensors compete for the same slot?
+
+This is a separate development diagnostic. Prior experiments ranked
+browser downloads against downloads and visual estimates against visual
+estimates. Scores that work well within one source may be on different
+scales. Mix two automatically measured partial file sizes and two
+simulated visual workflows per group. Draw the two pairs in sequence,
+shuffle their positions and never reuse a job. These are offline
+combinations of independent watches, without shared resource contention.
+
+The routed model uses mixed on instrumented byte counters and direct
+elsewhere. Source metadata comes from the harness. Do not infer it from
+page content or an application name. The calibrated model adds a logistic
+fit to mixed logits on the previous stable and variable replay sets only
+(60000 and 70000, now calibration data). Evaluate once on unseen offsets.
+Keep all four jobs, one preparation slot and the original window.
+Check both overall recall and how often each source receives useful slots.
+Intervals resample blocks of four groups to preserve the eight concurrent
+downloads and eight simulated jobs. The primary simulation still resamples
+pairs of groups.
+
+After the exported models above are available, run from the repository
+root with no competing compute. Use a fresh output directory or resume
+only complete batches. The collector prints counts to stderr. Check
+each against its saved rows and preserve whole eight-transfer blocks.
+
+```sh
+set -e
+root=.scratch
+mkdir -p "$root/competition"
+for i in $(seq 0 7); do
+  j=0
+  for module in forecast.downloads sprint24.transfer_stress sprint24.burst_link; do
+    offset=$((100000 + 10000*j + 256*i))
+    j=$((j+1))
+    dest="$root/competition/$offset"
+    if [ -f "$dest.jsonl" ]; then continue; fi
+    python -m "scripts.$module" --offset "$offset" > "$dest.part"
+    mv "$dest.part" "$dest.jsonl"
+  done
+done
+python -m scripts.sprint24.source_mix "$root"
+```
+
+Seeds 1924–1947 are reserved for the corresponding simulated workflows.
+The instrumented link schedules and simulated visual observations are
+proxies. Never treat either estimate as evidence that a file is safe,
+correct or ready.
