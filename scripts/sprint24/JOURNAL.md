@@ -138,3 +138,36 @@ promising but its replication is inconclusive and its cost is higher.
 Next try modeling uncertainty separately for absent meters and stale meters.
 Compare against both existing models. Start with development seed 1744.
 Keep the blind split sealed. The two-hour review is due around 03:25 UTC.
+
+## 21 December, 02:20 UTC — use the time between reviews
+
+At b5b84fe hourly starts left long gaps. The existing schedule now checks
+every 15 minutes until the original deadline. A separate local worker
+started at 02:21:51 UTC. Phase one isolates sparse and stale progress.
+Two controls and six alternatives train on the same 32k web episodes.
+Use the unchanged slot benchmark on clean data. Auxiliary stress tests
+mask 35% of progress readings or replay a reading up to four samples old,
+preserving times, other fields and outcomes. Each model gets one slot per
+four jobs. No benchmark results have been promoted from this search.
+
+**Worker handoff.** From the repo root, inspect
+`tail .scratch/s24/pipeline/log` and the latest score files. The scheduling
+helper is local in `.scratch/s24/worker.py`. If interrupted, run
+`bash .scratch/s24/start.sh` to resume. A file lock prevents duplicates.
+Check progress every review. If the log says complete, use results to design
+and launch the next distinct workload before the next gap. Do not overwrite
+existing batches or retrain identical models just to fill time. Before a
+timed browser benchmark create `.scratch/s24/pipeline/pause` and wait for
+the worker to finish its current batch and release the lock. Remove that
+marker and resume afterwards. The launcher enforces a 00:41 UTC cutoff on
+22 December, before the final blind run. Preserve the deadline if replacing it.
+
+Reproduce individual scores with
+`python -c 'from scripts.sprint24.uncertainty import experiment; print(experiment(1744))'`.
+Development seeds 1744–1753 screen all variants. Rank the six alternatives
+by twice clean hits plus missing and stale hits. Freeze the top two alongside
+base and history for 1754–1773. Transfer to twelve batches of 64 groups
+via scripts.forecast.downloads, offsets 30000 + 256 times the batch index.
+Use experiment with the chosen names and transfers path for each batch.
+Keep these separate from the five fixed benchmarks. No other timed
+measurements during collection. Retain a record of stalls and dropped jobs.
