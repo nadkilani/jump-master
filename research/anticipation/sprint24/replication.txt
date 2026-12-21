@@ -1,0 +1,7 @@
+fixed recent trial03 [143 126 137]
+flat [44 43 42]
+random [35 33 31]
+growing [23 26 30]
+shrinking [27  6 14]
+late_burst [14 18 20]
+candidate only 17 fixed only 23

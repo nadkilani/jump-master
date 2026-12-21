@@ -1,0 +1,210 @@
+{
+  "click-button": [
+    {
+      "seed": 1,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 2,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 3,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 4,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 5,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 6,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 7,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 8,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 9,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 10,
+      "clicks": 1,
+      "outcome": "pass"
+    }
+  ],
+  "click-link": [
+    {
+      "seed": 1,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 2,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 3,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 4,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 5,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 6,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 7,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 8,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 9,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 10,
+      "clicks": 1,
+      "outcome": "pass"
+    }
+  ],
+  "click-test-2": [
+    {
+      "seed": 1,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 2,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 3,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 4,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 5,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 6,
+      "clicks": 0,
+      "outcome": "timeout"
+    },
+    {
+      "seed": 7,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 8,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 9,
+      "clicks": 1,
+      "outcome": "pass"
+    },
+    {
+      "seed": 10,
+      "clicks": 1,
+      "outcome": "pass"
+    }
+  ],
+  "click-button-sequence": [
+    {
+      "seed": 1,
+      "clicks": 2,
+      "outcome": "pass"
+    },
+    {
+      "seed": 2,
+      "clicks": 2,
+      "outcome": "pass"
+    },
+    {
+      "seed": 3,
+      "clicks": 2,
+      "outcome": "pass"
+    },
+    {
+      "seed": 4,
+      "clicks": 2,
+      "outcome": "pass"
+    },
+    {
+      "seed": 5,
+      "clicks": 2,
+      "outcome": "pass"
+    },
+    {
+      "seed": 6,
+      "clicks": 0,
+      "outcome": "timeout"
+    },
+    {
+      "seed": 7,
+      "clicks": 2,
+      "outcome": "pass"
+    },
+    {
+      "seed": 8,
+      "clicks": 2,
+      "outcome": "pass"
+    },
+    {
+      "seed": 9,
+      "clicks": 2,
+      "outcome": "pass"
+    },
+    {
+      "seed": 10,
+      "clicks": 2,
+      "outcome": "pass"
+    }
+  ]
+}
