@@ -380,12 +380,16 @@
         "elements": {"type": "array", "maxItems": 150, "items": {"$ref": "#/$defs/AXElement"}},
         "truncated": {"type": "boolean"},
         "unchanged": {"type": "boolean"},
+        "delta": {"type": "boolean", "description": "When true, `elements` contains only added/updated entries and `removed` lists removed element numbers against `base_table` (same frame size, monotonic frame_seq). Clients and brains that do not support deltas omit or ignore it."},
+        "base_table": {"type": "string", "description": "Required when `delta` is true: the `table` id this incremental update applies to."},
+        "removed": {"type": "array", "maxItems": 150, "items": {"type": "integer", "minimum": 1}, "description": "Optional with `delta: true`: element numbers removed since `base_table`."},
         "front_unread": {"type": "string", "enum": ["not_responding"], "description": "Only from a client sharing the whole desktop, and only when the window in front gave no element: why. `not_responding`: its app does not answer the accessibility reader (the OS calls it not responding, or the read ran out of time), so `elements` holds the taskbar's alone and a later table may list the app's. Left out for every other reason (no window in front, an excluded app, the client's own window, an app with no accessibility tree) and once the window in front is read again. A table that differs from the last only in this field is sent in full, not as `unchanged`. Older clients leave it out."},
         "page_text": {"type": "string", "maxLength": 8000, "description": "Only from a client bound to a web page of its own (a desk): the readable text of the page in reading order, starting with the first text that shows in the frame and running on below it, one line per block or table row with ` | ` between its cells, cut at 8000 characters. Never the value of a password field or of any form field, never hidden text. Page content, so untrusted. A table that differs from the last only in this field is sent in full, not as `unchanged`. Other clients and older clients leave it out."}
       },
       "examples": [{"table": "t1", "frame_seq": 17, "frame": [1280, 800], "elements": [{"n": 1, "role": "button", "title": "Search", "x": 700, "y": 130, "w": 68, "h": 28}]},
                    {"table": "t2", "frame_seq": 18, "frame": [1280, 800], "elements": [{"n": 1, "role": "button", "title": "Start", "x": 600, "y": 756, "w": 40, "h": 40}], "front_unread": "not_responding"},
-                   {"table": "t3", "frame_seq": 19, "frame": [1280, 800], "elements": [{"n": 1, "role": "link", "title": "Portugal", "x": 40, "y": 120, "w": 90, "h": 20}], "page_text": "Portugal\nCapital | Lisbon\nCurrency | Euro (EUR)"}]
+                   {"table": "t3", "frame_seq": 19, "frame": [1280, 800], "elements": [{"n": 1, "role": "link", "title": "Portugal", "x": 40, "y": 120, "w": 90, "h": 20}], "page_text": "Portugal\nCapital | Lisbon\nCurrency | Euro (EUR)"},
+                   {"table": "t4", "base_table": "t3", "delta": true, "frame_seq": 20, "frame": [1280, 800], "removed": [1], "elements": [{"n": 2, "role": "button", "title": "Confirm", "x": 120, "y": 120, "w": 80, "h": 28}]}]
     },
 
     "SessionCreated": {
