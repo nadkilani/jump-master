@@ -1,0 +1,113 @@
+{
+  "train_jobs": 1920,
+  "ood_jobs": 360,
+  "overall": {
+    "fixed": {
+      "hits": 176,
+      "total": 360,
+      "pct": 48.89
+    },
+    "recent_speed": {
+      "hits": 191,
+      "total": 360,
+      "pct": 53.06
+    },
+    "trend": {
+      "hits": 206,
+      "total": 360,
+      "pct": 57.22
+    },
+    "eta_forest": {
+      "hits": 149,
+      "total": 360,
+      "pct": 41.39
+    },
+    "window_forest": {
+      "hits": 173,
+      "total": 360,
+      "pct": 48.06
+    },
+    "blend_recent_eta": {
+      "hits": 162,
+      "total": 360,
+      "pct": 45.0
+    }
+  },
+  "by_family": {
+    "thermal_throttle": {
+      "fixed": 23,
+      "recent_speed": 25,
+      "trend": 37,
+      "eta_forest": 36,
+      "window_forest": 28,
+      "blend_recent_eta": 29
+    },
+    "cache_warmup": {
+      "fixed": 25,
+      "recent_speed": 40,
+      "trend": 40,
+      "eta_forest": 20,
+      "window_forest": 28,
+      "blend_recent_eta": 35
+    },
+    "bimodal_stall": {
+      "fixed": 34,
+      "recent_speed": 34,
+      "trend": 34,
+      "eta_forest": 41,
+      "window_forest": 38,
+      "blend_recent_eta": 37
+    },
+    "sawtooth_gc": {
+      "fixed": 31,
+      "recent_speed": 58,
+      "trend": 58,
+      "eta_forest": 2,
+      "window_forest": 32,
+      "blend_recent_eta": 24
+    },
+    "late_collapse": {
+      "fixed": 34,
+      "recent_speed": 0,
+      "trend": 1,
+      "eta_forest": 13,
+      "window_forest": 15,
+      "blend_recent_eta": 1
+    },
+    "jitter_burst": {
+      "fixed": 29,
+      "recent_speed": 34,
+      "trend": 36,
+      "eta_forest": 37,
+      "window_forest": 32,
+      "blend_recent_eta": 36
+    }
+  },
+  "paired_pp_vs_recent_speed": {
+    "fixed": [
+      -4.17,
+      -9.17,
+      0.56
+    ],
+    "trend": [
+      4.17,
+      2.22,
+      6.67
+    ],
+    "eta_forest": [
+      -11.67,
+      -17.22,
+      -6.39
+    ],
+    "window_forest": [
+      -5.0,
+      -9.17,
+      -0.56
+    ],
+    "blend_recent_eta": [
+      -8.06,
+      -11.67,
+      -4.44
+    ]
+  }
+}
