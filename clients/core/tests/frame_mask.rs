@@ -1,5 +1,4 @@
-//! Password fields blacked out of frames (#17), frames that are never held
-//! back for a field that might be one (as in the original), and capture
+//! Password fields blacked out of frames (#17), Windows privacy holds, and capture
 //! following the shared app to another display (#31).
 //! A whole session against a scripted brain in memory, with the fake OS
 //! backends: nothing on this machine is captured or touched.
@@ -115,6 +114,56 @@ fn private_frames_mask_the_targets_fields_inside_the_region_only() {
     brain.frame(true);
     assert_eq!(*h.masks.borrow(), vec![vec![FIELD, edge]]);
     assert_eq!(h.secure_reads.borrow()[0], Some(APP), "only the bound app is asked");
+}
+
+#[test]
+fn windows_waits_for_a_usable_mask_before_grabbing_or_sending() {
+    for private in [false, true] {
+        let (mut c, mut brain, h) = session("freefall-windows/test", Mode::DryRun, private);
+        *h.pointer.borrow_mut() = Some(Point { x: 5.0, y: 5.0 });
+        c.hold_report_after = 0.0;
+        h.secure_next.borrow_mut().extend([
+            Err("provider-specific detail".into()),
+            Ok(vec![FIELD, [0.0, 0.0, 0.0, 20.0]]),
+            Ok(vec![FIELD, [f64::NAN, 1.0, 5.0, 5.0]]),
+            Ok(vec![FIELD]),
+        ]);
+        for attempt in 0..3 {
+            assert!(!c.capture_once().unwrap());
+            assert!(c.frames_held().is_some());
+            if attempt == 0 {
+                let state = brain.expect(ev::CLIENT_STATE);
+                assert_eq!(state["frames_held"], "frame held: Windows could not check password field locations");
+            }
+            assert!(brain.idle());
+            assert_eq!(*h.grabs.borrow(), 0);
+        }
+        assert!(c.log.iter().all(|l| !l.contains("provider-specific detail")));
+        assert!(c.capture_once().unwrap());
+        assert!(brain.expect(ev::CLIENT_STATE).get("frames_held").is_none());
+        assert_eq!(brain.frame(private)["seq"], 1);
+        assert_eq!(*h.masks.borrow(), vec![vec![FIELD]]);
+        assert!(c.frames_held().is_none());
+    }
+}
+
+#[test]
+fn windows_recheck_waits_for_a_new_observation_after_a_mask_failure() {
+    let (mut c, mut brain, h) = session("freefall-windows/test", Mode::Background, true);
+    assert!(c.capture_once().unwrap());
+    brain.frame(true);
+    *h.secure_fail.borrow_mut() = Some("busy".into());
+    let refused = command(&mut brain, &mut c, click(1, "background"));
+    assert_eq!(refused[0]["error"], "stale_target");
+    *h.secure_fail.borrow_mut() = None;
+    assert_eq!(command(&mut brain, &mut c, click(1, "background"))[0]["error"], "stale_target");
+    assert_eq!(*h.grabs.borrow(), 1);
+    assert!(h.posted.borrow().is_empty());
+    assert!(c.capture_once().unwrap());
+    brain.frame(true);
+    assert_eq!(command(&mut brain, &mut c, click(1, "background"))[0]["error"], "stale_target");
+    assert!(h.posted.borrow().is_empty());
+    assert_eq!(command(&mut brain, &mut c, click(2, "background"))[0]["ok"], true);
 }
 
 #[test]
