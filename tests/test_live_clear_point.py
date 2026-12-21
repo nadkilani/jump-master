@@ -76,3 +76,26 @@ def test_same_name_wrapper_and_inner_button_do_not_occlude_each_other():
     inner = _btn("Submit", 38, 142, 95, 31)
     assert clear_point(wrapper, [wrapper, inner]) == (80, 152)
     assert clear_point(inner, [wrapper, inner]) == (85, 157)
+
+
+def test_live_agent_numbered_uses_clear_point_and_abstains_when_covered():
+    from test_live_screen_list import agent
+
+    primary = _btn("Primary", 81, 70, 40, 40)
+    secondary = _btn("Secondary", 96, 68, 40, 40)
+    covered = _btn("Resume", 300, 100, 40, 30)
+    modal = {"role": "AXGroup", "title": "Dialog", "x": 280, "y": 80, "w": 120, "h": 100, "layer": "dialog"}
+    a, _calls, _act = agent([primary, secondary, covered, modal])
+
+    async def go():
+        await a.refresh_list()
+        # Find the list numbers for Primary and Resume.
+        nums = {e.name: n for n, e in a.resolver.screen.newest.items()}
+        hit, err = await a._numbered(nums["Primary"])
+        assert err is None and hit is not None
+        assert 81 <= hit.x < 96 and 70 <= hit.y < 110
+
+        blocked, berr = await a._numbered(nums["Resume"])
+        assert blocked is None and berr is not None and "covered" in berr
+
+    asyncio.run(go())

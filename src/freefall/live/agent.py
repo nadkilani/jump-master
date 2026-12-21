@@ -42,6 +42,7 @@ from .resolve import (
     ScreenList,
     by_role_and_name,
     centre,
+    clear_point,
     confirm,
     confirm_same,
     match_ax,
@@ -2008,7 +2009,10 @@ class LiveAgent:
                 return None, f"#{n} ({entry.describe()}) is not listed now: {NOT_ANSWERING_REASON}"
             fresh = "a new screen list was sent" if sent else "the newest screen list shows what is there"
             return None, f"#{n} ({entry.describe()}) is no longer on screen; {fresh}"
-        x, y = centre(c)
+        pt = clear_point(c, known)
+        if pt is None:
+            return None, f"#{n} ({entry.describe()}) is covered by another control on screen"
+        x, y = pt
         r.stats["list"] += 1
         ms = (time.perf_counter() - t0) * 1000
         f = Found(x, y, entry.describe(), "list", ms, 1.0, c.get("role", ""), rect_of(c))
