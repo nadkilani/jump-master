@@ -80,6 +80,10 @@ class Blend:
     def probability(self, prefix) -> float:
         """Estimate slot utility from one observed prefix. No dispatch or threshold."""
         x = _features(prefix, self.tree.encoder)
+        return self.combine(prefix, x, self.tree._predict(x))
+
+    def combine(self, prefix, x, tree_score):
+        """Reuse the first stage when evaluating a subset of neural predictions."""
         z = [
             max(-5.0, min(5.0, (v - c) / s))
             for v, c, s in zip(x + temporal(prefix), self.center, self.scale, strict=True)
@@ -91,7 +95,7 @@ class Blend:
         logit = bias + math.sumprod(weights, z)
         tail = math.exp(-abs(logit))
         neural = (tail if logit < 0 else 1) / (1 + tail)
-        return (self.tree._predict(x) + neural) / 2
+        return (tree_score + neural) / 2
 
     def pick(self, prefixes) -> int:
         if len(prefixes) != 4:

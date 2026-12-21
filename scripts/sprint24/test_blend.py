@@ -68,3 +68,30 @@ class BlendTests(unittest.TestCase):
                 Blend.load(json.dumps(data).encode())
         with self.assertRaises(ValueError):
             Blend.load(b" " * (2**21 + 1))
+
+    def test_shortlist_agrees_with_restricted_full_scorer(self):
+        from .shortlist import Shortlist, candidates, cut
+
+        self.assertEqual(candidates([0.5, 0.5, 0.5, 0.1], None), [0, 1])
+        self.assertEqual(candidates([0.5, 0.5, 0.5, 0.1], 0), [0, 1, 2])
+        self.assertEqual(cut([0.0, 0.2, 0.1], 0.75), 0.2)
+        self.assertEqual(cut([0.0, 0.2, 0.1], 0.99), 1.0)
+        with self.assertRaises(ValueError):
+            candidates([0.0] * 4, math.nan)
+        model = Blend.load(self.payload)
+        prefixes = [[(0, i / 4, True, False, 0, False)] for i in range(4)]
+        scores = [model.tree.probability(p) for p in prefixes]
+        for margin in (None, 0, 0.05, 1.0):
+            keep = candidates(scores, margin)
+            expected = max(keep, key=lambda i: model.probability(prefixes[i]))
+            self.assertEqual(Shortlist(model, margin).pick(prefixes), expected)
+
+    def test_full_shortlist_counts_every_group_and_reproduces_the_winner(self):
+        from .shortlist import simulate
+
+        model = Blend.load(self.payload)
+        rows = [([(0, i / 8, True, False, 0, False)], "failed", 300 if i % 2 else 80) for i in range(8)]
+        (_, counts), missed, calls = simulate(rows, model, model.tree, model.tree, [1.0])
+        np.testing.assert_equal(counts[:, -1], counts[:, 4])
+        np.testing.assert_equal(missed[:, -1], False)
+        np.testing.assert_equal(calls, [[4], [4]])

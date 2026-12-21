@@ -34,6 +34,13 @@ def profile(root: Path, rank: Path | None = None, blend: Path | None = None):
             trees = len(model.tree.trees if isinstance(model, Blend) else model.trees)
         results[name] = dict(trees=trees, json_bytes=len(payload), live_bytes=live, peak_bytes=peak)
 
+    for name, times in time_groups(root, models).items():
+        results[name].update(times)
+    return results
+
+
+def time_groups(root, models):
+    results = {name: {} for name in models}
     groups = [json.loads(line) for line in (root / "groups.jsonl").read_text().splitlines()]
     if len(groups) != 1050:
         raise ValueError("expected 50 warmup and 1000 measured groups")
