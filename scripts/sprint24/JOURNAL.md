@@ -1458,3 +1458,222 @@ transfer and failure recall, checking whether chosen jobs can be
 calibrated on web data alone, then testing an exported predictor's
 time and memory. Preserve the browser challenge for confirmation
 before the final freeze.
+
+## 05:38 UTC — paired transfer diagnostics
+
+Revisions 601c0af and 5ee74fa. [Mixed-source commands](README.md#can-two-sensors-compete-for-the-same-slot),
+[swap](README.md#paired-meter-control) and
+[resolution test](README.md#meter-calibration-at-unfamiliar-resolutions).
+Completed 24 batches at 05:37:55 UTC. Of 6,144 transfers, dropped
+0 stable, 336 variable and 728 burst in blocks of eight. This
+conditions the results on the full block still being pending.
+Verified all batch receipts and matched all eight decile controls
+on hits, failed hits and choice differences. Each column below
+spends 2,540 slots. The first pairs transfers with simulated jobs.
+The other two use the same transfers twice under complementary meter
+assignments. Do not pool these samples. Parentheses give failed hits.
+
+| Ranker | Transfers + simulation / 1,360 | Ten steps / 1,520 | Unseen resolutions / 1,520 |
+|---|---:|---:|---:|
+| ETA | 922 (162) | 1,162 (244) | 1,167 (242) |
+| Boosted | 814 (152) | 1,066 (215) | 1,097 (222) |
+| Direct | 858 (166) | 1,156 (238) | 1,155 (242) |
+| Mixed | 1,063 (204) | 1,220 (238) | 1,268 (246) |
+| Routed | 1,067 (209) | 1,166 (226) | 1,167 (230) |
+| Calibrated | 1,067 (207) | 1,164 (224) | 1,166 (230) |
+| Offset | 1,070 (207) | 1,156 (224) | 1,159 (229) |
+| Dual | — | 1,224 (245) | 1,233 (241) |
+| Precision | — | 1,265 (247) | 1,261 (238) |
+
+Routing by sensor was weak on mixed workflows and lost 54 to mixed
+on deciles. The continuous precision correction gained 45 vs mixed
+on deciles [1.59, 4.30 points], with +93 coarse hits offset by −48
+byte hits. Failed selections changed by +22 coarse and −13 byte.
+On unfamiliar widths it lost seven [−1.84, 0.93 points], including
+eight failures. Coarse Brier still improved from .12411 to .10969.
+An aggregate calibration gain can hide poorer competition for the
+slot. Reject general promotion. Check the untouched shared queue
+before changing any calibration procedure. No change to the primary
+benchmarks here.
+
+## 05:42 UTC — calibrating selected jobs and measuring inference
+
+Revision f21340a. [Commands, clock caveats and public evidence](README.md#confidence-after-selection).
+Third-party OpenDive Calculator logs showed both a timeout and a success
+with a first recorded accessibility difference of 1 ms. Independently
+checked the [traces](https://github.com/phnx-labs/OpenDive/blob/5cbb574edf96efb192f698ff8d55575c81aeb2f7/experiments/results-exp10.json#L12-L55)
+and the harness. Its baseline predates the post-speech clock. Keep
+the verified terminal event as the training target. These traces do
+not establish a Skydive latency baseline.
+
+Ran 05:40:16–05:42:21, training 212, clean web calibration 2000212,
+development 2030–2039. The first four columns below carry forward
+the isolated 2028–2029 browser results. The fifth uses independent
+20,000-group simulation. None of these rankers controls the browser.
+
+| Observer + scheduler | Reaction p95 ms | Workflow median ms | Exact ≤500 | Corrected ≤40 | Hits / 8,020 | Failed | Waste / 20k |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.7 | 507.00 | 79/180 | 51/80 | 4,274 | 416 | 15,726 |
+| Captured + boosted | 0.5 | 375.25 | 178/180 | 80/80 | 5,737 | 747 | 14,263 |
+| Captured + direct | 0.5 | 375.25 | 178/180 | 80/80 | 5,911 | 808 | 14,089 |
+| Captured + randomized tree | 0.5 | 375.25 | 178/180 | 80/80 | 5,953 | 867 | 14,047 |
+| Captured + auxiliary | 0.5 | 375.25 | 178/180 | 80/80 | 5,961 | 938 | 14,039 |
+| Captured + blend | 0.5 | 375.25 | 178/180 | 80/80 | 6,007 | 914 | 13,993 |
+| Captured + stack | 0.5 | 375.25 | 178/180 | 80/80 | 5,981 | 843 | 14,019 |
+
+The blend gained 270 vs boosted [2.67, 4.13 points]. The stack lost
+26 vs blend [−0.88, 0.19] including 71 fewer useful failure checks.
+Those are lost preparation opportunities. All actual failure monitoring
+remains independent. Do not replace the blend with the stack.
+
+| Forecast on chosen job | Bias | ECE10 | Brier | Late Brier | Unrelated Brier |
+|---|---:|---:|---:|---:|---:|
+| Boosted | −.01015 | .02735 | .17019 | — | — |
+| Blend | −.06717 | .06717 | .17786 | .17486 | .17856 |
+| All web calibration | −.01318 | .02363 | .17343 | .17232 | .17567 |
+| Winner calibration | −.01985 | .02144 | .17326 | .17174 | .17488 |
+| Stack | −.01482 | .01539 | .17271 | .17149 | .17597 |
+
+The blend was underconfident. On the *same choices* the winner fit
+reduced Brier by .00460 [−.00519, −.00396 for corrected minus raw].
+Both scalar fits preserved every choice. The small difference between
+them needs replication. Brier across selectors also reflects different
+job difficulty. Despite better calibration on synthetic groups, winner
+Brier was .26349, .36554 and .39398 on reused stable, variable and
+burst recordings. Do not use the probability for any safety decision.
+
+For 80,000 primary and 4,872 transfer prefixes the data-only blend
+matched the fitted model within 1e-12, with identical first maxima.
+It retains 8,113 neural parameters and 100 trees. JSON 233,992 bytes,
+traced live/peak load 588,006/1,294,087 bytes. Isolated standard-library
+median/p95 per group was 684.88/1,297.71 µs vs 90.78/217.30 for boosted
+and 176.67/418.71 for direct. This is Linux Python cost. For illustration
+only, 270 extra hits at 7.5 ms each save 0.101 ms per group on average
+even if all work is reusable. A synchronous extra 0.594 ms at the
+median could erase that gain. Keep ranking off the critical path and
+prioritize matching the incumbent's cost before promotion.
+
+## 05:44 UTC — shortlists at a fixed preparation budget
+
+Revision bcd3713. [Commands](README.md#spend-fewer-neural-evaluations).
+At the eight-minute checkpoint all export and calibration tests had
+passed and the fresh shortlist comparison was running. It completed
+at 05:44:20. Model 212, web margin seed 3002040, test 2040–2049.
+Retain the 05:42 browser columns above. Compare the fifth measure on
+7,931 opportunities in 20,000 fresh groups. Late is a paired replay.
+
+| Policy | Hits | Failed | Waste | Late hits | Full winners omitted | Neural calls/group | Median / p95 µs |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ETA | 4,216 | 419 | 15,784 | 4,216 | — | 0 | — |
+| Boosted | 5,718 | 754 | 14,282 | 5,665 | — | 0 | 97 / 364 |
+| Direct | 5,826 | 792 | 14,174 | 5,787 | — | 0 | — |
+| Randomized | 5,814 | 849 | 14,186 | 5,805 | — | 0 | 165 / 500 |
+| Blend | 5,882 | 872 | 14,118 | 5,818 | 0 | 4 | 767 / 2,009 |
+| Top two | 5,874 | 873 | 14,126 | 5,828 | 202 | 2 | 452 / 1,302 |
+| 95% margin | 5,826 | 854 | 14,174 | 5,801 | 1,234 | .165 | 169 / 637 |
+| 99% margin | 5,861 | 866 | 14,139 | 5,828 | 316 | .775 | 181 / 1,002 |
+
+The fixed pair lost eight vs full [−.27, .06 points]. Learned margins
+.00604 and .03943 omitted the full winner in 6.17% and 1.58% of groups,
+above their web targets. With a late clock these rose to 9.32% and
+3.60%. On stable links the wider rule required 3.35 neural calls on
+average. Keep top two as a cost comparator. Neither margin demonstrated
+a reliable bound on shifted data. Runtime shows variability across the
+two isolated runs. Compare policies within each run.
+
+## 05:46 UTC — two independent temporal repeats
+
+Used the 05:27 replication commands. Seed 210 ran 05:38:14–05:39:49.
+Seed 211 ran 05:44:20–05:45:46. The temporal encoder moved unchanged
+to observations.py at f21340a and the reporter gained optional names.
+The default comparisons are unchanged. Combine disjoint development
+groups from 209–211 only. Browser scores remain those at 05:25.
+
+| Fit | Opportunities | Boosted | Randomized tree | Blend | Paired blend gain vs boosted, 95% interval in points |
+|---|---:|---:|---:|---:|---:|
+| 209 | 8,003 | 5,826 | 6,021 | 6,073 | [2.35, 3.85] |
+| 210 | 7,978 | 5,771 | 5,978 | 6,003 | [2.19, 3.64] |
+| 211 | 8,023 | 5,782 | 6,000 | 6,050 | [2.64, 4.08] |
+
+Across 60,000 groups with 24,004 opportunities, ETA covered 12,902,
+boosted 17,379 (72.40%), direct 17,853, randomized 17,999 (74.98%)
+and blend 18,126 (75.51%). Wasted slots in that order were 47,098,
+42,621, 42,147, 42,001 and 41,874. Blend gained 350 ready and 397
+failed checks vs boosted. Its advantage vs randomized was 127 total
+and 96 failed. The 210 interval vs randomized included zero. Selected
+ECE10 on the three blends was .0555, .0661 and .0569 vs .0277, .0292
+and .0311 on boosted before calibration.
+
+The randomized tree beat the blend by 46 when watches started late
+and by 102 when status came from an unrelated job. On coarsened
+meters the blend gained 167. Homogeneous Word, Excel, PowerPoint
+and media results for randomized → blend were 2,377 → 2,397 of 3,227,
+1,385 → 1,394 of 1,670, 1,134 → 1,121 of 1,637, and 2,442 → 2,457
+of 3,364. The three fits reused identical transfer recordings. Count
+those once. The blend got 117/131 on stable, 181–182/250 on variable
+and 250–255/351 on burst. The repeat gains on simulation warrant a
+cheaper challenger. The full network stays experimental.
+
+## 05:48 UTC — test a matched inference budget
+
+Revision 7b87b68, [commands](README.md#matched-tree-cost). Seed 213,
+fresh 2050–2059. Ran 05:46:16–05:48:11. Four 128k training mixes.
+Every challenger used the base 16 features and exactly 57 trees,
+maximum 15 leaves. Hybrid substituted 5,640 historical transfers.
+Compare the fifth score on 20,000 groups. Use the 05:42 browser
+columns for this independent simulation. Parentheses give the number
+of useful failure preparations. Late is a replay of the original
+jobs with an unknown start time.
+
+| Policy | Hits / 7,985 | Waste | Late | Stable / 131 | Variable / 250 | Burst / 351 | Median / p95 µs |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ETA | 4,239 (416) | 15,761 | 4,239 | 123 | 180 | 247 | — |
+| Boosted | 5,790 (767) | 14,210 | 5,755 | 113 | 182 | 239 | 79.57 / 190.98 |
+| Direct, larger | 5,954 (838) | 14,046 | 5,919 | 120 | 180 | 244 | 168.76 / 369.22 |
+| Clean | 5,823 (798) | 14,177 | 5,778 | 118 | 181 | 250 | 81.15 / 192.27 |
+| Masked | 5,848 (802) | 14,152 | 5,779 | 118 | 181 | 250 | 79.21 / 185.99 |
+| Randomized | 5,869 (859) | 14,131 | 5,798 | 117 | 182 | 248 | 80.15 / 192.87 |
+| Hybrid | 5,833 (828) | 14,167 | 5,681 | 120 | 211 | 298 | 79.42 / 201.35 |
+
+At nearly equal median cost randomized gained 79 [0.34, 1.62 points]
+vs boosted, with +92 failure checks and −13 ready. Its selected ECE10
+was .05937 vs .02600 on boosted. Masked gained 58 [0.14, 1.30]
+including +35 failures and +23 ready, with selected ECE10 .02245.
+Hybrid gained 29 and 59 vs boosted on reused variable and burst links
+but lost 74 on late watches. No promotion. Require both types of
+opportunity to hold up across new fits. Replicate all four challengers
+with 214/2060 and 215/2070. Check transfer generalization on the
+queued contention data, keeping repeated views separate.
+
+**Validation.** Scoped Ruff passed on 59 files. 98 Linux tests passed
+in 25.59 s, including finite parameters, portable prediction parity,
+winner calibration, shortlist ties and the training budget. Diff
+checks were clean. Repository-wide `make ci` still stops at the same
+25 unrelated style errors. The output matched the earlier run byte
+for byte. No checks were weakened.
+
+```sh
+python -m unittest scripts.sprint24.test_{budget,calibrate,blend,shared_link,temporal,fence,meter,local,preparse,profile_shift,source_mix,interrupt,verifier,failure_rank,shadow,adapt,bench,receipt,stream,reliability,uncertainty,window}
+```
+
+**05:50 UTC handoff.** Both [Windows jobs on 3cd658a](https://github.com/nadkilani/jump-master/actions/runs/50735463145)
+passed before this push. They do not exercise this Linux lab. The shared
+queue worker resumed at 05:48:11. Two of 12 batches complete at 05:50:08.
+A single waiting worker will check 213 on the shared measurements,
+then fit and assess 214 and 215. Look under `.scratch/s24` in
+`shared.log`, `shared/result.jsonl`, `confirm-budget.log` and
+`budget/{213,214,215}{.jsonl,-shared.json}`. Do not start another
+worker if these are active. If missing, use `bash .scratch/s24/start-shared.sh`
+first for unfinished collection and `bash .scratch/s24/start-confirm-budget.sh`
+for unfinished evaluation. Both check the exclusive lock and checkpoint
+between batches, with the same 00:41 UTC shutdown. A pause request
+during shared collection requires resuming the waiting scorer once
+collection is complete. Use the README commands on another machine.
+
+Keep captured + boosted as provisional incumbent. Next compare failure
+and ready gains for each training mix, including on the shared queue.
+If the compact hybrid only wins on transfers, test whether trusted
+sensor provenance justifies separate calibration before combining
+ranks. Drop further model compression unless it improves total
+verified time. First free development seed 2080, training seed 216.
+Blind range untouched. Next scheduled two-hour review at 07:25 UTC.

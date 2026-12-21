@@ -979,3 +979,123 @@ transfers. Resample the four paired decisions of each eight-transfer
 block together. A small spread in completion times can leave little
 advantage over ETA. Report eligibility, discards and missed failures
 alongside overall hits.
+
+## Confidence after selection
+
+[OpenDive's third-party Skydive Calculator traces](https://github.com/phnx-labs/OpenDive/blob/5cbb574edf96efb192f698ff8d55575c81aeb2f7/experiments/results-exp10.json#L12-L55)
+record the first accessibility change at 0.001 seconds on both a
+successful task and one where the expected result never appeared in
+90 seconds. Their [watcher](https://github.com/phnx-labs/OpenDive/blob/5cbb574edf96efb192f698ff8d55575c81aeb2f7/agent/h2h.py#L61-L80)
+compares with an earlier tree. The [timer starts after speech](https://github.com/phnx-labs/OpenDive/blob/5cbb574edf96efb192f698ff8d55575c81aeb2f7/agent/h2h.py#L159-L170).
+Some work could precede that clock. These Mac traces illustrate why
+we measure verified outcomes separately. They do not establish any
+Skydive reaction time comparable with the local fixture.
+
+After the original portable exports and historical cohorts are available,
+use a fresh training seed and ten fresh development seeds.
+
+```sh
+root=.scratch
+mkdir -p "$root/confidence"
+python -m unittest scripts.sprint24.test_{calibrate,blend,temporal}
+python -m scripts.sprint24.calibrate "$root" --train-seed 212 --first 2030 \
+  --export "$root/confidence/212.json" > "$root/confidence/212.jsonl"
+python -S -m scripts.sprint24.latency "$root/portable" "$root/rank/rank.json" "$root/confidence/212.json"
+```
+
+Generate another 32,000 clean web jobs using seed 2000212, shuffle
+and form four-job groups. These jobs are disjoint from fitting the
+rankers, selecting neural epochs and measuring performance. Fit two
+logistic mappings of the blend logit, once on every job and once
+on the 8,000 winners. Apply each only after selection, so their
+choices and failure counts equal the original blend's. Separately,
+fit a logistic stack of direct, randomized and auxiliary network
+logits on all web calibration jobs. That model can change the choice.
+Report signed bias (prediction minus outcome), Brier score and ten-bin
+expected calibration error for selected jobs. Compare losses across
+policies by resampling pairs of four-job groups 2,000 times. The
+confidence interval concerns the difference in mean squared error
+on the respective chosen jobs.
+
+Export the uncalibrated blend as finite, dimension-checked JSON,
+retaining one neural head and the randomized tree. The standard-library
+reader needs Python 3.12 for `math.sumprod`. Compare every score
+(tolerance 1e-12) and first-maximum choice with the scientific model
+on the original simulation and prior transfer replays before writing
+the file. Keep it in scratch space. The calibration study is offline.
+Do not attach a threshold, permission or product action to the score.
+
+## Spend fewer neural evaluations
+
+```sh
+root=.scratch
+model="$root/confidence/212.json"
+python -m scripts.sprint24.shortlist "$root" "$model" --first 2040 > "$root/shortlist.jsonl"
+python -S -m scripts.sprint24.shortlist "$root" "$model" --time "$root/shortlist.jsonl"
+```
+
+Hold fixed the four pending jobs and single preparation slot. Compute
+the randomized tree score on every job. Compare calling the neural
+network for the tree's top two with retaining every job within a
+learned margin of the best tree score. Skip the network entirely
+when only one remains. Reuse tree features. Choose the maximum blend
+within the shortlist, preserving first-index ties.
+
+On disjoint shuffled web groups measure the difference between the
+best tree score and the tree score of the full blend's winner. Set
+the margin at order statistic ceil((n + 1) × coverage), with coverage
+0.95 or 0.99. These labels refer to agreement with the full predictor,
+not ground truth. Coverage need not hold under distribution shift.
+In offline scoring compute all counterfactuals once. In the separate
+standard-library timing run execute only the requested candidates.
+Keep independent failure and cancellation handling unchanged.
+
+## Matched tree cost
+
+```sh
+root=.scratch
+python -m scripts.sprint24.budget "$root" "$root/budget/213" --first 2050 --train-seed 213
+python -S -m scripts.sprint24.budget "$root" "$root/budget/213" --time
+```
+
+Keep the exact base encoder, maximum of 15 leaves and number of trees
+in the frozen boosted artifact. Compare clean, masked and randomized
+web training, each at 128,000 examples. Hybrid takes randomized rows
+and substitutes historical loopback transfers at offsets 30000 and
+46000 without increasing the sample count. Evaluation never uses
+those training batches. Disable early stopping to enforce the tree
+count. Check the first 512 shuffled training predictions and choices
+against the exported reader, then score fresh groups using only
+that reader. Use the same warmup, inference corpus and alternating
+order for all timed policies. Tree count constrains the model size
+but cannot guarantee equal runtime.
+
+After [transfer contention](#transfer-contention) finishes, compare
+the locked budget models and prior mixed ranker on the original byte
+readings too. Keep two decisions from the same eight-job block together.
+These are the same transfers as the paired sensor diagnostic, evaluated
+once, with no duplicate views. Run for each trained seed directory.
+For the two replications above 213, use 214 with 2060 and 215 with
+2070 as the corresponding first development seeds.
+
+```sh
+python - 213 <<'PY'
+import json
+import sys
+from pathlib import Path
+from scripts.sprint24 import budget, shared_link, temporal
+
+root = Path(".scratch")
+models = {}
+for name in budget.NAMES[1:]:
+    folder = root / "portable" if name in ("boosted", "direct") else root / "budget" / sys.argv[1]
+    models[name] = budget.Shadow.load((folder / f"{name}.json").read_bytes())
+models["mixed"] = budget.Shadow.load((root / "replication/mixed.json").read_bytes())
+blocks = []
+for i in range(shared_link.BATCHES):
+    path = root / "shared" / f"{shared_link.FIRST + 256*i}.jsonl"
+    blocks.append(budget.evaluate([json.loads(line) for line in path.read_text().splitlines()], models))
+names = budget.NAMES + ("mixed",)
+print(json.dumps(temporal.report(blocks, names, names)))
+PY
+```

@@ -100,3 +100,23 @@ arrives. Count each stale first record even if a later one is correct.
 Trace separately the physical interruption, first host detection and log
 commit. The Linux test starts at detection and ends at the append. It
 cannot establish a bound on stop delivery or make an external input atomic.
+
+## Measure whether the scheduler pays for itself
+
+Use the [selection experiment](README.md#confidence-after-selection)
+to export a synthetic model locally. Run the reader on Windows with
+the recorded synthetic four-job groups before shadowing a real worker.
+Load once outside the critical path. Compare the frozen boosted tree,
+the randomized tree and the temporal blend. Time the whole ranking
+call, including input checks and queue waits. Record CPU and elapsed
+time separately. A missing clock origin or unrelated warning feed is
+a separate cohort.
+
+On a disposable watch measure how much verified work each correct
+preparation actually saves. Subtract scheduling cost that blocks the
+response and account separately for wasted background CPU. A model
+can win more slots and still slow the workflow. In particular, the
+Linux temporal blend took about 0.6 ms longer per group than boosted.
+Do not delay a stop, failure check or ordinary verification for a
+ranking. The confidence study only recalibrates simulated outcomes.
+Neither probability nor rank proves a document is ready.
