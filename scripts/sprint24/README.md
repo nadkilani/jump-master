@@ -1263,3 +1263,59 @@ done
 Only compare eligible arms. The deterministic test stalls until after
 the first preview and checks both subscription orders on the same
 fixture before allowing the earliest proposal.
+
+## Forecast the observation time
+
+Use the web simulator, portable boosted and direct artifacts, and
+loopback recordings from [matched tree cost](#matched-tree-cost).
+This is a separate scheduling diagnostic. No timers, browser
+measurements, budgets or primary scoring have changed.
+
+```sh
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_timing
+for i in 219 220 221
+do
+  python -m scripts.sprint24.timing "$root" --train-seed "$i" --first "$((2124+(i-219)*10))"
+done
+```
+
+Train a 64/24-unit temporal network on 128,000 randomized web examples.
+Use 8,000 disjoint randomized web examples for early stopping on
+usefulness Brier score and for choosing a constant observation time for
+each baseline. The first head predicts a ready or failed event in
+(100, 500] ms. Seven additional heads predict cumulative probability
+from the same left endpoint through 150, 200, …, 450 ms. Sort the
+seven probabilities and cap them at the first head to prevent a
+decreasing cumulative estimate. For timing error, condition on all
+actually useful jobs, take the first bin crossing half the predicted
+useful probability and use its midpoint. Compare with 300 ms.
+
+Score the original useful slot independently. Forecast chooses the
+largest first head. Joint chooses the job and time maximizing predicted
+probability through that time multiplied by the remaining time to 500.
+Each still spends exactly one slot. Also isolate time choice by keeping
+the boosted or forecast job unchanged. Midpoint and extrapolate keep
+the boosted job, using 300 ms or a finite ETA rounded up to the next
+50 ms grid point and clipped to 150–450 ms. Missing ETA falls back
+to boosted's web validation time.
+
+For the diagnostic alone assume existing checks at 100 and 500 ms.
+Estimate how much earlier one additional read at time t could reveal
+a result in a group of four. If the selected job is useful and arrives
+by t, credit only positive time until ordinary evidence arrives, capped
+at 500 ms. Compare missing notices and a 50 ms delivery lag. With
+instant notification the extra read cannot help. No credit on quiet,
+revision, interruption, early or late outcomes. All ordinary checks,
+failure detection and cancellation remain independent. No forecast
+can establish a verdict. These optimistic estimates exclude ranking,
+queueing, read and verification cost. Transfer delays are to independently
+checked downloads, so earlier observability is a hypothetical assumption.
+
+Report mean savings over **all** groups. Delta triples give the mean
+and a normal 95% interval paired over adjacent group pairs. Reference
+is boosted with its validated constant, except that timed forecast
+uses its own fixed-time version. Report earlier failures separately.
+Slot intervals use the original block bootstrap. Rebased and original
+data share outcomes. Repeated transfer sets are not independent runs.
