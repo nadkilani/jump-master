@@ -15,6 +15,15 @@ from .stream import Stream
 
 FIXTURE = Path(__file__).with_name("fixture.js").read_text(encoding="utf-8")
 
+# The fixture dispatches synchronously. Return only the subsequent observation,
+# never a second proposal. A terminal observation can retain the same epoch.
+RECEIPT = """p => {
+    if (!window.propose(p)) return null;
+    const state = window.snapshot();
+    if (!state.stopped && state.epoch !== p.epoch + 1) throw new Error("unexpected receipt epoch");
+    return state;
+}"""
+
 
 def cases(seed, count):
     rng = random.Random(seed)
@@ -44,15 +53,30 @@ def run(page, case, policy):
     epoch = -1
     reads = refusals = 0
     stream = Stream(page) if policy == "stream" else None
+    observer = "event" if policy == "receipt" else policy
+    pending = None
+    attempted = -1
     try:
         while time.monotonic() < limit:
-            state = stream.read(epoch) if stream else page.evaluate(OBSERVE[policy], epoch)
-            reads += 1
+            if pending is None:
+                state = stream.read(epoch) if stream else page.evaluate(OBSERVE[observer], epoch)
+                reads += 1
+            else:
+                state, pending = pending, None
             if state["stopped"]:
                 break
             epoch = state["epoch"]
             proposal = choose(state)
-            if proposal and not page.evaluate("p => window.propose(p)", proposal):
+            if proposal and policy == "receipt":
+                if epoch <= attempted:
+                    continue  # A watchdog read cannot retry a refused proposal.
+                attempted = epoch
+                pending = page.evaluate(RECEIPT, proposal)
+                if pending is None:
+                    refusals += 1
+                else:
+                    reads += 1
+            elif proposal and not page.evaluate("p => window.propose(p)", proposal):
                 refusals += 1
             if policy == "poll":
                 time.sleep(0.05)
@@ -103,11 +127,15 @@ def main():
     parser.add_argument("--seed", type=int, default=1729)
     parser.add_argument("--trials", type=int, default=100)
     parser.add_argument("--raw", type=Path)
-    parser.add_argument("--stream", action="store_true", help="test persistent observation in place of coalescing")
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument("--stream", action="store_true", help="test persistent observation in place of coalescing")
+    variants.add_argument("--receipt", action="store_true", help="return an observation with each accepted proposal")
     args = parser.parse_args()
     if args.trials < 10 or args.trials % 10:
         parser.error("use complete blocks of ten trials")
-    policies = ("poll", "event", "stream") if args.stream else OBSERVE
+    policies = OBSERVE
+    if args.stream or args.receipt:
+        policies = ("poll", "event", "stream" if args.stream else "receipt")
     results = {policy: [] for policy in policies}
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
