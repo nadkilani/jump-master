@@ -94,14 +94,14 @@ def report(blocks, *, early=False):
     return paired_report(blocks, names)
 
 
-def paired_report(blocks, names, *, references=POLICIES[:3]):
+def paired_report(blocks, names, *, references=POLICIES[:3], cluster=2):
     """Preserve the ETA, boosted, direct reference order for every comparison."""
     if names[:3] != POLICIES[:3]:
         raise ValueError("unexpected reference order")
     possible, counts = (np.concatenate(a) for a in zip(*blocks))
     # Resample the same matched blocks for the primary score and failure checks.
     columns = np.column_stack([possible, counts[:, :, 0], counts[:, :, 1]])
-    pairs = columns.reshape(-1, 2, 1 + 2 * len(names)).sum(axis=1)
+    pairs = columns.reshape(-1, cluster, 1 + 2 * len(names)).sum(axis=1)
     rng = np.random.default_rng(621)
     draws = np.array([pairs[rng.integers(len(pairs), size=len(pairs))].sum(axis=0) for _ in range(2000)])
     failed = draws[:, 1 + len(names) :]
