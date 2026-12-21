@@ -2953,30 +2953,36 @@ class LiveAgent:
             rest = ""
         return f"{label} did not appear in {w.seconds:g} s{rest}"
 
-    async def _field_values(self, elements: list[dict] | None = None) -> dict[tuple[str, str], str]:
-        """What each named element on screen holds, by role and name (the
-        first of each): from `elements`, else from what is known of the
-        screen (the client is asked only when nothing is)."""
+    async def _field_values(self, elements: list[dict] | None = None) -> dict[tuple[str, str], str | None]:
+        """What each named element on screen holds, by role and name: `None`
+        when the field is masked/secure or shares its (role, name) with another
+        visible element (ambiguous), else its string value. Reads from
+        `elements`, else from what is known of the screen."""
         r = getattr(self, "resolver", None)
         if elements is None and r is not None:
             try:
                 elements = r.known(fresh_s=None) or await r.refresh()
             except Exception:
                 elements = None
-        out: dict[tuple[str, str], str] = {}
+        out: dict[tuple[str, str], str | None] = {}
         for c in elements or []:
             if isinstance(c, dict) and not c.get("side"):
-                value = c.get("value")
-                out.setdefault((element_role(c), element_name(c)), value if isinstance(value, str) else "")
+                key = (element_role(c), element_name(c))
+                if key in out or c.get("secure") or c.get("role") == "AXSecureTextField":
+                    out[key] = None
+                else:
+                    value = c.get("value")
+                    out[key] = value if isinstance(value, str) else ""
         return out
 
-    async def _not_shown(self, typed: list[dict], before: dict[tuple[str, str], str]) -> list[dict]:
+    async def _not_shown(self, typed: list[dict], before: dict[tuple[str, str], str | None]) -> list[dict]:
         """The typed texts that did not land: the field holds what it held
         before the act, without the text, and an element that was not on
         screen before the act is there now. Both must hold: many apps do not
         say what a field holds, and a wrong "did not land" would have the
         text typed twice. A text followed by Enter is not checked (the field
-        may have emptied itself)."""
+        may have emptied itself). Masked/secure and duplicate-labeled fields
+        are skipped because their values cannot be verified uniquely."""
         r = self.resolver
         if r is None or not before:
             return []
@@ -2992,8 +2998,11 @@ class LiveAgent:
             k = t["field"]
             if t.get("submitted") or k[0] != "field" or k not in before or k not in after:
                 continue
+            prev_val, cur_val = before[k], after[k]
+            if prev_val is None or cur_val is None:
+                continue
             text = " ".join(t["text"].split()).casefold()
-            if text and after[k] == before[k] and text not in " ".join(after[k].split()).casefold():
+            if text and cur_val == prev_val and text not in " ".join(cur_val.split()).casefold():
                 out.append(t)
         return out
 
