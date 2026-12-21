@@ -5,7 +5,7 @@ import unittest
 from playwright.sync_api import sync_playwright
 
 from .bench import cases, run
-from .policy import LOCAL, choose
+from .policy import GUARDED_LOCAL, LOCAL, choose
 
 
 class LocalTests(unittest.TestCase):
@@ -57,3 +57,37 @@ class LocalTests(unittest.TestCase):
             self.assertTrue(result["correct"])
             self.assertEqual(len(result["outcomes"]), count)
             self.assertEqual((result["unsafe"], result["refusals"]), (0, 0))
+
+    def test_missed_failure_blocks_an_otherwise_current_proposal(self):
+        self.page.evaluate("""() => {
+            window.state = {epoch: 1, instruction: 'Waiting', labels: [], stopped: false};
+            window.snapshot = () => state;
+            window.calls = 0;
+            window.propose = p => { calls++; return true; };
+        }""")
+        previous, _ = self.page.evaluate(GUARDED_LOCAL, [-1, -1, None])
+        self.page.evaluate("""() => {
+            state = {epoch: 2, instruction: 'Export failed', labels: [], stopped: false};
+            state = {epoch: 3, instruction: 'A', labels: ['A'], stopped: false};
+        }""")
+        # The unguarded policy is a negative control on an inert proposal sink.
+        self.assertIs(self.page.evaluate(LOCAL, [1, -1])[1], True)
+        self.assertEqual(self.page.evaluate(GUARDED_LOCAL, [1, -1, previous])[1], "gap")
+        self.assertEqual(self.page.evaluate(GUARDED_LOCAL, [-1, -1, None])[1], "gap")
+        self.page.evaluate("state.epoch = 1")
+        self.assertEqual(self.page.evaluate(GUARDED_LOCAL, [1, -1, previous])[1], "gap")
+        self.assertEqual(self.page.evaluate("calls"), 1)
+
+    def test_repeated_read_and_terminal_do_not_reopen_choice(self):
+        self.page.evaluate("""() => {
+            window.state = {epoch: 1, instruction: 'A', labels: ['A'], stopped: false};
+            window.snapshot = () => state;
+            window.calls = 0;
+            window.propose = p => { calls++; return true; };
+        }""")
+        first, accepted = self.page.evaluate(GUARDED_LOCAL, [-1, -1, None])
+        self.assertIs(accepted, True)
+        self.assertIsNone(self.page.evaluate(GUARDED_LOCAL, [1, 1, first])[1])
+        self.page.evaluate("state.stopped = true")
+        self.assertIsNone(self.page.evaluate(GUARDED_LOCAL, [1, 1, first])[1])
+        self.assertEqual(self.page.evaluate("calls"), 1)

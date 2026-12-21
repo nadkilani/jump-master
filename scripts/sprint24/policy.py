@@ -37,8 +37,9 @@ def choose(state: dict) -> dict | None:
 
 # Install one bounded decision beside the observer. The fixture's independent
 # synchronous gate remains the only way to make a synthetic choice.
-LOCAL = """async ([epoch, attempted]) => {
+_RULE = """async ([epoch, attempted, previous]) => {
     const state = await (OBSERVER)(epoch);
+    CONTINUITY
     const label = state.instruction;
     if (state.stopped || state.epoch <= attempted ||
         state.labels.filter(value => value === label).length !== 1) {
@@ -46,3 +47,22 @@ LOCAL = """async ([epoch, attempted]) => {
     }
     return [state, window.propose({epoch: state.epoch, label})];
 }""".replace("OBSERVER", OBSERVE["event"])
+
+LOCAL = _RULE.replace("    CONTINUITY\n", "")
+
+# The synthetic feed starts at 1. Its terminal barrier retains the
+# last generation. A gap is not proof that only an idle update was lost.
+GUARDED_LOCAL = _RULE.replace(
+    "CONTINUITY",
+    """const repeated = state.epoch === epoch;
+    if (previous == null) {
+        if (state.epoch !== 1 || state.stopped) return [state, "gap"];
+    } else if (repeated && !state.stopped) {
+        if (state.instruction !== previous.instruction ||
+            state.labels.length !== previous.labels.length ||
+            state.labels.some((label, i) => label !== previous.labels[i])) return [state, "gap"];
+        return [state, null];
+    } else if (state.epoch !== epoch + (state.stopped ? 0 : 1)) {
+        return [state, "gap"];
+    }""",
+)

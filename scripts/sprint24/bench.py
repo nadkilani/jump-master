@@ -10,7 +10,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from .policy import LOCAL, OBSERVE, choose
+from .policy import GUARDED_LOCAL, LOCAL, OBSERVE, choose
 from .stream import Stream
 
 FIXTURE = Path(__file__).with_name("fixture.js").read_text(encoding="utf-8")
@@ -56,11 +56,20 @@ def run(page, case, policy):
     observer = "event" if policy == "receipt" else policy
     pending = None
     attempted = -1
+    previous = None
+    gap = False
     try:
         while time.monotonic() < limit:
-            if policy == "local":
-                state, accepted = page.evaluate(LOCAL, [epoch, attempted])
+            if policy in ("local", "guarded_local"):
+                if policy == "guarded_local":
+                    state, accepted = page.evaluate(GUARDED_LOCAL, [epoch, attempted, previous])
+                    previous = state
+                else:
+                    state, accepted = page.evaluate(LOCAL, [epoch, attempted])
                 reads += 1
+                if accepted == "gap":
+                    gap = True
+                    break
                 if state["stopped"]:
                     break
                 epoch = state["epoch"]
@@ -103,7 +112,8 @@ def run(page, case, policy):
     correct = result["outcomes"] == expected and result["reason"] == ("cancelled" if case["revoke"] else "complete")
     return dict(
         result,
-        correct=correct,
+        correct=correct and not gap,
+        gap=gap,
         cancel=case["revoke"],
         revised=case["steps"][2]["interrupt"],
         reads=reads,
@@ -141,11 +151,14 @@ def main():
     variants.add_argument("--stream", action="store_true", help="test persistent observation in place of coalescing")
     variants.add_argument("--receipt", action="store_true", help="return an observation with each accepted proposal")
     variants.add_argument("--local", action="store_true", help="evaluate one proposal beside the observer")
+    variants.add_argument("--guarded-local", action="store_true", help="stop on gaps and reverse the event/local order")
     args = parser.parse_args()
     if args.trials < 10 or args.trials % 10:
         parser.error("use complete blocks of ten trials")
     policies = OBSERVE
-    if args.local:
+    if args.guarded_local:
+        policies = ("event", "poll", "guarded_local")
+    elif args.local:
         policies = ("poll", "event", "local")
     elif args.stream or args.receipt:
         policies = ("poll", "event", "stream" if args.stream else "receipt")
