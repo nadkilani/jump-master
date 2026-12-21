@@ -99,14 +99,23 @@ def paired_report(blocks, names, *, references=POLICIES[:3]):
     if names[:3] != POLICIES[:3]:
         raise ValueError("unexpected reference order")
     possible, counts = (np.concatenate(a) for a in zip(*blocks))
-    pairs = np.column_stack([possible, counts[:, :, 0]]).reshape(-1, 2, len(names) + 1).sum(axis=1)
+    # Resample the same matched blocks for the primary score and failure checks.
+    columns = np.column_stack([possible, counts[:, :, 0], counts[:, :, 1]])
+    pairs = columns.reshape(-1, 2, 1 + 2 * len(names)).sum(axis=1)
     rng = np.random.default_rng(621)
     draws = np.array([pairs[rng.integers(len(pairs), size=len(pairs))].sum(axis=0) for _ in range(2000)])
+    failed = draws[:, 1 + len(names) :]
     draws = draws[draws[:, 0] > 0]
     result = {"slots": len(counts), "opportunities": int(possible.sum())}
     for i, policy in enumerate(names):
         hits, errors, changes = counts[:, i].sum(axis=0).tolist()
         record = {"hits": hits, "failed_hits": errors, "different_from_direct": changes}
+        # Two policies may find equally many failures in different groups.
+        reference, candidate = counts[:, 2, 1], counts[:, i, 1]
+        record["failed_gains"] = int(np.sum(candidate & ~reference))
+        record["failed_losses"] = int(np.sum(reference & ~candidate))
+        difference = 1000 * (failed[:, i] - failed[:, 2]) / len(counts)
+        record["failed_per_1000_vs_direct"] = np.quantile(difference, [0.025, 0.975]).round(3).tolist()
         for ref in references:
             j = names.index(ref)
             if len(draws):

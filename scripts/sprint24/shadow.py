@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from .observations import encode
 
 SCHEMA = "jm-useful-slot-1"
-WIDTH = {"base": 16, "robust_masked": 29}
+WIDTH = {"base": 16, "robust_masked": 29, "relative": 33, "anchored": 35}
 
 
 def _number(x):

@@ -22,6 +22,23 @@ def history(prefix: tuple[Sample, ...]) -> list[float]:
     return features(prefix) + [p, now - t, now - changed, peak - p, len(advances), max(advances, default=0)]
 
 
+def projections(meter, now):
+    """Disagreement between past pairs of progress readings, in milliseconds."""
+    times = sorted(
+        (b - now) + (1 - q) * (b - a) / (q - p) for i, (a, p) in enumerate(meter) for b, q in meter[i + 1 :] if q > p
+    )
+    if not times:
+        return [-1] * 5
+    n = len(times)
+    return [
+        times[n // 4],
+        times[n // 2],
+        times[3 * n // 4],
+        sum(t <= 100 for t in times) / n,
+        sum(100 < t <= 500 for t in times) / n,
+    ]
+
+
 def encode(prefix, name):
     if name == "base":
         return features(prefix)
@@ -39,6 +56,14 @@ def encode(prefix, name):
     speed = slopes[len(slopes) // 2] if slopes else 0
     eta = (1 - meter[-1][1]) * 1000 / speed - (now - meter[-1][0]) if speed > 0 else -1
     row += [speed, eta, slopes[-1] - slopes[0] if slopes else -1]
+    if name in ("relative", "anchored"):
+        row += projections(meter, now)
+        if name == "relative":
+            # Column zero is the only absolute time in the robust encoder.
+            return row[1:]
+        # Compare the local extrapolations with progress from a known job start.
+        t, p = meter[-1] if meter else (0, -1)
+        row.append(t / p - now if p > 0 and t > 0 else -1)
     if name.startswith("sequence"):
         # Right align past samples. Padding is distinct from an absent meter.
         row += [-2] * 4 * (8 - len(recent))

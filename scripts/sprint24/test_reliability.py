@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from .reliability import POLICIES, blend, evaluate, meter, override, report
+from .reliability import POLICIES, blend, evaluate, meter, override, paired_report, report
 
 
 def linear(end):
@@ -13,6 +13,17 @@ def linear(end):
 
 
 class ReliabilityTests(unittest.TestCase):
+    def test_failure_gains_and_losses_are_paired_per_group(self):
+        counts = np.zeros((2, 4, 3), dtype=bool)
+        counts[0, 2, :2] = True
+        counts[1, 3, :2] = True
+        stats = paired_report([(np.ones(2, dtype=bool), counts)], POLICIES[:4])
+        self.assertEqual(stats["local"]["failed_gains"], 1)
+        self.assertEqual(stats["local"]["failed_losses"], 1)
+        self.assertEqual(stats["local"]["failed_per_1000_vs_direct"], [0, 0])
+        self.assertEqual(stats["eta"]["failed_per_1000_vs_direct"], [-500, -500])
+        self.assertEqual(stats["eta"]["points_vs_direct"], [-50, -50])
+
     def test_window_has_two_edges(self):
         early, useful, late = [meter(linear(end))[0] for end in (25, 300, 900)]
         self.assertGreater(useful, early)

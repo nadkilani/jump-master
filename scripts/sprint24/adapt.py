@@ -34,37 +34,62 @@ def batches(root, cohort):
             yield rows
 
 
-def train(root):
+CLOCKS = ("relative", "anchored")
+
+
+def rebase(rows):
+    """Observe the same last eight readings with time zero at the first one."""
+    result = []
+    for prefix, event, delay in rows:
+        recent = prefix[-8:]
+        start = recent[0][0]
+        result.append(([(t - start, *signals) for t, *signals in recent], event, delay))
+    return result
+
+
+def train(root, *, clocks=False):
     prior = [r for c in ("prior_stable", "prior_variable") for batch in batches(root, c) for r in batch]
     if not prior:
         raise ValueError("no historical downloads")
     web = training_rows(32000, 201)
     order = np.random.default_rng(201).permutation(len(web))
     x, y = matrix(web, ROBUST)[order], useful(web)[order]
-    del web
 
-    def classifier():
-        return HistGradientBoostingClassifier(max_leaf_nodes=15, random_state=42).fit(x, y)
+    def classifier(features):
+        return HistGradientBoostingClassifier(max_leaf_nodes=15, random_state=42).fit(features, y)
 
-    direct = classifier()
+    direct = classifier(x)
     # Retain the same 128k budget, training order for other rows and model capacity.
     rng = np.random.default_rng(205)
     replace = rng.choice(len(x), size=len(prior), replace=False)
     x[replace], y[replace] = matrix(prior, ROBUST), useful(prior)
-    return {"boosted": fit("base"), "direct": direct, "mixed": classifier()}, len(prior)
+    models = {"boosted": fit("base"), "direct": direct, "mixed": classifier(x)}
+    if clocks:
+        mixed = [web[i] for i in order]
+        for i, row in zip(replace, prior, strict=True):
+            mixed[i] = row
+        np.testing.assert_array_equal(useful(mixed), y)
+        models.update({key: classifier(matrix(mixed, key)) for key in CLOCKS})
+    return models, len(prior)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--first", type=int, required=True)
+    parser.add_argument(
+        "--clocks", type=int, help="first of ten further development seeds for a late-watch stress test"
+    )
     args = parser.parse_args()
     if not 1856 <= args.first <= 99999990:
         parser.error("use ten fresh development seeds")
+    if args.clocks is not None and not args.first + 10 <= args.clocks <= 99999990:
+        parser.error("use disjoint development blocks")
     with threadpool_limits(limits=1):
-        models, replaced = train(args.root)
+        models, replaced = train(args.root, clocks=args.clocks is not None)
         print(json.dumps({"replaced": replaced}), flush=True)
-        shadows = {k: Shadow.load(export(m, "base" if k == "boosted" else ROBUST)) for k, m in models.items()}
+        encoders = {"boosted": "base", **{key: key for key in CLOCKS}}
+        shadows = {k: Shadow.load(export(m, encoders.get(k, ROBUST))) for k, m in models.items()}
         for cohort, total in (("stable", 1536), ("variable", 1536), ("burst", 3072)):
             blocks = []
             early = 0
@@ -77,7 +102,16 @@ def main():
         blocks = [
             compare(list(_jobs(i, 2000)), models, shadows, early=True) for i in range(args.first, args.first + 10)
         ]
-        print(json.dumps({"development": summarize(blocks)}))
+        print(json.dumps({"development": summarize(blocks)}), flush=True)
+        if args.clocks is not None:
+            clean, late = [], []
+            for seed in range(args.clocks, args.clocks + 10):
+                rows = list(_jobs(seed, 2000))
+                clean.append(compare(rows, models, shadows, early=True))
+                late.append(compare(rebase(rows), models, shadows, early=True))
+                np.testing.assert_array_equal(clean[-1][2]["relative"], late[-1][2]["relative"])
+            print(json.dumps({"clean": summarize(clean)}))
+            print(json.dumps({"late": summarize(late)}))
 
 
 if __name__ == "__main__":

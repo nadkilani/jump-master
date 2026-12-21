@@ -73,7 +73,7 @@ def compare(rows, models, shadows, *, early=False):
         raise ValueError("expected complete eight-job blocks")
     scores = {"eta": np.array([-_eta(p) for p, _, _ in rows])}
     errors = {}
-    matrices = {name: matrix(rows, name) for name in WIDTH}
+    matrices = {name: matrix(rows, name) for name in {s.encoder for s in shadows.values()}}
     for name, model in models.items():
         shadow = shadows[name]
         expected = reference(model, matrices[shadow.encoder])
@@ -104,7 +104,7 @@ def calibration(y, p):
 def summarize(blocks):
     matched, labels, scores, errors = zip(*blocks)
     names = tuple(scores[0])
-    extra = tuple(k for k in ("hard", "early_group") if k in names)
+    extra = tuple(k for k in ("hard", "early_group", "mixed", "relative") if k in names)
     result = paired_report(matched, names, references=names[:3] + extra)
     y = np.concatenate(labels)
     for name in errors[0]:

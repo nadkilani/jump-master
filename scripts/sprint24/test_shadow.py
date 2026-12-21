@@ -77,7 +77,7 @@ class ShadowTests(unittest.TestCase):
             [reading(1)],
         ]
         with threadpool_limits(limits=1):
-            for encoder in ("base", "robust_masked"):
+            for encoder in ("base", "robust_masked", "relative", "anchored"):
                 x = np.array([encode(p, encoder) for p in prefixes] * 12)
                 y = np.tile([False, True, False, False, True], 12)
                 for cls in (HistGradientBoostingClassifier, HistGradientBoostingRegressor):
