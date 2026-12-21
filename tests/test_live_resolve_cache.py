@@ -150,3 +150,55 @@ def test_known_ax_elements_invalidate_on_changed_frame_and_survive_unchanged_fra
         assert queries[0] == 2 and resolver.stats["ax"] == 1
 
     asyncio.run(go())
+
+
+def test_weak_row_is_discarded_if_frame_changes_during_virtual_lookup():
+    ring = FrameRing()
+    ring.push(_frame(b"before"))
+    row = {"role": "row", "title": "beta notes", "x": 40, "y": 100, "w": 300, "h": 24}
+
+    async def ax_query():
+        return [row]
+
+    async def lookup(target, weak):
+        assert weak == row
+        ring.push(_frame(b"after", seq=2))
+        return None
+
+    resolver = Resolver(ax_query=ax_query, grounder=None, frame=ring.newest, ring=ring)
+
+    async def go():
+        text, entries = resolver.screen.build(await resolver.refresh())
+        resolver.screen.record(text, entries, 1.0)
+        for fresh in (False, True):
+            assert await resolver.find("beta notes file", fresh=fresh, virtual=lookup) is None
+
+    asyncio.run(go())
+
+
+def test_weak_row_is_discarded_if_virtual_lookup_replaces_the_table():
+    old = {"role": "row", "title": "beta notes", "x": 40, "y": 100, "w": 300, "h": 24}
+    rows = [old]
+
+    async def ax_query():
+        return list(rows)
+
+    async def lookup(target, weak):
+        assert weak == old
+        rows[0] = dict(old, y=200)
+        await resolver.refresh()
+        return None
+
+    resolver = Resolver(ax_query=ax_query, grounder=None, frame=lambda: None)
+
+    async def go():
+        text, entries = resolver.screen.build(await resolver.refresh())
+        resolver.screen.record(text, entries, 1.0)
+        for fresh in (False, True):
+            rows[0] = old
+            await resolver.refresh()
+            assert await resolver.find("beta notes file", fresh=fresh, virtual=lookup) is None
+            hit = await resolver.find("beta notes")
+            assert hit is not None and hit.y == 212
+
+    asyncio.run(go())

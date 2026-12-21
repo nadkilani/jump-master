@@ -1081,6 +1081,10 @@ class Resolver:
             t = self.elements.latest
             if f is None or t.fits(f.width, f.height):
                 return list(t.elements.values())
+        return self._recent_query(fresh_s)
+
+    def _recent_query(self, fresh_s: float | None) -> list[dict] | None:
+        """Recheck a direct query without falling back to a pushed table."""
         if self._seen is None:
             return None
         if fresh_s is not None and (
@@ -1240,12 +1244,20 @@ class Resolver:
         # Here a miss is certain: the app's lists, before any model is asked.
         readable = cands is not None and not getattr(cands, "final", False)
         if virtual is not None and (weak is not None or readable):
+            changes = self.ring.changes if self.ring is not None else 0
             v = await virtual(target, weak[0] if weak is not None else None)
             if v is not None:
                 return v
+            # The lookup may have refreshed the cache after a frame change.
+            # Its miss cannot validate coordinates from the previous frame.
+            if weak is not None and self.ring is not None and self.ring.changes != changes:
+                return None
         if weak is not None:
             c, s, via = weak
-            same = tied_rows(target, c, (self.known() if via == "ax_known" else list(cands or [])))
+            current = self.known() if via == "ax_known" else self._recent_query(KNOWN_FRESH_S)
+            if current is None or (c not in current and c not in self.hidden()):
+                return None
+            same = tied_rows(target, c, current)
             if len(same) > 1:
                 # File Explorer, "file 075" with rows 127 to 141 showing
                 # and a lookup that gave nothing: the first of fifteen rows
