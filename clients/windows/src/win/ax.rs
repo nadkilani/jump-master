@@ -1201,11 +1201,12 @@ impl WinAx {
                 if IsHungAppWindow(probe::hwnd(*root)).as_bool() {
                     return Err(mask::HOLD_SCAN_FAILED.into());
                 }
-                // A window that closed since the list adds nothing; the
-                // session drops the frame when the layout changed meanwhile.
-                let Ok(window) = self.uia.ElementFromHandle(probe::hwnd(*root)) else {
-                    continue;
-                };
+                // A missing provider can also mean a live window could not
+                // be inspected. Never cache a partial scan as a success.
+                let window = self
+                    .uia
+                    .ElementFromHandle(probe::hwnd(*root))
+                    .map_err(|_| mask::HOLD_SCAN_FAILED.to_string())?;
                 let found = window
                     .FindAll(TreeScope_Subtree, &is_password)
                     .map_err(|_| mask::HOLD_SCAN_FAILED.to_string())?;
