@@ -165,3 +165,102 @@ Score training seed 201 at 128k before any tuning. Keep the collector's
 discarded pairs in the accounting. An early completion before the cut
 discards all eight transfers in that pair. Report retention, early arrivals
 and full slot metrics together. Files are uncommitted local observations.
+
+## Independent interruption evidence
+
+[ActTempo](https://github.com/lexmount/acttempo/tree/2db1083a357251220cecc3c8b3815a5d3d5e2fe4)
+published browser events for two adapted spoken-interruption studies in
+a macOS VM. Recomputed from their published success flags and event times
+on 21 December. These are third-party Skydive runs. Jump Master did not
+participate. The upstream Freefall adapter in those files is a separate
+system. The studies use different builds, shared scripts and repeated clips.
+
+| Task and Skydive build | Correct switch | Correct continuation | Successful switch median / p95 |
+|---|---:|---:|---:|
+| [Cekura adaptation](https://github.com/lexmount/acttempo-site/blob/382df0aac477a8034944b4cdcee4f6cedb93aea2/results/actions.json) 1002552 | 30/39 | 44/45 | 2,795 / 4,506 ms |
+| [Full-Duplex-Bench adaptation](https://github.com/lexmount/acttempo-site/blob/382df0aac477a8034944b4cdcee4f6cedb93aea2/results/fdb-action.json) 1002610 | 382/400 | 93/98 | 3,264 / 4,641 ms |
+
+The clock starts [before writing audio to the output stream](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/acttempo/action_live.py#L146-L159)
+and ends at the first Red click on a successful switch. It includes cue
+delivery and listening. Failed trials stay in the success denominator.
+The [grader](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/acttempo/interruption.py#L81-L101)
+allows further Blue clicks before Red. Both studies had a median of three
+such clicks among successes. Intent can still be ambiguous during playback.
+On trial `NB-23-x3-f-us`, Red arrived at +3,303 ms and five Blue clicks
+followed, the last at +7,766 ms. That failed trial motivates checking
+for resumed work even after a correct response. Do not compare these
+clocks with DOM latency or infer Windows performance.
+
+For an offline audit place the two linked JSON files in one directory as
+`actions.json` and `fdb-action.json`. Run
+`python -m scripts.sprint24.acttempo PATH_TO_DIRECTORY`. The script checks
+the hashes against values from the [pinned metadata](https://github.com/lexmount/acttempo-site/blob/382df0aac477a8034944b4cdcee4f6cedb93aea2/reports/metadata.json).
+No external records enter training, selection or the five primary scores.
+
+## Meter reliability and observation continuity
+
+Run the reliability study after both transfer workers finish. It expects
+`pipeline/batch0.jsonl` through `batch11.jsonl` from the sparse-meter
+search and `shift/46000.jsonl` through `48816.jsonl` from the separate
+transfer stress test under the given root. Omit `--root` for simulations.
+The first output with `--root` is the previously specified stress comparison.
+All variants share one direct fit on 128k web jobs with training seed 201.
+
+```sh
+python -m unittest scripts.sprint24.test_reliability scripts.sprint24.test_window
+python -m scripts.sprint24.reliability --root .scratch/s24 --first 1804
+```
+
+Local blending estimates the arrival window from the median slope of all
+observed meter pairs. Dispersion in slopes and the sampling period widen
+the timing estimate. Missing current progress, stalled, regressing or
+finished meters, warnings, retry, noise and idle signals veto the heuristic.
+Group blending requires usable rates on all four jobs. A third policy
+uses shortest ETA under that same group condition. These are ranking
+scores, without calibrated probabilities. Every policy spends one slot.
+Failed hits count slots useful for checking failed results. They confer
+no authority to report success. Intervals resample matched eight-job blocks.
+
+Use the following commands sequentially on an otherwise idle host. The
+stream option compares polling, event and a persistent per-job observer.
+The page has a bounded queue, a 125 ms watchdog and no additional dispatch
+capability. Only Python chooses a label. The original synchronous proposal
+check and all scoring stay fixed. An observer error invalidates the run.
+The separate burst diagnostic examines two updates between reads without
+any dispatch path. A detected gap requires stopping for fresh evidence.
+It cannot establish what the lost state was.
+
+```sh
+python -m unittest scripts.sprint24.test_stream scripts.sprint24.test_bench
+python -m scripts.sprint24.bursts
+mkdir -p .scratch/stream
+for seed in 1824 1825; do
+  python -m scripts.sprint24.bench --stream --seed "$seed" --trials 100 --raw ".scratch/stream/$seed.json" || exit 1
+done
+python -m scripts.sprint24.paired --base event --candidate stream .scratch/stream/{1824,1825}.json
+```
+
+## Fresh early-arrival replication
+
+These development offsets are separate from the earlier transfers. Each
+round alternates 64 groups on the original link and 64 on a variable link.
+Run after the browser timing experiments with the same interpreter.
+`early_local` and `early_group` revert to direct unless its preferred job
+has a usable meter and the shortest-ETA formula for that job projects
+at most 100 ms plus one average sampling period. The strict version
+requires usable meters on all four jobs. No extra slots or early exits.
+
+```sh
+mkdir -p .scratch/refine
+python -m unittest scripts.sprint24.test_reliability
+for i in $(seq 0 5); do
+  for start in 60000 70000; do
+    offset=$((start + 256 * i))
+    module=scripts.forecast.downloads
+    if [ "$start" -eq 70000 ]; then module=scripts.sprint24.transfer_stress; fi
+    python -m "$module" --offset "$offset" --groups 64 > ".scratch/refine/$offset.part" || exit 1
+    mv ".scratch/refine/$offset.part" ".scratch/refine/$offset.jsonl"
+  done
+done
+python -m scripts.sprint24.replicate .scratch/refine
+```

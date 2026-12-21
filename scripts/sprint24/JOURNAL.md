@@ -267,3 +267,142 @@ For the two-hour review at 03:25 UTC, decide whether meter reliability
 can justify switching policies. Prioritize a genuinely different source
 of observations and interruption stress over a larger training run.
 Development simulation seeds through 1803 have been used.
+
+## 21 December, 03:23 UTC — routing and interruption study
+
+Starting revision c25863e. The variable-link worker resumed its queue
+after the Rust timing check. I verified completion of the earlier stable
+cohort before designing this follow-up. The 128k direct model, seed 201,
+and the original stressed comparison were fixed in the preceding entry.
+No scoring of the new transfers was used to choose model parameters.
+
+**Hypothesis.** Slopes from multiple observation pairs can estimate
+uncertainty in ETA. Favor the estimated probability of arriving in the
+useful window over choosing the fastest job when that fastest job would
+arrive too early. Test local blending, blending only when every job has
+usable rates and switching entire groups to shortest ETA. Compare against
+boosted, direct and ETA on the retained transfers and two fresh simulation
+blocks (1804–1813 and 1814–1823). Compare failed-result hits separately.
+The stable transfers were seen during development. Do not treat them as
+blind evaluation.
+
+**Independent evidence.** Recomputed the published ActTempo Skydive
+switch times from both raw files and checked their hashes against metadata.
+See [sources, counts, clocks and caveats](README.md#independent-interruption-evidence).
+Correction acknowledgement alone was insufficient in a documented failure
+that resumed the old activity five times. A Windows adapter must invalidate
+pending work at correction and reject old completions even after the first
+successful replacement. These observations are independent of Jump Master
+and the five fixed local metrics.
+
+**Second hypothesis.** The current one-shot observer can miss a temporary
+warning across Python calls. A persistent observer can preserve ordered
+evidence during these gaps, at the cost of setup, reset and extra samples
+in the renderer. The independent burst diagnostic compares both observers
+plus a gap check. The new candidate rejects missed generations and
+superseded choices. No new path can dispatch or override a stop. Benchmark
+two matched blocks of 100 using seeds 1824 and 1825. The three-policy order
+reverses within blocks as before, so event always occupies the middle
+position. Keep this limitation in mind for any small timing difference.
+
+Commands are in [README](README.md#meter-reliability-and-observation-continuity).
+The local worker `.scratch/s24/check-stream.sh` waits for the same exclusive
+lock after all twelve transfer batches. Check `.scratch/s24/stream.log`,
+`.scratch/s24/stream/tests.log` and per-seed output before restarting.
+Do not overwrite a failed or partially completed timing run.
+
+## 03:25 UTC — two-hour review
+
+Twelve shifted batches completed at 03:24:39 UTC. The predeclared filter
+dropped 504 of 3,072 transfers (16.41%) in complete groups of eight.
+This conditions the results on all eight still being active at the cut.
+Among 2,568 retained, 152 arrived in the first 100 ms (previous cohort
+zero). Of 890 useful jobs, 703 were verified ready and 187 verified failed.
+The predeclared comparison scored ETA 353, boosted 354, robust masked 350,
+direct 356 and factored 354 of 526 opportunities. The direct Brier score
+deteriorated from 0.10103 on steady links to 0.27040 here. Prevalence
+also changed, so the two scores alone do not measure calibration drift.
+
+| Policy | Stable hits / 306 | Variable hits / 526 | Variable failed hits | Simulated hits / 15,990 | Simulation waste / 40,000 |
+|---|---:|---:|---:|---:|---:|
+| ETA | 293 | 353 | 75 | 8,562 | 31,438 |
+| Boosted | 272 | 354 | 74 | 11,444 | 28,556 |
+| Direct 128k | 290 | 356 | 75 | 11,766 | 28,234 |
+| Local blend | 287 | 427 | 81 | 11,560 | 28,440 |
+| Group blend | 282 | 423 | 80 | 11,766 | 28,234 |
+| Group ETA | 288 | 355 | 75 | 11,766 | 28,234 |
+
+Local blending spent 642 slots on variable links and wasted 215. It found
+71 extra opportunities versus direct (+13.50 points, paired 95% interval
++8.67 to +17.96). On steady links it wasted 481/768 and lost three hits
+versus direct [−3.59, +1.61 points]. On the two fresh simulation blocks
+it lost 106 and 100 hits [−1.65, −0.99] and [−1.59, −0.96 points].
+Group blending never changed a direct choice in 40,000 simulated groups.
+The exact tie there is a coverage gap. On steady links it lost eight
+hits [−4.87, −0.63 points]. Do not promote either rule. All models
+rank slots only. A failed hit is an opportunity for the independent
+verifier, not an alert.
+
+**Reallocation.** Stop scaling the neural or boosted models for now.
+The joint timing window and the kind of meter mattered more on transfers.
+One more independent replication will test a narrower risk condition. Only
+change the direct choice when its projected ETA is within one observed
+sampling interval of the minimum useful lead or earlier. Test both local
+and group support. Precommit to new transfer offsets 60000 and 70000,
+six batches each with stride 256, and development seeds 1826–1845. Reject
+any credible loss on steady links or failure evidence. The full claim
+still needs independent app traces and measured inference overhead.
+
+The separate two-update diagnostic exposed the one-shot observer's blind
+spot. All twelve cue/recovery pairs lost their first state between Python
+reads, whether the renders were in separate tasks or one. A generation
+check flagged all 24 gaps. The persistent observer recovered both states
+for all twelve separate-task pairs. For twelve same-task pairs it flagged
+a gap and refused to continue. These are constructed coverage cases with
+no clicks. The true frequency of such bursts on Windows is unknown.
+
+## 03:30 UTC — paired browser results and handoff
+
+Linux Chromium 156.0.8078.79, seeds 1824 and 1825, two blocks of 100
+matched jobs per policy. Kept the transfer worker and all other experiment
+compute idle during timing. Verified each raw receipt against a regenerated
+case, including every stop prefix. The slot score is measured separately.
+No model controlled any action.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact by 500 ms | Correction by 40 ms | Useful slots |
+|---|---:|---:|---:|---:|---:|
+| Poll and ETA | 55.2 | 503.60 | 83/180 | 49/80 | 865/1,591 (54.37%) |
+| Event and boosted | 7.9 | 389.30 | 168/180 | 80/80 | 1,169/1,591 (73.48%) |
+| Stream and boosted | 9.6 | 390.30 | 167/180 | 79/80 | 1,169/1,591 (73.48%) |
+
+All 600 workflows had the expected final state, including 20 cancels per
+policy. No wrong, refused or unsafe proposals. Poll used 2,121 reads and
+16.11 Python CPU ms/job, event 2,200 and 12.68, stream 2,200 and 15.35.
+Reads count deliveries, excluding internal DOM samples. Of 4,000 slots,
+ETA wasted 3,135 and boosted wasted 2,831.
+
+Stream minus event paired 95% intervals were +1.7 ms [0.6, 5.5] for p95,
++1.0 ms [−3.7, 7.75] for the median, −0.56 points [−3.33, 2.22] for exact,
+−1.25 points [−3.75, 0] for corrected and +2.67 ms [1.69, 3.69] for Python
+CPU per job. Keep event as incumbent. In a real adapter, first test source
+sequence numbers and explicit evidence gaps. Only pay the queue overhead
+where full history is necessary. No blind seeds used.
+
+**Next checkpoint.** The twelve alternating transfer batches began at
+03:30:20 UTC. Inspect `.scratch/s24/refine.log` and `.scratch/s24/refine/`.
+The worker holds `.scratch/s24/pipeline/lock` and honors its pause file
+between batches. It will call `python -m scripts.sprint24.replicate
+.scratch/s24/refine` once and save `result.jsonl`. If interrupted check for
+the existing worker before using `bash .scratch/s24/start-refine.sh`.
+The launcher stops by 00:41 UTC on 22 December. Never start competing
+timers. After the two transfer cohorts and two fresh simulation blocks,
+audit early arrivals, discarded pairs, failed hits and paired intervals.
+Next open development seed 1846. Prioritize the cost of a four-job decision
+and export parity over additional parameter sweeps. Next two-hour review
+at 05:25 UTC.
+
+Scoped Ruff passed. The initial Linux suite passed 18 tests, then 11
+scheduler tests passed including the additional override case. The
+existing Windows jobs for [c25863e](https://github.com/nadkilani/jump-master/actions/runs/50718914939)
+finished before this push. The repository-wide `make ci` still stops at
+the same 25 unrelated Ruff errors. Native Windows validation remains open.
