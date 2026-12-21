@@ -16,7 +16,7 @@ from threadpoolctl import threadpool_limits
 from .adapt import batches
 from .budget import replace
 from .cadence import load, wave_report
-from .freshness import LAGS, features_of, observations
+from .freshness import LAGS, delivered, features_of, observations
 from .profile_shift import randomized_rows
 from .shadow import Shadow
 from .slots import _eta, _jobs
@@ -24,6 +24,8 @@ from .temporal import assess, report
 from .uncertainty import useful
 
 NAMES = ("eta", "boosted", "direct", "hidden", "hidden_sparse", "forward", "forward_sparse")
+
+MATCHED = (*NAMES[:3], "narrow", "broad", "forward")
 
 
 def advance(rows, ages):
@@ -67,17 +69,47 @@ def training_sets(rows, seed):
     yield visible, np.asarray(ages), useful(zip(visible, events, remaining, strict=True))
 
 
-def train(root, seed, transfers):
+def matched_sets(rows, seed):
+    """Pair different jobs in one shuffled cycle, matching the actual observation age."""
+    if len(rows) < 2:
+        raise ValueError("need distinct jobs")
+    rng = Random(f"matched/{seed}")
+    cycle = rng.sample(rows, len(rows))
+    ordinary, broad, later = [], [], []
+    for i, row in enumerate(cycle):
+        lag = 0 if rng.randrange(3) == 0 else rng.randint(1, 500)
+        shown, age = delivered(row[0], lag)
+        # A predecessor's outcome cannot preferentially retain its own hidden label.
+        shifted = advance([cycle[i - 1]], [age])
+        if shifted:
+            ordinary.append(row)
+            broad.append(shown)
+            later.extend(shifted)
+    if not later:
+        raise ValueError("no pending watches")
+    narrow, age = observations(ordinary, seed, "jitter")
+    labels = useful(ordinary)
+    yield narrow, age, labels
+    visible, events, remaining, ages = zip(*later)
+    yield broad, np.asarray(ages), labels
+    yield visible, np.asarray(ages), useful(zip(visible, events, remaining, strict=True))
+
+
+def train(root, seed, transfers, matched):
     rows = randomized_rows(32000, seed)
     if transfers:
         old = [r for cohort in ("prior_stable", "prior_variable") for block in batches(root, cohort) for r in block]
         rows = replace(rows, old, seed)
     models = []
     stats = []
-    for visible, ages, labels in training_sets(rows, seed):
+    sets = matched_sets if matched else training_sets
+    for visible, ages, labels in sets(rows, seed):
         order = np.random.default_rng(seed).permutation(len(labels))
-        stats.append(dict(jobs=len(labels), positives=int(labels.sum())))
-        for prefixes, age in ((visible, ages), downsample(visible, ages, seed)):
+        stats.append(dict(jobs=len(labels), positives=int(labels.sum()), mean_age=float(ages.mean())))
+        variants = [(visible, ages)]
+        if not matched:
+            variants.append(downsample(visible, ages, seed))
+        for prefixes, age in variants:
             x = np.column_stack([features_of(prefixes), age])
             tree = HistGradientBoostingClassifier(
                 max_iter=100, max_leaf_nodes=15, early_stopping=False, random_state=42
@@ -94,16 +126,17 @@ def predict(visible, ages, controls, models):
     return np.column_stack([baseline, *(model.predict_proba(x)[:, 1] for model in models)])
 
 
-def measured(root, models):
+def measured(root, models, names):
     counts, data = load(root)
     prefixes, _, _, ages = zip(*data)
     scores = predict(prefixes, np.asarray(ages), *models)
-    comparison = wave_report(data, scores, NAMES, NAMES)
+    comparison = wave_report(data, scores, names, names)
     print(json.dumps(dict(measured=comparison, collection=counts)), flush=True)
 
 
-def experiment(root, first, seed, transfers, with_measurements):
-    models = train(root, seed, transfers)
+def experiment(root, first, seed, transfers, with_measurements, matched):
+    names = MATCHED if matched else NAMES
+    models = train(root, seed, transfers, matched)
     views = {k: [] for k in (*LAGS, "sparse")}
     for i in range(first, first + 10):
         rows = list(_jobs(i, 2000))
@@ -115,9 +148,9 @@ def experiment(root, first, seed, transfers, with_measurements):
                 visible, ages = observations(rows, i, mode)
             views[mode].append(assess(rows, predict(visible, ages, *models)))
     for mode, blocks in views.items():
-        print(json.dumps({mode: report(blocks, NAMES, NAMES)}), flush=True)
+        print(json.dumps({mode: report(blocks, names, names)}), flush=True)
     if with_measurements:
-        measured(root, models)
+        measured(root, models, names)
 
 
 if __name__ == "__main__":
@@ -127,8 +160,9 @@ if __name__ == "__main__":
     parser.add_argument("--first", type=int, required=True)
     parser.add_argument("--transfers", action="store_true")
     parser.add_argument("--measured", action="store_true")
+    parser.add_argument("--matched", action="store_true")
     args = parser.parse_args()
     if not 235 <= args.train_seed < 1000000 or not 2276 <= args.first <= 99999990:
         parser.error("expected fresh training and development seeds")
     with threadpool_limits(limits=1):
-        experiment(args.root, args.first, args.train_seed, args.transfers, args.measured)
+        experiment(args.root, args.first, args.train_seed, args.transfers, args.measured, args.matched)

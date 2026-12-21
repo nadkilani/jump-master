@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 
 from .cadence import wave_report
-from .landmark import advance, downsample, sparse, training_sets
+from .landmark import advance, downsample, matched_sets, sparse, training_sets
 from .uncertainty import useful
 
 
@@ -66,3 +66,20 @@ class LandmarkTests(unittest.TestCase):
         self.assertFalse(hidden[2].any())
         self.assertTrue(forward[2].any())
         self.assertTrue(all(row is p for row in forward[0]))
+
+    def test_matched_ages_and_distinct_source_jobs(self):
+        # Unique starting times identify jobs only to this test.
+        rows = [(tuple((t + i, *x) for t, *x in prefix()), "ready", 450) for i in range(200)]
+        narrow, broad, later = matched_sets(rows, 241)
+        np.testing.assert_array_equal(narrow[2], broad[2])
+        np.testing.assert_array_equal(broad[1], later[1])
+        self.assertTrue(np.any(narrow[1] != broad[1]))
+        self.assertEqual(len(set(p[0][0] for p in later[0])), len(later[0]))
+        for a, b, c, age in zip(narrow[0], broad[0], later[0], broad[1], strict=True):
+            self.assertEqual(a[0], b[0])
+            self.assertNotEqual(b[0], c[0])
+            self.assertEqual(b[-1][0] + age, b[0][0] + 275)
+            self.assertLess(age, 450)
+        np.testing.assert_array_equal(later[2], later[1] < 350)
+        with self.assertRaises(ValueError):
+            next(matched_sets(rows[:1], 241))
