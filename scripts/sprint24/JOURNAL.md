@@ -196,3 +196,74 @@ for robust_masked versus base. This small partial sample cannot settle
 the transfer question. Ten more batches were queued. The worker resumed
 from disk after a checkpoint stop for tests. The sealed evaluation remains
 untouched. Continue publishing tested milestones to draft #342.
+
+## 21 December, 03:04 UTC — when does a verifier have time to help?
+
+Starting revision e596e13. Finished all twelve localhost batches at
+02:42:50 UTC. The logs contain 3,072 retained downloads, 768 slots, 306
+groups with a possible hit and 363 usable jobs (293 ready, 70 failed).
+The file verifier compared the complete bytes. All 3,072 prefixes had at
+least two progress readings and every valid meter was nondecreasing.
+None of the recorded jobs finished in the first 100 ms after observation.
+This makes the shortest ETA an unusually strong strategy. The fixed
+630 ms observation span and transfer rates omit most of the too-early
+problem. This limits what this diagnostic can tell us about real workloads.
+
+| Selector | Hits of 306 | Wasted slots of 768 | Brier score |
+|---|---:|---:|---:|
+| Shortest ETA | 293 | 475 | no probabilities |
+| Boosted | 272 | 496 | 0.10322 |
+| History | 266 | 502 | 0.10667 |
+| Masked | 272 | 496 | 0.10666 |
+| Robust masked | 279 | 489 | 0.10335 |
+
+Robust masked gained seven hits on boosted, paired 95% interval −0.33
+to +5.03 percentage points. ETA beat boosted by 6.86 points [4.07, 9.73].
+The simulation ranking did not carry over. No model promotion.
+
+**New challenger.** Factor the joint target into the chance of qualifying
+by 500 ms times the conditional probability that at least 100 ms of
+preparation fits (strictly more than 100 ms to arrival). Compare with direct
+binary training on identical masked histories. Scale both to 32k, 128k and
+256k web episodes. See the [commands](README.md#test-whether-the-prediction-window-should-be-split).
+Development training seeds 201–203 pair with evaluation blocks 1774–1783,
+1784–1793 and 1794–1803. No blind seeds. Each block spends 20,000 slots.
+The comparisons use the unchanged fifth score. The four browser scores
+remain the earlier event runs. No new browser timings during concurrent PC
+checks. For reference the initial event runs together yielded p95 8.6 ms,
+workflow median 386.55 ms, 175/180 exact by 500 ms and 80/80 corrected by
+40 ms. The original boosted scheduler found 1,123/1,579 opportunities there.
+There are no paired end-to-end measurements combining these experiments.
+
+All nine fits completed at 03:06 UTC. Across 60,000 paired development
+groups per configuration there were 24,195 opportunities. ETA hit 12,948
+(53.52%), boosted 17,416 (71.98%) and the previous robust masked model
+17,777 (73.47%). Transfer columns below rescore the same 306 opportunities
+with three independently trained models.
+
+| Web episodes | Direct hits | Factored hits | Direct transfer by seed | Factored transfer by seed |
+|---|---:|---:|---|---|
+| 32k | 17,667 (73.02%) | 17,696 (73.14%) | 275, 286, 284 | 276, 278, 286 |
+| 128k | 17,874 (73.87%) | 17,901 (73.99%) | 290, 287, 283 | 285, 285, 284 |
+| 256k | 17,907 (74.01%) | 17,954 (74.21%) | 288, 286, 287 | 289, 287, 285 |
+
+The strongest simulation result wasted 42,046 slots. Each paired
+simulation interval for factored minus direct contained zero, including
+[−0.15, 0.63], [−0.31, 0.38] and [−0.05, 0.69] percentage points at 256k.
+At 128k direct minus boosted was [1.24, 2.49], [1.34, 2.67] and [1.22, 2.45].
+The direct fit gained only 33 additional hits from doubling 128k to 256k.
+Every learned fit still lost to ETA on the original file transfers. Prefer
+the cheaper 128k direct candidate for further testing. Retain the original
+incumbent for now. No increase in action authority or preparation budget.
+
+**Queue.** Run the separate variable-link diagnostic in README. Training
+seed 201 and 128k are fixed before collecting the new evaluation. Pilot
+offset 45000 exercised 16 jobs and stays outside those batches. Local
+worker `.scratch/s24/shift.sh` waits for the Rust release check, then
+collects offsets 46000–48816 inclusive in increments of 256. Inspect
+`.scratch/s24/shift.log`, then score `.scratch/s24/shift`. The same pause
+marker and pipeline lock apply. Avoid competing browser timing tests.
+For the two-hour review at 03:25 UTC, decide whether meter reliability
+can justify switching policies. Prioritize a genuinely different source
+of observations and interruption stress over a larger training run.
+Development simulation seeds through 1803 have been used.

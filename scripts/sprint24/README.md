@@ -111,3 +111,57 @@ to collect and score twelve batches of localhost Chromium transfers.
 This uses the same checkpoints as the sprint worker. Use a fresh directory
 for each code or dependency change. A file named `pause` in that directory
 stops new batches. Remove it and rerun the same command to resume.
+
+## Test whether the prediction window should be split
+
+Run `python -m unittest scripts.sprint24.test_window` first. Use the
+directory from the completed transfer search above for the last argument.
+Omit that option for simulation alone. The fixed scheduler and four browser
+measures are unchanged. The tool runs ten development seeds per invocation.
+
+```sh
+for seed in 201 202 203; do
+  first=$((1774 + 10 * (seed - 201)))
+  for n in 8000 32000 64000; do
+    python -m scripts.sprint24.window --first "$first" --train-seed "$seed" \
+      --per-app "$n" --transfers .scratch/meter
+  done
+done
+```
+
+Each fit uses four web profiles. The direct model estimates the probability
+that a verifier slot will be useful. The alternative multiplies two estimates.
+The first is the probability of a ready or failed event by 500 ms. The
+second estimates whether such an event leaves more than 100 ms to prepare,
+conditional on the first event qualifying. Both models see the same masked
+progress histories. The alternative needs two tree ensembles per decision.
+No true event or future time is available at inference.
+
+Both models and all controls spend exactly one slot per four jobs. Reports
+include paired 95% intervals in percentage points against the incumbent and
+against direct training. They resample whole pairs of groups 2,000 times
+within each evaluation set. Brier scores cover all jobs. All three scales
+share an evaluation set per training seed. The recorded transfers are
+reused diagnostics and do not become independent replications when rescored.
+
+## Separate transfer stress test
+
+The earlier transfers yielded no arrivals in the first 100 ms after the
+cut. Vary link speed and introduce a possible stall on the final block.
+This extra diagnostic uses the original Chromium collector, private
+directories, observation clock and independent file verifier. The server
+changes only the transfer schedule. The primary fixtures remain untouched.
+
+```sh
+mkdir -p .scratch/shift
+for i in $(seq 0 11); do
+  offset=$((46000 + 256 * i))
+  python -m scripts.sprint24.transfer_stress --offset "$offset" > ".scratch/shift/$offset.jsonl" || exit 1
+done
+python -m scripts.sprint24.transfer_stress --score .scratch/shift
+```
+
+Score training seed 201 at 128k before any tuning. Keep the collector's
+discarded pairs in the accounting. An early completion before the cut
+discards all eight transfers in that pair. Report retention, early arrivals
+and full slot metrics together. Files are uncommitted local observations.
