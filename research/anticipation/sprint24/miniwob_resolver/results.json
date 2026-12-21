@@ -1,0 +1,2323 @@
+{
+  "rev": "63ef788082fc5f51bd8f134ff8135831f6621457",
+  "summary": {
+    "click-button": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "center_failures": {},
+      "clear_point_failures": {}
+    },
+    "click-link": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "center_failures": {},
+      "clear_point_failures": {}
+    },
+    "click-test-2": {
+      "center_pass": 0,
+      "clear_point_pass": 0,
+      "center_failures": {
+        "match_ax_miss:ONE": 10
+      },
+      "clear_point_failures": {
+        "match_ax_miss:ONE": 10
+      }
+    },
+    "click-button-sequence": {
+      "center_pass": 0,
+      "clear_point_pass": 0,
+      "center_failures": {
+        "match_ax_miss:ONE": 10
+      },
+      "clear_point_failures": {
+        "match_ax_miss:ONE": 10
+      }
+    },
+    "click-dialog": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "center_failures": {},
+      "clear_point_failures": {}
+    },
+    "click-checkboxes": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "center_failures": {},
+      "clear_point_failures": {}
+    },
+    "click-option": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "center_failures": {},
+      "clear_point_failures": {}
+    },
+    "click-tab": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "center_failures": {},
+      "clear_point_failures": {}
+    },
+    "click-collapsible": {
+      "center_pass": 10,
+      "clear_point_pass": 7,
+      "center_failures": {},
+      "clear_point_failures": {
+        "miss": 3
+      }
+    },
+    "enter-text": {
+      "center_pass": 0,
+      "clear_point_pass": 0,
+      "center_failures": {
+        "match_ax_miss:text field": 10
+      },
+      "clear_point_failures": {
+        "match_ax_miss:text field": 10
+      }
+    },
+    "login-user": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "center_failures": {},
+      "clear_point_failures": {}
+    },
+    "click-test": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "center_failures": {},
+      "clear_point_failures": {}
+    }
+  },
+  "results": {
+    "click-button": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"previous\" button.",
+          "matched": [
+            "previous->AXButton:'previous'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Yes\" button.",
+          "matched": [
+            "Yes->AXButton:'Yes'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Next\" button.",
+          "matched": [
+            "Next->AXButton:'Next'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Okay\" button.",
+          "matched": [
+            "Okay->AXButton:'Okay'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"previous\" button.",
+          "matched": [
+            "previous->AXButton:'previous'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Yes\" button.",
+          "matched": [
+            "Yes->AXButton:'Yes'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Yes\" button.",
+          "matched": [
+            "Yes->AXButton:'Yes'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Next\" button.",
+          "matched": [
+            "Next->AXButton:'Next'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"yes\" button.",
+          "matched": [
+            "yes->AXButton:'yes'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Submit\" button.",
+          "matched": [
+            "Submit->AXButton:'Submit'(1.00)"
+          ]
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"previous\" button.",
+          "matched": [
+            "previous->AXButton:'previous'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Yes\" button.",
+          "matched": [
+            "Yes->AXButton:'Yes'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Next\" button.",
+          "matched": [
+            "Next->AXButton:'Next'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Okay\" button.",
+          "matched": [
+            "Okay->AXButton:'Okay'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"previous\" button.",
+          "matched": [
+            "previous->AXButton:'previous'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Yes\" button.",
+          "matched": [
+            "Yes->AXButton:'Yes'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Yes\" button.",
+          "matched": [
+            "Yes->AXButton:'Yes'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Next\" button.",
+          "matched": [
+            "Next->AXButton:'Next'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"yes\" button.",
+          "matched": [
+            "yes->AXButton:'yes'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the \"Submit\" button.",
+          "matched": [
+            "Submit->AXButton:'Submit'(1.00)"
+          ]
+        }
+      ]
+    },
+    "click-link": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"Neque,\".",
+          "matched": [
+            "Neque,->AXLink:'Neque,'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"Vel\".",
+          "matched": [
+            "Vel->AXLink:'Vel'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"tellus\".",
+          "matched": [
+            "tellus->AXLink:'tellus'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"felis,\".",
+          "matched": [
+            "felis,->AXLink:'felis,'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"turpis\".",
+          "matched": [
+            "turpis->AXLink:'turpis'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"cursus\".",
+          "matched": [
+            "cursus->AXLink:'cursus'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"Sapien\".",
+          "matched": [
+            "Sapien->AXLink:'Sapien'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"ac\".",
+          "matched": [
+            "ac->AXLink:'ac'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"Aliquam.\".",
+          "matched": [
+            "Aliquam.->AXLink:'Aliquam.'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"interdum\".",
+          "matched": [
+            "interdum->AXLink:'interdum'(1.00)"
+          ]
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"Neque,\".",
+          "matched": [
+            "Neque,->AXLink:'Neque,'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"Vel\".",
+          "matched": [
+            "Vel->AXLink:'Vel'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"tellus\".",
+          "matched": [
+            "tellus->AXLink:'tellus'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"felis,\".",
+          "matched": [
+            "felis,->AXLink:'felis,'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"turpis\".",
+          "matched": [
+            "turpis->AXLink:'turpis'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"cursus\".",
+          "matched": [
+            "cursus->AXLink:'cursus'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"Sapien\".",
+          "matched": [
+            "Sapien->AXLink:'Sapien'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"ac\".",
+          "matched": [
+            "ac->AXLink:'ac'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"Aliquam.\".",
+          "matched": [
+            "Aliquam.->AXLink:'Aliquam.'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on the link \"interdum\".",
+          "matched": [
+            "interdum->AXLink:'interdum'(1.00)"
+          ]
+        }
+      ]
+    },
+    "click-test-2": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE.",
+          "matched": []
+        }
+      ]
+    },
+    "click-button-sequence": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE",
+          "instruction": "Click button ONE, then click button TWO.",
+          "matched": []
+        }
+      ]
+    },
+    "click-dialog": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Close the dialog box by clicking the \"x\".",
+          "matched": [
+            "close button->AXButton:'Close'(1.00)"
+          ]
+        }
+      ]
+    },
+    "click-checkboxes": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select nothing and click Submit.",
+          "matched": [
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select C0ZWRz, vrD, YT0peP and click Submit.",
+          "matched": [
+            "C0ZWRz checkbox->AXCheckBox:'C0ZWRz'(1.00)",
+            "vrD checkbox->AXCheckBox:'vrD'(1.00)",
+            "YT0peP checkbox->AXCheckBox:'YT0peP'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select YM2l8 and click Submit.",
+          "matched": [
+            "YM2l8 checkbox->AXCheckBox:'YM2l8'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select cs5852, Ey38xNe and click Submit.",
+          "matched": [
+            "cs5852 checkbox->AXCheckBox:'cs5852'(1.00)",
+            "Ey38xNe checkbox->AXCheckBox:'Ey38xNe'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select Gl8 and click Submit.",
+          "matched": [
+            "Gl8 checkbox->AXCheckBox:'Gl8'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select nFBY, HYK and click Submit.",
+          "matched": [
+            "nFBY checkbox->AXCheckBox:'nFBY'(1.00)",
+            "HYK checkbox->AXCheckBox:'HYK'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select 1b, CXjt, UNA and click Submit.",
+          "matched": [
+            "1b checkbox->AXCheckBox:'1b'(1.00)",
+            "CXjt checkbox->AXCheckBox:'CXjt'(1.00)",
+            "UNA checkbox->AXCheckBox:'UNA'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select 9Gp2q, mFjLN, Gcq and click Submit.",
+          "matched": [
+            "9Gp2q checkbox->AXCheckBox:'9Gp2q'(1.00)",
+            "mFjLN checkbox->AXCheckBox:'mFjLN'(1.00)",
+            "Gcq checkbox->AXCheckBox:'Gcq'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select BPF4 and click Submit.",
+          "matched": [
+            "BPF4 checkbox->AXCheckBox:'BPF4'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select HU, em, qnXoPA and click Submit.",
+          "matched": [
+            "HU checkbox->AXCheckBox:'HU'(1.00)",
+            "em checkbox->AXCheckBox:'em'(1.00)",
+            "qnXoPA checkbox->AXCheckBox:'qnXoPA'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select nothing and click Submit.",
+          "matched": [
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select C0ZWRz, vrD, YT0peP and click Submit.",
+          "matched": [
+            "C0ZWRz checkbox->AXCheckBox:'C0ZWRz'(1.00)",
+            "vrD checkbox->AXCheckBox:'vrD'(1.00)",
+            "YT0peP checkbox->AXCheckBox:'YT0peP'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select YM2l8 and click Submit.",
+          "matched": [
+            "YM2l8 checkbox->AXCheckBox:'YM2l8'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select cs5852, Ey38xNe and click Submit.",
+          "matched": [
+            "cs5852 checkbox->AXCheckBox:'cs5852'(1.00)",
+            "Ey38xNe checkbox->AXCheckBox:'Ey38xNe'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select Gl8 and click Submit.",
+          "matched": [
+            "Gl8 checkbox->AXCheckBox:'Gl8'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select nFBY, HYK and click Submit.",
+          "matched": [
+            "nFBY checkbox->AXCheckBox:'nFBY'(1.00)",
+            "HYK checkbox->AXCheckBox:'HYK'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select 1b, CXjt, UNA and click Submit.",
+          "matched": [
+            "1b checkbox->AXCheckBox:'1b'(1.00)",
+            "CXjt checkbox->AXCheckBox:'CXjt'(1.00)",
+            "UNA checkbox->AXCheckBox:'UNA'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select 9Gp2q, mFjLN, Gcq and click Submit.",
+          "matched": [
+            "9Gp2q checkbox->AXCheckBox:'9Gp2q'(1.00)",
+            "mFjLN checkbox->AXCheckBox:'mFjLN'(1.00)",
+            "Gcq checkbox->AXCheckBox:'Gcq'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select BPF4 and click Submit.",
+          "matched": [
+            "BPF4 checkbox->AXCheckBox:'BPF4'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select HU, em, qnXoPA and click Submit.",
+          "matched": [
+            "HU checkbox->AXCheckBox:'HU'(1.00)",
+            "em checkbox->AXCheckBox:'em'(1.00)",
+            "qnXoPA checkbox->AXCheckBox:'qnXoPA'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        }
+      ]
+    },
+    "click-option": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select S4 and click Submit.",
+          "matched": [
+            "S4->AXRadioButton:'S4'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select hv and click Submit.",
+          "matched": [
+            "hv->AXRadioButton:'hv'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select NJyUX and click Submit.",
+          "matched": [
+            "NJyUX->AXRadioButton:'NJyUX'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select H7 and click Submit.",
+          "matched": [
+            "H7->AXRadioButton:'H7'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select JAzeB8 and click Submit.",
+          "matched": [
+            "JAzeB8->AXRadioButton:'JAzeB8'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select 0bnFBY and click Submit.",
+          "matched": [
+            "0bnFBY->AXRadioButton:'0bnFBY'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select TC and click Submit.",
+          "matched": [
+            "TC->AXRadioButton:'TC'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select gXFL and click Submit.",
+          "matched": [
+            "gXFL->AXRadioButton:'gXFL'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select JWN3 and click Submit.",
+          "matched": [
+            "JWN3->AXRadioButton:'JWN3'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select zAuT5oH and click Submit.",
+          "matched": [
+            "zAuT5oH->AXRadioButton:'zAuT5oH'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select S4 and click Submit.",
+          "matched": [
+            "S4->AXRadioButton:'S4'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select hv and click Submit.",
+          "matched": [
+            "hv->AXRadioButton:'hv'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select NJyUX and click Submit.",
+          "matched": [
+            "NJyUX->AXRadioButton:'NJyUX'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select H7 and click Submit.",
+          "matched": [
+            "H7->AXRadioButton:'H7'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select JAzeB8 and click Submit.",
+          "matched": [
+            "JAzeB8->AXRadioButton:'JAzeB8'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select 0bnFBY and click Submit.",
+          "matched": [
+            "0bnFBY->AXRadioButton:'0bnFBY'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select TC and click Submit.",
+          "matched": [
+            "TC->AXRadioButton:'TC'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select gXFL and click Submit.",
+          "matched": [
+            "gXFL->AXRadioButton:'gXFL'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select JWN3 and click Submit.",
+          "matched": [
+            "JWN3->AXRadioButton:'JWN3'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Select zAuT5oH and click Submit.",
+          "matched": [
+            "zAuT5oH->AXRadioButton:'zAuT5oH'(1.00)",
+            "Submit button->AXButton:'Submit'(1.00)"
+          ]
+        }
+      ]
+    },
+    "click-tab": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #1.",
+          "matched": [
+            "Tab #1->AXTab:'Tab #1'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #1.",
+          "matched": [
+            "Tab #1->AXTab:'Tab #1'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #1.",
+          "matched": [
+            "Tab #1->AXTab:'Tab #1'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #3.",
+          "matched": [
+            "Tab #3->AXTab:'Tab #3'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #2.",
+          "matched": [
+            "Tab #2->AXTab:'Tab #2'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #1.",
+          "matched": [
+            "Tab #1->AXTab:'Tab #1'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #3.",
+          "matched": [
+            "Tab #3->AXTab:'Tab #3'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #1.",
+          "matched": [
+            "Tab #1->AXTab:'Tab #1'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #3.",
+          "matched": [
+            "Tab #3->AXTab:'Tab #3'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #2.",
+          "matched": [
+            "Tab #2->AXTab:'Tab #2'(1.00)"
+          ]
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #1.",
+          "matched": [
+            "Tab #1->AXTab:'Tab #1'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #1.",
+          "matched": [
+            "Tab #1->AXTab:'Tab #1'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #1.",
+          "matched": [
+            "Tab #1->AXTab:'Tab #1'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #3.",
+          "matched": [
+            "Tab #3->AXTab:'Tab #3'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #2.",
+          "matched": [
+            "Tab #2->AXTab:'Tab #2'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #1.",
+          "matched": [
+            "Tab #1->AXTab:'Tab #1'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #3.",
+          "matched": [
+            "Tab #3->AXTab:'Tab #3'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #1.",
+          "matched": [
+            "Tab #1->AXTab:'Tab #1'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #3.",
+          "matched": [
+            "Tab #3->AXTab:'Tab #3'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click on Tab #2.",
+          "matched": [
+            "Tab #2->AXTab:'Tab #2'(1.00)"
+          ]
+        }
+      ]
+    },
+    "click-collapsible": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #14'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #36'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #43'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #18'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #4'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #35'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #14'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #32'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #5'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #46'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #14'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #36'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "miss",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #43'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #18'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #4'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "miss",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #35'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #14'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "miss",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #32'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #5'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Expand the section below and click submit.",
+          "matched": [
+            "Section->AXTab:'Section #46'(1.00)",
+            "Submit button->AXTab:'Submit'(1.00)"
+          ]
+        }
+      ]
+    },
+    "enter-text": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Bernardine\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Dannie\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Thaddeus\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Vanda\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Cristin\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Beaulah\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Nathalie\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Rex\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Ashlea\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Bernardine\" into the text field and press Submit.",
+          "matched": []
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Bernardine\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Dannie\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Thaddeus\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Vanda\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Cristin\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Beaulah\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Nathalie\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Rex\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Ashlea\" into the text field and press Submit.",
+          "matched": []
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:text field",
+          "instruction": "Enter \"Bernardine\" into the text field and press Submit.",
+          "matched": []
+        }
+      ]
+    },
+    "login-user": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"keli\" and the password \"3hI\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"emile\" and the password \"l3H\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"myron\" and the password \"TVkEp\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"enola\" and the password \"cs58\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"cheree\" and the password \"JAze\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"jess\" and the password \"Np\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"keli\" and the password \"1b\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"teodoro\" and the password \"9Gp2\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"deneen\" and the password \"BPF\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"juan\" and the password \"yh\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"keli\" and the password \"3hI\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"emile\" and the password \"l3H\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"myron\" and the password \"TVkEp\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"enola\" and the password \"cs58\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"cheree\" and the password \"JAze\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"jess\" and the password \"Np\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"keli\" and the password \"1b\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"teodoro\" and the password \"9Gp2\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"deneen\" and the password \"BPF\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Enter the username \"juan\" and the password \"yh\" into the text fields and press login.",
+          "matched": [
+            "Username field->AXTextField:'Username'(1.00)",
+            "Password field->AXTextField:'Password'(1.00)",
+            "Login button->AXButton:'Login'(1.00)"
+          ]
+        }
+      ]
+    },
+    "click-test": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass",
+          "instruction": "Click the button.",
+          "matched": [
+            "button->AXButton:'Click Me!'(0.90)"
+          ]
+        }
+      ]
+    }
+  }
+}
