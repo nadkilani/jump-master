@@ -80,3 +80,20 @@ For raw files from separate matched blocks, report paired uncertainty with
 accepted). The report resamples whole jobs within each run and correction
 stratum 2,000 times. It assumes independence within each stratum and excludes
 between-machine variability. Use --base and --candidate for later variants.
+
+## Empty-state coalescing experiment
+
+The `coalesce` policy leaves the observer armed on an explicit empty
+waiting state. It still examines every mutation locally. It returns a
+snapshot on a non-idle generation change (including a pause or text-only
+error), stop or the original 125 ms watchdog. Treat "Waiting" as an explicit
+fixture state. An actual adapter would need a trusted idle indication.
+Never infer it from arbitrary page text or absence of controls alone.
+Both event policies still use the same Python choice and synchronous gate.
+
+Use `--base event --candidate coalesce` with the paired report. Reads count
+snapshots returned to Python. CPU time measures just the Python process,
+including synchronous driver calls but excluding Chromium and Playwright's
+Node process. For new files the report also bootstraps cost deltas per job
+over ten-trial blocks, including cancelled jobs. No claim about total CPU,
+battery use or Windows behavior follows.

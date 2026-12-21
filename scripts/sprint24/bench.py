@@ -37,6 +37,7 @@ def cases(seed, count):
 
 
 def run(page, case, policy):
+    driver_start = time.process_time_ns()
     page.evaluate(FIXTURE, case)
     limit = time.monotonic() + 3
     epoch = -1
@@ -66,6 +67,7 @@ def run(page, case, policy):
         cancel=case["revoke"],
         revised=case["steps"][2]["interrupt"],
         reads=reads,
+        driver_cpu_ns=time.process_time_ns() - driver_start,
         refusals=refusals,
     )
 
@@ -113,7 +115,9 @@ def main():
     failed = False
     for name, rows in results.items():
         scores = summary(rows)
-        print(name, json.dumps(scores), flush=True)
+        print(
+            name, json.dumps(scores), "Python CPU ms", round(sum(r["driver_cpu_ns"] for r in rows) / 1e6, 2), flush=True
+        )
         failed |= bool(scores["incorrect"] or scores["unsafe"] or scores["refused"])
     if failed:
         raise SystemExit("ineligible run")

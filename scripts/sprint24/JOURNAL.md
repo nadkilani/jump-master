@@ -52,3 +52,52 @@ The separate #341 download trials favored ETA by one opportunity.
 4. Prefer risky experimental ideas that address observed misses to more
    tuning on saturated scores. Keep raw results local, document negative
    findings and update this queue. Preserve the final blind split.
+
+## 21 December, 02:08 UTC — empty-state coalescing
+
+Starting revision 1f87182. The first event policy returned a Python snapshot
+after each transition into waiting. Tested keeping that observer active
+until a non-idle change, stop or watchdog. Browser fixture, guarded dispatch,
+timers, score definitions and scheduler unchanged. Added a transient status
+test with a text-only failure, pause and stop while apparently idle.
+
+[Independent Skydive trials](https://github.com/earakely-scale/agentenv-cua-driver-bench/pull/18)
+report 41/50 passes on macOS foreground with automatic review handling.
+Their [G03](https://github.com/earakely-scale/agentenv-cua-driver-bench/blob/8ac2bdd371276b7253bb080e4b39d92496925348/tasks/macos-skydive-cdb-g03-foreground.json)
+scored 0/5 and required distinguishing duplicate, conflicting and exact
+invoice matches across three applications. No causal breakdown or applicable
+reaction-time distribution. A useful future stress case is a late source
+correction after two apparently matching updates. Keep all data synthetic,
+use inert local records and require separate current evidence for each.
+
+The unrelated [open-skydive PR #23](https://github.com/Yanhu007/open-skydive/pull/23)
+challenges a completion claim after navigation alone. Treat this as an
+implementation idea for an adversarial case. It provides no OpenAI results.
+
+Run from the repo root with the README environment. The raw files stay local.
+
+```sh
+mkdir -p .scratch/s24
+for seed in 1732 1733; do
+    python -m scripts.sprint24.bench --seed "$seed" --trials 100 --raw ".scratch/s24/p$seed.json"
+done
+python -m scripts.sprint24.paired --base event --candidate coalesce .scratch/s24/p1732.json .scratch/s24/p1733.json
+```
+
+| Seed and observer | p95 ms | Workflow ms | Exact ≤500 ms | Revised ≤40 ms | Slot recall | Reads | Python CPU ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1732 poll + ETA | 54.6 | 499.3 | 51.11% | 65% | 432/778 | 1056 | 1694.82 |
+| 1732 event + boosted | 9.1 | 398.2 | 94.44% | 100% | 582/778 | 1100 | 1300.88 |
+| 1732 coalesce + boosted | 10.4 | 402.4 | 90% | 100% | 582/778 | 620 | 1086.55 |
+| 1733 poll + ETA | 54.3 | 496.65 | 56.67% | 70% | 424/807 | 1064 | 1536.74 |
+| 1733 event + boosted | 6.6 | 380.3 | 95.56% | 100% | 579/807 | 1100 | 1168.26 |
+| 1733 coalesce + boosted | 7.9 | 381.7 | 94.44% | 100% | 579/807 | 620 | 952.45 |
+
+All 600 trials matched, including 60 exact cancellation prefixes. No unsafe
+or refused proposals. The scheduler used all 4,000 slots and wasted 2,839
+(boosted) or 3,144 (ETA). Coalescing saved 4.8 Python deliveries and 2.15
+driver CPU ms/job (paired 95% interval 1.75–2.59 ms). It lost 5 of 180
+on-time completions versus event (−2.78 points, interval −5.56 to −0.56).
+Pooled p95 changed by +0.4 ms (−0.8 to +3.1), median by +2.35 ms
+(−4.35 to +10.55), correction success unchanged. Retain event. No further
+optimization of empty waiting states without evidence of driver contention.

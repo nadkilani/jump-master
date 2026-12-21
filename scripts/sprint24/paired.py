@@ -15,7 +15,7 @@ def extract(rows):
 
 def compare(paths, base, candidate, repeats=2000):
     rng = np.random.default_rng(37)
-    pairs, flags = [], []
+    pairs, flags, costs = [], [], []
     for path in paths:
         runs = json.loads(path.read_text(encoding="utf-8"))
         a, b = runs[base], runs[candidate]
@@ -25,6 +25,15 @@ def compare(paths, base, candidate, repeats=2000):
             raise ValueError("unmatched trials")
         pairs.append(np.stack([extract(a), extract(b)]))
         flags.append([r["revised"] for r in a if not r["cancel"]])
+        if all("driver_cpu_ns" in row for row in a + b):
+            costs.append(
+                np.array(
+                    [
+                        [(y["driver_cpu_ns"] - x["driver_cpu_ns"]) / 1e6, y["reads"] - x["reads"]]
+                        for x, y in zip(a, b, strict=True)
+                    ]
+                )
+            )
     jobs = np.concatenate(pairs, axis=1)
     revised = np.concatenate(flags)
 
@@ -55,6 +64,15 @@ def compare(paths, base, candidate, repeats=2000):
         ("p95", "median", "exact", "corrected"), difference(np.arange(start)), *bounds, strict=True
     ):
         print(name, round(delta, 2), round(lo, 2), round(hi, 2))
+
+    # Include cancellations for resource costs. Resample adjacent blocks
+    # to retain run-order effects and the same share of cancelled trials.
+    if len(costs) == len(pairs):
+        blocks = np.concatenate(costs).reshape(-1, 10, 2).mean(axis=1)
+        drawn = rng.choice(blocks, size=(repeats, len(blocks)), axis=0).mean(axis=1)
+        bounds = np.quantile(drawn, [0.025, 0.975], axis=0)
+        for name, delta, lo, hi in zip(("driver ms/job", "reads/job"), blocks.mean(axis=0), *bounds, strict=True):
+            print(name, round(delta, 2), round(lo, 2), round(hi, 2))
 
 
 if __name__ == "__main__":

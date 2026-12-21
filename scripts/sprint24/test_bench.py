@@ -5,7 +5,7 @@ import unittest
 from playwright.sync_api import sync_playwright
 
 from .bench import FIXTURE, cases, summary
-from .policy import choose
+from .policy import OBSERVE, choose
 from .slots import score
 
 
@@ -27,6 +27,37 @@ class BenchTests(unittest.TestCase):
             new = page.evaluate("snapshot()")
             self.assertTrue(page.evaluate("p => propose(p)", choose(new)))
             self.assertEqual(page.evaluate("results().outcomes"), [row["values"][row["alternate"]]])
+            browser.close()
+
+    def test_coalescing_keeps_transient_warnings_and_stops(self):
+        # Deliver two changes on successive tasks. Missing the first mutation
+        # would return the later idle state at the watchdog deadline.
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
+            page = browser.new_page()
+            for instruction, stopped in [("Export failed", False), ("Paused", False), ("Waiting", True)]:
+                result = page.evaluate(
+                    """([instruction, stopped]) => {
+                        let state = {epoch: 1, instruction: 'Waiting', labels: [], stopped: false};
+                        window.snapshot = () => state;
+                        const pending = ("""
+                    + OBSERVE["coalesce"]
+                    + """)(0);
+                        queueMicrotask(() => {
+                            state = {epoch: 2, instruction, labels: [], stopped};
+                            document.body.replaceChildren('changed');
+                            setTimeout(() => {
+                                state = {epoch: 3, instruction: 'Waiting', labels: [], stopped: false};
+                                document.body.replaceChildren('idle');
+                            }, 0);
+                        });
+                        return pending;
+                    }""",
+                    [instruction, stopped],
+                )
+                self.assertEqual(result["epoch"], 2)
+                self.assertEqual(result["instruction"], instruction)
+                self.assertIsNone(choose(result))
             browser.close()
 
     def test_miss_cannot_improve_latency(self):
