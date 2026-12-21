@@ -83,3 +83,20 @@ two early accepts can end a trial before the final correction fires.
 Require evidence that each intervention actually arrived before crediting
 the corresponding test. Never penalize a correct response retroactively
 for an instruction that had yet to arrive.
+
+## Last queue before recording
+
+Run the [two-process diagnostic](README.md#revocation-across-a-process-boundary)
+on Windows before adding a desktop adapter. Preserve both negative controls.
+In the disposable native shadow log, hold a prepared result while revoking
+its watch. Repeat with a replacement that reuses the same filename and
+label. Release the old callback both before and after the worker learns
+about the revocation. A host check made before the last queue can go stale.
+Keep the ticket with the originating operation. Have one owner serialize
+revocation, ticket consumption and the inert append. Verify that an old
+reply cannot consume the replacement and an independent failure still
+arrives. Count each stale first record even if a later one is correct.
+
+Trace separately the physical interruption, first host detection and log
+commit. The Linux test starts at detection and ends at the append. It
+cannot establish a bound on stop delivery or make an external input atomic.
