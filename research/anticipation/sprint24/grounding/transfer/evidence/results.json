@@ -1,0 +1,179 @@
+{
+  "transfer": {
+    "original": {
+      "absent": 223,
+      "false": 64,
+      "hit": 229,
+      "miss": 41,
+      "wrong": 19
+    },
+    "shared": {
+      "absent": 287,
+      "hit": 261,
+      "miss": 28
+    },
+    "new": {
+      "hit": 177,
+      "absent": 253,
+      "miss": 146
+    },
+    "difference_pp": [
+      11.07,
+      6.32,
+      15.88
+    ],
+    "visible_candidates": 609,
+    "all": {
+      "absent": 540,
+      "hit": 438,
+      "miss": 174
+    },
+    "raw": {
+      "absent": 496,
+      "hit": 599,
+      "false": 44,
+      "wrong": 13
+    },
+    "classes": {
+      "search": {
+        "absent": 23,
+        "miss": 25
+      },
+      "close": {
+        "absent": 31,
+        "hit": 17
+      },
+      "add": {
+        "absent": 22,
+        "hit": 26
+      },
+      "menu": {
+        "hit": 26,
+        "absent": 22
+      },
+      "back": {
+        "hit": 28,
+        "absent": 20
+      },
+      "download": {
+        "hit": 21,
+        "absent": 27
+      },
+      "star": {
+        "hit": 27,
+        "absent": 21
+      },
+      "more": {
+        "absent": 24,
+        "hit": 21,
+        "miss": 3
+      },
+      "trash": {
+        "hit": 29,
+        "absent": 19
+      },
+      "calendar": {
+        "hit": 26,
+        "absent": 22
+      },
+      "folder": {
+        "absent": 28,
+        "hit": 20
+      },
+      "check": {
+        "absent": 28,
+        "hit": 20
+      },
+      "copy": {
+        "hit": 31,
+        "absent": 17
+      },
+      "cut": {
+        "hit": 23,
+        "absent": 25
+      },
+      "paste": {
+        "hit": 17,
+        "absent": 25,
+        "miss": 6
+      },
+      "save": {
+        "absent": 27,
+        "miss": 21
+      },
+      "print": {
+        "absent": 18,
+        "hit": 28,
+        "miss": 2
+      },
+      "undo": {
+        "miss": 33,
+        "absent": 15
+      },
+      "redo": {
+        "absent": 26,
+        "miss": 22
+      },
+      "bold": {
+        "absent": 15,
+        "hit": 26,
+        "miss": 7
+      },
+      "italic": {
+        "absent": 25,
+        "hit": 22,
+        "miss": 1
+      },
+      "underline": {
+        "absent": 18,
+        "hit": 30
+      },
+      "link": {
+        "absent": 20,
+        "miss": 28
+      },
+      "filter": {
+        "absent": 22,
+        "miss": 26
+      }
+    }
+  },
+  "cleared": {
+    "descriptors": 3054,
+    "reused": 2984,
+    "median_p95_ms": {
+      "cold": [
+        72.224,
+        113.743
+      ],
+      "reuse": [
+        65.531,
+        98.339
+      ]
+    },
+    "paired_ms": [
+      -4.354,
+      -7.071,
+      -0.673
+    ]
+  },
+  "plain": {
+    "descriptors": 3054,
+    "reused": 2984,
+    "median_p95_ms": {
+      "cold": [
+        66.071,
+        82.277
+      ],
+      "reuse": [
+        59.812,
+        80.227
+      ]
+    },
+    "paired_ms": [
+      -6.909,
+      -8.783,
+      -2.243
+    ]
+  }
+}

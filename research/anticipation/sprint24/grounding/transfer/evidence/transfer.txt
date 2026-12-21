@@ -1,0 +1,6 @@
+queries 1152 covered 609
+raw {'absent': 496, 'hit': 599, 'false': 44, 'wrong': 13}
+filtered [0.93, 0.03, 0.04] {'absent': 540, 'hit': 438, 'miss': 174}
+common {'absent': 287, 'hit': 261, 'miss': 28}
+v1 {'absent': 223, 'false': 64, 'hit': 229, 'miss': 41, 'wrong': 19}
+new {'hit': 177, 'absent': 253, 'miss': 146}

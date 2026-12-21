@@ -144,3 +144,15 @@ A read-only reviewer traced Echo's lookahead and pending-action checks. The inde
 **Needed from Nad.** Nothing. The research-only demo needs no credentials. No product, runtime, release or automation changes.
 
 **Allocation.** Three independent workers owned original training drawings, browser SVG fixtures and a read-only methodology audit. One integrator trained on 16,000 synthetic crops, selected on mail and drive, tested calendar once, then ran serial CPU measurements and both schedules. Worker smoke checks used different fixture seeds with no model. No claim about swarm speedup. Commits b0d841ac and 4e813acb captured the generation and freeze stages. Synthetic data and compressed model replicated byte-for-byte across the two NumPy versions. All four dedicated tests and the offline audit pass. Repository-wide CI stops at the existing 96 lint errors. Original development scores and the five external references remain untouched.
+
+### 09:21 UTC · Independent icon artwork and continuous local lookup
+
+**Held up on fresh testing.** [Twenty-four command retrieval](grounding/transfer/) on previously unscored synthetic Tabler office screens gave 261/289 hits on the original vocabulary vs 229/289 with the prior compact model. Gain +11.07 points [6.32, 15.88] by paired scene resampling. Wrong locations dropped from 19 to zero, absent proposals from 64/287 to zero. A separate changed-frame experiment saved 6.9 ms paired median vs full recomputation on 60 modified development frames. Reused descriptors never changed the output points. Revocation cleared memory in each of twenty sequences.
+
+**Did not hold up.** Only 177/323 additional icons were accepted, giving 438/612 overall. Search, save, undo, redo, link and filter had zero hits. Raw scores found 599/612 but included 57 errors. Keep the abstentions. The larger detector also took longer per spreadsheet frame than the original. The first training gallery had misaligned rows and failed with 83/260 hits on development. Corrected measured geometry reached 258/260. Both runs are retained. The component transfer data is now closed.
+
+**Next experiment.** Preserve the 09:23 allocation to queued cancellation in interrupted workflows. On the visual track, build independent development data for cross-library ambiguity and lower proposal-generation cost. No tuning on Tabler transfer, the first calendar test or sprint holdouts. The earlier five scores and external references stay frozen.
+
+**Needed from Nad.** Nothing. No desktop, model service or product integration.
+
+**Allocation.** One independent worker prepared Tabler assets and synthetic office panels while the integrator built the Lucide reference bank. The 59f5606d checkpoint froze recognition and thresholds before evaluation. Wall-clock runs were serial. The second stream control removed all descriptor caching overhead, using the same development cases in a new order. No speed claim for full workflows. Scoped lint, three tests and evidence audit passed. Repository make ci stopped at 96 existing lint findings.

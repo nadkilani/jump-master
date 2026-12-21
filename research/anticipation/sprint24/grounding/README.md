@@ -4,6 +4,8 @@ Research component, 21 December 2026. Given a synthetic screenshot, propose the 
 
 The vocabulary is **search, close, add, menu, back, download, star, more, trash, calendar, folder, check**. Exact string keys only. This prototype cannot read documents, ground arbitrary phrases, resolve user intent or establish whether acting is safe. The task is icon localization at one scale. These numbers do not compare with Echo's real Windows targets or with ActTempo.
 
+See the [24-command transfer experiment](transfer/) for results on independent icon artwork and changed-region processing. It is a separate development candidate.
+
 ## Read-only demo
 
 Use Python 3.12 in an isolated environment with system Chromium at /usr/bin/chromium. Commands below start in this directory. The demo renders synthetic mail and answers all twelve requests with a single local inference. A null result means abstention. The demo never clicks.

@@ -93,11 +93,14 @@ class Atlas:
         assert np.array_equal(np.unique(self.classes), np.arange(len(LABELS) + 1))
         self.start = np.r_[0, np.flatnonzero(np.diff(self.classes)) + 1]
 
+    def describe(self, masks):
+        return encode(masks)
+
     def score(self, jpeg):
         points, masks = propose(jpeg)
         if not points:
             return [], {}
-        sim = encode(masks) @ self.templates.T
+        sim = self.describe(masks) @ self.templates.T
         classes = np.maximum.reduceat(sim, self.start, axis=1)
         best = classes.argmax(1)
         confidence = classes.max(1)
