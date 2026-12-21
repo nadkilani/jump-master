@@ -176,3 +176,36 @@ cost of queueing other checks. With a simulated 50 ms delay, joint
 selection added less than 0.1 ms/group on average over boosted with
 a fixed time. Do not alter the independent notification, cancellation
 or failure paths to make speculative work useful.
+
+## Amendments during target resolution
+
+Run the [fake-session barrier probe](README.md#interruption-while-a-target-is-resolving)
+against the intended integration commit. Hold the result of a
+described-target lookup, amend an unfinished transcript midway, then
+let the lookup return. Repeat with an explicit cancellation of that
+call, an unrelated cancellation and a server interruption.
+
+Record a request revision separately from the utterance count. A
+new transcript fragment can change intent without starting another
+utterance. Keep a local revocation marker even if task cancellation
+was requested. Recheck the original marker at the last trusted
+boundary after waits. Test the cost of holding an innocuous trailing
+word and require a trusted resolution before resuming. A provider's
+voice interruption alone has ambiguous scope. These mock trials
+end at the session boundary. Repeat with an inert recorder after
+the last wait inside the session before drawing conclusions about
+downstream behavior.
+
+## Future paired comparison
+
+Use identical disposable tasks, independently judged postconditions
+and counterbalanced order. Record speech end, first valid response,
+first observed success, settled success, failures and every retry.
+Report intended waits separately from reactions to external events.
+Keep successful-only durations beside attempts and completion rate.
+When using [the proposed PC driver](https://github.com/nadkilani/jump-master/blob/bc205d23fd211e1730fdae9829276b82dc1e0608/benchmarks/realpc/run.py#L517-L528),
+its 100 ms polling interval cannot resolve the sub-100 ms target.
+Add a separate monotonic application event trace for that question.
+Use matching clocks for both agents. Show the number of runs with
+known costs, and leave total spend per success unknown if costs are
+missing. The current lab requires no real accounts or model calls.

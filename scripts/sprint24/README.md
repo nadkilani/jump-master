@@ -1486,3 +1486,152 @@ Score once with the same two training mixes as the [age study](#age-of-the-evide
 on fresh training seed 234. Neither model gets any examples from these
 waves. Compare individual against ignore, batch and misstamped, and
 check failure coverage and ETA before considering a transfer gain.
+
+## Forecast at a later decision time
+
+[Individual timestamp training](#age-of-the-evidence) hides the end
+of a recorded history. Instead, move the proposed decision forward
+from its last observation during **training only**. Choose age zero
+one third of the time and otherwise 1–500 ms uniformly. Keep only
+watches still pending at the new origin. A correction or interruption
+retires the watch just like a completion. Subtract age from the delay
+before testing usefulness. A censored 2 s future covers the full
+500 ms forecast horizon even at the latest training origin.
+
+Draw 128,000 randomized web jobs. The hidden control samples as many
+jobs as the forward arm retained, using the original jitter rule and
+labels. In each arm also fit a sparse variant that keeps the first
+reading in each nonempty interval since watch start. Draw interval
+length per job uniformly over 40–400 ms. Add elapsed time since the
+last retained observation to its age. Each model has 100 trees,
+15 leaves maximum and the same features including individual age.
+The independent decision time never changes at evaluation. Only
+fresh is a primary score. The additional sparse view thins readings
+without adding delivery jitter.
+
+```sh
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{landmark,cadence}
+for i in 235 236 237
+do
+  python -m scripts.sprint24.landmark "$root" --train-seed "$i" --first "$((2276+(i-235)*10))"
+done
+for i in 241 242 243
+do
+  python -m scripts.sprint24.landmark "$root" --matched --train-seed "$i" --first "$((2336+(i-241)*10))"
+done
+```
+
+The original comparison also changes the range of training delays.
+The matched experiment puts jobs in a shuffled cycle. For each job,
+hide its latest observations using the broader lag distribution
+and calculate the **actual** age. Advance a different job, its
+predecessor, by exactly that age. Keep the pair if the predecessor
+is still pending. Narrow and broad have identical jobs and outcomes
+with different delivery delays. Broad and forward have identical
+age vectors, counts and training order, but different histories and
+outcomes. Even matched ages cannot remove differences in history
+length and the conditioning on survival.
+
+After [the independent collection](#measure-observation-ages-during-downloads),
+compare both training mixtures on identical pairs. Compare within
+each cohort. Reusing the same measured waves across fits adds no
+independent waves.
+
+```sh
+for mix in '' '--transfers'
+do
+  python -m scripts.sprint24.landmark "$root" --train-seed 238 --first 2306 --matched --measured $mix
+done
+```
+
+## Interruption while a target is resolving
+
+Use the development environment from CONTRIBUTING. Only the fake Live
+backend, a synthetic frame, a local target lookup and a mock session
+are used. The optional comparisons below need the named Git commits
+available locally. Each extracts just source and the fake test fixture
+into a new disposable directory. Review the referenced code before
+running it. Keep those directories outside the product import path.
+
+```sh
+PYTHONPATH=src:tests .venv/bin/python -m scripts.sprint24.interrupted_probe
+PYTHONPATH=src:tests .venv/bin/python -m pytest tests/test_live_stop_any_model.py -q
+for ref in cac0f18bc7cb3a3ae64f73e16d952664ef2820e6 c78760b5d6721b38e1fb6e1ebdd8952ce0773d9b
+do
+  tmp=$(mktemp -d)
+  git archive "$ref" src tests/test_live_stop_any_model.py | tar -x -C "$tmp"
+  PYTHONPATH="$tmp/src:$tmp/tests" .venv/bin/python -m scripts.sprint24.interrupted_probe || exit 1
+done
+```
+
+Block a described-target lookup inside the actual Live parser. Deliver
+one cue after lookup starts, then release it. In the second arm the
+lookup deliberately catches cancellation and returns a result.
+Separate a correction that begins a new utterance from an amendment
+inside the current one. Include an innocuous continuation, silence
+and cancellation of another call. The command is never sent to the
+desktop. The shadow log independently requires the original local
+ticket. Withhold on activity, a matching cancellation, server
+interruption or a nonempty transcript update. Its decision cannot
+influence Live's response. Check the conservative hold cost on
+"please". A server interruption can concern voice alone. Neither
+this test nor shadow acceptance can prove an action was authorized.
+
+## Remove reliance on a known job start
+
+Use the [clean-meter setup](#teach-with-clean-readings) and its hard
+label control. Each arm sees the same 128,000 masked training jobs,
+57 trees, 16 base features, original order after shuffling and the
+same two weighted rows per job. Reset starts the clock at the oldest
+visible reading for half the jobs in expectation. Partial draws an
+origin uniformly between job start and that reading. Omit makes the
+training clock column constant, checks that no split uses it, then
+runs the unchanged portable reader. All three keep inter-observation
+times, warnings, meters, outcomes and decision delays intact.
+
+```sh
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{budget,privileged,origin}
+for i in 244 245 246
+do
+  python -m scripts.sprint24.origin "$root" "$root/origin/$i" --train-seed "$i" --first "$((2366+(i-244)*10))"
+done
+python -S -m scripts.sprint24.origin "$root" "$root/origin/244" --time
+```
+
+Require exact agreement between original and rebased choices for
+omit. Compare performance against hard and boosted separately on
+each view. Check failed and ready preparations before promoting any
+gain. The earlier relative model used more features and trees.
+
+
+For each of these three exports, compare choices on the measured
+waves. The original models see the last sample, with no additional
+age input. Keep the three reports separate.
+
+```sh
+python - "$root" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from scripts.sprint24.cadence import load, wave_report
+from scripts.sprint24.origin import NAMES, Shadow
+from scripts.sprint24.slots import _eta
+
+root = Path(sys.argv[1])
+_, data = load(root)
+for i in (244, 245, 246):
+    models = []
+    for name in NAMES[1:]:
+        folder = root / "portable" if name in NAMES[1:3] else root / "origin" / str(i)
+        models.append(Shadow.load((folder / f"{name}.json").read_bytes()))
+    scores = np.array([[-_eta(p), *(m.probability(p) for m in models)] for p, *_ in data])
+    print(json.dumps({str(i): wave_report(data, scores, NAMES, NAMES)}))
+PY
+```

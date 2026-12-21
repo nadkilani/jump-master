@@ -2256,3 +2256,246 @@ passed before this push. They do not exercise this lab.
 python -m unittest scripts.sprint24.test_{privileged,freshness,contest,small,timing,selection,payoff,budget,calibrate,blend,shared_link,temporal,fence,meter,local,preparse,profile_shift,source_mix,interrupt,verifier,failure_rank,shadow,adapt,bench,receipt,stream,reliability,uncertainty,window}
 python -m unittest scripts.sprint24.test_cadence
 ```
+
+## 07:14 UTC checkpoint — where the teacher helped
+
+Started at 07:06 on 63cf986. No duplicate jobs. The
+[teacher trial](README.md#teach-with-clean-readings) at 618f737
+finished 07:09:20. Seeds 231–233 used 2246–2275. The clean teacher
+changed 31,229, 31,109 and 30,990 of 128,000 training probabilities.
+Each student made four-job choices with the same portable budget.
+Fit 231 timed in isolation at 07:05:40. The first four columns carry
+the 06:35 Chromium run on 2154–2155, 20/20 cancellations per arm.
+The timing is pre-paint. Scheduling is independent. 60,000 groups,
+24,190 opportunities.
+
+| Observer and scheduler | p95 ms | Workflow ms | Exact ≤500 | Corrected ≤40 | Useful (failed) | Wasted | Mean selected ECE10 | Median / p95 µs per four |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 13,010 (1,389) | 46,990 | — | — |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,534 (2,328) | 42,466 | .0273 | 78.95 / 176.59 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 18,032 (2,476) | 41,968 | .0266 | 168.50 / 376.90 |
+| Captured + hard | .4 | 366.30 | 176/180 | 80/80 | 17,762 (2,390) | 42,238 | .0283 | 80.45 / 191.28 |
+| Captured + same | .4 | 366.30 | 176/180 | 80/80 | 17,731 (2,329) | 42,269 | .0283 | 82.84 / 205.87 |
+| Captured + clean | .4 | 366.30 | 176/180 | 80/80 | 17,765 (2,347) | 42,235 | .0284 | 82.62 / 185.44 |
+| Captured + half | .4 | 366.30 | 176/180 | 80/80 | 17,770 (2,349) | 42,230 | .0280 | 81.54 / 182.23 |
+
+Clean gained 34 over same. Its paired 95% intervals in points were
+[−.32, .28], [−.22, .29] and [.12, .69]. Against hard it gained
+three, losing 43 failed preparations. Half gained eight and lost 41
+failed preparations. All six intervals against hard included zero.
+On unrelated status, clean lost 180 vs hard. Burst replay clean
+got 254, 253, 254 vs hard 254, 253, 249 on the same 351 opportunities.
+Retire both soft targets. Hard itself beat boosted by 75, 53 and
+100 on fresh clocks, including 27, 2 and 33 failures. However hard
+lost 45 on late clocks including 67 failed preparations. This
+motivates the separate clock ablation below.
+
+Two batches of [measured ages](README.md#measure-observation-ages-during-downloads)
+completed under the exclusive lock before the first pause. Of 64
+waves, only 33 had all eight pending. All 64 had four pending. All
+512 results matched their independent corruption schedules, including
+99 failures. Collection paused at 07:11:20 to run the first training
+comparison. Fits 235 and 236 completed by 07:14:08. No simultaneous
+CPU jobs during timed collection.
+
+## 07:22 UTC checkpoint — train on watches that remain pending
+
+[Forecast commands](README.md#forecast-at-a-later-decision-time)
+at 8fdfe95. Three fits, 235–237 on 2276–2305, completed 07:15:31.
+The retained counts were 119,795, 119,741 and 119,853 out of
+128,000. Each fit used the same count for each arm. All five
+scores use the poll or captured browser columns above. Only fresh
+below is a new primary score. Other columns replay the same 60,000
+groups with different histories. Denominator 23,897 opportunities,
+failed preparations in parentheses.
+
+| Policy | Fresh | Wasted | Jitter | Backlog | Sparse |
+|---|---:|---:|---:|---:|---:|
+| ETA | 12,743 (1,259) | 47,257 | 12,475 (1,376) | 12,110 (1,531) | 12,711 (1,463) |
+| Boosted | 17,266 (2,248) | 42,734 | 16,110 (2,356) | 14,438 (2,407) | 16,705 (2,404) |
+| Direct | 17,638 (2,357) | 42,362 | 16,555 (2,491) | 14,823 (2,527) | 17,014 (2,351) |
+| Hidden | 17,600 (2,387) | 42,400 | 17,233 (2,356) | 16,377 (2,248) | 17,152 (2,236) |
+| Hidden sparse | 17,420 (2,293) | 42,580 | 17,128 (2,287) | 16,368 (2,130) | 17,226 (2,256) |
+| Forward | 17,573 (2,367) | 42,427 | 17,236 (2,337) | 16,664 (2,274) | 17,146 (2,260) |
+| Forward sparse | 17,294 (2,182) | 42,706 | 17,104 (2,206) | 16,464 (2,089) | 17,169 (2,154) |
+
+Forward vs hidden under backlog gained 106, 105 and 76 with
+paired intervals [.77, 1.90], [.67, 1.98] and [.24, 1.65] points.
+The third lost 14 failure preparations. Mean selected ECE10 rose
+from .0563 to .0669. Fresh lost 27, jitter gained three and
+sparse lost six. Exposure to longer training delays could explain
+the backlog benefit. Do not credit the forward method until matched.
+
+Collection resumed at 07:16:08 and paused at 07:18:08 after two
+more batches. At the eight-minute checkpoint two matched fits
+had finished, the third and the first clock ablation were running.
+The two fits shared CPU only for untimed ranking. No new primary
+browser timings or held-out final draws.
+
+**Matched check.** At 3d48218, 241–243 used development 2336–2365.
+Retained 118,907, 119,093 and 118,990 training pairs. Mean actual
+ages for both broad and forward were 168.25, 167.08 and 168.88 ms.
+Fit 243 finished 07:22:50. First four metrics as above. Fifth score
+on 24,071 opportunities, 60,000 groups. All variants other than ETA
+use the captured observer for reporting. Numbers in parentheses
+count useful preparations for failures.
+
+| Model | Fresh | Wasted | Jitter | Backlog | Sparse |
+|---|---:|---:|---:|---:|---:|
+| ETA | 12,856 (1,316) | 47,144 | 12,610 (1,420) | 12,132 (1,549) | 12,760 (1,497) |
+| Boosted | 17,255 (2,259) | 42,745 | 16,173 (2,388) | 14,350 (2,434) | 16,682 (2,421) |
+| Direct | 17,799 (2,467) | 42,201 | 16,653 (2,561) | 14,855 (2,563) | 17,047 (2,390) |
+| Narrow | 17,803 (2,545) | 42,197 | 17,326 (2,416) | 16,443 (2,349) | 17,268 (2,317) |
+| Broad | 17,709 (2,489) | 42,291 | 17,264 (2,395) | 16,569 (2,227) | 17,261 (2,368) |
+| Forward | 17,710 (2,423) | 42,290 | 17,208 (2,292) | 16,514 (2,178) | 17,115 (2,177) |
+
+The apparent advantage disappeared. On matched backlog jobs the
+forward arm lost 55 vs broad, including 49 failures. Differences
+of −21, 0 and −34 had paired 95% intervals [−.91, .38], [−.57, .55]
+and [−1.05, .20] points. Broad gained 126 over narrow but lost 122
+failed preparations. The comparison changes which jobs are eligible,
+so it cannot isolate delay range as the sole cause. Drop forward as
+a general challenger. Reduce the proposed six further fits to one
+web and one mixed matched transfer check on seed 238. Leave 239–240
+and 2316–2335 unused.
+
+## 07:24 UTC — interruption at an unfinished utterance
+
+[Probe](README.md#interruption-while-a-target-is-resolving) a2ff5e4.
+Verified the actual parser reached the expected synthetic target.
+Used separate source and test fixture imports for each PR. Each
+cell counts arrivals at a mock session boundary, with cancellation
+propagated / deliberately caught by the lookup. One deterministic
+case each. No actual input. The last column is the stricter local
+ticket result on all three branches.
+
+| Cue | Sprint 63cf986 | #337 cac0f18 | #347 c78760b | Shadow |
+|---|---:|---:|---:|---:|
+| No cue | 1/1 | 1/1 | 1/1 | 1/1 |
+| Different call cancelled | 1/1 | 1/1 | 1/1 | 1/1 |
+| This call cancelled | 0/1 | 0/1 | 0/1 | 0/0 |
+| New speech activity | 0/1 | 0/1 | 0/0 | 0/0 |
+| Server interruption | 1/1 | 1/1 | 0/1 | 0/0 |
+| New utterance corrects target | 1/1 | 1/1 | 0/0 | 0/0 |
+| Same utterance corrects target | 1/1 | 1/1 | 1/1 | 0/0 |
+| Same utterance adds "please" | 1/1 | 1/1 | 1/1 | 0/0 |
+
+[The request check](https://github.com/nadkilani/jump-master/blob/c78760b5d6721b38e1fb6e1ebdd8952ce0773d9b/src/freefall/live/agent.py#L2579-L2585)
+blocked a changed utterance count. A new fragment inside the same
+utterance kept the count unchanged. The server path requested
+cancellation but also left the count unchanged. This is a reason
+to separate call revocation and transcript revision from utterance
+count. A blanket hold also incurs a needless recheck on "please".
+No production resolver has been shown to swallow cancellation.
+The provider may use interruption for audio alone. The test ends
+before the session gate and client. No real stale action demonstrated.
+
+**Public evidence.** Rechecked a third-party [ActTempo table](https://github.com/lexmount/acttempo-site/blob/382df0aac477a8034944b4cdcee4f6cedb93aea2/results/miniwob.json#L2-L261).
+All 130 typed Skydive scores match the corresponding raw fields
+in [study.json](https://github.com/lexmount/acttempo-site/blob/382df0aac477a8034944b4cdcee4f6cedb93aea2/results/study.json#L1).
+Among 56 pairs without either retry flag, 51 typed and 47 audio
+scores equal one, five typed-only and one audio-only. This excludes
+74 pairs. Do not infer a general speech penalty. On button-delay the
+typed trial requested a one-second wait. Actions at 5,374 and 6,474 ms
+were 1,100 ms apart. The [grader](https://github.com/Farama-Foundation/miniwob-plusplus/blob/63ef788082fc5f51bd8f134ff8135831f6621457/miniwob/html/miniwob/button-delay.html#L22-L45)
+awards full credit under 15% timing error. The audio score was .6.
+The direction of error is unknown. Intentional waits cannot be
+treated as a reaction benchmark or a Jump Master head-to-head.
+
+## 07:25 UTC — two-hour review
+
+**Value per unit time.** No new primary browser incumbent since
+05:25. An early subscription fixed a missed start in a controlled
+stall and preserved 80/80 corrections. It cost 1.88 extra ms of
+driver CPU per job without improving the 500 ms score. Keep early
+registration as a Windows diagnostic. Do not spend more time
+reducing a pre-paint measurement that often rounds to zero. The
+inert Live probe above took seconds and found a counterexample to
+utterance-only invalidation. Prioritize changes in instruction during
+an in-flight request, particularly after the final wait in the session.
+
+The teacher series took 327 seconds. Eight total hits over hard
+labels with 41 fewer failed checks is a poor return. The forward
+and matched studies took about eight minutes combined and exposed
+a delay-distribution confound. Stop adding auxiliary ranking losses.
+The strongest technical question is when preparation saves time
+through a verified outcome. Continue measured download transfer,
+then measure a fixed-budget verifier under queue contention, including
+time to revoke and drain old work. Defer further architecture searches
+until there is evidence that a better rank materially helps that path.
+
+**Review queue.** 64 open PRs and six issues. Only #342 changed
+among open PRs since 05:25. The [#368 update](https://github.com/nadkilani/jump-master/issues/368#issuecomment-7904084765)
+is historical cost evidence. Keep the real-PC scorecard open.
+[#353's cost calculation](https://github.com/nadkilani/jump-master/blob/bc205d23fd211e1730fdae9829276b82dc1e0608/benchmarks/realpc/score.py#L35-L50)
+can divide known costs by all successes even with incomplete cost
+coverage. Added measurement cautions to the Windows handoff.
+[#359 sets stopped on acceptance](https://github.com/nadkilani/jump-master/blob/640cf5f8a1d0a8890c3de00e3ea9c9bd67e64a8d/scripts/sprint24/stress_interruption.py#L66-L75)
+and [credits stopped](https://github.com/nadkilani/jump-master/blob/640cf5f8a1d0a8890c3de00e3ea9c9bd67e64a8d/scripts/sprint24/stress_interruption.py#L214-L216).
+Require independent stop delivery before counting a cancellation.
+Keep #337 and #347 separate until their overlapping paths are
+checked together. #27 and #43 still need integration beyond
+#344 and #345. #65 and #36 need PC evidence and #35 needs signing.
+No closure supported. No product, CI or merge changes.
+
+## 07:27 UTC — exact clock invariance still costs hits
+
+[Clock ablation and transfer commands](README.md#remove-reliance-on-a-known-job-start)
+at 9b646d8. Seeds 244–246, fresh blocks 2366–2395. Completed
+07:26:29. Same independent browser results from the 06:35 trial,
+20/20 correct cancellations in each browser arm. 24,036 opportunities
+across 60,000 groups. Median and p95 per four-job choice on 244
+timed alone at 07:22:50. The scores count failure preparations as
+useful. All ordinary checks remain independent.
+
+| Policy | p95 ms | Workflow ms | Exact ≤500 | Corrected ≤40 | Fresh (failed) | Waste | Late (failed) | Median / p95 µs |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 12,889 (1,268) | 47,111 | 12,889 (1,268) | — |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,371 (2,310) | 42,629 | 17,293 (2,318) | 79.44 / 223.44 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,839 (2,437) | 42,161 | 17,763 (2,303) | 165.22 / 360.21 |
+| Captured + hard | .4 | 366.30 | 176/180 | 80/80 | 17,548 (2,343) | 42,452 | 17,344 (2,297) | 78.41 / 189.03 |
+| Captured + reset | .4 | 366.30 | 176/180 | 80/80 | 17,472 (2,319) | 42,528 | 17,425 (2,306) | 77.21 / 182.94 |
+| Captured + partial | .4 | 366.30 | 176/180 | 80/80 | 17,517 (2,334) | 42,483 | 17,427 (2,307) | 77.95 / 185.37 |
+| Captured + omit | .4 | 366.30 | 176/180 | 80/80 | 17,435 (2,308) | 42,565 | 17,435 (2,308) | 79.27 / 202.60 |
+
+All 240,000 feature vectors were checked across replays. In 142,237
+the absolute clock changed. No other column changed and no omit
+tree split on that clock. Hits and probability metrics were identical
+in both views. Omit recovered 91 late hits vs hard, losing 113 fresh.
+On the three late blocks it beat boosted by 92, 44 and 6 with
+intervals [.58, 1.75], [−.05, 1.16], [−.52, .70] points. Late
+selected ECE10 averaged .0255 vs boosted .0341. All clock variants
+lost late failed preparations overall vs boosted. Hard gained 177
+fresh hits, but lost 39 failed preparations in the third late block.
+Direct gained 468 fresh hits at more than twice the median ranking
+time, with 15 fewer late failures prepared. Keep captured + boosted.
+
+**Checks and next queue.** 141 Linux lab tests including the matched
+controls, plus two new origin tests in a seven-test focused rerun.
+Four existing Live tests passed. The probe ran 16 cases on each of
+three revisions. Use the 07:04 command adding landmark, cadence
+and origin to the test list once each. Scoped Ruff lint, formatting
+and diff checks passed. The full `make ci` log matched the existing
+25 lint errors. No checks changed. Both [Windows jobs at 63cf986](https://github.com/nadkilani/jump-master/actions/runs/50748161539)
+passed. They do not run the lab. An ad hoc smoke assertion counted
+three failures in a dummy set containing one. Correcting that
+expectation gave three hits including one failure for every reader.
+No evidence or scorer changed.
+
+The matched and origin workers finished. Four cadence batches
+completed before the second training pause. Collection resumed
+07:26:29. Inspect `.scratch/s24/pipeline`, current processes,
+`cadence.log`, `future.log` and latest .part timestamps under
+`.scratch/s24`. Early terminated **lock waits** were replaced to
+serialize the studies. Do not duplicate a running or waiting process.
+Only if absent and incomplete, run `bash .scratch/s24/start-cadence.sh`
+and then `bash .scratch/s24/start-future.sh`. The latter waits
+for collection, scores all three clock exports and runs seed 238
+with and without transfer examples. Keep CPU free for Chromium.
+Use the pause file between waves of 256 transfers, then resume in
+order. Both scripts enforce 00:41 UTC. Check complete records with
+`python .scratch/s24/inspect-clock.py` and
+`python .scratch/s24/poolstudy.py matched`. Next training seed 247,
+development 2396. Inspect coverage and measured signal ages before
+drawing conclusions. Next two-hour review 09:25 UTC. Final draw
+range remains untouched.
