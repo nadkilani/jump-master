@@ -12,8 +12,8 @@ HASH = {
 }
 
 
-def load(name):
-    data = (Path(sys.argv[1]) / "results" / (name+".json")).read_bytes()
+def load(name, root=None):
+    data = (Path(root if root is not None else sys.argv[1]) / "results" / (name+".json")).read_bytes()
     if hashlib.sha256(data).hexdigest() != HASH[name]:
         raise ValueError("Evidence differs from pinned ActTempo report")
     return json.loads(data)

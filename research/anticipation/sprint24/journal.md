@@ -58,3 +58,7 @@ Tesseract English matched 143/144 and the packaged PP-OCRv4 recognizer 131/144. 
 For the next research allocation, compare the event subscription and existing OCR path with a watcher at matched resource cost. Test an additional observation as a control for learned frame selection. Only escalate to cropped multimodal inference for demonstrated errors. Verify weights, source license and regional availability before any downloads. Current hosted model cards were inaccessible, and several December submissions are index leads only.
 
 Checkpoint replay through block 16 matched all stored hit indices. Among 1,920 scored jobs after 120 warm-ups, ETA hit 868, direct window 857, trend 768, recent speed 751 and fixed 699. These repeated synthetic workloads are development data only.
+
+### 02:45 UTC · UX goals frozen
+
+[UX scorecard](UX.md) records the five complementary sprint metrics, development counts, public product evidence and final thresholds. At the two-hour reviews, read the other branch's journal and add a dated UX change entry when there are new comparable trials. Leave the original snapshot and the five model diagnostics intact. Report any new failures even if the timing improves. At close use the paired branch's sealed results, without re-running or tuning on them. If some scores have not yet been reported, mark those pending.

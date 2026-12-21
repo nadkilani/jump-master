@@ -1,5 +1,7 @@
 # Jump Master · 24-hour anticipation sprint
 
+[UX scorecard · current numbers, matched comparisons and three sprint goals](UX.md)
+
 **First check the [between-review experiment](worker.md) and resume it if interrupted.**
 
 Window 21 Dec 2026 01:26 UTC to 22 Dec 2026 01:26 UTC. Twelve cloud reviews scheduled two hours apart from 03:23 UTC, ending at 01:23 UTC next day. Published research starts at 5afbf65. See [journal](journal.md) for the current candidate. The PC is offline. Work only here, offline on synthetic tasks. No spend, publishing outside the research branch, releases, real desktop actions or personal activity.
