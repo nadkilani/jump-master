@@ -124,28 +124,38 @@ def load(root):
     return counts, rows
 
 
+def wave_report(data, scores, names, references):
+    """Resample one retained group per wave, including an odd final wave."""
+    import numpy as np
+
+    from .reliability import paired_report
+    from .uncertainty import useful
+
+    if not data or len(data) % 4 or scores.shape != (len(data), len(names)):
+        raise ValueError("expected four scored jobs per retained wave")
+    prefixes, events, delays, _ = zip(*data)
+    truth = useful(zip(prefixes, events, delays, strict=True))
+    failures = truth & (np.asarray(events) == "failed")
+    possible = truth.reshape(-1, 4).any(1)
+    chosen = scores.reshape(-1, 4, len(names)).argmax(1) + np.arange(len(possible))[:, None] * 4
+    hits = np.stack([truth[chosen], failures[chosen], chosen != chosen[:, [2]]], axis=-1)
+    return paired_report([(possible, hits)], names, references=references, cluster=1)
+
+
 def score(root):
     import numpy as np
     from threadpoolctl import threadpool_limits
 
     from .freshness import NAMES, predict, train
-    from .reliability import paired_report
-    from .uncertainty import useful
 
     counts, data = load(root)
-    prefixes, events, delays, ages = zip(*data)
-    rows = list(zip(prefixes, events, delays, strict=True))
-    truth = useful(rows)
-    failures = truth & (np.asarray(events) == "failed")
-    possible = truth.reshape(-1, 4).any(1)
+    prefixes, _, _, ages = zip(*data)
     print(json.dumps(dict(**counts, age_ms=np.percentile(ages, [0, 50, 95, 100]).tolist())))
     with threadpool_limits(limits=1):
         for transfers in (False, True):
             models = train(root, 234, transfers)
             scores = predict(prefixes, np.array(ages), *models)
-            chosen = scores.reshape(-1, 4, len(NAMES)).argmax(1) + np.arange(len(possible))[:, None] * 4
-            hits = np.stack([truth[chosen], failures[chosen], chosen != chosen[:, [2]]], axis=-1)
-            report = paired_report([(possible, hits)], NAMES, references=NAMES[:6], cluster=1)
+            report = wave_report(data, scores, NAMES, NAMES[:6])
             print(json.dumps({"mixed" if transfers else "web": report}))
 
 
