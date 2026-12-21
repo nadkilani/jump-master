@@ -3,31 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jump Master for Windows 11 | Your computer can work while you do.</title>
-<meta name="description" content="Use your voice in Windows apps and send up to five browsers to research in parallel. Review their sources in one table. Free and open source.">
+<title>Jump Master for Windows 11 | Voice control for your PC</title>
+<meta name="description" content="Control Windows apps by voice, ask about changes on your screen and check several websites at once. Free and open source for Windows 11.">
 <link rel="canonical" href="https://nadkilani.github.io/jump-master/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jump Master">
-<meta property="og:title" content="Jump Master for Windows 11 | Your computer can work while you do.">
-<meta property="og:description" content="Use your voice in Windows apps and send up to five browsers to research in parallel. Review their sources in one table. Free and open source.">
+<meta property="og:title" content="Jump Master for Windows 11 | Voice control for your PC">
+<meta property="og:description" content="Control Windows apps by voice, ask about changes on your screen and check several websites at once. Free and open source for Windows 11.">
 <meta property="og:url" content="https://nadkilani.github.io/jump-master/">
 <meta property="og:image" content="https://nadkilani.github.io/jump-master/assets/share.png">
 <meta property="og:image:alt" content="Jump Master for Windows 11 in a Live voice session.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
+<script defer src="./tour.js"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Jump Master",
-  "description": "Use your voice in Windows apps and send up to five browsers to research in parallel. Review their sources in one table. Free and open source.",
+  "description": "Control Windows apps by voice, ask about changes on your screen and check several websites at once. Free and open source for Windows 11.",
   "url": "https://nadkilani.github.io/jump-master/",
   "sameAs": [
     "https://github.com/nadkilani/jump-master"
   ],
-  "downloadUrl": "https://github.com/nadkilani/jump-master/releases/tag/v0.5.18",
-  "softwareVersion": "0.5.18",
+  "downloadUrl": "https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Setup-x64.msi",
+  "softwareVersion": "0.5.19",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "Windows 11 x64",
   "license": "https://opensource.org/licenses/MIT",
@@ -52,26 +53,45 @@
     <a href="./openai-skydive-alternative-windows/">Compare</a>
     <a href="./in-development/">What’s new</a>
     <a href="https://github.com/nadkilani/jump-master">GitHub</a>
-    <a class="button keep" href="#download">Get the preview</a>
+    <a class="button keep" href="#download">Download</a>
   </nav>
 </header>
 
 <main id="main">
   <section class="hero">
     <div class="wrap center">
-      <h1>Your computer can work<br> while you do.</h1>
-      <p class="lede">Talk to your Windows apps. Send five browsers to compare prices while you keep writing.</p>
+      <h1>Talk to your PC.</h1>
+      <p class="lede">Ask Jump Master to sort a column in Excel, format a paragraph in Word or explain a chart as it changes.</p>
       <div class="actions">
-        <a class="button" href="#download">Get the Windows preview</a>
-        <a class="more" href="#example">Try an example</a>
+        <a class="button" href="#download">Download for Windows</a>
+        <a class="more" href="assets/voice-office.mp4" data-open-clip="raw" aria-haspopup="dialog">Watch the demo</a>
       </div>
-      <p class="meta">Windows 11 x64 · Unsigned preview&nbsp;0.5.18 · Model charges may apply</p>
+      <p class="meta">Free and open source · Windows 11 x64 · Version 0.5.19</p>
+      <figure class="product-shot">
+        <img src="assets/app-live-light.png" width="721" height="472" alt="Jump Master listening after opening Notepad and typing a shopping list. Stop and Mute are visible.">
+      </figure>
     </div>
+  </section>
 
+  <section class="section tint" id="live">
+    <div class="wrap center">
+      <h2>“What changed in that chart?”</h2>
+      <p class="lede">Turn on <strong>Follow visual changes</strong> in Gemini Live. While you work, Jump Master can share new pictures of the area you choose, even between questions.</p>
+      <img class="companion" src="assets/companion-live-light.png" width="576" height="128" alt="Floating controls show what you’re sharing and let you mute or stop Live.">
+      <a class="more" href="./in-development/">What’s new in 0.5.19</a>
+    </div>
+  </section>
+
+  <section class="section center" id="desks">
+    <div class="wrap">
+      <h2>Five browsers. One table.</h2>
+      <p class="lede">Let Desks check several websites while you keep writing. Filter the results to see which answers need a closer look.</p>
+      <a class="more" href="./desks/">Explore Desks</a>
+    </div>
     <div class="research wrap" id="example">
       <div class="sample">
         <p class="sample-label">Desks example</p>
-        <h2>“How did prices change this month?”</h2>
+        <h3>“How did prices change this month?”</h3>
         <input type="checkbox" id="review" aria-controls="prices">
         <label for="review">Show only results to review (1)</label>
         <table id="prices" aria-label="Example price changes from three fictional suppliers">
@@ -82,58 +102,39 @@
             <tr><th scope="row">Summit</th><td>−3%</td><td>−3%</td></tr>
           </tbody>
         </table>
-        <p class="explain">Coast reported a drop. The answer says prices rose.</p>
+        <p class="explain">Coast’s price fell 12%. A desk reported a rise.</p>
       </div>
-      <p class="meta">Interactive example with sample data. Desks flags the mismatch so you can check the source.</p>
+      <p class="meta">Try the filter with sample data. Exports keep every row.</p>
     </div>
   </section>
 
-  <section class="section center" id="desks">
-    <div class="wrap">
-      <h2>Five browsers. One table.</h2>
-      <p class="lede">Each desk works in a separate, signed-out browser. Your mouse stays yours. Review missing values and failed searches, then open the full table in a spreadsheet.</p>
-      <a class="more" href="./desks/">Explore Desks</a>
-    </div>
-  </section>
-
-  <section class="section tint" id="live">
-    <div class="wrap center">
-      <h2>“What changed in that chart?”</h2>
-      <p class="lede">Turn on <strong>Follow visual changes</strong> in Live voice. Gemini can see changes in the area you share, even when the buttons stay the same.</p>
-      <figure class="product-shot">
-        <img src="assets/app-live-light.png" width="721" height="472" alt="Jump Master listening after opening Notepad and typing a shopping list. Stop and Mute are visible.">
-        <figcaption class="meta">Live voice in the Windows preview, shown with a sample request.</figcaption>
-      </figure>
-      <p class="fine">Picture sharing alongside controls is off by default. It samples up to once a second, may miss small or brief changes and can increase API costs. Stop Live to end sharing.</p>
-    </div>
-  </section>
-
-  <section class="section night">
-    <div class="wrap center">
-      <h2>See it in Excel and Word.</h2>
-      <figure class="film">
-        <video controls playsinline preload="metadata" width="1280" height="720" aria-label="Sorting a column in Excel and formatting text in Word by voice">
-          <source src="assets/voice-office.mp4" type="video/mp4">
-          <track src="assets/voice-office.vtt" kind="captions" srclang="en" label="English" default>
-        </video>
-        <figcaption class="meta">Recorded on Windows with generated speech in version 0.5.6. <a href="https://github.com/nadkilani/jump-master/blob/main/docs/windows/office-demo.md">Recording notes</a></figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section class="section" id="download">
+  <section class="section night" id="download">
     <div class="wrap center">
       <h2>Jump Master for Windows.</h2>
-      <p class="lede">Free and open source. Use your own API key for Live and Desks. Your provider may charge for use.</p>
-      <p class="fine">Preview 0.5.18 for Windows 11 x64 is unsigned. Windows may warn about an unknown publisher. <a href="https://github.com/nadkilani/jump-master/releases/tag/v0.5.18">Read the release notes</a>.</p>
+      <p class="lede">Local commands work without a key. For Live and Desks, bring your own key. Provider charges may apply.</p>
+      <p class="fine">Version 0.5.19 for Windows 11 x64 is unsigned. Windows may warn about an unknown publisher.</p>
       <div class="actions">
-        <a class="button" href="https://github.com/nadkilani/jump-master/releases/download/v0.5.18/JumpMaster-Setup-x64.msi">Download preview MSI</a>
-        <a class="more" href="https://github.com/nadkilani/jump-master/releases/download/v0.5.18/JumpMaster-Portable-x64.zip">Portable ZIP</a>
+        <a class="button" href="https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Setup-x64.msi">Download installer</a>
+        <a class="more" href="https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Portable-x64.zip">Portable ZIP</a>
       </div>
-      <p class="meta"><a href="https://github.com/nadkilani/jump-master/releases/download/v0.5.18/SHA256SUMS.txt">SHA-256 checksums</a> · <a href="https://github.com/nadkilani/jump-master/blob/v0.5.18/pc/README.md">User guide</a> · <a href="https://github.com/nadkilani/jump-master/releases/tag/v0.5.17">Previous release 0.5.17</a></p>
+      <p class="meta"><a href="https://github.com/nadkilani/jump-master/releases/download/v0.5.19/SHA256SUMS.txt">SHA-256 checksums</a> · <a href="https://github.com/nadkilani/jump-master/releases/tag/v0.5.19">Release notes</a></p>
     </div>
   </section>
 </main>
+
+<dialog id="film" aria-label="Jump Master demos">
+  <div class="movie-top">
+    <div class="movie-tabs" role="group" aria-label="Choose a video">
+      <button type="button" data-clip="raw" aria-pressed="true">Excel and Word</button>
+      <button type="button" data-clip="reel" aria-pressed="false">Tour</button>
+    </div>
+    <form method="dialog"><button class="movie-close" aria-label="Close video">×</button></form>
+  </div>
+  <video controls playsinline preload="none" width="1280" height="720" aria-label="Jump Master on Windows" aria-describedby="video-note">
+    <track src="assets/voice-office.vtt" kind="captions" srclang="en" label="English" default>
+  </video>
+  <p id="video-note"></p>
+</dialog>
 
 <footer>
   <div class="wrap">
@@ -143,15 +144,14 @@
         Jump Master
       </a>
       <p>An independent Windows 11 assistant built on <a href="https://github.com/walidboulanouar/freefall">Freefall</a>. MIT license. Not affiliated with OpenAI.</p>
-      <p><a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" width="189" height="14"></a></p>
+      <p><a href="https://www.opensourcealternatives.to">Open Source Alternatives</a></p>
     </div>
     <nav aria-label="More information">
       <a href="./openai-skydive-alternative-windows/">Compare with Skydive and Cowork</a>
       <a href="./desks/">Desks</a>
       <a href="./in-development/">What’s new</a>
       <a href="https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md">Benchmarks</a>
-      <a href="https://github.com/nadkilani/jump-master/blob/v0.5.18/pc/README.md">User guide</a>
-      <a href="https://github.com/nadkilani/jump-master/releases/download/v0.5.18/JumpMaster-Portable-x64.zip">Unsigned preview ZIP</a>
+      <a href="https://github.com/nadkilani/jump-master/blob/main/pc/README.md">User guide</a>
       <a href="https://github.com/nadkilani/jump-master/issues">Issues</a>
       <a href="https://github.com/nadkilani/jump-master">Source code</a>
     </nav>

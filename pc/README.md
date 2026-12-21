@@ -1,12 +1,10 @@
-# Jump Master · v0.5.18 · Windows 11 x64
+# Jump Master 0.5.19 for Windows 11 x64
 
-This unsigned preview adds **Follow visual changes** in Settings under Live voice for Gemini Live. When enabled, changes in the shared area can send pictures even between turns, up to once a second. Ask about a chart or a status light. Small or brief changes may be missed. Pictures may increase cost and response time. Stop Live to end sharing.
+Ask [Gemini Live](#live-voice) about a chart as it changes. Use [Desks](#desks) to check several websites at once and review the answers that need attention.
 
-After Desks finish, **Show only results to review** filters the table and tiles. Missing values, partial matches, failures and answers without a full source check need a reader. Copies and files still include every result.
+[Download the installer](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Setup-x64.msi) · [Portable ZIP](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Portable-x64.zip) · [SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/SHA256SUMS.txt)
 
-Complete user and developer guide for **Jump Master v0.5.18** — sub-second Live voice control, a floating pill while it works, parallel browser Desks, and native Windows 11 UI Automation.
-
-Built on [Freefall](https://github.com/walidboulanouar/freefall) (`4ddb9ab`) and released under the MIT license. Community builds are currently unsigned (click **More info → Run anyway** on SmartScreen after verifying `SHA256SUMS.txt`; signed builds use `pc/release.ps1`, see [pc/RELEASING.md](RELEASING.md)).
+Both downloads are unsigned. Windows may warn about an unknown publisher. Verify the checksum before opening the file.
 
 ## Quick navigation
 
@@ -138,7 +136,7 @@ The draft check is optional and off by default. Turn it on in Settings, **Reques
 
 When it is on, press **Ctrl + Shift + H** in an idle task field for a local text preview. Jump Master masks likely credentials and email addresses. **Replace draft** only edits the field. Check the result before submitting it. Likely credentials also hold back model requests, typed Live messages, answers and corrections. Only the draft that was flagged is held back: a blocked correction does not stop an existing task, and a Live session always starts. With the check on, the same section can also limit desktop tasks to Local commands and the offline demo. This limits desktop task dispatch only. It does not disable other network features such as Workspace services. Pattern matching can miss secrets. It cannot sanitize images, speech or arbitrary content inside another app.
 
-Before a screen image leaves the client, Jump Master paints every password field it can find solid black, with a small margin, at any display scale. It finds them through Windows UI Automation, so it only knows about fields an app marks as password fields; most Windows apps and browsers do, some do not. If the focused field might be a password field but cannot be checked, or a field moves while the image is taken, the image is not sent. After 2 seconds of holding images, the activity list says "The screen is paused" with the reason, and no step runs until images flow again.
+Jump Master masks password fields that apps identify to Windows. If it can’t verify their locations, screen sharing pauses. After two seconds, look for **The screen is paused** in the activity list. Sharing can resume when Jump Master can verify the fields again.
 
 Jump Master cannot recognise a password, a code or an account number anywhere else. For apps that show those, use Settings, **Apps Jump Master never shares**: one program name per line. It starts with common password managers and authenticators, which you can edit. When you share the whole desktop or a display, the windows of those apps are blacked out in every image (the taskbar and desktop are never treated as one of them). None of them can be chosen as the one shared app; the app list marks them "never shared". The review before each task says what is hidden. The names stay on this PC and are never sent to the model.
 
@@ -224,6 +222,10 @@ Windows English speech recognition runs locally. The provider gets accepted requ
 
 ## Live voice
 
+To ask about a chart or a status light, open **Settings**, choose **Gemini Live** under **Live voice** and turn on **Follow visual changes**. The setting is off by default. Choose what to share, start Live and review the sharing prompt.
+
+Try “What changed in that chart?” When the shared area changes, Jump Master can send Gemini a picture up to once a second, even when you’re quiet. It can pick up smaller color changes on high-resolution displays, but brief changes can still be missed. Extra pictures can increase costs and slow replies.
+
 With OpenAI Realtime, choose **Let OpenAI judge when I finish speaking** in Settings, **Live voice timing** (under More settings), to use [semantic turn detection](https://developers.openai.com/api/docs/guides/realtime-vad/) with low eagerness. The provider estimates when your sentence is complete. It can still interrupt or wait too long. This optional setting replaces the fixed pause for OpenAI only. Turn it off to resume your saved pause. Audio still goes to OpenAI.
 
 **Mute** closes the microphone and clears audio still waiting in the app and worker when each receives the mute command. Audio already forwarded cannot be recalled. Screen sharing and typed requests continue. Choose **Stop** to end the session.
@@ -236,7 +238,11 @@ Click **Live** on the home screen or in the companion, or press the talk shortcu
 
 ## Desks
 
-Desks runs several tasks at once, each in a browser of its own, while you keep your screen, pointer and keyboard. Open it from **Desks** on the home screen, which is there once a model is chosen, or from the tray. Write one task and a list, one desk for each line, and name what each desk should report. The answers fill one table that you can save as a workbook or as slides. Each desk is a copy of Microsoft Edge with no window and an empty profile, so it is signed in to nothing. Esc twice within a second stops every desk. The [Desks guide](DESKS.md) covers the first ten minutes, what a desk shares, and its limits.
+Choose a model, then open **Desks** from the home screen or tray. Write one question, list the items to research on separate lines and name the fields you want in the table. Each desk runs in its own signed-out copy of Microsoft Edge while you keep using your PC. Press **Esc** twice within a second to stop all desks.
+
+After the searches finish, select **Show only results to review** to see failed searches and answers with missing or unmatched values. A reported gain of 12% needs review if the source shows −12%. Check the context even when a number matches.
+
+Copy the table or save it as a workbook or slides. These include every row, even when the filter is on. The [Desks guide](DESKS.md) explains what each browser shares.
 
 ## Full access
 
@@ -304,7 +310,7 @@ When you ask a task to take information from one app to another ("take the dates
 ## Limits
 
 - Background never moves your real mouse pointer; Drive does.
-- On Gemini Live, the model reads your screen as a list of its controls, sent as text. It gets a picture of the screen only when that list is empty or the app in front is not answering. It cannot describe a photo, a chart or a colour that the list does not name. OpenAI Realtime gets the picture as before.
+- By default, Gemini Live gets the list of controls and can receive a picture if the list is empty or the app stops responding. **Follow visual changes** lets it receive pictures alongside the controls. OpenAI Realtime uses pictures.
 - Live voice sends your microphone audio to the Live service while a session is on. Hands-free requests and dictation send only the text Windows or the offline model makes of your speech.
 - Hands-free requests and dictation use Windows English speech recognition.
 - With speakers, the microphone is not sent while a Live reply plays. Wear headphones and turn on **Headphones: talk over the reply** (Settings, Live voice timing) to interrupt.
