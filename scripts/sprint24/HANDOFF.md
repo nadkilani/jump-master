@@ -47,6 +47,12 @@ outside the original reaction clock. Record them separately if measured.
   launch, and whether progress is a byte count or a display estimate.
   Use only anonymous synthetic measurements. Missing evidence and a
   negative reading have different meanings.
+- **Delayed signals.** Log each source's monotonic capture and receipt
+  times plus the decision time. Preserve missing timestamps and the
+  oldest and newest ages in each batch. A recent frame cannot establish
+  the age of a file event. Exercise delays with the [age probe](freshness.py).
+  Record stop receipt, invalidation, last accepted input and actual
+  release separately. Continued telemetry cannot prove control stopped.
 - **Preparation.** First determine whether initializing the verifier or
   parsing committed bytes costs significant time. Test a shared warm
   verifier before prediction. The [worksheet experiment](preparse.py)

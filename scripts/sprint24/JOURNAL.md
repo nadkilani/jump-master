@@ -2045,3 +2045,214 @@ Reassess and review open work at 07:25 UTC.
 
 Both [previous Windows jobs](https://github.com/nadkilani/jump-master/actions/runs/50741351442)
 on e7fb149 passed before the next push. They do not test the lab.
+
+## 06:49 UTC — two negative replications and a new objective
+
+At e843b2e, [selection](README.md#training-for-likely-selection)
+218/2110 and [worksheet](README.md#does-preparation-save-time-under-contention)
+2082–2085 completed at 06:45:08. Prior fits 216–217 were already
+logged. On 8,047 opportunities in the third 20,000 groups, ETA,
+boosted and direct had 4,322, 5,794 and 5,947 hits. Pooled weighting
+changed 5,895 to 5,884 and randomized weighting changed 5,902 to
+5,852. Across three blocks, pooled weighting lost 76 total (74 failed)
+and randomized weighting lost 141 total (135 failed). Drop both
+weighting rules.
+
+| Seed | Replacement | Boosted hits | Actual reuse (failed) | Saved ms/group vs plain | Extra CPU ms/group |
+|---|---:|---:|---:|---:|---:|
+| 2082 | 0% | 554 | 521 (59) | .978 | 2.59 |
+| 2084 | 0% | 624 | 575 (75) | .951 | 1.95 |
+| 2083 | 75% | 581 | 131 (15) | .275 | 3.04 |
+| 2085 | 75% | 583 | 121 (12) | .282 | 3.54 |
+
+All policies preserved 15,524 committed outcomes including 3,702
+failures. Paired intervals for the size-weighted value rule vs boosted
+included zero on every block. The two replacement regimes used different
+groups. The table is a sensitivity check, not a paired effect of changing
+the regime. Stop optimizing early parsing without good evidence of stable
+provisional content on a real adapter.
+
+**Decision.** Compare a single 993-parameter scorer across point,
+pair and subset losses. Predict one score per prefix. Use actual
+competition between randomly grouped jobs only during training.
+Check all label combinations against numerical loss derivatives and
+require exported predictions and choices to match on disjoint validation
+data before evaluation. Require consistent gains vs the identical
+pointwise architecture and compare CPU to the incumbent. Reserve
+225–227 for training and 2186–2215 for development.
+
+**Source checks.** A third-party [simulated panel report](https://github.com/GehaoZhang6/skydive-car-assembly/blob/886ab5dc8fac05adb9b5c92f32e9f5b6e9676d37/README.md#L3-L7)
+reports 20/20 Skydive successes, median 118 s and 56 clicks. Its
+[latency analysis](https://github.com/GehaoZhang6/skydive-car-assembly/blob/886ab5dc8fac05adb9b5c92f32e9f5b6e9676d37/tools/latency_series.py#L46-L62)
+uses the newest available capture per command batch. [Run logs](https://github.com/GehaoZhang6/skydive-car-assembly/blob/886ab5dc8fac05adb9b5c92f32e9f5b6e9676d37/.gitignore#L1-L2)
+are excluded. Separately an [invalidated planner trial](https://github.com/colonelpanic8/freefall-sc2-benchmarks/blob/92c9e6f6e509abd70e40dc193d87533c7babc99d/automaton-le-h2h/README.md#L27-L30)
+has [eight child status reports](https://github.com/colonelpanic8/freefall-sc2-benchmarks/blob/92c9e6f6e509abd70e40dc193d87533c7babc99d/automaton-le-h2h/game-2-aborted-planner-bug/tandem/conversation.txt#L72-L81)
+after a hold at 331.4 s. Continuing telemetry proves neither renewed
+input nor successful release. Neither source gives a comparable reaction
+latency. Instrument freshness and release independently.
+
+## 06:56 UTC — better transfer timing has limited value
+
+[Matched timing](README.md#does-timing-transfer-across-sensors)
+at 8d692bd completed 06:50:19. Seeds 222–224 used development
+2156–2185. Each row below reuses the same held-out 416 groups of
+shared downloads (347 opportunities). Each arrow replaces 5,640 of
+128,000 web examples with historical downloads. MAE is conditional
+on useful jobs, against a 98.01 ms midpoint error.
+
+| Fit | MAE ms | Joint hits (failed) | Earlier failures before fallback | Extra ms/group saved if notice lost, same job | Extra ms/group saved with 50 ms lag, joint [paired 95%] |
+|---|---:|---:|---:|---:|---:|
+| 222 | 107.56 → 78.58 | 260 (48) → 282 (52) | 36 → 37 | 19.71 | .81 [−.02, 1.64] |
+| 223 | 116.22 → 77.58 | 253 (48) → 281 (53) | 37 → 40 | 19.23 | .98 [.13, 1.83] |
+| 224 | 104.26 → 78.64 | 262 (50) → 271 (54) | 39 → 33 | 4.57 | .06 [−1.03, 1.14] |
+
+On variable and independent burst downloads the mixed MAEs were
+78.55–85.13 and 79.58–86.71 ms, better than midpoints of 100.90
+and 98.00 ms. With missing notices and both job and time changing,
+shared gains were 25.00, 23.44 and 5.89 ms/group. But primary
+simulation joint hits fell 5846 → 5719, 5951 → 5862 and 5809 → 5793.
+The transfer correction is useful for timing that source, at the
+expense of 232 simulated hits. Stop broad transfer tuning until an
+adapter shows frequent notification loss. All savings are optimistic
+offline estimates before compute, queues and verification.
+
+At the eight-minute checkpoint the second contest fit was running.
+Queued the [age study](README.md#age-of-the-evidence) behind the
+third. Test whether individual ages beat both ignoring timestamps
+and using the newest source across four jobs. Fit on jitter only.
+Backlog is a stress test. Demand transfer replication and inspect
+failed hits before recommending instrumentation beyond logging.
+
+## 06:58 UTC — the additional ranking loss buys little
+
+At 42d6647, [contest commands](README.md#learn-from-competition-for-a-slot)
+ran 06:50:49–06:56:49. Three fits on independent seeds 225–227,
+each with 10 new development blocks, 2186–2215. Four browser metrics
+carry forward the 06:35 isolated run on 2154–2155. No additional
+browser trials here. All 20 cancellations per arm were correct,
+127/900 captured steps rounded to zero on the pre-paint clock.
+The fifth score uses 23,875 opportunities in 60,000 new groups.
+Failed hits are useful preparations for failures. Missed preparations
+never turn off the existing failure check.
+
+| Policy | p95 ms | Workflow ms | Exact ≤500 | Corrected ≤40 | Useful (recall) | Ready | Failed | Wasted | Mean selected ECE10 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 12,842 (53.79%) | 11,524 | 1,318 | 47,158 | — |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,228 (72.16%) | 14,963 | 2,265 | 42,772 | .0290 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,650 (73.93%) | 15,286 | 2,364 | 42,350 | .0243 |
+| Captured + point | .4 | 366.30 | 176/180 | 80/80 | 17,583 (73.65%) | 14,971 | 2,612 | 42,417 | .0646 |
+| Captured + pairs | .4 | 366.30 | 176/180 | 80/80 | 17,584 (73.65%) | 14,987 | 2,597 | 42,416 | .0655 |
+| Captured + subset | .4 | 366.30 | 176/180 | 80/80 | 17,583 (73.65%) | 14,965 | 2,618 | 42,417 | .0645 |
+
+| Fit | Point minus boosted, paired 95% in points | Pairs minus point | Subset minus point |
+|---|---:|---:|---:|
+| 225 | [.71, 2.19] | [−.44, .10] | [−.60, .30] |
+| 226 | [.84, 2.42] | [−.34, .70] | [−.26, .83] |
+| 227 | [.53, 2.11] | [−.33, .30] | [−.45, .19] |
+
+Point vs direct had 248 more failure preparations and 315 fewer
+ready ones. On rebased clocks it lost 79 total, with unrelated
+status it gained 76, with coarse displays it lost 31. On homogeneous
+Word, Excel, PowerPoint and media it changed hits by +27, +10, −1
+and −39. Reusing 351 burst opportunities, it got 253, 253 and 256
+vs 244 for direct and 247 for ETA. These are diagnostic replays.
+All nine exports matched all 8,000 validation scores and 2,000
+choices per fit. No weights committed.
+
+| Reader, fit 225 | File bytes | Live traced bytes | Median / p95 µs per four |
+|---|---:|---:|---:|
+| Boosted | 35,896 | 177,317 | 83.07 / 170.66 |
+| Direct | 63,511 | 311,230 | 160.64 / 335.37 |
+| Point | 21,193 | 36,440 | 160.85 / 336.63 |
+| Pairs | 21,177 | 37,424 | 157.06 / 368.41 |
+| Subset | 21,230 | 37,208 | 155.23 / 329.84 |
+
+The memory saving concerns traced allocations, not process RSS.
+Reject the extra objectives. The compact network costs nearly twice
+boosted's median CPU per group with worse selected calibration.
+Keep captured + boosted. Next, compress a stronger teacher at the
+same inference budget as boosted. Compare hard and soft targets on
+identical readings and vary whether the teacher sees a clean meter.
+Prior logit distillation changed model size and used the same view.
+
+## 07:03 UTC — timestamp gains reverse under a transfer shift
+
+At f072c82 the [age study](README.md#age-of-the-evidence) ran
+06:57:19–07:03:25. At the second eight-minute checkpoint four of
+six fits were complete. Fits 228–230 used blocks 2216–2245. Web
+and mixed arms saw the same groups and observation delays. The
+first four measures carry from the 06:58 table for poll and captured
+respectively. Only fresh is the fixed fifth score. Jitter and backlog
+replay the very same 60,000 groups with older prefixes. Respectively
+59,237 and 59,754 groups contained different ages. Counts are useful
+hits (failed hits) over 24,132 opportunities per column.
+
+| Model | Fresh | Wasted fresh | Jitter | Backlog |
+|---|---:|---:|---:|---:|
+| ETA | 12,918 (1,384) | 47,082 | 12,703 (1,518) | 12,170 (1,579) |
+| Elapsed ETA | 12,918 (1,384) | 47,082 | 12,853 (1,545) | 12,498 (1,608) |
+| Boosted | 17,329 (2,340) | 42,671 | 16,236 (2,489) | 14,523 (2,552) |
+| Direct | 17,770 (2,492) | 42,230 | 16,626 (2,595) | 14,892 (2,653) |
+| Web ignore | 17,452 (2,345) | 42,548 | 17,008 (2,459) | 15,703 (2,497) |
+| Web batch | 17,496 (2,352) | 42,504 | 17,033 (2,449) | 15,763 (2,482) |
+| Web individual | 17,791 (2,580) | 42,209 | 17,346 (2,509) | 16,516 (2,446) |
+| Web misstamped | 17,791 (2,580) | 42,209 | 16,808 (2,619) | 15,452 (2,632) |
+| Mixed ignore | 17,323 (2,282) | 42,677 | 16,961 (2,421) | 15,821 (2,473) |
+| Mixed batch | 17,358 (2,291) | 42,642 | 17,024 (2,439) | 15,847 (2,468) |
+| Mixed individual | 17,766 (2,547) | 42,234 | 17,316 (2,485) | 16,536 (2,407) |
+| Mixed misstamped | 17,766 (2,547) | 42,234 | 16,961 (2,649) | 15,555 (2,599) |
+
+Web individual vs batch on jitter gained 313 hits, 1.30 points.
+Paired 95% intervals per fit were [.79, 1.98], [.71, 1.94] and
+[.57, 1.76]. On backlog it gained 753 hits but lost 36 failed
+preparations. The corresponding intervals for total recall were
+[2.33, 3.79], [2.69, 4.24] and [2.17, 3.46]. Misstamping the
+individual scorer lost 538 on jitter and 1,064 on backlog. Fresh
+ages are identical, so fresh gains reflect training. Fresh web
+individual's mean selected ECE10 was .0578 vs .0256 direct.
+
+On the same jittered transfer observations across fits, web
+individual vs ignore gained 4, 6 and 10 hits on variable links
+but lost 8, 13 and 20 on burst and 24, 18 and 27 on shared.
+Mixed training reduced the shared differences to −3, +5, −3.
+No pooling repeated observations. Reject promotion. Next check
+measured ages under simultaneous queueing. Log the signals on
+Windows before deciding how a scorer should use them.
+
+## 07:04 UTC — queue for the next checkpoint
+
+[Teacher comparison](README.md#teach-with-clean-readings) at 618f737
+started training at 07:03:53. Reserve 231–233 and 2246–2275. Check
+clean vs same and hard, then half vs hard for overall, failed and
+ready preparations, selected calibration and rebased clocks. Compare
+the rotated reader times. The new [download study](README.md#measure-observation-ages-during-downloads)
+at f2bf633 waits for it under the same lock. Reserve 234 and transfer
+offsets 140000–146143. No measured-age or new distillation result
+claimed yet. Next free training seed 235 and development seed 2276.
+The three blind draws remain reserved.
+
+Inspect the process list, latest .part timestamps, and the logs
+`.scratch/s24/{privileged,cadence}.log`. The earlier contest and
+freshness logs both end in done. Do not restart workers waiting on
+flock. Only if absent and incomplete, resume with
+`bash .scratch/s24/start-privileged.sh` then
+`bash .scratch/s24/start-cadence.sh`. The latter requires the first
+to finish. Both respect `.scratch/s24/pipeline/pause` between
+blocks and have a 00:41 UTC hard stop. Leave the CPU free during
+the time profile and Chromium collection. Verify 32 rows per
+completed transfer batch and all eight file outcomes per wave.
+At 07:25 reassess value per unit time and review outstanding PRs
+and issues. Prioritize observed transfer and revocation gaps over
+more ranking objectives. No Windows or Skydive comparison.
+
+**Checks.** Scoped Ruff lint, format and diff passed. Linux passed
+133 tests in the worker and three additional cadence tests. The
+standard-library reader also passed with site packages disabled.
+`make ci` stops at the same 25 unrelated errors, with output
+identical to the earlier guard run. Both [Windows jobs on e843b2e](https://github.com/nadkilani/jump-master/actions/runs/50744325441)
+passed before this push. They do not exercise this lab.
+
+```sh
+python -m unittest scripts.sprint24.test_{privileged,freshness,contest,small,timing,selection,payoff,budget,calibrate,blend,shared_link,temporal,fence,meter,local,preparse,profile_shift,source_mix,interrupt,verifier,failure_rank,shadow,adapt,bench,receipt,stream,reliability,uncertainty,window}
+python -m unittest scripts.sprint24.test_cadence
+```

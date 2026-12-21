@@ -1348,3 +1348,141 @@ by transfer training vs web alone. The evaluator verifies identical
 opportunities, control hits and reference fallback savings. Look for
 degradation on simulated jobs alongside transfer gains. Shared reads
 are held out of fitting but have been used for other development studies.
+
+## Learn from competition for a slot
+
+Prepare the [portable controls](#portable-scheduler-and-distillation)
+and [transfer cohorts](#transfer-contention) first. Keep generated JSON
+outside Git. Each fit sees 128,000 randomized web jobs. All three
+models share initialization, shuffled four-job groups, 29 robust
+features, 32 hidden ReLU units, a sigmoid output and Adam at .003.
+Standardize on training data with a scale floor of .05 and clip
+to ±5. Choose the best of up to 32 epochs using Brier loss on
+8,000 separate web jobs, stopping after six without improvement.
+
+Point optimizes binary cross entropy. Pairs adds logistic loss on
+each pair with different outcomes, divided by three rivals. Subset
+adds the negative log probability of the observed useful subset
+among all subsets of the same size. Its log weight sums the selected
+logits. The extra term vanishes for zero or four useful jobs.
+The label count is known only at training time. Each portable model
+scores individual prefixes and chooses the first maximum. Before
+scoring fresh groups, check all validation scores to absolute
+tolerance 1e-12 and verify identical choices after export.
+
+```sh
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -S -m unittest scripts.sprint24.test_small
+python -m unittest scripts.sprint24.test_contest
+for i in 225 226 227
+do
+  python -m scripts.sprint24.contest "$root" "$root/contest/$i" --train-seed "$i" --first "$((2186+(i-225)*10))"
+done
+python -S -c 'from pathlib import Path
+from scripts.sprint24.latency import profile
+print(profile(Path(".scratch/portable"), small=Path(".scratch/contest/225")))'
+```
+
+Run timing in isolation. The profile traces Python allocations while
+loading, then measures complete four-job choices over 1,000 groups
+with rotating order after 50 warmups. It excludes parsing the fixture.
+
+## Age of the evidence
+
+Use the same controls and historical downloads. Keep the decision
+time and outcome fixed. For each watch withhold observations newer
+than a sampled cutoff, retaining at least the original watch anchor.
+Age is decision time minus last delivered timestamp. Even the
+download delays **in observation delivery** are simulated here.
+Fresh retains the original prefixes. Jitter draws uniformly from
+0, 0, 50, 100, 200, 300 ms. Backlog uses 0, 150, 350, 550 ms.
+The transfer cohorts use jitter. No actual stop or warning is delayed.
+
+```sh
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_freshness
+for i in 228 229 230
+do
+  for mix in '' '--transfers'
+  do
+    python -m scripts.sprint24.freshness "$root" --train-seed "$i" --first "$((2216+(i-228)*10))" $mix
+  done
+done
+```
+
+Fit three 100-tree models with up to 15 leaves each on the same
+128,000 jittered jobs. The optional transfer arm replaces 5,640
+training jobs as in the timing study. Compare a constant zero
+(ignore), the youngest age in the group (batch) and each watch's
+own age (individual). Misstamped feeds batch ages to the individual
+model at inference only. Elapsed ETA deducts age from the ordinary
+ETA with a floor at zero. Only fresh counts toward the fixed score.
+Compare selected calibration, hits including failed outcomes and
+paired intervals. Treat repeated transfer observations as diagnostics.
+
+## Teach with clean readings
+
+With the same [portable controls](#portable-scheduler-and-distillation),
+use the frozen direct teacher trained on seed 201. The four students
+receive identical, independently generated web jobs and masked
+readings. Hard uses binary labels. Same uses the teacher's probability
+on student inputs. Clean lets the teacher see the original meter for
+the same job at the same time. Half averages that probability with
+the binary label. No teacher runs during student inference.
+
+Each of 128,000 training jobs contributes two identical rows with
+negative and positive labels weighted by 1−p and p. This implements
+fractional cross entropy and keeps the histogram inputs and minimum
+leaf counts comparable across all four arms. These are 128,000 jobs
+even though the design matrix is twice as long. Each student uses
+the base 16 features, 57 trees and at most 15 leaves per tree.
+
+```sh
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{budget,privileged}
+for i in 231 232 233
+do
+  python -m scripts.sprint24.privileged "$root" "$root/privileged/$i" --train-seed "$i" --first "$((2246+(i-231)*10))"
+done
+python -S -m scripts.sprint24.privileged "$root" "$root/privileged/231" --time
+```
+
+## Measure observation ages during downloads
+
+Run in isolation. Reuse only the [shared link](#transfer-contention)
+and the existing completed-byte verifier. Plan the delay (380–780 ms),
+each meter's interval (60, 120, 240 or 360 ms) and job order before
+eight concurrent loopback downloads. Once all eight have started,
+observe partial sizes until one common decision time. The actual age
+for each job is the elapsed time since its latest observation. File
+verification continues independently. Verify every result against
+the preconfigured corruption schedule, including early completions.
+
+Keep one group per wave, the first four still pending in the planned
+order. Count waves with fewer than four as ineligible. This avoids
+requiring all eight still pending and keeps the four-job budget.
+A pending job verified within the same rounded millisecond stays
+in the denominator of all slots and cannot count as useful.
+This stress test uses different groups from the fixed benchmark.
+Bootstrap whole retained waves. Repeated waves share a machine and
+browser processes, so intervals exclude host and startup variation.
+
+```sh
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_cadence
+mkdir -p "$root/cadence"
+for i in $(seq 140000 256 145888)
+do
+  python -u -m scripts.sprint24.cadence --offset "$i" > "$root/cadence/$i.jsonl" || exit 1
+done
+python -m scripts.sprint24.cadence --score "$root"
+```
+
+Score once with the same two training mixes as the [age study](#age-of-the-evidence)
+on fresh training seed 234. Neither model gets any examples from these
+waves. Compare individual against ignore, batch and misstamped, and
+check failure coverage and ETA before considering a transfer gain.
