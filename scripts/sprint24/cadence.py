@@ -55,7 +55,9 @@ def verify_wave(start, verdicts):
             raise ValueError("unexpected verified outcome")
 
 
-async def wave(workers, start, *, refresh=False):
+async def wave(workers, start, *, refresh=False, observe=None):
+    if refresh and observe is not None:
+        raise ValueError("choose one final observation schedule")
     order, duration, intervals = plan(start)
     prefixes = [[] for _ in workers]
     async with asyncio.TaskGroup() as tasks:
@@ -82,6 +84,12 @@ async def wave(workers, start, *, refresh=False):
             finished = time.monotonic()
             extra = dict(latest=latest, read_us=(finished - now) * 1e6)
             now = finished
+        elif observe is not None:
+            # Preserve the original decision time even if verification
+            # overtakes this separate observation while it is in flight.
+            extra = await observe(workers, transfers, chosen, now)
+    if observe is not None:
+        extra.update(chosen=chosen, checked_ms=[(check.result()[0] - now) * 1000 for _, _, check in transfers])
     rows = []
     for i in chosen:
         opened, _, check = transfers[i]
@@ -95,7 +103,7 @@ async def wave(workers, start, *, refresh=False):
     return dict(start=start, pending=len(pending), failed=failed, rows=rows, **extra)
 
 
-async def collect(url, offset, *, refresh=False, prepare=None):
+async def collect(url, offset, *, refresh=False, prepare=None, observe=None):
     async with async_playwright() as pw, AsyncExitStack() as stack:
         workers = []
         for _ in range(8):
@@ -109,7 +117,7 @@ async def collect(url, offset, *, refresh=False, prepare=None):
             start = offset + i * 8
             if prepare is not None:
                 prepare(start)
-            result = await asyncio.wait_for(wave(workers, start, refresh=refresh), timeout=20)
+            result = await asyncio.wait_for(wave(workers, start, refresh=refresh, observe=observe), timeout=20)
             print(json.dumps(result), flush=True)
 
 
@@ -170,7 +178,7 @@ def score(root):
             print(json.dumps({"mixed" if transfers else "web": report}))
 
 
-def run_batch(offset, *, refresh=False, link_factory=None):
+def run_batch(offset, *, refresh=False, link_factory=None, observe=None):
     with ThreadingHTTPServer(("127.0.0.1", 0), SharedLink) as server:
         server.link = Link()
 
@@ -185,6 +193,7 @@ def run_batch(offset, *, refresh=False, link_factory=None):
                     f"http://127.0.0.1:{server.server_port}",
                     offset,
                     refresh=refresh,
+                    observe=observe,
                     prepare=prepare if link_factory else None,
                 )
             )
