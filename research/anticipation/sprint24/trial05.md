@@ -1,0 +1,9 @@
+# Treating missing snapshots as uncertain evidence
+
+Run `python -B score.py trial05` and `python -B trial05.py` here. The latter checked probability sums, query immutability, batch independence under reversal and subsampling, and rejection of malformed observations. One CPU thread. No integration, permission checks or action surface. This offline path does not establish runtime safety.
+
+Fit only to 500 independent unlabelled prefixes per profile. When at least 80% of missing values belong to fully missing ticks, model asymmetric onset and recovery rates per channel. Allow connectivity to change the likelihood of a missing observation, so a blank frame can shift the posterior. Average these probabilities with trial03 to hedge against misspecification. Else use the stationary trial01 likelihood fit. Fitting requires numerical optimization and belongs outside the response loop. A failure to converge raises an error.
+
+On the fixed development set trial05 tied the best prior event score at 8,890/12,000. Contention improved from trial03's 9,446 to 9,559/12,000. Balanced accuracy rose from 75.55% to 77.24% and log loss fell from .56423 to .56320. The other three metrics match trial03. The contribution of dropout alone remains unidentified because transition dynamics also changed. Correlated dropout may reflect capture policy instead of connectivity.
+
+Fresh paired replay with unchanged generators and sample sizes gave 9,625 vs 9,542 contention hits (316 wins, 233 losses), but log loss worsened from .55514 to .55637. Event slipped to 8,915 vs 8,917, so its edge did not replicate. To reproduce, use score.py's event loop in memory with contention support/query seeds 67319/68244 and event seeds 67320+i/68245+i. This supports further testing of contention accuracy only. Keep the stationary fallback under review and reserve new mechanisms for final validation.

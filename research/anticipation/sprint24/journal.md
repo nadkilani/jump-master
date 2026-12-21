@@ -33,3 +33,18 @@ The original two-hour automation created a gap between decisions. A separate Lin
 One block of 120 warm-up jobs survived before the 02:21 restart. No evidence of continued execution during the intervening 44 minutes. The first resumed block recorded 120 additional exports. The ETA forest caught 51, trend 48, direct window forest and recent speed 46 each, fixed 42. Replay reproduced the recorded hit indices. This single block cannot establish superiority. The detached job stopped again with SIGKILL and no cgroup OOM event. Its cause is unknown. Switched to a foreground session with checkpoint recovery. Future reviews must verify completed work rather than assuming background execution survives.
 
 Research is published to research/anticipation-cloud, separate from the related scripts/forecast and scripts/sprint24 work on research/anticipation-24h. No changes to the application or main branch.
+
+### 02:30 UTC · Independent challenges and eight-minute timing checkpoints
+
+One coordinator, one event-model researcher and one literature reviewer ran in parallel. The coordinator independently recomputed the agent-scaling averages from 260 source rows and challenged the new estimator with reversed visibility. The two researchers owned disjoint files. Both tasks completed without conflicting edits. No matched single-agent run was made, so speedup is unknown. See [swarm rationale](swarm.md). The two-hour strategy review stays at 03:23 UTC.
+
+| Model | Event | Contention | Panels | Timing | Joint |
+|---|---:|---:|---:|---:|---:|
+| trial03 | 73.95 | 78.72 | 82.08 | 52.80 | 33.26 |
+| trial05 | 74.08 | 79.66 | 82.08 | 52.80 | 33.26 |
+
+**Keep trial03 as incumbent and trial05 as a challenger.** The new dropout model found 113 more contention outcomes in development. An independent seed comparison found 83 more, while the event gain disappeared and contention log loss worsened slightly. See [replication notes](trial05.md). In a separate six-tick Markov challenge, hiding outages, dropping observations independently or preferentially exposing outages changed the gain to +159, +36 and +99 jobs out of 6,000 respectively. Top-label calibration worsened in the third setting. Run `python challenge05.py` for method, hit count, balanced accuracy, log loss and calibration error. Do not treat a lost desktop frame as evidence of an actual outage without independent support.
+
+**Timing.** Nine published blocks include 1,080 jobs. Excluding the warm-up, the fixed window caught 364/960, recent speed 380, trend 394, direct window forest 427 and ETA forest 428. The adaptive selector updates at eight-minute clock boundaries. Its first partial retrospective comparison over 720 eligible jobs scored 321 vs 332 ETA. Three tests passed for time boundaries, independence from future outcomes and prefix bucketing. Use `python checkpoint.py --restore --verify` and `python selector.py` to replay on a clean checkout. Keep subsequent untouched time windows separate. No measured advantage yet from adding the selector. Do not spend another worker on tuning it unless new evidence supports that.
+
+**Allocation.** The complementary branch is testing verifier-slot allocation. This branch should prioritize an independent browser intervention evaluation and an ablation isolating the contribution of learned dropout from the contribution of asymmetric transitions. Run only one wall-clock owner. Do not open the final evaluation until the agreed freeze.

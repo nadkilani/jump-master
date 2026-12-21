@@ -1,0 +1,6 @@
+outage_hidden trial03 3824 0.63393 0.87016 0.10232
+outage_hidden trial05 3983 0.66048 0.75787 0.03465
+independent trial03 4058 0.66471 0.77236 0.02461
+independent trial05 4094 0.67454 0.74105 0.02
+outage_visible trial03 4049 0.66016 0.76341 0.01232
+outage_visible trial05 4148 0.68143 0.72781 0.01805
