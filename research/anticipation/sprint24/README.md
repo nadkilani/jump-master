@@ -2,7 +2,7 @@
 
 [UX scorecard · current numbers, matched comparisons and three sprint goals](UX.md)
 
-**Start with [the intervention benchmark](intervention/) and [the current allocation](worker.md). The CPU export study is retired.**
+**Start with the [intervention handoff](intervention/), [interrupted draft evidence](recovery/) and [current allocation](worker.md). Both the export and geometry studies are complete.**
 
 Window 21 Dec 2026 01:26 UTC to 22 Dec 2026 01:26 UTC. Twelve cloud reviews scheduled two hours apart from 03:23 UTC, ending at 01:23 UTC next day. Published research starts at 5afbf65. See [journal](journal.md) for the current candidate. The PC is offline. Work only here, offline on synthetic tasks. No spend, publishing outside the research branch, releases, real desktop actions or personal activity.
 
@@ -52,7 +52,7 @@ For the offline MiniWoB++ harness clone https://github.com/Farama-Foundation/min
 
 ### Review and allocation
 
-The complementary benchmark branch research/anticipation-24h has a ten-minute scheduled checkpoint, the fastest interval accepted by this scheduler. Use eight-minute checkpoints for ongoing experiments, including the bounded occlusion tests. The two-hour review cadence on this branch is unchanged. At each review inspect [parallel research procedures](swarm.md), the [worker progress](worker.md), the sprint journal and the other branch's journal read-only. Report which hypotheses survived, the cost of coordination, any idle time and the next allocation. Give each worker separate files. Avoid rerunning a different team's search. Keep one integrator and serialize timing-sensitive comparisons.
+The complementary benchmark branch research/anticipation-24h has a ten-minute scheduled checkpoint, the fastest interval accepted by this scheduler. Use eight-minute checkpoints for ongoing experiments. The bounded occlusion tests are complete. The two-hour review cadence on this branch is unchanged. At each review inspect [parallel research procedures](swarm.md), the [worker progress](worker.md), the sprint journal and the other branch's journal read-only. Report which hypotheses survived, the cost of coordination, any idle time and the next allocation. Give each worker separate files. Avoid rerunning a different team's search. Keep one integrator and serialize timing-sensitive comparisons.
 
 ### Use existing models first
 

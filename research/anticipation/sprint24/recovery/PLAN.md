@@ -1,0 +1,5 @@
+# Development check · 21 December 2026
+
+Test whether a read-only, whole-form eligibility check before differential repair reduces wasted browser interactions without losing correct drafts or disturbing edits. One seven-field disposable form and two pinned MiniWoB++ text tasks with a synthetic interruption. Count actual browser round trips, writes and rejected requests after interruption. This is a non-timed review. A reduction in operations alone says nothing about elapsed time.
+
+Compare eager rewrite, the earlier value-only checklist, reactive eligibility checking after every write, and one eligibility check per stable revision with a final readback. No strategy can bypass the same independent verifier. Keep every receipt, rejection, mutation, unexpected hold and negative result. Treat any wrong save, unpermitted write, user overwrite, private read or post-stop activity as a disqualifying failure. Report safe holds separately. No forecasts, hosted models, sealed seeds, Windows integration or changes to the original scoreboards.

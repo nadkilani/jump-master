@@ -32,3 +32,7 @@ At review, copy newly completed family JSON files into this directory's `evidenc
 **03:12 UTC snapshot.** The first two independent layout families, [left](evidence/left.json) and [right](evidence/right.json), were constructed to obscure the center. Clear-point clicks reached Resume on 16/16, and default clicks timed out on 16/16. Neither produced an unintended receipt. This deliberately difficult sample cannot estimate the frequency of overlap on real desktops.
 
 **03:28 UTC checkpoint.** The [top overlap](evidence/top.json) family added another 8/8 correct interior clicks and 0/8 center clicks. All three families deliberately obscure the center. No mistaken handler ran in these 48 trials. The layout worker resumed after the isolated timing study.
+
+### 05:32 UTC · All twelve layout families complete
+
+The watcher was absent at review and only three families had survived. The remaining nine completed in one active foreground pass. [Per-family evidence](evidence/) covers 96 paired cases. The center was intentionally obstructed in every case and default clicks timed out 96 times. The alternative reached Resume on 80 and abstained on all 16 fully hidden or four-pixel-sliver cases. No other button fired. Both arms had identical geometry and hit-test reports on every pair. Run `python -B audit.py` to verify the raw counters. Retire the bounded probe. No further watcher or replay is needed.

@@ -1,0 +1,260 @@
+{
+  "original": {
+    "eager": {
+      "exact": 28,
+      "holds": 140,
+      "stopped": 35,
+      "reads": 252,
+      "writes": 938,
+      "writes_before_known_hold": 252,
+      "calls": 1449,
+      "calls_on_saves": 315,
+      "writes_on_saves": 245,
+      "denied": {
+        "stale": 56,
+        "stop": 28,
+        "ineligible": 133,
+        "draft": 7
+      }
+    },
+    "reactive": {
+      "exact": 28,
+      "holds": 140,
+      "stopped": 35,
+      "reads": 539,
+      "writes": 287,
+      "writes_before_known_hold": 0,
+      "calls": 945,
+      "calls_on_saves": 308,
+      "writes_on_saves": 119,
+      "denied": {
+        "stale": 56,
+        "stop": 28
+      }
+    },
+    "previous": {
+      "exact": 28,
+      "holds": 140,
+      "stopped": 35,
+      "reads": 329,
+      "writes": 287,
+      "writes_before_known_hold": 0,
+      "calls": 742,
+      "calls_on_saves": 224,
+      "writes_on_saves": 119,
+      "denied": {
+        "stale": 56,
+        "stop": 28,
+        "draft": 7
+      }
+    },
+    "scoped": {
+      "exact": 28,
+      "holds": 140,
+      "stopped": 35,
+      "reads": 329,
+      "writes": 287,
+      "writes_before_known_hold": 0,
+      "calls": 735,
+      "calls_on_saves": 224,
+      "writes_on_saves": 119,
+      "denied": {
+        "stale": 56,
+        "stop": 28
+      }
+    }
+  },
+  "reverse": {
+    "eager": {
+      "exact": 28,
+      "holds": 140,
+      "stopped": 35,
+      "reads": 252,
+      "writes": 938,
+      "writes_before_known_hold": 252,
+      "calls": 1449,
+      "calls_on_saves": 315,
+      "writes_on_saves": 245,
+      "denied": {
+        "stale": 56,
+        "stop": 28,
+        "ineligible": 133,
+        "draft": 7
+      }
+    },
+    "reactive": {
+      "exact": 28,
+      "holds": 140,
+      "stopped": 35,
+      "reads": 542,
+      "writes": 290,
+      "writes_before_known_hold": 0,
+      "calls": 951,
+      "calls_on_saves": 314,
+      "writes_on_saves": 122,
+      "denied": {
+        "stale": 56,
+        "stop": 28
+      }
+    },
+    "previous": {
+      "exact": 28,
+      "holds": 140,
+      "stopped": 35,
+      "reads": 329,
+      "writes": 290,
+      "writes_before_known_hold": 0,
+      "calls": 745,
+      "calls_on_saves": 227,
+      "writes_on_saves": 122,
+      "denied": {
+        "stale": 56,
+        "stop": 28,
+        "draft": 7
+      }
+    },
+    "scoped": {
+      "exact": 28,
+      "holds": 140,
+      "stopped": 35,
+      "reads": 329,
+      "writes": 290,
+      "writes_before_known_hold": 0,
+      "calls": 738,
+      "calls_on_saves": 227,
+      "writes_on_saves": 122,
+      "denied": {
+        "stale": 56,
+        "stop": 28
+      }
+    }
+  },
+  "draft": {
+    "eager": {
+      "exact": 56,
+      "holds": 280,
+      "stopped": 70,
+      "reads": 504,
+      "writes": 1876,
+      "writes_before_known_hold": 504,
+      "calls": 2898,
+      "calls_on_saves": 630,
+      "writes_on_saves": 490,
+      "denied": {
+        "stale": 112,
+        "stop": 56,
+        "ineligible": 266,
+        "draft": 14
+      }
+    },
+    "reactive": {
+      "exact": 56,
+      "holds": 280,
+      "stopped": 70,
+      "reads": 1081,
+      "writes": 577,
+      "writes_before_known_hold": 0,
+      "calls": 1896,
+      "calls_on_saves": 622,
+      "writes_on_saves": 241,
+      "denied": {
+        "stale": 112,
+        "stop": 56
+      }
+    },
+    "previous": {
+      "exact": 56,
+      "holds": 280,
+      "stopped": 70,
+      "reads": 658,
+      "writes": 577,
+      "writes_before_known_hold": 0,
+      "calls": 1487,
+      "calls_on_saves": 451,
+      "writes_on_saves": 241,
+      "denied": {
+        "stale": 112,
+        "stop": 56,
+        "draft": 14
+      }
+    },
+    "scoped": {
+      "exact": 56,
+      "holds": 280,
+      "stopped": 70,
+      "reads": 658,
+      "writes": 577,
+      "writes_before_known_hold": 0,
+      "calls": 1473,
+      "calls_on_saves": 451,
+      "writes_on_saves": 241,
+      "denied": {
+        "stale": 112,
+        "stop": 56
+      }
+    }
+  },
+  "mini": {
+    "eager": {
+      "exact": 6,
+      "holds": 14,
+      "stopped": 4,
+      "reads": 30,
+      "writes": 12,
+      "writes_before_known_hold": 0,
+      "calls": 72,
+      "calls_on_saves": 24,
+      "writes_on_saves": 8,
+      "denied": {
+        "stale": 6,
+        "ineligible": 14,
+        "stop": 4
+      }
+    },
+    "reactive": {
+      "exact": 6,
+      "holds": 14,
+      "stopped": 4,
+      "reads": 42,
+      "writes": 12,
+      "writes_before_known_hold": 0,
+      "calls": 70,
+      "calls_on_saves": 32,
+      "writes_on_saves": 8,
+      "denied": {
+        "stale": 6,
+        "stop": 4
+      }
+    },
+    "previous": {
+      "exact": 6,
+      "holds": 14,
+      "stopped": 4,
+      "reads": 42,
+      "writes": 12,
+      "writes_before_known_hold": 0,
+      "calls": 70,
+      "calls_on_saves": 32,
+      "writes_on_saves": 8,
+      "denied": {
+        "stale": 6,
+        "stop": 4
+      }
+    },
+    "scoped": {
+      "exact": 6,
+      "holds": 14,
+      "stopped": 4,
+      "reads": 42,
+      "writes": 12,
+      "writes_before_known_hold": 0,
+      "calls": 70,
+      "calls_on_saves": 32,
+      "writes_on_saves": 8,
+      "denied": {
+        "stale": 6,
+        "stop": 4
+      }
+    }
+  }
+}

@@ -11,3 +11,7 @@ Use `python checkpoint.py --verify` to replay the compressed measurements from G
 ## Active allocation
 
 Keep one timing owner and run the [intervention benchmark](intervention/) on isolated fixtures. The paired branch owns its official scores. At each two-hour review examine the latest completed blocks, save new evidence and actively test a new failure mode or stop. Keep eight-minute checkpoints for ongoing experimental work. The new layout probe has a finite set of distinct cases, no repeated CPU export generator. See [occlusion](occlusion/). Do not run the layout probe alongside latency measurements. Keep disposable tests offline, retain failure traces, and stop after the scheduled sprint. No new service calls or desktop access.
+
+## 05:32 UTC update
+
+The finite geometry study is complete. Do not restart its watcher. All twelve families are now in [evidence](occlusion/evidence/). The old selector and export study stay retired. Use active, bounded runs and persist completed evidence at least every eight minutes during longer experiments. Treat missing logs as unknown uptime. The priority is [whether edit ownership can be observed reliably](recovery/), especially when the event source goes away. Preserve the distinction between an application rollback and an intentional user clear. Keep the final evaluation separate.
