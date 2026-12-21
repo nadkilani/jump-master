@@ -2739,3 +2739,294 @@ workflows in the same group. Prefer trusted source metadata to
 inferring the application. Use new primary seeds from 2432 and
 training seeds from 250. Next two-hour review at 09:25 UTC. No
 blind draws yet.
+
+## 08:33 UTC — first checkpoint after 08:25
+
+Started on 54ed61d. The refresh worker had resumed at 08:22:54
+after two stops between complete batches for PR integration checks.
+20 of 24 batches complete at 08:33:27. The next worker is waiting
+on the same lock. No concurrent scoring or duplicate collection.
+
+Before looking at labels, fixed the next comparisons. With the
+incumbent's 228 tree traversals per group, test uniform depth,
+full evaluation of two finalists and a variable shortlist from the
+same 14-tree prefix. Keep direct as the uncapped control. Reserve
+calibration seeds 250–252 and development seeds 2432–2461. Test
+whether the small byte table still helps against other kinds of
+work when the observation age changes. Compare calibration on the
+earlier links and on earlier periodic waves, neither on refresh.
+Use visual seed 2462. Precommit a subsequent stress test with a
+capacity drop and a recovery separately, seeds 2463 and 2464.
+The first four clocks and the locked evaluation remain untouched.
+
+## 08:37 UTC — paired refresh on 6,144 transfers
+
+Ran [refresh](README.md#replace-the-last-periodic-observation) through
+155888 on the 8235892 collector. Later batches include the optional
+capacity callback in the default disabled state. Scored at 08:37:03.
+All 1,183 corrupt files verified as failed. Across 768 waves, 5,177
+transfers were pending, 349 waves had all eight pending, 730 had at
+least four and 647 presented an opportunity. The 38 short waves
+stay outside this diagnostic. Useful hits include failed hits in
+parentheses. Intervals are paired 95% bootstrap percentage points
+for replacing the final reading, resampling eligible waves.
+
+| Reader | Periodic | Refreshed | Change interval |
+|---|---:|---:|---:|
+| Shortest ETA | 424 (70) | 427 (81) | −1.83 to 2.76 |
+| Boosted | 385 (69) | 403 (80) | −0.16 to 5.73 |
+| Direct | 401 (73) | 416 (79) | −0.16 to 4.76 |
+| Mixed | 433 (75) | 442 (83) | −1.23 to 3.94 |
+| Pooled table | 447 (81) | 497 (97) | 4.51 to 10.96 |
+| Byte ETA only | 455 (88) | 533 (110) | 8.88 to 15.34 |
+| Full byte | 468 (90) | 540 (108) | 7.87 to 14.69 |
+
+The full byte table improved from 72.33% to 83.46%. Its advantage
+over refreshed ETA was 17.47 points [14.09, 21.01]. Against refreshed
+byte ETA only it gained seven useful hits [−0.46, 2.52 points] and
+lost two failed hits. No clear reason to prefer the larger reader.
+Refreshing improved the specific predictor more than the shortest
+ETA rule on these waves.
+
+Median / p95 / maximum age fell from 60 / 277.05 / 435 ms to 0 / 1 /
+9 ms. The synchronous four-watch read took 0.237 / 1.059 / 44.033 ms.
+Of the retained waves 39 took over 1 ms and four over 10 ms. Periodic
+readings had no missing final values. Seven refreshed readings had no
+visible file, four verified ready and three failed 1–5 ms later.
+Inspect each retained wave's `read_us` and zip `latest` with `rows`
+where the last fraction is negative. Never infer success from absence.
+Both arms paid the read delay before the same clock started. There is
+no measured gain in actual reaction time here.
+
+**Independent audit.** Reran
+`python -S -m scripts.sprint24.acttempo .scratch/s24/public` on the
+[two pinned community datasets](README.md#independent-interruption-evidence).
+0/45 Cekura and 2/98 Full-Duplex-Bench backchannels included any Red
+in the grading window. The published Skydive continuation grades
+were 44/45 and 93/98. A missed continuation can happen without a
+replacement. No changed grades or local comparison.
+
+## 08:39 UTC — 228 traversals and one slot
+
+[Progressive scoring](README.md#share-the-tree-budget-across-four-watches)
+at e4492fd, 08:37:06–08:38:07. Three independent 20,000-group blocks,
+calibration seeds 250–252 and fresh development seeds 2432–2461.
+24,198 opportunities in 60,000 groups. First four columns carry
+forward the isolated 06:35 Chromium comparison on 2154–2155. No
+browser policy changes or new primary timing. Cancellations exact
+20/20 in both arms. Captured had 127/900 steps rounded to zero on
+the pre-paint clock. The two experiments are independent.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact by 500 ms | Correct by 40 ms | Useful hits (recall) | Failed hits | Wasted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 12,987 (53.67%) | 1,308 | 47,013 |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,441 (72.08%) | 2,300 | 42,559 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,922 (74.06%) | 2,424 | 42,078 |
+| Captured + pilot | .4 | 366.30 | 176/180 | 80/80 | 17,728 (73.26%) | 2,325 | 42,272 |
+| Captured + uniform | .4 | 366.30 | 176/180 | 80/80 | 17,929 (74.09%) | 2,411 | 42,071 |
+| Captured + two | .4 | 366.30 | 176/180 | 80/80 | 17,894 (73.95%) | 2,410 | 42,106 |
+| Captured + adaptive | .4 | 366.30 | 176/180 | 80/80 | 17,785 (73.50%) | 2,329 | 42,215 |
+
+Median of three isolated Python timing summaries, µs per group
+after 50 warmups and 1,000 measured groups in each pass. The same
+timing corpus was reused. Paired gains compare each block to boosted.
+
+| Model | Wall median | Wall p95 | CPU median | Extra hits in each block | Extra failures prepared |
+|---|---:|---:|---:|---|---|
+| Boosted | 84.34 | 223.83 | 84.88 | 0, 0, 0 | 0, 0, 0 |
+| Direct | 160.51 | 520.38 | 161.10 | 140, 169, 172 | 32, 44, 48 |
+| Pilot | 84.16 | 236.10 | 84.77 | 81, 105, 101 | 4, 8, 13 |
+| Uniform | 122.15 | 330.49 | 122.79 | 141, 159, 188 | 32, 29, 50 |
+| Two | 125.24 | 376.10 | 125.92 | 131, 159, 163 | 25, 45, 40 |
+| Adaptive | 87.09 | 241.52 | 87.73 | 116, 108, 120 | 14, 5, 10 |
+
+Uniform beat two in each block. Stop optimizing the two-finalist
+rule. Adaptive stopped after 14 trees on 55,392/60,000 groups.
+It missed the direct choice in 3,353 groups. These
+disagreements include any later changes in rank among surviving
+candidates. Shortlist retention was not measured separately. Its
+gains over boosted had separate 95%
+paired intervals [0.78, 2.03], [0.65, 2.04], [0.82, 2.16] points.
+But the 14-tree pilot alone recovered 287/344 extra hits with a
+much smaller artifact. Its intervals were [0.33, 1.61], [0.59, 1.98],
+[0.61, 1.94]. Keep boosted while testing whether the pilot survives
+profile changes and stale clocks. Its probabilities come from a
+partially trained ensemble. Recheck calibration before routing.
+
+## 08:39 UTC — an aggregate improvement can hide lost failure coverage
+
+[Source comparison](README.md#compare-a-download-specialist-against-visual-watches)
+at f1d06b5, visual seed 2462, no unmatched waves. Four decisions
+per bootstrap cluster. 1,108 opportunities and 1,460 slots. These
+are recombinations of the same 730 eligible waves. Cells give hits
+and failed hits. Rightmost column shows visual picks out of all slots
+on the refreshed view. Byte denotes the ETA-only specialist here.
+
+| Policy | Periodic | Refreshed | Refreshed visual hits | Visual picks |
+|---|---:|---:|---:|---:|
+| ETA | 713 (124) | 746 (132) | 143 (16) | 418 |
+| Boosted | 468 (87) | 549 (103) | 205 (34) | 876 |
+| Direct | 513 (97) | 624 (117) | 203 (32) | 765 |
+| Mixed | 584 (107) | 700 (135) | 196 (33) | 680 |
+| Routed | 577 (105) | 695 (131) | 199 (32) | 690 |
+| Prior mixed calibration | 571 (106) | 692 (132) | 193 (32) | 683 |
+| Byte | 773 (147) | 880 (169) | 115 (17) | 393 |
+| Prior byte calibration | 768 (147) | 878 (169) | 115 (17) | 408 |
+| Local mixed calibration | 797 (146) | 827 (153) | 36 (4) | 77 |
+| Local byte calibration | 830 (148) | 900 (169) | 39 (3) | 90 |
+
+Refreshed raw byte beat refreshed ETA by 12.09 points [9.27, 14.95].
+Local calibration lowered refreshed byte ECE10 from .203 to .112.
+It moved 303 more slots to downloads, gaining 96 download hits but
+losing 76 visual hits, including 14 fewer visual failures. Its net
+20-hit gain over raw byte has a paired interval [−.002, 3.721] points.
+Do not promote it. Selecting a watch never changes actual monitoring
+or failure detection. Evaluate opportunity-normalized coverage per
+source and counts of jobs that never get preparation under repeated
+competition. Test explicit wait-time limits before using local odds.
+
+## 08:41 UTC — preserve the source before reranking
+
+Eight-minute checkpoint. The 14-tree pilot and 32-tree models are
+in independent replication. Completed seed 253 at 08:40:46 with
+254 running. The capacity collector is waiting on the same lock.
+While the second fit ran, investigated the slot imbalance above.
+
+Added the within-source comparison after seeing that imbalance.
+Replayed seed 2462 and verified all earlier fields identical. No
+new trials. Of 1,460 groups, 1,018 offered useful byte jobs (245
+with a useful failure) and 316 offered useful visual jobs (78 with
+a useful failure). 226 offered both kinds. The local byte policy's
+three visual failure picks are just 3/78. Its highest aggregate
+score would conceal that loss.
+
+| Fixed parent source | Refreshed parent → reranked hits | Failed hits | Paired gain interval, points | Visual failed hits |
+|---|---:|---:|---:|---:|
+| ETA | 746 → 813 | 132 → 147 | 4.23 to 7.93 | 16 → 19 |
+| Boosted | 549 → 625 | 103 → 121 | 5.18 to 8.47 | 34 → 38 |
+| Mixed | 700 → 755 | 135 → 145 | 3.44 to 6.55 | 33 → 32 |
+
+With periodic readings the ETA-controlled gain shrank to 19 hits
+[0.18, 3.34 points]. Keeping the same sensor on each decision
+isolates improvement within sources, without guaranteeing every
+failure count increases. Replicate the ETA comparison under the two
+new bandwidth regimes. No observation or action is suppressed.
+
+## 08:43 UTC — the 14-tree pilot is undercalibrated
+
+At ef8494e checked whether one monotone correction after selection
+repairs the confidence of partial tree predictions. Optimized only
+on the selected jobs in 8,000 independent web groups. Estimated
+slope 1.21147 and intercept .46664. Three new blocks (2495–2497)
+had 2,462 useful opportunities in 6,000 groups. For these scheduler
+checks the first four fixed measurements remain as at 08:39.
+
+| Scheduler | Useful hits | Failed hits | Wasted | Selected ECE10 by block |
+|---|---:|---:|---:|---|
+| ETA | 1,328 (53.94%) | 133 | 4,672 | — |
+| Boosted | 1,798 (73.03%) | 229 | 4,202 | .035 / .031 / .035 |
+| Pilot | 1,809 (73.48%) | 231 | 4,191 | .059 / .067 / .057 |
+| Calibrated pilot | 1,809 (73.48%) | 231 | 4,191 | .032 / .028 / .032 |
+
+Selected Brier fell on every block against raw pilot. It still
+trailed boosted on 2496 (.18172 vs .17970). A scalar correction
+cannot change a choice. Pilot lost four failed hits to boosted
+on 2495 and nine total hits on 2497. These are small samples.
+
+From the repository root, after fitting 253 as below, run
+
+```sh
+python - .scratch/s24 <<'PY'
+import sys
+from pathlib import Path
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from scripts.sprint24.budget import evaluate
+from scripts.sprint24.calibrate import winners, logits, web_rows, useful, calibration, _jobs
+from scripts.sprint24.shadow import Shadow
+
+root = Path(sys.argv[1])
+pilot, boosted = (Shadow.load((root/p).read_bytes()) for p in ("secant/253/pilot.json", "portable/boosted.json"))
+web = web_rows(2000256)
+scores = np.array([pilot.probability(p) for p, _, _ in web])
+idx = winners(scores)
+fit = LogisticRegression().fit(logits(scores[idx]), useful(web)[idx])
+print(fit.coef_.item(), fit.intercept_.item())
+for seed in range(2495, 2498):
+    (offers, hits), y, v = evaluate(list(_jobs(seed, 2000)), dict(boosted=boosted, pilot=pilot))
+    b, p = winners(v[:, 1]), winners(v[:, 2])
+    adjusted = fit.predict_proba(logits(v[p, 2]))[:, 1]
+    print(seed, offers.sum(), hits.sum(0)[:, :2].tolist(), calibration(y[b], v[b, 1]),
+          calibration(y[p], v[p, 2]), calibration(y[p], adjusted))
+PY
+```
+
+## 08:44 UTC — cheaper speed estimates beat the incumbent in all three blocks
+
+[Secant experiment](README.md#fit-a-smaller-model-around-a-robust-speed-estimate)
+e4492fd. Ran 08:38:50–08:44:26. Independent masked web training
+seeds 253–255 and primary development seeds 2465–2494. Each fit
+used 128,000 examples. The pilot is always the same first 14 direct
+trees. One slot per group. First four scores as in the 08:39 table
+on the same poll and captured policies. Fifth over another 60,000
+groups with 24,044 opportunities. Timings are medians of three
+isolated summaries on the same 1,000 measured groups in µs.
+
+| Scheduler | Useful hits (recall) | Failed hits | Wasted | Median CPU | Wall median / p95 |
+|---|---:|---:|---:|---:|---:|
+| ETA | 12,952 (53.87%) | 1,358 | 47,048 | — | — |
+| Boosted | 17,387 (72.31%) | 2,370 | 42,613 | 82.35 | 81.79 / 194.95 |
+| Direct | 17,787 (73.98%) | 2,497 | 42,213 | 159.75 | 159.19 / 364.64 |
+| Base 32 | 17,535 (72.93%) | 2,431 | 42,465 | 57.84 | 57.32 / 146.83 |
+| Sparse secant 32 | 17,592 (73.17%) | 2,488 | 42,408 | 70.13 | 69.62 / 171.80 |
+| All pairs 32 | 17,604 (73.22%) | 2,461 | 42,396 | 77.09 | 76.58 / 197.89 |
+| Robust 32 | 17,778 (73.94%) | 2,495 | 42,222 | 104.62 | 104.02 / 263.01 |
+| Pilot | 17,698 (73.61%) | 2,404 | 42,302 | 83.27 | 82.71 / 212.66 |
+
+Sparse secant gained 80, 53 and 72 hits over boosted, with paired
+95% intervals [0.34, 1.63], [0.06, 1.32], [0.26, 1.53] points.
+It picked 32, 41 and 45 additional failed jobs. Median CPU fell
+14.8%. It gained 258 hits on late starts and 141 on coarse meters.
+Unrelated status signals exposed a weakness. Changes in hits were
+−38, +23 and +8, with −9 failed hits in the third fit. The burst
+transfer replay lost three hits in the last fit. All pairs won 12
+more primary hits in total but lost 43 late-start failed hits on 253.
+Pilot lost eight and three failed hits on the second and third
+primary blocks and lost six variable-link hits in the same replay
+for each fit. The 32-tree robust model missed direct by just nine
+primary hits but still cost 27% more CPU than boosted.
+
+**Decision.** Keep the incumbent. Prioritize sparse secant with
+unreliable status training over more tree allocation variants.
+The 32-tree base control also improved, so do not attribute the
+whole gain to estimating speed. Next hold data, shrinkage, model
+size and examples fixed. Compare dropping unbound warnings, replacing
+some during training and using them as delivered. Check failures in
+every cohort and the actual cost before considering promotion.
+Development intervals exclude model search and host variation.
+
+**Checks.** At ef8494e all 172 Linux lab tests passed with
+`python -m unittest scripts/sprint24/test_*.py`. The 1,050 timing
+groups gave identical choices and all 8,400 probabilities matched
+bit for bit for boosted and direct against 54ed61d. Scoped Ruff
+check, format check and diff checks passed. Full `make ci` stopped
+on exactly the previous 25 lint errors (byte-identical output).
+Both [Windows jobs on 54ed61d](https://github.com/nadkilani/jump-master/actions/runs/50757068169)
+passed. They do not run this lab.
+
+**Continuation.** Race, check827 and secant workers completed. The
+[capacity shift](README.md#unexpected-capacity-changes) worker took
+the lock at 08:44:26. It alternates drop and recovery, 24 batches
+each, with no other compute while timing. Inspect processes,
+`.scratch/s24/pipeline`, `.scratch/s24/shock.log` and output timestamps.
+Only if absent and incomplete use `bash .scratch/s24/start-shock.sh`.
+A pause file under pipeline stops it between batches. Clear it
+before resuming. Local hard stop 00:41 UTC. Summaries are
+`python .scratch/s24/read-race.py drop recover` and
+`python .scratch/s24/read-secant.py`. Use root=.scratch/s24.
+The within-source replay is in race/restricted.jsonl.
+
+Use fresh primary seeds starting at 2498 and training seeds from
+257. Compare refreshed ETA and within-ETA by source per regime,
+including all failure counts and missing readings. Next two-hour
+review at 09:25 UTC. No locked draws yet.

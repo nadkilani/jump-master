@@ -215,6 +215,16 @@ restarts and changes of source. Compare equal numbers of samples on
 shared links and test early failures. Preserve all normal notices.
 Never use a predicted time to identify, open or accept a file.
 
+On [paired Linux waves](README.md#replace-the-last-periodic-observation)
+the full byte table with a refreshed final reading found 540/647
+opportunities, up from 468. Four groups took more than 10 ms to
+refresh and one took 44 ms. Keep file queries off the cancellation
+and input paths. Test a separate reader with a deadline, discarding
+late results by generation. Log missing readings as unknown. Of seven
+missing final observations, three were followed by verified failures.
+This replay used one common decision time, so the saved latency is
+still unknown.
+
 ## Check whether anticipation pays for itself
 
 For a generated export with every expected value known, time three
@@ -249,3 +259,22 @@ Add a separate monotonic application event trace for that question.
 Use matching clocks for both agents. Show the number of runs with
 known costs, and leave total spend per success unknown if costs are
 missing. The current lab requires no real accounts or model calls.
+
+## Distinguish hesitation from a wrong replacement
+
+Pair an explicit correction with a short acknowledgement such as
+“okay” at the same wait. Use inert targets and log the last verified
+step before speech. Score missed continuations, unexpected switches,
+duplicate replacement receipts and resumption of the previous job
+separately. A stalled job might already have stopped before speech.
+Keep explicit cancellation independent of recognition and ranking.
+See the [third-party interruption audit](README.md#independent-interruption-evidence).
+
+For mixed workloads, [keep the source fixed](README.md#compare-a-download-specialist-against-visual-watches)
+as a control. Record opportunities, picks, useful failures and longest
+wait separately for each sensor. The highest aggregate hit count on
+Linux captured just 3/78 eligible visual failures. Never replace
+failure reporting with the slot scheduler. The 14-tree pilot is worth
+timing offline alongside boosted. Its raw forecasts had about twice
+the calibration error in the short replication. Do not use
+the score as a probability threshold.

@@ -206,6 +206,12 @@ Red within the grading window, with median gaps of 963 and 1,003 ms.
 Audit exact multiplicity and delayed resumption separately. This says
 nothing about which component generated any particular click.
 
+The continuation trials require staying with Blue. Within the same
+window from onset through nominal end plus six seconds, 0/45 and
+2/98 trials respectively contained Red. Count once per trial. The
+original grades include one and five failed continuations. Missing
+continuation alone cannot establish a switch to the wrong task.
+
 For an offline audit place the two linked JSON files in one directory as
 `actions.json` and `fdb-action.json`. Run
 `python -m scripts.sprint24.acttempo PATH_TO_DIRECTORY`. The script checks
@@ -1826,3 +1832,143 @@ authorize dispatch. Before receipt a hold can withhold a proposal.
 After receipt preserve the original evidence even if the result no
 longer belongs to the active instruction. A cancelled request can
 still have reached its destination. Check state before retrying.
+
+## Share the tree budget across four watches
+
+Keep the existing [portable models](#portable-scheduler-and-distillation)
+and the same four-way choice. Boosted uses 57 trees per job. Spend its
+228 tree traversals per group on the 100-tree direct model instead.
+First run 14 trees on each job. Split the remaining 172 traversals
+evenly among surviving candidates, preserving the accumulated logits.
+Two finalists reach 100 trees each, three reach 71, four reach 57.
+A single survivor needs no more work. Resolve ties by original index.
+
+Compare a fixed top two against keeping every job within a learned
+margin of the highest pilot probability. Calibrate the [margin](#spend-fewer-neural-evaluations)
+on 4,000 shuffled groups of masked web jobs, targeting retention of
+the full model's winner 95% of the time. Controls include stopping at
+14 or 57 on every job. Preserve the one-slot budget even on empty
+groups. The portable timing pass runs the actual selection policy
+and reuses features. Richer features and storing 100 trees still cost
+more than the incumbent even when tree traversals match.
+
+```sh
+set -e
+root=.scratch
+mkdir -p "$root/race"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{progressive,shadow}
+for i in 250 251 252
+do
+  out="$root/race/$i.jsonl"
+  python -m scripts.sprint24.progressive "$root" --train-seed "$i" --first "$((2432+(i-250)*10))" > "$out"
+  python -S -m scripts.sprint24.progressive "$root" --time "$out"
+done
+```
+
+## Compare a download specialist against visual watches
+
+Combine [refresh](#replace-the-last-periodic-observation) with
+[the mixed-source protocol](#can-two-sensors-compete-for-the-same-slot).
+Split four retained transfers into two pairs, adding two simulated
+workflows to each pair. Shuffle with the same seed on both views.
+Resample clusters of four decisions, preserving the eight simulated
+profiles and two complete waves. Exclude only an unmatched final wave
+from this diagnostic. Keep it in the download-only comparison.
+
+Only the harness identifies the sensor. Routing uses direct on
+simulated jobs. For measured transfers compare mixed and the byte
+ETA-only table. Apply each raw, with logistic calibration on historical
+stable and variable offsets 60000 and 70000 (calibrated and prior),
+or with logistic calibration on previously collected periodic waves
+at 140000 (local_mixed and local_byte). Slopes and intercepts appear
+in that order. Both periodic and refreshed readings use frozen fits.
+Report each source's picks, useful hits and failed hits. ECE10 is
+reported for byte predictions and for all selected jobs separately.
+Keep the normal checks for every job regardless of its rank.
+
+The within-source controls preserve the source each of ETA,
+boosted and mixed selects on the given view. They replace only the
+ranking of the two jobs on that source with direct for visual and
+byte ETA-only for measured transfers. Never compare scores across
+sources for this second step. Do not treat the masked scores as
+probabilities. Source offers count groups with at least one useful
+job on that source. Both sources may have offers in a single group.
+
+```sh
+python -m unittest scripts.sprint24.test_competition
+python -m scripts.sprint24.competition "$root" --seed 2462
+```
+
+## Unexpected capacity changes
+
+On separate loopback development waves, change the shared service
+rate once between 200 and 900 ms after the first packet reservation.
+Move from 1.5 to 0.6 times nominal capacity or vice versa. Split
+service straddling the boundary. Retain sender stalls, corruption,
+sample schedules and final byte verification. Neither the regime
+nor the change time is visible to any policy. These are distinct
+waves. Compare policies within each regime on paired readings.
+They cannot estimate the causal effect of reversing a particular
+transfer's link. Keep other compute idle during collection.
+
+```sh
+set -e
+root=.scratch
+mkdir -p "$root/drop" "$root/recover"
+python -m unittest scripts.sprint24.test_{shock,cadence,refresh,shared_link}
+for i in $(seq 0 23)
+do
+  for regime in drop recover
+  do
+    start=160000
+    if [ "$regime" = recover ]; then start=170000; fi
+    offset=$((start+256*i))
+    dest="$root/$regime/$offset"
+    if [ -s "$dest.jsonl" ]; then continue; fi
+    python -u -m scripts.sprint24.shock "$regime" --offset "$offset" > "$dest.part"
+    test "$(wc -l < "$dest.part")" -eq 32
+    mv "$dest.part" "$dest.jsonl"
+  done
+done
+seed=2463
+for regime in drop recover
+do
+  python -m scripts.sprint24.shock "$regime" --score "$root"
+  python -m scripts.sprint24.competition "$root" --seed "$seed" --cohort "$regime"
+  seed=$((seed+1))
+done
+```
+
+## Fit a smaller model around a robust speed estimate
+
+Compare four equally sized models. At 32 trees each with learning
+rate 0.18, the total nominal shrinkage is close to the incumbent's
+57 trees at 0.1. Use identical masked web jobs, ordering, tree limits
+and export checks. Hold out all development groups. Compare 16 base
+features, two 18-feature variants and all 29 direct features.
+Also export the first 14 trees of the unchanged direct control
+as pilot for independent replication and transfer checks.
+
+Both 18-feature models add speed and remaining milliseconds. Use
+the upper median of the slopes between visible readings. One uses
+every pair. The other pairs the first half with the last half in
+order, skipping the middle point when odd. This uses at most four
+slopes instead of 28. Subtract elapsed time since the last visible
+reading. A missing or nonpositive speed gets an ETA sentinel of −1.
+Measure Linux Python runtime independently. Test delayed starts,
+irrelevant status signals, coarse meters and historical transfers
+separately from the primary score.
+
+```sh
+set -e
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{secant,budget,shadow}
+for i in 253 254 255
+do
+  dest="$root/secant/$i"
+  python -m scripts.sprint24.secant "$root" "$dest" --train-seed "$i" --first "$((2465+(i-253)*10))"
+  python -S -m scripts.sprint24.secant "$root" "$dest" --time
+done
+```
