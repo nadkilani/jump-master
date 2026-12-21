@@ -101,3 +101,40 @@ on-time completions versus event (−2.78 points, interval −5.56 to −0.56).
 Pooled p95 changed by +0.4 ms (−0.8 to +3.1), median by +2.35 ms
 (−4.35 to +10.55), correction success unchanged. Retain event. No further
 optimization of empty waiting states without evidence of driver contention.
+
+## 21 December, 02:13 UTC — progress history
+
+Starting revision bbd5e9f. Keep the same web-only 32k training episodes,
+classifier, seed and eight-sample window. Add six features describing
+the last reliable reading, its age, time on the current plateau, drop from
+peak, advance count and largest advance. Exclude missing meter samples
+and distracted observations without a busy signal from these summaries.
+Preserve all original inputs. The selector never decides an outcome.
+
+```sh
+python -m scripts.sprint24.slots 1732 1733 1734 1735 1736 1737
+python -m scripts.sprint24.slots 1738 1739 1740 1741 1742 1743
+```
+
+Only the fifth measure varies. The other four remain the event rows above.
+Each block spent 12,000 slots. The 95% intervals resample 6,000 matched
+pairs of four-job groups 2,000 times. Each pair contains all eight profiles.
+
+| Development seeds | Opportunities | ETA hits | Boosted hits | History hits | History gain in points |
+|---|---:|---:|---:|---:|---:|
+| 1732–1737 screen | 4800 | 2530 | 3486 | 3554 | +1.42 [0.65, 2.11] |
+| 1738–1743 replication | 4805 | 2588 | 3467 | 3499 | +0.67 [−0.13, 1.43] |
+
+History wasted 8,446 and 8,501 slots. The screen took roughly 12 vs 8 µs
+per job in batch including feature extraction. The replication gained 189
+hits but lost 157. Attributing each hit by replaying the same profile
+permutations from `_jobs` gave net gains of 27 Word, 13 Gmail, 9 media,
+8 PowerPoint, 5 Chrome and 2 Excel, with losses of 20 Calendar and 12
+Drive. The model only sees observations. These counts describe competition
+for the same slot across profiles, not independent accuracy by application.
+
+**Decision.** Keep the original boosted scheduler. The extra history is
+promising but its replication is inconclusive and its cost is higher.
+Next try modeling uncertainty separately for absent meters and stale meters.
+Compare against both existing models. Start with development seed 1744.
+Keep the blind split sealed. The two-hour review is due around 03:25 UTC.

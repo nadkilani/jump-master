@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 
 from .bench import FIXTURE, cases, summary
 from .policy import OBSERVE, choose
-from .slots import score
+from .slots import history, score
 
 
 class BenchTests(unittest.TestCase):
@@ -67,7 +67,21 @@ class BenchTests(unittest.TestCase):
         self.assertEqual(result["exact_500_pct"], 0)
         self.assertEqual(result["incorrect"], 1)
 
+    def test_hidden_meter_and_false_completion(self):
+        prefix = [(0, -1, True, False, 0, False)]
+        self.assertEqual(history(prefix)[-6:], [-1] * 6)
+        prefix += [(20, 0.5, True, False, 0, False), (70, 1.0, False, False, 0, True), (110, -1, True, False, 0, False)]
+        self.assertEqual(history(prefix)[-6:], [0.5, 90, 90, 0, 0, 0])
+
     def test_slot_accounting(self):
-        result = score(1729, 100)
+        blocks = []
+        result = score(1729, 100, pairs=blocks)
+        self.assertEqual(len(blocks), 50)
+        for i, key in enumerate(("opportunities", "boosted_hits", "history_hits")):
+            self.assertEqual(sum(row[i] for row in blocks), result[key])
+        self.assertEqual(
+            result["history_hits"] - result["boosted_hits"],
+            result["history_vs_boosted_only"] - result["boosted_vs_history_only"],
+        )
         self.assertLessEqual(result["boosted_hits"], result["opportunities"])
         self.assertEqual(result["boosted_hits"] - result["eta_hits"], result["boosted_only"] - result["eta_only"])

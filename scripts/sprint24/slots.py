@@ -2,7 +2,7 @@
 
 A group is an opportunity if at least one of its four jobs will be ready or
 failed in (100, 500] ms. One speculative slot can cover at most one job.
-Both policies always choose, including in groups with no possible hit.
+All policies always choose, including in groups with no possible hit.
 No predictions are sent to the desktop.
 """
 
@@ -19,11 +19,36 @@ from scripts.forecast.predict import features
 from scripts.forecast.train import OFFICE, WEB, label, mixed
 
 
+def history(prefix: tuple[sim.Sample, ...]) -> list[float]:
+    # Treat a reading with simultaneous distraction and missing busy signal
+    # as unreliable. Preserve the original inputs for comparison.
+    recent = prefix[-8:]
+    now = recent[-1][0]
+    meter = [(t, p) for t, p, b, _, _, noise in recent if p >= 0 and (b or not noise)]
+    if not meter:
+        return features(prefix) + [-1] * 6
+    t, p = meter[-1]
+    changed = t
+    for previous, v in reversed(meter[:-1]):
+        if v != p:
+            break
+        changed = previous
+    advances = [v - u for (_, u), (_, v) in zip(meter, meter[1:]) if v > u]
+    peak = max(v for _, v in meter)
+    return features(prefix) + [p, now - t, now - changed, peak - p, len(advances), max(advances, default=0)]
+
+
 @cache
-def _model() -> HistGradientBoostingClassifier:
+def _model(extended: bool = False) -> HistGradientBoostingClassifier:
     # Fixed before evaluation. Learn the shared verifier's utility directly
     # from 32k web jobs, without access to Office, media or scoring seeds.
-    x, y, _ = mixed(WEB, 8000, 107)
+    if extended:
+        data = [(history(p), label(e, d)) for app in WEB for p, e, d in sim.generate(app, 8000, 107)]
+        order = np.random.default_rng(107).permutation(len(data))
+        columns, labels = zip(*data)
+        x, y = np.array(columns)[order], np.array(labels)[order]
+    else:
+        x, y, _ = mixed(WEB, 8000, 107)
     useful = np.isin(y, [label("ready", 500), label("failed", 500)])
     return HistGradientBoostingClassifier(max_leaf_nodes=15, random_state=42).fit(x, useful)
 
@@ -56,24 +81,31 @@ def _jobs(seed: int, groups: int):
             yield next(stream)
 
 
-def score(seed: int, groups: int = 2000) -> dict:
+def score(seed: int, groups: int = 2000, *, pairs: list | None = None) -> dict:
     """Recall percentages are null if there are no opportunities."""
     if seed < 0 or groups < 1:
         raise ValueError("need a nonnegative seed and at least one group")
     with threadpool_limits(limits=1):
-        model = _model()
-        x, eta, useful = [], [], []
+        prefixes, eta, useful = [], [], []
         for prefix, event, delay in _jobs(seed, groups):
-            x.append(features(prefix))
+            prefixes.append(prefix)
             eta.append(_eta(prefix))
             useful.append(event in ("ready", "failed") and 100 < delay <= 500)
-        predictions = model.predict_proba(x)[:, 1]
+        choices = []
+        for encoder in (features, history):
+            model = _model(encoder is history)
+            predictions = model.predict_proba([encoder(p) for p in prefixes])[:, 1]
+            choices.append(predictions.reshape(groups, 4).argmax(axis=1))
 
     eligible = np.array(useful).reshape(groups, 4)
     opportunities = int(eligible.any(axis=1).sum())
     rows = np.arange(groups)
     rule = eligible[rows, np.array(eta).reshape(groups, 4).argmin(axis=1)]
-    learned = eligible[rows, predictions.reshape(groups, 4).argmax(axis=1)]
+    learned, extended = (eligible[rows, choice] for choice in choices)
+    if pairs is not None:
+        if groups % 2:
+            raise ValueError("paired analysis requires complete pairs of groups")
+        pairs.extend(np.stack([eligible.any(axis=1), learned, extended], axis=1).reshape(-1, 2, 3).sum(axis=1))
     return {
         "groups": groups,
         "opportunities": opportunities,
@@ -82,6 +114,28 @@ def score(seed: int, groups: int = 2000) -> dict:
         "boosted_hits": int(learned.sum()),
         "eta_recall_pct": 100 * int(rule.sum()) / opportunities if opportunities else None,
         "boosted_recall_pct": 100 * int(learned.sum()) / opportunities if opportunities else None,
+        "history_hits": int(extended.sum()),
+        "history_recall_pct": 100 * int(extended.sum()) / opportunities if opportunities else None,
+        "history_vs_boosted_only": int((extended & ~learned).sum()),
+        "boosted_vs_history_only": int((learned & ~extended).sum()),
         "eta_only": int((rule & ~learned).sum()),
         "boosted_only": int((learned & ~rule).sum()),
     }
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("seeds", nargs="+", type=int)
+    blocks = []
+    for seed in parser.parse_args().seeds:
+        print(seed, score(seed, pairs=blocks), flush=True)
+    samples = np.array(blocks)
+    rng = np.random.default_rng(991)
+    draws = []
+    for _ in range(2000):
+        opportunities, base, new = samples[rng.integers(len(samples), size=len(samples))].sum(axis=0)
+        draws.append(100 * (new - base) / opportunities)
+    print("Opportunities, boosted hits, history hits", samples.sum(axis=0))
+    print("History minus boosted, paired 95% interval in percentage points", np.quantile(draws, [0.025, 0.975]))

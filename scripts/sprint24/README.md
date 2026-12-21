@@ -97,3 +97,8 @@ including synchronous driver calls but excluding Chromium and Playwright's
 Node process. For new files the report also bootstraps cost deltas per job
 over ten-trial blocks, including cancelled jobs. No claim about total CPU,
 battery use or Windows behavior follows.
+
+For scheduler-only comparisons, run `python -m scripts.sprint24.slots 1744 1745`
+with fresh development seeds. This also prints an interval for the difference
+between the extended progress-history model and the original boosted model.
+The benchmark still uses the original boosted scheduler as incumbent.
