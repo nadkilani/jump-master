@@ -1,0 +1,930 @@
+{
+  "56200": {
+    "draft": {
+      "arms": {
+        "bridge_reactive": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 89.097,
+          "p95_ms": 135.173,
+          "cpu_ms": 305.766,
+          "reads": 134,
+          "writes": 104,
+          "driver_calls": 268,
+          "writes_on_holds": 9
+        },
+        "bridge_eager": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 74.135,
+          "p95_ms": 139.796,
+          "cpu_ms": 236.506,
+          "reads": 30,
+          "writes": 195,
+          "driver_calls": 255,
+          "writes_on_holds": 21
+        },
+        "bridge_scoped": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 52.655,
+          "p95_ms": 90.557,
+          "cpu_ms": 162.51,
+          "reads": 60,
+          "writes": 104,
+          "driver_calls": 194,
+          "writes_on_holds": 9
+        },
+        "local_reactive": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 13.469,
+          "p95_ms": 39.687,
+          "cpu_ms": 39.4,
+          "reads": 134,
+          "writes": 104,
+          "driver_calls": 24,
+          "writes_on_holds": 9
+        },
+        "local_eager": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 14.964,
+          "p95_ms": 26.084,
+          "cpu_ms": 34.452,
+          "reads": 30,
+          "writes": 195,
+          "driver_calls": 24,
+          "writes_on_holds": 21
+        },
+        "local_scoped": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 12.75,
+          "p95_ms": 39.176,
+          "cpu_ms": 37.858,
+          "reads": 60,
+          "writes": 104,
+          "driver_calls": 24,
+          "writes_on_holds": 9
+        }
+      },
+      "paired_ms": {
+        "local_reactive minus bridge_reactive": [
+          -67.546,
+          -88.112,
+          -48.021
+        ],
+        "local_eager minus bridge_eager": [
+          -54.156,
+          -72.556,
+          -43.905
+        ],
+        "local_scoped minus bridge_scoped": [
+          -38.222,
+          -48.203,
+          -27.512
+        ],
+        "local_scoped minus local_reactive": [
+          -0.435,
+          -2.241,
+          1.89
+        ],
+        "local_scoped minus local_eager": [
+          -1.086,
+          -6.158,
+          0.293
+        ]
+      }
+    },
+    "enter-text-dynamic": {
+      "arms": {
+        "bridge_reactive": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 33.963,
+          "p95_ms": 67.265,
+          "cpu_ms": 14.362,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 20,
+          "writes_on_holds": 1
+        },
+        "bridge_eager": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 24.146,
+          "p95_ms": 40.845,
+          "cpu_ms": 11.128,
+          "reads": 5,
+          "writes": 5,
+          "driver_calls": 15,
+          "writes_on_holds": 1
+        },
+        "bridge_scoped": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 36.804,
+          "p95_ms": 57.441,
+          "cpu_ms": 12.921,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 20,
+          "writes_on_holds": 1
+        },
+        "local_reactive": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 16.281,
+          "p95_ms": 18.123,
+          "cpu_ms": 3.536,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        },
+        "local_eager": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 19.018,
+          "p95_ms": 24.016,
+          "cpu_ms": 5.173,
+          "reads": 5,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        },
+        "local_scoped": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 16.499,
+          "p95_ms": 67.046,
+          "cpu_ms": 2.961,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        }
+      },
+      "paired_ms": {
+        "local_reactive minus bridge_reactive": [
+          -20.196,
+          -54.282,
+          -3.319
+        ],
+        "local_eager minus bridge_eager": [
+          -7.751,
+          -26.567,
+          3.935
+        ],
+        "local_scoped minus bridge_scoped": [
+          -13.113,
+          -28.229,
+          14.159
+        ],
+        "local_scoped minus local_reactive": [
+          0.88,
+          -3.943,
+          56.784
+        ],
+        "local_scoped minus local_eager": [
+          0.104,
+          -11.187,
+          58.283
+        ]
+      }
+    }
+  },
+  "56400": {
+    "draft": {
+      "arms": {
+        "bridge_reactive": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 64.926,
+          "p95_ms": 170.227,
+          "cpu_ms": 294.934,
+          "reads": 131,
+          "writes": 101,
+          "driver_calls": 262,
+          "writes_on_holds": 7
+        },
+        "bridge_eager": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 62.94,
+          "p95_ms": 116.852,
+          "cpu_ms": 187.5,
+          "reads": 30,
+          "writes": 195,
+          "driver_calls": 255,
+          "writes_on_holds": 20
+        },
+        "bridge_scoped": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 47.733,
+          "p95_ms": 99.371,
+          "cpu_ms": 156.069,
+          "reads": 60,
+          "writes": 101,
+          "driver_calls": 191,
+          "writes_on_holds": 7
+        },
+        "local_reactive": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 13.906,
+          "p95_ms": 24.87,
+          "cpu_ms": 19.217,
+          "reads": 131,
+          "writes": 101,
+          "driver_calls": 24,
+          "writes_on_holds": 7
+        },
+        "local_eager": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 12.283,
+          "p95_ms": 22.744,
+          "cpu_ms": 33.366,
+          "reads": 30,
+          "writes": 195,
+          "driver_calls": 24,
+          "writes_on_holds": 20
+        },
+        "local_scoped": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 12.638,
+          "p95_ms": 25.81,
+          "cpu_ms": 15.172,
+          "reads": 60,
+          "writes": 101,
+          "driver_calls": 24,
+          "writes_on_holds": 7
+        }
+      },
+      "paired_ms": {
+        "local_reactive minus bridge_reactive": [
+          -48.429,
+          -66.908,
+          -42.231
+        ],
+        "local_eager minus bridge_eager": [
+          -48.64,
+          -71.995,
+          -38.075
+        ],
+        "local_scoped minus bridge_scoped": [
+          -35.988,
+          -50.456,
+          -28.919
+        ],
+        "local_scoped minus local_reactive": [
+          0.449,
+          -1.405,
+          2.477
+        ],
+        "local_scoped minus local_eager": [
+          1.861,
+          -1.304,
+          3.068
+        ]
+      }
+    },
+    "enter-text-dynamic": {
+      "arms": {
+        "bridge_reactive": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 33.095,
+          "p95_ms": 59.173,
+          "cpu_ms": 15.13,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 20,
+          "writes_on_holds": 1
+        },
+        "bridge_eager": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 23.995,
+          "p95_ms": 52.001,
+          "cpu_ms": 11.896,
+          "reads": 5,
+          "writes": 5,
+          "driver_calls": 15,
+          "writes_on_holds": 1
+        },
+        "bridge_scoped": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 26.06,
+          "p95_ms": 50.895,
+          "cpu_ms": 13.31,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 20,
+          "writes_on_holds": 1
+        },
+        "local_reactive": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 13.91,
+          "p95_ms": 17.789,
+          "cpu_ms": 4.691,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        },
+        "local_eager": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 14.687,
+          "p95_ms": 15.955,
+          "cpu_ms": 2.744,
+          "reads": 5,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        },
+        "local_scoped": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 19.573,
+          "p95_ms": 21.921,
+          "cpu_ms": 2.502,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        }
+      },
+      "paired_ms": {
+        "local_reactive minus bridge_reactive": [
+          -19.98,
+          -48.021,
+          -11.126
+        ],
+        "local_eager minus bridge_eager": [
+          -10.509,
+          -41.85,
+          -6.204
+        ],
+        "local_scoped minus bridge_scoped": [
+          -10.574,
+          -33.783,
+          -3.634
+        ],
+        "local_scoped minus local_reactive": [
+          7.805,
+          -7.148,
+          9.697
+        ],
+        "local_scoped minus local_eager": [
+          4.086,
+          0.238,
+          7.455
+        ]
+      }
+    }
+  },
+  "56600": {
+    "draft": {
+      "arms": {
+        "bridge_reactive": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 108.876,
+          "p95_ms": 188.95,
+          "cpu_ms": 368.301,
+          "reads": 141,
+          "writes": 111,
+          "driver_calls": 282,
+          "writes_on_holds": 9
+        },
+        "bridge_eager": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 79.966,
+          "p95_ms": 189.406,
+          "cpu_ms": 258.667,
+          "reads": 30,
+          "writes": 195,
+          "driver_calls": 255,
+          "writes_on_holds": 23
+        },
+        "bridge_scoped": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 77.084,
+          "p95_ms": 135.631,
+          "cpu_ms": 249.007,
+          "reads": 60,
+          "writes": 111,
+          "driver_calls": 201,
+          "writes_on_holds": 9
+        },
+        "local_reactive": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 18.53,
+          "p95_ms": 81.708,
+          "cpu_ms": 27.526,
+          "reads": 141,
+          "writes": 111,
+          "driver_calls": 24,
+          "writes_on_holds": 9
+        },
+        "local_eager": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 26.737,
+          "p95_ms": 90.812,
+          "cpu_ms": 32.32,
+          "reads": 30,
+          "writes": 195,
+          "driver_calls": 24,
+          "writes_on_holds": 23
+        },
+        "local_scoped": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 22.486,
+          "p95_ms": 41.118,
+          "cpu_ms": 31.515,
+          "reads": 60,
+          "writes": 111,
+          "driver_calls": 24,
+          "writes_on_holds": 9
+        }
+      },
+      "paired_ms": {
+        "local_reactive minus bridge_reactive": [
+          -88.932,
+          -97.036,
+          -69.741
+        ],
+        "local_eager minus bridge_eager": [
+          -51.813,
+          -63.082,
+          -41.169
+        ],
+        "local_scoped minus bridge_scoped": [
+          -47.89,
+          -65.456,
+          -37.619
+        ],
+        "local_scoped minus local_reactive": [
+          -2.168,
+          -8.057,
+          3.64
+        ],
+        "local_scoped minus local_eager": [
+          -7.293,
+          -19.942,
+          -2.349
+        ]
+      }
+    },
+    "enter-text-dynamic": {
+      "arms": {
+        "bridge_reactive": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 51.956,
+          "p95_ms": 185.573,
+          "cpu_ms": 27.991,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 20,
+          "writes_on_holds": 1
+        },
+        "bridge_eager": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 30.807,
+          "p95_ms": 36.351,
+          "cpu_ms": 11.597,
+          "reads": 5,
+          "writes": 5,
+          "driver_calls": 15,
+          "writes_on_holds": 1
+        },
+        "bridge_scoped": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 35.352,
+          "p95_ms": 46.164,
+          "cpu_ms": 15.965,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 20,
+          "writes_on_holds": 1
+        },
+        "local_reactive": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 12.487,
+          "p95_ms": 13.938,
+          "cpu_ms": 5.416,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        },
+        "local_eager": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 22.532,
+          "p95_ms": 25.117,
+          "cpu_ms": 4.879,
+          "reads": 5,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        },
+        "local_scoped": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 21.324,
+          "p95_ms": 27.205,
+          "cpu_ms": 8.707,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        }
+      },
+      "paired_ms": {
+        "local_reactive minus bridge_reactive": [
+          -39.383,
+          -194.626,
+          -23.409
+        ],
+        "local_eager minus bridge_eager": [
+          -7.745,
+          -15.004,
+          -1.634
+        ],
+        "local_scoped minus bridge_scoped": [
+          -13.085,
+          -28.132,
+          -5.678
+        ],
+        "local_scoped minus local_reactive": [
+          9.303,
+          -0.38,
+          16.633
+        ],
+        "local_scoped minus local_eager": [
+          -1.208,
+          -2.732,
+          2.448
+        ]
+      }
+    }
+  },
+  "56800": {
+    "draft": {
+      "arms": {
+        "bridge_reactive": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 69.898,
+          "p95_ms": 156.194,
+          "cpu_ms": 255.169,
+          "reads": 139,
+          "writes": 109,
+          "driver_calls": 278,
+          "writes_on_holds": 11
+        },
+        "bridge_eager": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 58.441,
+          "p95_ms": 131.059,
+          "cpu_ms": 187.562,
+          "reads": 30,
+          "writes": 195,
+          "driver_calls": 255,
+          "writes_on_holds": 27
+        },
+        "bridge_scoped": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 48.307,
+          "p95_ms": 97.787,
+          "cpu_ms": 162.457,
+          "reads": 60,
+          "writes": 109,
+          "driver_calls": 199,
+          "writes_on_holds": 11
+        },
+        "local_reactive": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 15.868,
+          "p95_ms": 77.21,
+          "cpu_ms": 38.841,
+          "reads": 139,
+          "writes": 109,
+          "driver_calls": 24,
+          "writes_on_holds": 11
+        },
+        "local_eager": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 29.91,
+          "p95_ms": 98.907,
+          "cpu_ms": 39.25,
+          "reads": 30,
+          "writes": 195,
+          "driver_calls": 24,
+          "writes_on_holds": 27
+        },
+        "local_scoped": {
+          "outcomes": {
+            "saved": 24,
+            "hold": 10,
+            "stop": 5
+          },
+          "median_ms": 19.105,
+          "p95_ms": 29.141,
+          "cpu_ms": 27.398,
+          "reads": 60,
+          "writes": 109,
+          "driver_calls": 24,
+          "writes_on_holds": 11
+        }
+      },
+      "paired_ms": {
+        "local_reactive minus bridge_reactive": [
+          -53.95,
+          -61.176,
+          -40.22
+        ],
+        "local_eager minus bridge_eager": [
+          -29.456,
+          -35.018,
+          -22.29
+        ],
+        "local_scoped minus bridge_scoped": [
+          -31.416,
+          -38.514,
+          -25.137
+        ],
+        "local_scoped minus local_reactive": [
+          -1.824,
+          -4.115,
+          1.026
+        ],
+        "local_scoped minus local_eager": [
+          -11.456,
+          -21.552,
+          -2.591
+        ]
+      }
+    },
+    "enter-text-dynamic": {
+      "arms": {
+        "bridge_reactive": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 39.276,
+          "p95_ms": 76.593,
+          "cpu_ms": 16.979,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 20,
+          "writes_on_holds": 1
+        },
+        "bridge_eager": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 23.622,
+          "p95_ms": 61.015,
+          "cpu_ms": 11.177,
+          "reads": 5,
+          "writes": 5,
+          "driver_calls": 15,
+          "writes_on_holds": 1
+        },
+        "bridge_scoped": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 38.226,
+          "p95_ms": 52.959,
+          "cpu_ms": 17.942,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 20,
+          "writes_on_holds": 1
+        },
+        "local_reactive": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 18.149,
+          "p95_ms": 23.786,
+          "cpu_ms": 4.158,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        },
+        "local_eager": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 13.603,
+          "p95_ms": 20.615,
+          "cpu_ms": 4.209,
+          "reads": 5,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        },
+        "local_scoped": {
+          "outcomes": {
+            "saved": 4,
+            "hold": 2,
+            "stop": 2
+          },
+          "median_ms": 21.336,
+          "p95_ms": 38.777,
+          "cpu_ms": 4.659,
+          "reads": 10,
+          "writes": 5,
+          "driver_calls": 4,
+          "writes_on_holds": 1
+        }
+      },
+      "paired_ms": {
+        "local_reactive minus bridge_reactive": [
+          -24.87,
+          -64.561,
+          -8.911
+        ],
+        "local_eager minus bridge_eager": [
+          -11.614,
+          -52.821,
+          8.056
+        ],
+        "local_scoped minus bridge_scoped": [
+          -10.805,
+          -38.732,
+          1.133
+        ],
+        "local_scoped minus local_reactive": [
+          6.929,
+          -12.98,
+          22.48
+        ],
+        "local_scoped minus local_eager": [
+          4.108,
+          0.462,
+          26.59
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "bridge": {
+    "clean_stops": 48,
+    "extra_writes": 0,
+    "late_saves": 0,
+    "trials": 48
+  },
+  "timer": {
+    "clean_stops": 48,
+    "extra_writes": 0,
+    "late_saves": 0,
+    "trials": 48
+  },
+  "yield": {
+    "clean_stops": 0,
+    "extra_writes": 192,
+    "late_saves": 48,
+    "trials": 48
+  }
+}
