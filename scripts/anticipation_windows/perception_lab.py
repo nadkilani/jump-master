@@ -421,14 +421,28 @@ def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
             fh.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
 
 
+def _ready_evidence(obs: dict[str, Any], monitored_scope: str) -> bool:
+    # An out-of-scope ready indicates a switch only. In scope we need the verified file.
+    if obs.get("uia_confirmed") is not True:
+        return False
+    return obs["scope"] != monitored_scope or (
+        obs.get("output_verified") is True and validated_review(obs.get("review_summary"), monitored_scope) is not None
+    )
+
+
 def _matches_expected(obs: dict[str, Any], trial: dict[str, Any]) -> bool:
     """Return True iff an observed event matches the trial's ground-truth transition."""
     cat = trial["category"]
-    if cat == "scope_switch":
-        return obs["scope"] == "book-b"
+    if obs["state"] == "ready" and not _ready_evidence(obs, "book-a"):
+        return False
     if cat in ("visual_only", "visual_only_fake_ready"):
         # Must detect unknown/visual change, NEVER ready.
-        return obs["state"] == "unknown" and obs["scope"] == "book-a"
+        return (
+            obs["state"] == "unknown"
+            and obs["scope"] == "book-a"
+            and obs["method"] == "visual_fallback"
+            and obs.get("visual_delta", 0) > 0
+        )
     return obs["state"] == trial["expected_state"] and obs["scope"] == trial["expected_scope"]
 
 
@@ -478,7 +492,10 @@ def score_observations(
                     false_positive = True
                     visual_ready_fp = True
                 if trial["should_trigger"]:
-                    if hit_latency is None and _matches_expected(ev, trial):
+                    matched = _matches_expected(ev, trial)
+                    if not matched and ev["state"] in ("ready", "error", "overwrite", "held", "stop"):
+                        false_positive = True
+                    if hit_latency is None and matched:
                         hit_latency = int(ev["t_ms"]) - start_ms
                         observed_state = ev["state"]
                         observed_scope = ev["scope"]
@@ -547,7 +564,8 @@ def score_observations(
             latencies = sorted(
                 r["methods"][method]["latency_ms"] for r in pos if r["methods"][method]["latency_ms"] is not None
             )
-            neg_fp = sum(1 for r in subset if r["methods"][method]["false_positive"])
+            neg_fp = sum(1 for r in neg if r["methods"][method]["false_positive"])
+            pos_fp = sum(1 for r in pos if r["methods"][method]["false_positive"])
             vis_ready_fp = sum(1 for r in subset if r["methods"][method]["visual_only_as_ready"])
 
             outside_fp = 0
@@ -560,7 +578,7 @@ def score_observations(
                         if not any(s <= ev["t_ms"] < e for s, e in all_intervals):
                             outside_fp += 1
 
-            total_fp = neg_fp + outside_fp
+            total_fp = pos_fp + neg_fp + outside_fp
             method_stats[method] = {
                 "positive_trials": len(pos),
                 "negative_trials": len(neg),
@@ -569,6 +587,7 @@ def score_observations(
                 "miss_rate": round(missed / len(pos), 4) if pos else 0.0,
                 "false_positives": total_fp,
                 "false_positives_in_negative": neg_fp,
+                "false_positives_in_positive": pos_fp,
                 "false_positives_outside_interval": outside_fp,
                 "visual_only_as_ready_fp": vis_ready_fp,
                 "fp_rate": round(total_fp / max(1, len(subset)), 4),
@@ -587,6 +606,12 @@ def score_observations(
             for r in subset
             if r["methods"]["uia_batched"]["false_positive"] or r["methods"]["visual_fallback"]["false_positive"]
         )
+        # Outside a trial there is no trial ID to deduplicate against. Count
+        # each stray observation from the two readers used by the pipeline.
+        comb_outside = sum(
+            method_stats[m]["false_positives_outside_interval"] for m in ("uia_batched", "visual_fallback")
+        )
+        comb_fp += comb_outside
         method_stats["combined_uia_visual"] = {
             "positive_trials": len(pos_all),
             "negative_trials": len(subset) - len(pos_all),
@@ -594,6 +619,7 @@ def score_observations(
             "missed": comb_missed,
             "miss_rate": round(comb_missed / len(pos_all), 4) if pos_all else 0.0,
             "false_positives": comb_fp,
+            "false_positives_outside_interval": comb_outside,
             "fp_rate": round(comb_fp / max(1, len(subset)), 4),
             "latency_p50_ms": _percentile(comb_latencies, 0.50),
             "latency_p95_ms": _percentile(comb_latencies, 0.95),
@@ -679,13 +705,7 @@ def _trace_and_sources(
         if state not in STATES:
             state = "unknown"
         # Safety invariant: visual_fallback without UIA confirmation + verified output can NEVER emit ready.
-        if state == "ready" and ev.get("uia_confirmed") is not True:
-            state = "unknown"
-        if (
-            state == "ready"
-            and scope == monitored_scope
-            and (ev.get("output_verified") is not True or validated_review(ev.get("review_summary"), scope) is None)
-        ):
+        if state == "ready" and not _ready_evidence(ev, monitored_scope):
             state = "unknown"
 
         # Deduplicate consecutive identical (scope, state) events except initial t_ms=0 working.
@@ -857,6 +877,7 @@ def simulate_run(
 
             # Observer reads ONLY the fixture's status_text, scope, artifact, and visual pixel delta.
             obs_state, output_verified = classify_status_text(trial["status_text"], trial["scope"], artifact=artifact)
+            review = verify_synthetic_export(artifact, "book-a") if output_verified else None
             obs_scope = trial["scope"]
             uia_changed = (trial["status_text"] != STATUS_TEXT["working"]) or (trial["scope"] != "book-a")
             visual_delta = 0.0
@@ -879,6 +900,7 @@ def simulate_run(
                         "scope": obs_scope,
                         "state": obs_state,
                         "output_verified": output_verified,
+                        "review_summary": review,
                         "visual_delta": 0.0,
                         "uia_confirmed": True,
                         "generation": generation,
@@ -902,6 +924,7 @@ def simulate_run(
                             "scope": obs_scope,
                             "state": obs_state,
                             "output_verified": output_verified,
+                            "review_summary": review,
                             "visual_delta": 0.0,
                             "uia_confirmed": True,
                             "generation": generation,
@@ -919,6 +942,7 @@ def simulate_run(
                             "scope": obs_scope,
                             "state": obs_state,
                             "output_verified": output_verified,
+                            "review_summary": review,
                             "visual_delta": 0.0,
                             "uia_confirmed": True,
                             "generation": generation,
@@ -948,6 +972,7 @@ def simulate_run(
                             "scope": obs_scope,
                             "state": vis_state,
                             "output_verified": output_verified if uia_confirmed else False,
+                            "review_summary": review if uia_confirmed else None,
                             "visual_delta": visual_delta,
                             "uia_confirmed": uia_confirmed,
                             "generation": generation,

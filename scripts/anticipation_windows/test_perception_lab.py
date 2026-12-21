@@ -739,3 +739,31 @@ def test_ready_cannot_borrow_verification_from_poll_or_later_event(tmp_path: Pat
     assert outcome["review_summary"] is None
     assert not outcome["evidence_ok"]
     assert replay_v1.load_trace(tmp_path / "traces/ready.json").events[1].state == "unknown"
+
+
+def test_trial_score_rejects_unverified_ready_and_counts_late_false_positives() -> None:
+    trial = next(
+        t
+        for t in perception_lab.generate_trial_schedule()["wpf"]
+        if t["expected_state"] == "ready" and t["scope"] == "book-a"
+    )
+    trial.update(start_ms=100, end_ms=175)
+    wrong = {
+        "toolkit": "wpf",
+        "method": "uia_batched",
+        "scope": "book-a",
+        "state": "ready",
+        "t_ms": 110,
+        "uia_confirmed": True,
+        "output_verified": False,
+    }
+    late = dict(wrong, t_ms=175, method="visual_fallback")
+    _, summary = perception_lab.score_observations([trial], [wrong, late], source="unit_test")
+    methods = summary["splits"]["all"]["methods"]
+    assert methods["combined_uia_visual"]["caught"] == 0
+    assert methods["combined_uia_visual"]["missed"] == 1
+    assert methods["combined_uia_visual"]["false_positives"] == 2
+    assert methods["combined_uia_visual"]["false_positives_outside_interval"] == 1
+    assert methods["uia_batched"]["false_positives_in_negative"] == 0
+    assert methods["uia_batched"]["false_positives"] == 1
+    assert methods["visual_fallback"]["false_positives"] == 1

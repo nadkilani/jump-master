@@ -170,7 +170,11 @@ pytest -v scripts/anticipation_windows/test_perception_lab.py
 - `summary.json`: aggregate metrics across `all`, `train`, and `holdout` splits
   and per toolkit (`wpf`, `winforms`) for `poll`, `uia_event`, `uia_batched`,
   `visual_fallback`, and `combined_uia_visual`, plus reader overhead and
-  cancelled reread counts.
+  cancelled reread counts. In each reader and the combined score, false
+  positives count affected trials plus individual stray events outside
+  trials. Out-of-interval events cannot be assigned to train or holdout
+  and only appear in the overall and per-toolkit totals. In-scope ready
+  hits require a verified review in the same observation.
 - `traces_wpf/*.json` and `traces_winforms/*.json`: exact `#295` replay v1
   UTF-8 JSON traces (`ready`, `transient`, `conflict`, `held`, `stopped`,
   `switched`, `late`, `unknown`) built solely from measured observations with
