@@ -3155,3 +3155,217 @@ Never add the same transfer cohort across multiple fits.
    fresh readings per regime, including visual failures and read cost.
 3. Next two-hour review at 09:25 UTC. Use development seeds from
    2531 and training seeds from 260. The locked sample is untouched.
+
+## 09:20 UTC checkpoint — the clock and the missing readings
+
+Resumed from 3125a54 at 09:12 UTC with the transfer worker active.
+Paused at 09:13:25 after 25 complete batches. Three parallel fits
+and all scores finished by 09:15:50. Timed serially through 09:15:54,
+then audited until 09:17:27. Code at 874cf3b. Use the
+[late subscription commands](README.md#late-subscriptions-and-failure-coverage)
+with `root=.scratch/s24`. No changes to the fixture, budgets or scoring.
+
+The earlier drop model lost 33 failure preparations on late starts.
+Replayed training seeds 257–259 on 2498–2527, requiring exact
+agreement on hits and failed hits before attributing the difference.
+Media −32, Word −13, PowerPoint −12 and Drive −6 were partly offset
+by Excel +11, Chrome +7, Calendar +6 and Gmail +6. Media has its own
+generator. Group composition matters. These are net credits per
+profile across competing jobs, not isolated recall per app.
+
+**Fresh development.** Training seeds 260–262 on 2531–2560.
+60,000 slots of which 23,965 could help. Every job still gets its
+ordinary checks. First four columns carry the same 06:35 browser
+comparison on 2154–2155 throughout both studies. The schedulers were
+evaluated separately. All browser arms stopped correctly 20/20.
+Captured time is before paint, with 127 of 900 steps rounded to zero.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact by 500 ms | Correct by 40 ms | Useful hits (recall) | Failed hits | Wasted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 12,958 (54.07%) | 1,305 | 47,042 |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,364 (72.46%) | 2,298 | 42,636 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,747 (74.05%) | 2,374 | 42,253 |
+| Captured + ordinary | .4 | 366.30 | 176/180 | 80/80 | 17,481 (72.94%) | 2,336 | 42,519 |
+| Captured + drop | .4 | 366.30 | 176/180 | 80/80 | 17,588 (73.39%) | 2,383 | 42,412 |
+| Captured + reset | .4 | 366.30 | 176/180 | 80/80 | 17,563 (73.29%) | 2,370 | 42,437 |
+| Captured + both | .4 | 366.30 | 176/180 | 80/80 | 17,530 (73.15%) | 2,380 | 42,470 |
+| Captured + short | .4 | 366.30 | 176/180 | 80/80 | 17,314 (72.25%) | 2,183 | 42,686 |
+
+**Diagnosis.** Cells show hits (failures). Late start and unrelated
+status replay the 60,000 slots above. Join and collision are paired
+views of 18,000 additional groups with 7,253 opportunities on
+2561–2569. The first truncates by elapsed time, the second also
+borrows unrelated status. Timings include validation and selection
+over four jobs, medians across three 1,000-group passes.
+
+| Model | Late start | Unrelated | Join | Collision | CPU median µs | Wall median / p95 µs |
+|---|---:|---:|---:|---:|---:|---:|
+| Boosted | 17,278 (2,300) | 16,680 (2,409) | 4,780 (702) | 4,663 (729) | 82.38 | 81.86 / 279.48 |
+| Direct | 17,638 (2,221) | 16,939 (2,346) | 4,996 (648) | 4,896 (679) | 173.14 | 172.66 / 603.49 |
+| Ordinary | 17,430 (2,204) | 16,748 (2,360) | 4,455 (703) | 4,379 (733) | 70.22 | 69.63 / 313.06 |
+| Drop | 17,431 (2,239) | 17,074 (2,446) | 4,459 (697) | 4,382 (707) | 67.52 | 66.93 / 276.31 |
+| Reset | 17,545 (2,360) | 16,762 (2,389) | 4,558 (759) | 4,462 (755) | 67.17 | 66.59 / 264.00 |
+| Both | 17,500 (2,354) | 17,010 (2,425) | 4,537 (738) | 4,466 (752) | 67.03 | 66.51 / 296.75 |
+| Short | 17,275 (2,137) | 16,813 (2,210) | 5,051 (620) | 4,973 (662) | 65.29 | 64.81 / 264.75 |
+
+Reset alone beat boosted by 68/59/72 primary hits, with paired
+95% intervals [.21, 1.50], [.10, 1.38], [.29, 1.51] points.
+It gained 60 late failure hits but lost 20 with unrelated status.
+Both recovered 54 late failure hits and gained 16 with unrelated
+status, yet lost 243 total with short histories. Short won 271
+extra hits on join while losing 82 failures, including 51 in Word
+and 36 in PowerPoint. Reject replacing boosted. Next, decouple
+shortening from reset and test the training loss on fresh groups.
+
+## 09:25 UTC — two-hour review and independent history loss
+
+**Decision.** Keep captured and boosted. The main browser clock
+already rounds to zero on many steps. Across this interval the
+strongest measured scheduling gain came from changing **when**
+a reading arrived. The 08:37 refresh comparison gained 72 useful
+full-byte checks on 647 opportunities. It still needs a test charging
+read duration against the time to independent verification. Repeated
+small model fits took around two minutes per three-fit study. The
+last one below bought about 16 µs per four jobs. That is useful
+CPU headroom for several simultaneous watches and far too small
+to explain the historical Windows reaction gap. Stop the clock and
+weight sweep here. Spend the next block on surprise changes in
+capacity, competing work and end-to-end time to verified results.
+
+**Follow-up at 874cf3b.** Same [recipe](README.md#late-subscriptions-and-failure-coverage)
+with training seeds 263–265. Started 09:22:24. All primary and
+transfer scores complete by 09:24:30, isolated portable timings
+by 09:24:32. Primary development seeds 2570–2599, one slot per
+group as before. The four browser measurements are carried forward
+from 06:35. Useful opportunities 23,896 in 60,000 groups.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact by 500 ms | Correct by 40 ms | Useful hits (recall) | Failed hits | Wasted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 12,847 (53.76%) | 1,348 | 47,153 |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,134 (71.70%) | 2,271 | 42,866 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,639 (73.82%) | 2,418 | 42,361 |
+| Captured + both | .4 | 366.30 | 176/180 | 80/80 | 17,397 (72.80%) | 2,407 | 42,603 |
+| Captured + mixed | .4 | 366.30 | 176/180 | 80/80 | 17,295 (72.38%) | 2,314 | 42,705 |
+| Captured + weighted | .4 | 366.30 | 176/180 | 80/80 | 17,395 (72.79%) | 2,560 | 42,605 |
+| Captured + conditional | .4 | 366.30 | 176/180 | 80/80 | 17,293 (72.37%) | 2,353 | 42,707 |
+
+Weighted gained 63/88/110 hits over boosted, paired bootstrap
+95% intervals [.15, 1.45], [.45, 1.79] and [.67, 2.04] points
+resampling pairs of groups. Net +289 failed and −28 ready.
+Compared with the same mixed training without weights it gained
+100 hits (+246 failed, −146 ready). Two of three intervals versus
+mixed crossed zero. Compared with direct it gained 422 failed picks
+and lost 280, with 244 fewer hits overall. Selected ECE10 was
+.012/.010/.017 vs .028/.031/.032 for boosted. Training reweights
+the target and policies select different jobs, so never interpret
+these scores as calibrated probabilities of success.
+
+**Stress.** Same column definitions as above. Join and collision
+share 18,000 new groups on 2600–2608, 7,228 opportunities.
+
+| Model | Late start | Unrelated | Join | Collision | CPU median µs | Wall median / p95 µs |
+|---|---:|---:|---:|---:|---:|---:|
+| Boosted | 17,098 (2,311) | 16,576 (2,445) | 4,841 (768) | 4,689 (779) | 80.45 | 79.93 / 179.09 |
+| Direct | 17,511 (2,284) | 16,871 (2,396) | 5,023 (730) | 4,866 (714) | 165.80 | 165.24 / 372.11 |
+| Both | 17,362 (2,353) | 16,988 (2,491) | 4,587 (768) | 4,504 (764) | 68.88 | 68.29 / 187.33 |
+| Mixed | 17,241 (2,223) | 16,962 (2,399) | 5,057 (707) | 4,982 (723) | 65.13 | 64.64 / 177.81 |
+| Weighted | 17,318 (2,500) | 17,023 (2,626) | 5,095 (853) | 5,012 (859) | 64.76 | 64.21 / 166.15 |
+| Conditional | 17,250 (2,276) | 16,941 (2,409) | 5,079 (797) | 5,013 (807) | 63.39 | 62.89 / 163.48 |
+
+Versus boosted, weighted gained 78/106/70 on join and 100/137/86
+on collision. All six paired intervals excluded zero. Word and
+PowerPoint failed hits changed by +16/+7 on join and +27/+14 on
+collision. Calendar lost 13 failures on collision even though the
+aggregate gained 80. Weighting short records alone lost 35 failures
+on late start and 36 with unrelated status. On old stable, variable
+and burst transfers weighted changed hits by +5/+7/+6, −1/−2/−1
+and +1/+5/+6 across fits. Do not promote on selected averages.
+
+### Evidence and review at this checkpoint
+
+The [ActTempo audit](README.md#lost-acknowledgement-after-a-receipt)
+at the pinned digest found adjacent identical click commands in
+12/119 full grades and 9/39 zero grades on Skydive build 1002610.
+Of 14 and 10 such pairs respectively, 3 and 5 had identical
+post-command JPEG digests. The driver sleeps 800 ms before the
+screenshot on this path. Repetition and unchanged images occur in
+both outcome classes. Neither can verify a failure or justify a retry.
+Third-party macOS evidence only. No head-to-head or Windows timing.
+
+Separate review found 62 open PRs and six open issues. No new PR
+was necessary. Two same-repository branches now have verified fixes.
+
+- [#361](https://github.com/nadkilani/jump-master/pull/361) 3c2eecb
+  → 2ac0e0a. Retire stale coordinates on filtered edits and reject
+  conflicting updates. 54 element tests passed.
+- [#359](https://github.com/nadkilani/jump-master/pull/359) 640cf5f
+  → 0b07b47. Early receipts had prevented later cues. Seven red
+  regressions before the fix. Five tests passed with controlled
+  timers. Two isolated passes over the same 40 cases per arm
+  found five guarded refusals and zero unsafe proposals. Event
+  scored 39 then 40, poll 38 then 38, coalesce 40 then 40.
+  Independent stress fixture only. No change to the five scores.
+- [#366](https://github.com/nadkilani/jump-master/pull/366) at
+  9105111 remains blocked. From clients, `cargo test --offline
+  --locked -p freefall-protocol --test spec` failed two of seven
+  tests on unknown base_table. A legacy Python receiver silently
+  dropped a retained control in an add-only update. Require explicit
+  capability agreement and full resynchronization before sending
+  any deltas. No merges or protocol changes.
+
+At 09:25:14 all 180 Linux lab tests passed via
+`python -m unittest scripts/sprint24/test_*.py`. Scoped Ruff,
+format and diff checks passed. Full `make ci` stopped on the same
+25 lint findings, byte-identical to the previous log.
+
+### Next checkpoint
+
+1. Capacity worker resumed at 09:25:23 with 25/48 complete.
+   Inspect `.scratch/s24/pipeline`, processes and `.scratch/s24/shock.log`.
+   Resume only if absent and incomplete with
+   `bash .scratch/s24/start-shock.sh`. Pause between batches with
+   `touch .scratch/s24/pipeline/pause`, wait for the logged pause,
+   then remove the pause file before restarting. No competing
+   compute during timing. Hard stop 00:41 UTC. Read completed
+   reports with `python .scratch/s24/read-race.py drop recover`.
+2. Retain source assignment. Compare within-source ETA reranking
+   against ETA alone under the capacity switch. Count verified
+   failures, the cost of the final read and pending work overtaken
+   by completion during that read. Keep uninterrupted monitoring.
+3. Use development seeds from 2609 and training seeds from 266.
+   Local summaries `python .scratch/s24/read922.py` and
+   `python .scratch/s24/show922.py`. The blind draws are untouched.
+   Next two-hour review at 11:25 UTC.
+
+## 09:28 UTC — can the final read pay for itself?
+
+At 62326a5 ran [lead](README.md#charge-the-final-read-against-preparation-time)
+with `python -m scripts.sprint24.lead .scratch/s24 refresh`.
+Reused the 730 eligible waves from 08:37 with the byte model fixed.
+Expiry is now fixed at 500 ms from the beginning of the read, as a
+separate counterfactual. The primary table above stands. Count
+useful preparations (verified failures in parentheses). Intervals
+give paired 95% bootstrap differences in hit counts versus periodic
+on whole waves. Periodic scored 467 (91) in every row.
+
+| Extra delivery ms | Always refresh | Difference interval | Refresh if best score below .5 | Difference interval |
+|---:|---:|---:|---:|---:|
+| 0 | 539 (108) | +51 to +95 | 480 (97) | +1 to +25 |
+| 25 | 484 (94) | −7 to +42 | 478 (97) | −2 to +24 |
+| 50 | 431 (82) | −63 to −7 | 472 (95) | −8 to +18 |
+| 100 | 354 (65) | −143 to −84 | 465 (95) | −16 to +12 |
+
+Selective refreshed 266/730 waves. At most four selected jobs per
+cell lay within .5 ms of a boundary. The unconditional read helped
+when local but lost its advantage with tens of milliseconds of
+delivery delay. The selective strategy sacrificed most of the local
+gain. Its simulated 50 ms result is inconclusive. The synchronous
+read also blocks the verifier loop. These logs cannot tell us how
+many transport completions overtook the read. The earlier queue
+item needs a separate observer to establish that on Windows.
+
+Paused after 28/48 capacity batches at 09:28:27, ran 12 targeted
+tests including two new cases and scoped Ruff, format and diff
+checks. Full lint log matched the previous 25 findings. Resumed
+at 09:28:33. On completion repeat this diagnostic on drop and recover,
+unchanged. Keep the same development seed queue and locked sample.

@@ -295,3 +295,28 @@ synthetic change and a rejected change with the same missing reply.
 Require exactly one receipt, no automatic retry and a check of the
 actual application state. A command already received can outlive
 a cancelled request. A late success cannot revive an older instruction.
+
+## Separate a late clock from a short history
+
+Replay the same disposable watch three ways. Start normally, then
+reset its clock while preserving readings, then attach after work
+starts and retain only readings actually delivered. Record how many
+job-specific observations remain, whether another job shares its
+warning feed, and who owns each completion or failure.
+
+Compare boosted and the [failure-weighted ranker](README.md#late-subscriptions-and-failure-coverage)
+in shadow mode only. Report useful ready and failed picks separately
+for each app. In 60,000 synthetic groups it gained 289 failure picks
+and lost 28 ready picks. Unrelated warnings during a short watch cost
+13 Calendar failures in a separate stress test. Keep independent
+failure alerts active throughout. Never use an unchanged screenshot
+as evidence that a previous request failed or as authority to retry.
+
+Time the final observation at the source, when the ranker receives
+it, and when an independent verifier finishes. Do this with and
+without the read, using matched jobs and the same deadline. Use a
+separate completion observer so a blocking read cannot delay the
+timestamp itself. The [Linux replay](README.md#charge-the-final-read-against-preparation-time)
+gained 72 useful picks with local costs but lost 36 with 50 ms
+of simulated delivery delay. This is a sensitivity test. Measure
+the Windows crossover before deciding where to run the ranker.

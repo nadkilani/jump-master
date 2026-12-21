@@ -2034,9 +2034,21 @@ import collections, hashlib, json, pathlib, sys
 raw = pathlib.Path(sys.argv[1]).read_bytes()
 assert hashlib.sha256(raw).hexdigest() == "af9f4cd9e02fe61f16b403bd25b1539bd447129b6e70f7c773ac3eb98b697373"
 rows = json.loads(raw)["runs"]["skydive"].values()
-print(collections.Counter((r["status"], r["score"]) for r in rows if r["profile"]["version"] == "1002610"))
+current = [r for r in rows if r["profile"]["version"] == "1002610"]
+print(collections.Counter((r["status"], r["score"]) for r in current))
+for grade in (0, 100):
+    repeats = [[a[2] == b[2] for a, b in zip(r["actions"], r["actions"][1:])
+                if a[1].startswith("click ") and a[1] == b[1]]
+               for r in current if r["score"] == grade]
+    print(grade, len(repeats), sum(map(bool, repeats)), sum(map(len, repeats)), sum(map(sum, repeats)))
 PY
 ```
+
+The last four counts are runs, runs with consecutive identical
+click commands, adjacent matching pairs and pairs with the same
+post-command JPEG digest. The [driver waits before capture](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/scripts/desktop/remote.py#L1133-L1147).
+These are neither command issue times nor evidence of duplicate
+effects. Repeated clicks can be intentional.
 
 Extend the [recorder probe](#correction-between-approval-checks-and-acknowledgement)
 with `--lost`. Hold the in-memory send after recording a receipt.
@@ -2057,4 +2069,100 @@ do
   HOME="$tmp" PYTHONPATH="$tmp/src:$tmp/tests" .venv/bin/python -m scripts.sprint24.post_probe --lost
   HOME="$tmp" PYTHONPATH="$tmp/src:$tmp/tests" .venv/bin/python -m scripts.sprint24.post_probe
 done
+```
+
+## Late subscriptions and failure coverage
+
+Use the [status controls](#status-from-another-job), portable models
+and historical downloads above. Retain the status study's stdout as
+`$root/status/$i.jsonl` for each training seed 257–259. The audit
+reconstructs its late-start totals and stops on any disagreement.
+It tags the job selected by each model **after** scoring. Only credit
+a verified hit and check that credits sum back to the paired score.
+
+Two studies use the same 128,000 web jobs per fit, 18 observed
+features, 32 trees, 15 leaves per tree and learning rate .18.
+The first crosses status dropout with resetting half the clocks to
+the first of the last eight observations. A fifth arm drops status
+at the same rate and shortens half the histories to a uniform
+one to eight readings, resetting the retained clock on those jobs.
+
+The second study makes the two sources of missing data independent.
+Keep both status and clock augmentation as a control. For the mixed
+arm also thin half the histories to a geometric number of readings
+(continue with probability .75, capped at eight). Compare equal
+weights, 1.5 training weight for useful failures, and 1.5 only for
+useful failures with fewer than eight observations. All other
+weights are one. The resulting scores are for ranking only.
+Evaluation always uses unchanged weights and one slot per four jobs.
+
+The additional diagnostic instead cuts by elapsed time. Draw a
+lookback of 80–640 ms per job, retain at most eight readings and
+reset the first delivered timestamp to zero. Repeat on the same
+jobs with warning and retry cues from the other group in each
+matched pair. Neither stress contributes to the primary result.
+Each fit uses three fresh seeds for these views, beginning at
+2561 for the clock study and 2600 for the second study.
+
+```sh
+set -e
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{late,partial}
+for i in 257 258 259
+do
+  python -m scripts.sprint24.late_audit "$root" --train-seed "$i"
+done
+for i in 260 261 262 263 264 265
+do
+  if [ "$i" -lt 263 ]; then study=late; first=$((2531+(i-260)*10))
+  else study=partial; first=$((2570+(i-263)*10))
+  fi
+  dest="$root/$study/$i"
+  mkdir -p "$dest"
+  python -m "scripts.sprint24.$study" "$root" "$dest" --train-seed "$i" --first "$first" > "$dest.jsonl"
+  python -S -m "scripts.sprint24.$study" "$root" "$dest" --time > "$dest.time"
+  python -m scripts.sprint24.late_audit "$root" --train-seed "$i" > "$dest.audit"
+done
+```
+
+Sum hits and opportunities within each study and view across the
+three disjoint seed blocks. Take the median across the three isolated
+timing passes. Historical transfer rows are identical across fits.
+Never count them three times.
+
+## Charge the final read against preparation time
+
+Run this separate sensitivity check only on complete, verified
+[transfer batches](#replace-the-last-periodic-observation). Load
+the existing byte table from training seed 247. Fix expiry at
+500 ms after the **start** of the final four-file read. Decide
+using periodic readings alone, always refresh, or refresh only if
+the highest periodic score is below .5. A refresh substitutes the
+last reading as before. Scores cannot grant permission or suppress
+an alert.
+
+Let `d` be the rounded milliseconds to independent verification
+from read end and `r` the measured duration of the final read.
+All arms require `d + r <= 500`. Periodic has `d + r` milliseconds
+to prepare. Refresh has `d - extra`, where extra models delivery
+delay of 0, 25, 50 or 100 ms after sampling. Require strictly more
+than 100 ms of remaining lead. Report raw hits on the same eligible
+waves, failed hits, number of group reads, counts within half a
+millisecond of either boundary and paired hit differences from
+2,000 wave bootstrap draws. This diagnostic leaves all primary
+scoring untouched.
+
+The final sample blocks the verification event loop. Actual transport
+completion can precede its verification. This replay fixes the observed
+verification timestamp across arms, including the arm skipping the
+read. It cannot recover earlier completions or measure time saved in
+a live deployment.
+
+```sh
+python -m unittest scripts.sprint24.test_lead
+python -m scripts.sprint24.lead .scratch refresh
+# With both additional capacity cohorts complete
+python -m scripts.sprint24.lead .scratch drop
+python -m scripts.sprint24.lead .scratch recover
 ```
