@@ -1,5 +1,6 @@
 """Check source metadata, matched groups, and resampling across the same eight transfers."""
 
+import math
 import unittest
 from unittest.mock import Mock, patch
 
@@ -31,7 +32,7 @@ class SourceMixTests(unittest.TestCase):
         mixed.probability.side_effect = lambda p: p[0][1]
         negative = row(1)[:2] + (501,)
         with patch.object(mix, "batches", side_effect=[[[negative]], [[row(8)]]]) as batches:
-            mapping = mix.calibrate("lab", mixed)
+            mapping, _ = mix.calibrate("lab", mixed)
         self.assertEqual([c.args for c in batches.call_args_list], [("lab", "stable"), ("lab", "variable")])
         self.assertGreater(mapping.coef_.item(), 0)
 
@@ -45,9 +46,57 @@ class SourceMixTests(unittest.TestCase):
         transfers = [row(i) for i in range(8)]
         visual = [row(i) for i in range(4)] + [(row(i)[0], "quiet", 2001) for i in range(4)]
         with patch.object(mix, "_jobs", return_value=visual):
-            report = mix.summarize([mix.evaluate(transfers, 1924, (base, rank, mixed, mapping))])
+            report = mix.summarize([mix.evaluate(transfers, 1924, (base, rank, mixed, mapping, 0))])
         self.assertEqual((report["slots"], report["opportunities"]), (4, 4))
-        self.assertEqual(report["routed"]["byte_picks"], 0)
+        self.assertEqual(report["routed"]["byte"]["picks"], 0)
         self.assertEqual(report["routed"]["hits"], 2)
-        self.assertEqual(report["calibrated"]["byte_hits"], 4)
+        self.assertEqual(report["calibrated"]["byte"]["hits"], 4)
         self.assertEqual(report["calibrated"]["points_vs_routed"], [50.0, 50.0])
+
+
+def rows():
+    return [
+        ([(0, -1, False, False, 0, True), (90 + i, 0.37, True, True, 1, False)], "failed", 200 if i % 4 == 0 else 501)
+        for i in range(8)
+    ]
+
+
+class SensorSwapTests(unittest.TestCase):
+    def test_complements_keep_observations_and_labels_matched(self):
+        source = rows()
+        paired = list(mix.assignments(source, 100000))
+        self.assertEqual(len(paired), 16)
+        for start in (0, 8):
+            self.assertEqual(sum(flag for flag, _ in paired[start : start + 4]), 2)
+            for j in range(4):
+                first = start + j
+                self.assertNotEqual(paired[first][0], paired[first + 4][0])
+                original, event, delay = source[start // 2 + j]
+                for flag, (p, e, d) in (paired[first], paired[first + 4]):
+                    self.assertEqual((e, d, p[0]), (event, delay, original[0]))
+                    self.assertEqual(p[1], (original[1][0], 0.37 if flag else 0.3, *original[1][2:]))
+        with self.assertRaises(ValueError):
+            list(mix.assignments(source[:4], 100000))
+
+    def test_calibration_uses_only_history_and_fixes_unit_slope(self):
+        mixed = Mock()
+        mixed.probability.return_value = 0.2
+        with patch.object(mix, "batches", side_effect=[[[rows()[0]]], [[rows()[1]]]]) as history:
+            self.assertAlmostEqual(mix.calibrate("lab", mixed)[1], math.log(4))
+        self.assertEqual([call.args for call in history.call_args_list], [("lab", "stable"), ("lab", "variable")])
+
+    def test_joint_interval_keeps_both_assignments_of_both_groups(self):
+        boosted, rank, mixed, mapping = Mock(), Mock(), Mock(), Mock()
+        boosted.probability.return_value = 0.1
+        rank.useful.probability.return_value = 0.6
+        rank.score.return_value = 0.7
+        mixed.probability.return_value = 0.4
+        mapping.predict_proba.return_value = np.tile([0.2, 0.8], (8, 1))
+        block = mix.evaluate(rows(), 100000, (boosted, rank, mixed, mapping, 0), swap=True)
+        result = mix.summarize([block])
+        self.assertEqual((result["unique_transfers"], result["slots"], result["opportunities"]), (8, 4, 4))
+        # First job is the sole opportunity. It has each sensor exactly once per pair.
+        self.assertEqual(result["offset"]["byte"]["picks"], 0)
+        self.assertEqual(result["calibrated"]["byte"]["picks"], 4)
+        self.assertEqual(result["calibrated"]["byte"]["failed_hits"], 2)
+        self.assertEqual(result["calibrated"]["points_vs_offset"], [0, 0])
