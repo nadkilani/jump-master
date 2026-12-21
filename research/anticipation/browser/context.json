@@ -1,0 +1,1267 @@
+{
+ "tiny": [
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ]
+ ],
+ "summer": [
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ]
+ ],
+ "quill": [
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ]
+ ],
+ "trum": [
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ]
+ ],
+ "ck": [
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ]
+ ],
+ "jodit": [
+  [
+   "Bold",
+   false
+  ],
+  [
+   "Italic",
+   false
+  ],
+  [
+   "Underline",
+   false
+  ],
+  [
+   "Strike through",
+   false
+  ],
+  [
+   "Clear Formatting",
+   false
+  ],
+  [
+   "Insert Unordered List",
+   false
+  ],
+  [
+   "Insert Ordered List",
+   false
+  ],
+  [
+   "Font family",
+   false
+  ],
+  [
+   "Font size",
+   false
+  ],
+  [
+   "Insert format block",
+   false
+  ],
+  [
+   "Line height",
+   false
+  ],
+  [
+   "superscript",
+   false
+  ],
+  [
+   "subscript",
+   false
+  ],
+  [
+   "Insert className",
+   false
+  ],
+  [
+   "Insert file",
+   false
+  ],
+  [
+   "Insert Image",
+   false
+  ],
+  [
+   "Insert youtube/vimeo video",
+   false
+  ],
+  [
+   "Spellcheck",
+   false
+  ],
+  [
+   "Paste from clipboard",
+   false
+  ],
+  [
+   "Select all",
+   false
+  ],
+  [
+   "Paint format",
+   false
+  ],
+  [
+   "Insert Horizontal Line",
+   false
+  ],
+  [
+   "Insert table",
+   false
+  ],
+  [
+   "Insert link",
+   false
+  ],
+  [
+   "Insert Special Character",
+   false
+  ],
+  [
+   "Increase Indent",
+   false
+  ],
+  [
+   "Align",
+   false
+  ],
+  [
+   "Fill color or set the text color",
+   false
+  ],
+  [
+   "Find",
+   false
+  ],
+  [
+   "Change mode",
+   false
+  ],
+  [
+   "Open in fullsize",
+   false
+  ],
+  [
+   "Preview",
+   false
+  ],
+  [
+   "Print",
+   false
+  ],
+  [
+   "About Jodit",
+   false
+  ]
+ ],
+ "sheet": [
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ],
+  [
+   "",
+   false
+  ]
+ ],
+ "sun": [
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 95,
+   "y": 23,
+   "w": 100,
+   "h": 34,
+   "name": "Font",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 0,
+   "pixels": [
+    0.0312,
+    1,
+    1,
+    0.0234
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 197,
+   "y": 23,
+   "w": 78,
+   "h": 34,
+   "name": "Size",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 1,
+   "pixels": [
+    0.0444,
+    1,
+    1,
+    0.0234
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 277,
+   "y": 23,
+   "w": 82,
+   "h": 34,
+   "name": "Formats",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 2,
+   "pixels": [
+    0.068,
+    1,
+    1,
+    0.0234
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 361,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Paragraph style",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 3,
+   "pixels": [
+    0.0996,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 397,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Quote",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 4,
+   "pixels": [
+    0.1631,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 437,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Bold",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 5,
+   "pixels": [
+    0.1279,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 473,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Underline",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 6,
+   "pixels": [
+    0.1064,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 509,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Italic",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 7,
+   "pixels": [
+    0.0703,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 545,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Strike",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 8,
+   "pixels": [
+    0.1172,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 581,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Subscript",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 9,
+   "pixels": [
+    0.0986,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 617,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Superscript",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 10,
+   "pixels": [
+    0.0977,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 653,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Remove Format",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 11,
+   "pixels": [
+    0.1113,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 693,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Font Color",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 12,
+   "pixels": [
+    0.1299,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 729,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Highlight Color",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 13,
+   "pixels": [
+    0.207,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 765,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Text style",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 14,
+   "pixels": [
+    0.0791,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 801,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Outdent",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 15,
+   "pixels": [
+    0.1719,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 837,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Indent",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 16,
+   "pixels": [
+    0.166,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 873,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Align",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 17,
+   "pixels": [
+    0.1016,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 909,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Horizontal line",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 18,
+   "pixels": [
+    0.0312,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 945,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "List",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 19,
+   "pixels": [
+    0.1426,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 981,
+   "y": 23,
+   "w": 34,
+   "h": 34,
+   "name": "Line height",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 20,
+   "pixels": [
+    0.0938,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 23,
+   "y": 65,
+   "w": 34,
+   "h": 34,
+   "name": "Table",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 21,
+   "pixels": [
+    0.2109,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 59,
+   "y": 65,
+   "w": 34,
+   "h": 34,
+   "name": "Link",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 22,
+   "pixels": [
+    0.1074,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 95,
+   "y": 65,
+   "w": 34,
+   "h": 34,
+   "name": "Image",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 23,
+   "pixels": [
+    0.1523,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 131,
+   "y": 65,
+   "w": 34,
+   "h": 34,
+   "name": "Video",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 24,
+   "pixels": [
+    0.1328,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 167,
+   "y": 65,
+   "w": 34,
+   "h": 34,
+   "name": "Audio",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 25,
+   "pixels": [
+    0.0703,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 207,
+   "y": 65,
+   "w": 34,
+   "h": 34,
+   "name": "Full screen",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 26,
+   "pixels": [
+    0.0625,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 243,
+   "y": 65,
+   "w": 34,
+   "h": 34,
+   "name": "Show blocks",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 27,
+   "pixels": [
+    0.1445,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 279,
+   "y": 65,
+   "w": 34,
+   "h": 34,
+   "name": "Code view",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 28,
+   "pixels": [
+    0.0645,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 315,
+   "y": 65,
+   "w": 34,
+   "h": 34,
+   "name": "Preview",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 29,
+   "pixels": [
+    0.1387,
+    0,
+    0,
+    0.0
+   ]
+  },
+  {
+   "parent": "",
+   "expandable": false,
+   "x": 351,
+   "y": 65,
+   "w": 34,
+   "h": 34,
+   "name": "print",
+   "popup": false,
+   "toggle": false,
+   "app": "sun",
+   "index": 30,
+   "pixels": [
+    0.1436,
+    0,
+    0,
+    0.0
+   ]
+  }
+ ]
+}

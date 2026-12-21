@@ -1,0 +1,25 @@
+ck missing names before/after 0 0
+ original  22/22 FP=0 FN=0
+ parent    22/22 FP=0 FN=0
+ rule      21/22 FP=1 FN=0
+ fallback  22/22 FP=0 FN=0
+jodit missing names before/after 34 0
+ original  18/34 FP=0 FN=16
+ parent    25/34 FP=1 FN=8
+ rule      27/34 FP=1 FN=6
+ fallback  25/34 FP=1 FN=8
+sheet missing names before/after 16 16
+ original  10/19 FP=9 FN=0
+ parent    10/19 FP=9 FN=0
+ rule      12/19 FP=0 FN=7
+ fallback  16/19 FP=0 FN=3
+previous missing names before/after 50 16
+ original  50/75 FP=9 FN=16
+ parent    57/75 FP=10 FN=8
+ rule      60/75 FP=2 FN=13
+ fallback  63/75 FP=1 FN=11
+sun missing names before/after 0 0
+ original  23/31 FP=1 FN=7
+ parent    23/31 FP=1 FN=7
+ rule      23/31 FP=1 FN=7
+ fallback  23/31 FP=1 FN=7

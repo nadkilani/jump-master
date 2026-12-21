@@ -1,0 +1,54 @@
+Training: 90 controls, 37 panels
+
+ck 11/22 panels
+model       acc   bal  Brier   TP FP FN  precision@.8  calls
+none       0.500 0.500 0.500    0  0 11         -          0
+declared   0.591 0.591 0.409    2  0  9       1.000        2
+semantic   0.955 0.955 0.045   11  1  0       0.917       12
+meaning    0.955 0.955 0.023   11  1  0       1.000       11
+shape      0.591 0.591 0.232    3  1  8       0.667        3
+no-pixels  1.000 1.000 0.018   11  0  0       1.000       11
+combined   1.000 1.000 0.018   11  0  0       1.000       11
+combined mistakes []
+
+jodit 16/34 panels
+model       acc   bal  Brier   TP FP FN  precision@.8  calls
+none       0.529 0.500 0.471    0  0 16         -          0
+declared   0.529 0.500 0.471    0  0 16         -          0
+semantic   0.529 0.500 0.471    0  0 16         -          0
+meaning    0.529 0.500 0.265    0  0 16         -          0
+shape      0.529 0.500 0.318    0  0 16         -          0
+no-pixels  0.529 0.500 0.278    0  0 16         -          0
+combined   0.529 0.500 0.291    0  0 16         -          0
+combined mistakes [ 7  8  9 10 13 14 15 16 22 23 24 26 27 28 31 33]
+
+sheet 10/19 panels
+model       acc   bal  Brier   TP FP FN  precision@.8  calls
+none       0.474 0.500 0.526    0  0 10         -          0
+declared   0.474 0.500 0.526    0  0 10         -          0
+semantic   0.632 0.650 0.368    3  0  7       1.000        3
+meaning    0.526 0.500 0.251   10  9  0       1.000        3
+shape      0.842 0.850 0.116    7  0  3       1.000        6
+no-pixels  0.526 0.500 0.208   10  9  0       1.000        6
+combined   0.526 0.500 0.196   10  9  0       1.000        6
+combined mistakes [ 1  2  6  7  8  9 15 16 17]
+
+editors 27/56 panels
+model       acc   bal  Brier   TP FP FN  precision@.8  calls
+none       0.518 0.500 0.482    0  0 27         -          0
+declared   0.554 0.537 0.446    2  0 25       1.000        2
+semantic   0.696 0.686 0.304   11  1 16       0.917       12
+meaning    0.696 0.686 0.170   11  1 16       1.000       11
+shape      0.554 0.538 0.284    3  1 24       0.667        3
+no-pixels  0.714 0.704 0.176   11  0 16       1.000       11
+combined   0.714 0.704 0.184   11  0 16       1.000       11
+
+all 37/75 panels
+model       acc   bal  Brier   TP FP FN  precision@.8  calls
+none       0.507 0.500 0.493    0  0 37         -          0
+declared   0.533 0.527 0.467    2  0 35       1.000        2
+semantic   0.680 0.676 0.320   14  1 23       0.933       15
+meaning    0.653 0.652 0.190   21 10 16       1.000       14
+shape      0.627 0.622 0.242   10  1 27       0.889        9
+no-pixels  0.667 0.665 0.184   21  9 16       1.000       17
+combined   0.667 0.665 0.187   21  9 16       1.000       17

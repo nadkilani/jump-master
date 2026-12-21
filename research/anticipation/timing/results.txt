@@ -1,0 +1,73 @@
+duration p10, median, p90 (ms) [ 76.6673 175.0735 485.8755]
+
+k=3 double_holdout=False lead>=50ms=231/250
+model         MAE   p95AE  hits
+earliest    109.49  395.08   126
+linear      109.77  327.79   115
+recent3     109.77  327.79   115
+median      110.75  330.46   118
+train_prior 108.79  374.53   101
+ridge        89.33  266.58   121
+trees        87.98  259.22   118
+
+k=6 double_holdout=False lead>=50ms=192/250
+model         MAE   p95AE  hits
+earliest     82.12  271.01   120
+linear       75.86  235.36   110
+recent3      64.02  200.45   119
+median       75.46  238.09   114
+train_prior  83.22  285.38   120
+ridge        61.73  201.50   128
+trees        61.56  204.47   128
+slice         linear MAE/hits | ridge MAE/hits | trees MAE/hits
+csv            75.48 / 21 |   53.51 / 26 |   50.89 / 26
+deflate        52.49 / 18 |   47.69 / 20 |   42.84 / 21
+jpeg           58.33 / 30 |   43.25 / 32 |   40.50 / 32
+json           76.63 / 20 |   68.16 / 22 |   76.00 / 21
+png           116.39 / 21 |   96.01 / 28 |   97.57 / 28
+slice         linear MAE/hits | ridge MAE/hits | trees MAE/hits
+flat           32.76 / 33 |   30.53 / 36 |   35.19 / 33
+growing        90.68 / 28 |   63.53 / 32 |   63.49 / 32
+late_burst    118.73 / 20 |  125.38 / 21 |  123.91 / 23
+random         28.51 / 23 |   38.50 / 24 |   39.11 / 23
+shrinking     108.64 /  6 |   50.68 / 15 |   46.11 / 17
+ridge vs linear paired 95% resampled job intervals, MAE reduction (ms), hit gain (pp) [ 5.69 24.24] [ 2.4 12. ]
+ridge vs recent3 paired 95% resampled job intervals, MAE reduction (ms), hit gain (pp) [-3.79  8.42] [-0.4  7.6]
+ridge vs earliest paired 95% resampled job intervals, MAE reduction (ms), hit gain (pp) [13.98 27.35] [-1.2  7.6]
+trees vs linear paired 95% resampled job intervals, MAE reduction (ms), hit gain (pp) [ 5.47 23.91] [ 2.4 12.4]
+
+k=9 double_holdout=False lead>=50ms=117/250
+model         MAE   p95AE  hits
+earliest     70.57  138.80    85
+linear       49.43  155.25    83
+recent3      39.40  135.60    87
+median       49.15  157.45    83
+train_prior  53.77  193.78    85
+ridge        38.22  131.87    91
+trees        36.83  120.80    92
+
+k=6 double_holdout=True lead>=50ms=192/250
+model         MAE   p95AE  hits
+earliest     82.12  271.01   120
+linear       75.86  235.36   110
+recent3      64.02  200.45   119
+median       75.46  238.09   114
+train_prior  88.48  286.90   117
+ridge        76.21  232.80   110
+trees        79.85  241.70   104
+slice         linear MAE/hits | ridge MAE/hits | trees MAE/hits
+csv            75.48 / 21 |   68.66 / 21 |   74.27 / 18
+deflate        52.49 / 18 |   58.34 / 16 |   59.59 / 17
+jpeg           58.33 / 30 |   55.33 / 30 |   56.86 / 29
+json           76.63 / 20 |   81.69 / 22 |   90.91 / 19
+png           116.39 / 21 |  117.01 / 21 |  117.62 / 21
+slice         linear MAE/hits | ridge MAE/hits | trees MAE/hits
+flat           32.76 / 33 |   31.20 / 35 |   40.14 / 31
+growing        90.68 / 28 |   78.68 / 28 |   79.88 / 27
+late_burst    118.73 / 20 |  139.11 / 21 |  143.31 / 22
+random         28.51 / 23 |   42.16 / 22 |   48.30 / 21
+shrinking     108.64 /  6 |   89.88 /  4 |   87.60 /  3
+ridge vs linear paired 95% resampled job intervals, MAE reduction (ms), hit gain (pp) [-8.03  8.61] [-3.6  4. ]
+ridge vs recent3 paired 95% resampled job intervals, MAE reduction (ms), hit gain (pp) [-17.64  -7.08] [-6.8 -0.8]
+ridge vs earliest paired 95% resampled job intervals, MAE reduction (ms), hit gain (pp) [-1.25 13.24] [-9.2  0.8]
+trees vs linear paired 95% resampled job intervals, MAE reduction (ms), hit gain (pp) [-12.4    5.42] [-6.4  1.6]

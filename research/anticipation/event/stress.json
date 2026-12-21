@@ -1,0 +1,61 @@
+{
+  "counts": [
+    5961,
+    2061,
+    3978
+  ],
+  "prior": {
+    "accuracy": 0.49675,
+    "balanced_accuracy": 0.33333,
+    "log_loss": 1.04384,
+    "brier_sum": 0.6322,
+    "ece": 0.08706,
+    "coverage90": 0.0,
+    "precision90": null
+  },
+  "snapshot_table": {
+    "accuracy": 0.67717,
+    "balanced_accuracy": 0.63149,
+    "log_loss": 0.72678,
+    "brier_sum": 0.43105,
+    "ece": 0.0298,
+    "coverage90": 0.0,
+    "precision90": null
+  },
+  "last_known_table": {
+    "accuracy": 0.74675,
+    "balanced_accuracy": 0.7372,
+    "log_loss": 0.65205,
+    "brier_sum": 0.37819,
+    "ece": 0.05305,
+    "coverage90": 0.0,
+    "precision90": null
+  },
+  "history": {
+    "accuracy": 0.76775,
+    "balanced_accuracy": 0.73448,
+    "log_loss": 0.60679,
+    "brier_sum": 0.34731,
+    "ece": 0.08293,
+    "coverage90": 0.50658,
+    "precision90": 0.88485
+  },
+  "pooled_filter": {
+    "accuracy": 0.77917,
+    "balanced_accuracy": 0.74857,
+    "log_loss": 0.59261,
+    "brier_sum": 0.33987,
+    "ece": 0.07387,
+    "coverage90": 0.51717,
+    "precision90": 0.88044
+  },
+  "adapted_filter": {
+    "accuracy": 0.7835,
+    "balanced_accuracy": 0.7532,
+    "log_loss": 0.56764,
+    "brier_sum": 0.32601,
+    "ece": 0.03185,
+    "coverage90": 0.25358,
+    "precision90": 0.93395
+  }
+}

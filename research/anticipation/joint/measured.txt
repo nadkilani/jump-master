@@ -1,0 +1,7 @@
+Timing only. First 3/10 per group for support, last 7/10 scored. 175
+fixed 46.29
+recent 48.0
+family 44.0
+order 52.57
+both 48.0
+other order 42.86

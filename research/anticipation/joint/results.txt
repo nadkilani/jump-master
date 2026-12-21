@@ -1,0 +1,28 @@
+event = accuracy, bal = balanced accuracy, window = timing only, both = same job
+
+wave n=4000 counts=[1630 1274 1096] event log loss=0.7523
+model          event    bal window   both (%)
+ready-rate     40.75  33.33   0.80   0.75
+event-rate     67.00  66.03   0.80   0.60
+independent    67.00  66.03  30.38  23.88
+event-first    67.00  66.03  27.32  22.25
+joint          66.88  66.00  27.70  22.43
+event-first vs independent, approximate paired 95% interval (pp) [-2.29 -0.96]
+
+backlog n=4000 counts=[1655 1291 1054] event log loss=0.7560
+model          event    bal window   both (%)
+ready-rate     41.38  33.33   7.47   3.50
+event-rate     66.88  65.53   7.47   4.90
+independent    66.88  65.53  20.45  14.65
+event-first    66.88  65.53  20.97  15.80
+joint          66.17  64.94  21.12  15.75
+event-first vs independent, approximate paired 95% interval (pp) [0.71 1.59]
+
+deferred n=4000 counts=[1709 1010 1281] event log loss=0.7886
+model          event    bal window   both (%)
+ready-rate     42.73  33.33  61.60  25.87
+event-rate     65.10  64.07  61.60  40.08
+independent    65.10  64.07  18.22  12.95
+event-first    65.10  64.07  21.43  14.22
+joint          64.68  63.78  20.80  13.90
+event-first vs independent, approximate paired 95% interval (pp) [0.69 1.86]
