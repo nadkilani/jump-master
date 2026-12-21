@@ -17,12 +17,18 @@ class BenchTests(unittest.TestCase):
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
             page = browser.new_page()
+            # Keep the hold active across driver round trips in this unit test.
+            # The measured benchmark uses the real clock.
+            page.clock.install(time=1700000000)
+            page.clock.pause_at(1700000060)
             page.evaluate(FIXTURE, dict(steps=[row], revoke=False))
-            page.wait_for_function("snapshot().instruction === 'Paused'", timeout=2000)
+            page.clock.run_for(row["delay"])
             old = page.evaluate("snapshot()")
+            self.assertEqual(old["instruction"], "Paused")
             self.assertIsNone(choose(old))
             self.assertFalse(page.evaluate("p => propose(p)", dict(epoch=old["epoch"], label=row["request"])))
-            page.wait_for_function("snapshot().instruction !== 'Paused'", timeout=2000)
+            page.clock.run_for(row["recovery"])
+            self.assertEqual(page.evaluate("snapshot().instruction"), row["alternate"])
             self.assertFalse(page.evaluate("p => propose(p)", dict(epoch=old["epoch"], label=row["alternate"])))
             new = page.evaluate("snapshot()")
             self.assertTrue(page.evaluate("p => propose(p)", choose(new)))
