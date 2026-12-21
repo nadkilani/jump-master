@@ -142,9 +142,12 @@ pub const HOLD_REPORT_AFTER: f64 = 2.0;
 enum Planned {
     /// Capture this, with the known password fields masked.
     Plan(CapturePlan),
+    /// Windows could not establish where to mask. Retry without taking a picture.
+    HoldMask,
     /// Nothing to capture (Private mode, the target has no window on screen).
     Refused(Refusal),
 }
+const MASK_HOLD: &str = "frame held: Windows could not check password field locations";
 /// Capture caps (#6), whatever the refresh asks for: at most one scheduled
 /// screen frame per [`MIN_REFRESH`] (240 a minute), and frames of at most
 /// [`MAX_FRAME_BYTES_PER_SEC`] on average, about 117 MiB a minute. A larger
@@ -472,6 +475,7 @@ impl<T: Transport> Client<T> {
         };
         let plan = match self.frame_plan(bounds, &windows) {
             Planned::Plan(plan) => plan,
+            Planned::HoldMask => return self.hold_frames(MASK_HOLD.into()),
             Planned::Refused(why) => {
                 self.stable = None;
                 self.log.push(format!("no frame: {why:?}"));
@@ -505,10 +509,6 @@ impl<T: Transport> Client<T> {
                 .push(format!("capture stopped: {}", self.guard.tripped().unwrap_or("guard")));
             return Ok(false);
         }
-        // As in the original, a frame is never held back for a password
-        // field that might show, nor dropped because a window moved while
-        // it was grabbed: fields known to be password fields are blacked
-        // out, and the element table never lists them.
         // Frames flow again: the brain hears it before the frame arrives.
         self.release_hold()?;
         self.seq += 1;
@@ -585,10 +585,13 @@ impl<T: Transport> Client<T> {
             Ok(plan) => plan,
             Err(why) => return Planned::Refused(why),
         };
-        // A read that failed masks nothing this time; the frame still goes,
-        // as in the original (which masks no field at all).
+        // A failed Windows query is different from a successful empty scan.
+        // Keep the reason generic so provider details stay out of client.state.
+        let windows_mask = self.cfg.platform.as_deref() == Some("windows");
         let secure = match self.b.ax.secure_fields(self.binding()) {
+            Ok(rects) if windows_mask && rects.iter().any(|r| !geometry::maskable(r)) => return Planned::HoldMask,
             Ok(rects) => rects,
+            Err(_) if windows_mask => return Planned::HoldMask,
             Err(why) => {
                 self.log.push(format!("password fields not checked: {}", held_reason(&why)));
                 Vec::new()
@@ -1294,8 +1297,13 @@ impl<T: Transport> Client<T> {
         // The same masked plan as a sent frame: a password field is blacked
         // out of this grab too, and one that cannot be checked refuses.
         let windows = self.b.capture.windows();
-        let Planned::Plan(plan) = self.frame_plan(bounds, &windows) else {
-            return Err("stale_target".into());
+        let plan = match self.frame_plan(bounds, &windows) {
+            Planned::Plan(plan) => plan,
+            Planned::Refused(_) => return Err("stale_target".into()),
+            Planned::HoldMask => {
+                self.hold_frames(MASK_HOLD.into())?;
+                return Err("stale_target".into());
+            }
         };
         // The frame must belong to the current run of unchanged views (#50):
         // it outlives the frame history, and a change that reverted ended it.
