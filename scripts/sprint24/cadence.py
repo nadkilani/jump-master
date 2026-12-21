@@ -95,7 +95,7 @@ async def wave(workers, start, *, refresh=False):
     return dict(start=start, pending=len(pending), failed=failed, rows=rows, **extra)
 
 
-async def collect(url, offset, *, refresh=False):
+async def collect(url, offset, *, refresh=False, prepare=None):
     async with async_playwright() as pw, AsyncExitStack() as stack:
         workers = []
         for _ in range(8):
@@ -106,7 +106,10 @@ async def collect(url, offset, *, refresh=False):
             await page.goto(url)
             workers.append((page, Path(folder)))
         for i in range(WAVES):
-            result = await asyncio.wait_for(wave(workers, offset + i * 8, refresh=refresh), timeout=20)
+            start = offset + i * 8
+            if prepare is not None:
+                prepare(start)
+            result = await asyncio.wait_for(wave(workers, start, refresh=refresh), timeout=20)
             print(json.dumps(result), flush=True)
 
 
@@ -167,12 +170,24 @@ def score(root):
             print(json.dumps({"mixed" if transfers else "web": report}))
 
 
-def run_batch(offset, *, refresh=False):
+def run_batch(offset, *, refresh=False, link_factory=None):
     with ThreadingHTTPServer(("127.0.0.1", 0), SharedLink) as server:
         server.link = Link()
+
+        def prepare(start):
+            # Called only between complete, independently verified waves.
+            server.link = link_factory(start)
+
         Thread(target=server.serve_forever, daemon=True).start()
         try:
-            asyncio.run(collect(f"http://127.0.0.1:{server.server_port}", offset, refresh=refresh))
+            asyncio.run(
+                collect(
+                    f"http://127.0.0.1:{server.server_port}",
+                    offset,
+                    refresh=refresh,
+                    prepare=prepare if link_factory else None,
+                )
+            )
         finally:
             server.shutdown()
 

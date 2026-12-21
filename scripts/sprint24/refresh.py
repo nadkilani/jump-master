@@ -25,7 +25,7 @@ def pair(wave):
         yield (prefix, event, delay, age), (prefix[:-1] + [latest], event, delay, previous + age - latest[0])
 
 
-def score(root):
+def score(root, *, first=FIRST, folder="refresh"):
     import numpy as np
 
     from .slots import _eta
@@ -37,7 +37,7 @@ def score(root):
             costs.append(wave["read_us"])
         return pair(wave)
 
-    counts, pairs = cadence.load(root, first=FIRST, folder="refresh", transform=observe)
+    counts, pairs = cadence.load(root, first=first, folder=folder, transform=observe)
     models = [Shadow.load((root / "portable" / f"{k}.json").read_bytes()) for k in POLICIES[1:3]]
     models.append(Shadow.load((root / "replication/mixed.json").read_bytes()))
     byte = Table.load((root / "backoff/247/byte.json").read_bytes())
