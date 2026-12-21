@@ -30,3 +30,5 @@ Run `python -Bu layouts.py --watch` from this directory for a bounded background
 At review, copy newly completed family JSON files into this directory's `evidence/` for Git and inspect failures before continuing. A new checkout may copy those files back to `../runs/layouts/` to skip completed families. No other data belongs in either folder. Keep the two original overlap failures and these synthetic geometries separate from product scoring.
 
 **03:12 UTC snapshot.** The first two independent layout families, [left](evidence/left.json) and [right](evidence/right.json), were constructed to obscure the center. Clear-point clicks reached Resume on 16/16, and default clicks timed out on 16/16. Neither produced an unintended receipt. This deliberately difficult sample cannot estimate the frequency of overlap on real desktops.
+
+**03:28 UTC checkpoint.** The [top overlap](evidence/top.json) family added another 8/8 correct interior clicks and 0/8 center clicks. All three families deliberately obscure the center. No mistaken handler ran in these 48 trials. The layout worker resumed after the isolated timing study.
