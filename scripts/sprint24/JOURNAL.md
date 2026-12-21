@@ -951,3 +951,298 @@ UTC on 22 December. Next development seed 1948. Next two-hour review
 05:25 UTC. Prioritize a per-family audit of the 49 lost ready checks
 and an ablation of warning and retry inputs to test how much of the
 gain requires reliable failure precursors. No blind seeds consumed.
+
+## 04:36 UTC — test the dependence on workflow and sensor identity
+
+Origin and local f212ca1 matched. The transfer collector was active on
+100000 and started 110000 at 04:36:04. No second collector. Paused
+between batches at 04:38:29 for the attribution and training block.
+Resumed at 04:40:05, then paused again after 100256 at 04:41:48.
+[Reproduction steps](README.md#workflow-and-status-shifts) use
+`.scratch/s24` as root here.
+
+**Attribution, 0f81a6c.** Reconstructed the earlier group tags from
+the shuffle outside the scoring boundary and checked identities against
+the independent generator streams. The 659 selection differences on
+1912–1921 gave these net changes in *credited jobs* for failure weighting
+vs direct. An exchange between simulated workflows could matter
+even if both were useful. No app name enters inference.
+
+| Simulated workflow | Ready | Failed |
+|---|---:|---:|
+| Gmail | −5 | +5 |
+| Drive | −3 | +6 |
+| Calendar | −21 | +5 |
+| Chrome | 0 | +6 |
+| Word | −12 | +33 |
+| Excel | +2 | +8 |
+| PowerPoint | −4 | +21 |
+| Independent media | −6 | +6 |
+| Total | −49 | +90 |
+
+**Sensor control, 9f21612.** The two sensor comparison confounds source
+with workload and observation time. Before collecting the remaining
+competition batches or running the scoring stage, added a falsification.
+Round two exact byte meters per group down to deciles, swap assignments
+and repeat without changing job order, clock or outcomes. Resample the
+four decisions from each eight-transfer block together. Also fit a
+unit-slope intercept on the same prior examples. Preserve all original
+policies. Report selected failures by source and the paired changes
+against routing. Previously seen calibration data stay out of scoring.
+
+**Public evidence.** Checked the [original event table](https://github.com/anneheartrecord/skydive-eval/blob/5ed9004d367d7ff526b0335b273bc02f4753bec7/events.csv#L6-L8)
+from a third-party Skydive game trial. A last-wave marker appeared at
+clip second 398. The trophy was absent at 684 and sampled at 685.
+The [method](https://github.com/anneheartrecord/skydive-eval/blob/5ed9004d367d7ff526b0335b273bc02f4753bec7/README_EN.md#L65-L69)
+uses whole seconds from a 5 fps recording. That 287-second separation
+describes game states. It cannot establish an agent mistake or speed.
+A preparation window can expire while a watch still needs to collect
+evidence. Test that a provisional artifact never resolves a job.
+
+## 04:40 UTC — randomized training and missing status
+
+One fixed 128k web sample and one randomized 128k training sample,
+each fit with and without status cues. Randomization draws parameters
+independently from web profiles. This is a distribution shift, including
+the distribution of job durations. It does not isolate one causal feature.
+No scoring fixture changed. Fresh 1948–1957, 20,000 groups, 7,951
+opportunities. Carry forward the last paired browser measures from
+1866–1867. All 20 cancellation prefixes per policy matched. Only the
+last column uses new data. No end-to-end gains are inferred.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact ≤500 ms | Revised ≤40 ms | Useful / 7,951 | Wasted / 20,000 |
+|---|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 503.35 | 87/180 | 51/80 | 4,236 | 15,764 |
+| Event + boosted | 9.6 | 384.40 | 170/180 | 80/80 | 5,684 | 14,316 |
+| Event + direct | 9.6 | 384.40 | 170/180 | 80/80 | 5,828 | 14,172 |
+| Event + weighted | 9.6 | 384.40 | 170/180 | 80/80 | 5,889 | 14,111 |
+| Event + randomized | 9.6 | 384.40 | 170/180 | 80/80 | 5,869 | 14,131 |
+
+Hits with useful failure checks in parentheses. Three replays of the
+same jobs preserve every underlying outcome.
+
+| Training | Clean | Silent status | Unrelated status | Decile progress |
+|---|---:|---:|---:|---:|
+| ETA | 4,236 (422) | 4,236 (422) | 4,236 (422) | 4,249 (430) |
+| Boosted | 5,684 (751) | 5,577 (764) | 5,500 (809) | 5,640 (742) |
+| Direct | 5,828 (779) | 5,683 (736) | 5,578 (774) | 5,784 (786) |
+| Weighted | 5,889 (881) | 5,695 (777) | 5,598 (808) | 5,833 (884) |
+| Direct without cues | 5,719 (754) | 5,719 (754) | 5,719 (754) | 5,695 (759) |
+| Randomized | 5,869 (817) | 5,733 (735) | 5,713 (787) | 5,826 (818) |
+| Randomized without cues | 5,793 (806) | 5,793 (806) | 5,793 (806) | 5,748 (808) |
+
+On clean jobs randomized gained three ready checks and 38 failed checks
+vs direct, +0.52 points [−0.06, +1.09], but Brier worsened from 0.08033
+to 0.08104. Weighted again gained 102 failures but lost 41 ready checks.
+With unrelated warnings and retries, randomized without cues beat direct
+by 215 hits [+1.96, +3.50 points]. The no-cue scores were bit-identical
+across the first three columns. On silent cues, the weighted gain vs
+direct shrank from 61 to 12 [−0.11, +0.41 points]. Next, test whether
+an adapter can explicitly distinguish unavailable evidence from a real
+zero. Reserve training seeds 206–208 and fresh mixed trials 1958–1987,
+including deliberate adapter error. No promotion based on one fit.
+
+### 04:45:55 UTC results from 43fd838, three independent training seeds
+
+At the eight-minute checkpoint 206 was complete and 207 was running.
+All three fits finished in 247 s including the targeted tests, reference
+fits and scoring. Each uses 20,000 fresh four-job groups. Verify the
+direct reference export against the frozen artifact. Below are sums on
+the three disjoint simulated blocks. Each column has 24,164 opportunities
+in 60,000 groups. Each cell shows hits and the failed subset. The same
+jobs are replayed across columns.
+
+| Policy | Original | Half of status feeds unbound | Same feeds incorrectly marked bound |
+|---|---:|---:|---:|
+| ETA | 12,900 (1,291) | 12,900 (1,291) | 12,900 (1,291) |
+| Boosted | 17,499 (2,357) | 17,194 (2,412) | 17,194 (2,412) |
+| Direct | 17,947 (2,503) | 17,548 (2,472) | 17,548 (2,472) |
+| Weighted | 18,009 (2,748) | 17,628 (2,673) | 17,628 (2,673) |
+| Randomized | 18,028 (2,661) | 17,750 (2,613) | 17,750 (2,613) |
+| Randomized without cues | 17,780 (2,649) | 17,780 (2,649) | 17,780 (2,649) |
+| Specialists | 18,028 (2,661) | 17,935 (2,636) | 17,750 (2,613) |
+| Marked | 17,980 (2,631) | 17,900 (2,626) | 17,800 (2,644) |
+
+On the original groups, randomized beat direct by 81 hits in aggregate
+but lost 77 ready checks while gaining 158 failed checks. The first
+block lost one hit. On partial feeds, using trusted metadata to route
+between specialists gained 59, 45 and 81 hits vs randomized alone.
+Paired 95% intervals in points were [0.25, 1.22], [0.06, 1.06] and
+[0.50, 1.52]. Total +185, including +23 failed and +162 ready checks.
+The same inputs with false binding wiped out the entire routing gain.
+One marked model was within 35 hits of two specialists over all partial
+groups and gained 50 on falsely bound groups. These extra capability
+flags are a diagnostic assumption, never available for primary scoring.
+
+| Homogeneous groups | Opportunities | Direct | Weighted | Randomized | Marked |
+|---|---:|---:|---:|---:|---:|
+| Word | 3,278 | 2,363 | 2,395 | 2,394 | 2,389 |
+| Excel | 1,544 | 1,251 | 1,262 | 1,276 | 1,282 |
+| PowerPoint | 1,690 | 1,162 | 1,199 | 1,176 | 1,168 |
+| Media | 3,358 | 2,408 | 2,392 | 2,435 | 2,443 |
+
+On the same earlier transfer rows, the specialists scored 116–118 vs
+direct 120 on stable, 179–183 vs 180 on variable, and 241–248 vs 244 on
+burst. Those ranges describe different fits on reused recordings. No
+global transfer gain. Retain the incumbent. The strongest evidence here
+supports recording the status feed's binding explicitly in a shadow
+adapter. Scope checks remain independent.
+
+### 04:46:32 UTC results from d91355c, provisional worksheets
+
+See [commands and setup](README.md#parsing-ahead-of-a-verified-commit).
+All 512 pairs (1,024 post-commit checks) matched independent expected
+outcomes. No preparation exceeded 100 ms. The four rows each contain
+64 identical and 64 replaced pairs in balanced execution orders.
+Times below are paired medians in ms.
+
+| Seed, cells | Post-commit saving on identical | Saving on replaced | Extra CPU on identical | Extra CPU on replaced |
+|---|---:|---:|---:|---:|
+| 1988, 3,000 | 1.346 | −0.012 | 0.039 | 1.640 |
+| 1989, 3,000 | 1.374 | 0.011 | 0.017 | 1.495 |
+| 1988, 16,000 | 7.087 | 0.030 | 0.041 | 8.045 |
+| 1989, 16,000 | 7.477 | 0.010 | 0.028 | 8.093 |
+
+On identical 16k archives, p95 after commit fell from 21.19 to 0.33 ms
+and 10.14 to 0.19 ms. On replacements, p95 rose from 10.10 to 12.68 ms
+on the first seed. Both arms paid a full parse after substitution.
+The largest opportunity is identifying whether a complete snapshot is
+available early enough. A better choice between near-tied rankers has
+little leverage here. As an illustration, 529 extra useful choices
+over boosted on 240,000 jobs, each saving 7.5 ms, would average just
+0.017 ms per job if all were reusable. This estimate ignores setup
+competition and is not a measured product speedup. Do not add a second
+parser or copy native documents without platform evidence.
+
+## 04:47 UTC — move one decision to the observer
+
+Start from d91355c. Recent changes to transport alone have not improved
+both speed and deadlines. The new hypothesis is to send an entire
+single-use conditional proposal before observing the next state. Evaluate
+the identical unique-label rule with the existing event observer, submit
+at most once to the same synchronous generation gate and return control
+to Python. Each new decision requires another host request. A stopped
+state always returns without proposing. Do not optimize the fixture or
+look up labels before the observation. No trained ranker can dispatch.
+
+Use fresh blocks 1990 and 1991, 100 jobs each, compared in the same
+alternating order as the earlier three-policy comparisons. Compare all
+five metrics against polling and event. Watch for stale refusals,
+correction delays and cancellation receipts. A useful proxy result
+would require a smaller p95 on both blocks with no safety error or loss
+of corrected deadlines. Before promotion, consider whether the adapter
+can enforce all host barriers independently in the same execution turn.
+
+### 04:54 UTC — single-use local rule, 50e09dd
+
+[Commands](README.md#single-use-rule-beside-the-observer), Chromium
+156.0.8078.79. The first format check stopped before measurement.
+Formatted the new test. After the collector paused at 04:48:55 the
+isolated suite passed 71 tests and the two blocks ran to completion.
+At the 04:52 checkpoint the second block was underway. Independently
+checked the 600 raw workflows against regenerated receipts and flags,
+including all 20 cancellations per policy. No wrong, unsafe or refused
+proposal. Maximum measured duration 1,010.7 ms. The fifth column uses
+separate scheduling simulations on 1990–1991. The browser saw no
+scheduling prediction.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact ≤500 ms | Revised ≤40 ms | Useful / 1,580 | Reads | Python CPU ms/job |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 56.8 | 508.75 | 76/180 | 51/80 | 831 | 2,108 | 19.06 |
+| Event + boosted | 11.6 | 403.85 | 165/180 | 79/80 | 1,139 | 2,198 | 15.28 |
+| Local + boosted | 0.5 | 370.90 | 176/180 | 80/80 | 1,139 | 2,196 | 13.13 |
+
+ETA and boosted wasted 3,169 and 2,861 of 4,000 slots. Local p95 was
+0.5 ms on each seed vs event at 13.8 and 10.5 ms. Pooled changes vs
+event with paired 95% intervals were −11.1 ms [−13.3, −9.8] p95,
+−32.95 ms [−38.40, −23.05] workflow, +6.11 points [2.78, 10.00] exact
+and +1.25 [0, 3.75] revised. Driver CPU fell 2.15 ms [0.10, 3.69].
+This excludes renderer and Node costs. Of 900 latencies, 101 were
+recorded as zero. A clock tick cannot resolve all calls, and the
+handler can run before paint. The workflow change is more informative
+than a ratio of sub-millisecond times.
+
+**Counterexample.** The single-use policy will accept a current,
+matching board even if an intervening failure went unseen. Do not
+promote it. The independent review identified this during the first
+timing block. Add a separate continuity guard and test with fresh
+1992–1993. Count every unexplained gap as an incorrect trial even
+when an innocuous update might explain it. To test the order effect
+put poll in the middle and alternate event against guarded local at
+the ends. Same number of cases, observation clock, authoritative gate,
+deadline and scorer. Inspect raw timeouts independently.
+
+**Cross-check against parallel work.** The [interruption study](https://github.com/nadkilani/jump-master/pull/359)
+already covers duplicates, stops and late corrections. Reuse the cases,
+but require the terminal intervention to occur. See the [handoff](HANDOFF.md)
+for the early-exit counterexample and Microsoft documentation of late
+callbacks after unsubscription. The [timing transfer study](https://github.com/nadkilani/jump-master/blob/78004bf55e72d8f3321da2ee79c2aedbf170eca5/research/anticipation/sprint24/timing_transfer/bench.py#L109-L138)
+fits a 100 ms interval to the next six batches of one job. Its reported
+trend advantage is a reason to retain a local-rate control. Those hits
+are incomparable to choosing one of four jobs in our fixed 400 ms window.
+The [real-PC scorecard proposal](https://github.com/nadkilani/jump-master/pull/353)
+includes speech and cost. Keep that clock separate. No paid calls or
+other branches' code ran.
+
+## 04:59 UTC — guard on continuity, 4bf1f99
+
+[Commands](README.md#continuity-check). At 04:54:07 the guard worker
+acquired the lock. It ran the full suite before the 1992 and 1993
+timings. Both blocks finished at 04:59:09. Compared all 600 raw
+workflows with regenerated expected receipt sequences, including the
+20 cancellation prefixes per policy. No unexplained gaps, errors,
+refusals or unsafe proposals. Maximum duration 679.2 ms. The inert
+gap regression reproduced the unguarded proposal and confirmed the
+guard stopped before proposing. The real timing fixture did not lose
+an event. A detected gap would disqualify the run.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact ≤500 ms | Revised ≤40 ms | Useful / 1,625 | Reads | Python CPU ms/job |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.4 | 500.90 | 87/180 | 45/80 | 844 | 2,095 | 18.87 |
+| Event + boosted | 9.6 | 389.25 | 173/180 | 80/80 | 1,168 | 2,200 | 13.90 |
+| Guarded local + boosted | 0.4 | 358.20 | 177/180 | 80/80 | 1,168 | 2,200 | 12.13 |
+
+ETA and boosted wasted 3,156 and 2,832 of 4,000 slots in the independent
+simulation. The choice of observer has no effect on this fifth metric.
+Guarded local p95 was 0.4 ms on each seed vs event 11.0 and 9.2 ms.
+Exact jobs by 500 ms increased from 85 to 88 and 88 to 89 respectively.
+Pooled differences vs event, with paired 95% intervals, were −9.2 ms
+[−10.6, −8.2] reaction, −31.05 ms [−39.05, −22.00] workflow, +2.22
+points [0.56, 4.44] exact, zero corrected and −1.77 ms [−2.36, −1.18]
+Python CPU. Same number of observations. Of 900 reactions 78 rounded
+to zero on the browser clock. These times exclude presentation, speech
+and the cost of an external authority check. No Windows or Skydive
+comparison can be inferred.
+
+**Decision.** Use guarded local with boosted as the next *synthetic
+benchmark* incumbent. Keep the original event and poll comparators.
+The improvement in verified workflow time replicated with both orders,
+subject to the page-local clock and highly constrained action vocabulary.
+The safety regression is necessary because the timed fixture alone
+rewarded an observer that missed an intervening failure. A native
+experiment still needs separate cancellation authority, a trustworthy
+sequence or resynchronization, and independent failure monitoring.
+Follow [the Windows handoff](HANDOFF.md). The change has no product path.
+
+**Validation.** All 73 lab tests passed on Linux with
+`python -m unittest scripts.sprint24.test_{local,preparse,profile_shift,source_mix,interrupt,verifier,failure_rank,shadow,adapt,bench,receipt,stream,reliability,uncertainty,window}`.
+Scoped Ruff passed (44 files formatted) and diff checks were clean.
+`make ci` stopped at the same 25 unrelated style findings. Its log was
+byte-identical to the prior run. Both [Windows jobs for f212ca1](https://github.com/nadkilani/jump-master/actions/runs/50729140738)
+passed before pushing this batch. They do not execute the research lab.
+
+**Queue.** The transfer worker resumed at 04:59:10, offset 100512.
+Six of 24 batches had already completed. The earlier paused lines are
+intentional. Check `.scratch/s24/competition.log` and `competition/`
+under the same root. The worker now verifies the counts on disk even
+on resume, then produces `result.jsonl` and `swap.jsonl`. If missing
+and the pipeline lock is free, clear any intentional pause and run
+`bash .scratch/s24/start-competition.sh`. Pause via
+`touch .scratch/s24/pipeline/pause` and wait for the batch boundary
+before any timing. The launcher retains the 00:41 UTC cutoff. At the
+05:25 UTC review, compare sensor results against mixed, routed and
+offset. First free development seed 1994. Prioritize stressing the new
+local rule under a changing scope, gaps and coalesced input, including
+a delayed out-of-process stop. Compare against a fresh authoritative
+read when event continuity is unavailable. Do not weaken any gate to
+preserve a latency figure. No blind seeds used.

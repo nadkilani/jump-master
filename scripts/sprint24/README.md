@@ -1,6 +1,6 @@
 # Five measures for the 24-hour anticipation sprint
 
-Standalone research on #341. Begin with [the journal](JOURNAL.md).
+Standalone research on #341. See [the journal](JOURNAL.md) and [Windows handoff](HANDOFF.md).
 No product connection or permission to act. Never use private files, accounts,
 paid services, desktop input or external pages in the benchmark.
 
@@ -630,3 +630,172 @@ Seeds 1924–1947 are reserved for the corresponding simulated workflows.
 The instrumented link schedules and simulated visual observations are
 proxies. Never treat either estimate as evidence that a file is safe,
 correct or ready.
+
+## Paired meter control
+
+A comparison between a transfer and a simulated job can reward recognizing
+their different base rates. Before the first competition score, add a unit
+slope calibration control. It adjusts only the intercept of the mixed
+logits so that mean predicted utility matches mean historical utility.
+The fully fitted logistic correction can also change the slope. Both use
+the same prior calibration set.
+
+After collection, repeat the analysis with a different source assignment.
+
+```sh
+python -m unittest scripts.sprint24.test_source_mix
+python -m scripts.sprint24.source_mix .scratch --swap
+```
+
+For each four-transfer group show two meters exactly and round the other
+two down to deciles. Repeat with the roles reversed. Keep absent meters
+absent. Every job remains in its original position with the original
+timestamps, outcomes and delays. This tests quantization alone, without
+real screenshots or OCR. Source-specific opportunities can overlap.
+Each transfer appears twice. The bootstrap resamples the four decisions
+from each original eight-job block together. Combined results weight
+links by the number of retained jobs. Calibration changes can only alter
+the ordering between sources when both mappings are strictly increasing.
+Per-source failure gains and losses are relative to uncalibrated routing.
+
+## Workflow and status shifts
+
+Can a job's progress display become a shortcut for unseen service
+behavior? Use the web-only training and portable exports above. The
+family audit reconstructs the shuffle only to credit selected jobs after
+scoring. No model sees a profile, group index or seed.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_profile_shift
+python -m scripts.sprint24.profile_shift .scratch --attribute
+python -m scripts.sprint24.profile_shift .scratch --first 1948
+for seed in 206 207 208; do
+  first=$((1958 + (seed-206)*10))
+  python -m scripts.sprint24.profile_shift .scratch --first "$first" --status-seed "$seed"
+done
+```
+
+Randomized training draws the work and finalization timescales, meter
+resolution, conflict rate, progress retained after a retry and retry
+limit independently from the four web profiles. A draw stays fixed
+through resampling a pending job. Use the same simulation steps,
+prospective cut, observation perturbations, binary useful label, 128k
+examples and 15-leaf histogram boosting recipe as direct. Compare
+training with the usual cues and training with warning, retry and
+recent warning rate fixed at zero. Confirm the original direct fit by
+comparing its export byte for byte with the saved reference.
+
+The first comparison uses clean groups and three paired stresses.
+Silent clears warnings and retries. Unrelated replaces that history
+with the one four jobs away in the same eight-job block, aligned at
+the latest reading and padding with the donor's earliest sample.
+Coarse rounds progress down to deciles. These are hypothetical faults
+in an advisory input. Never filter the actual failure detection stream.
+
+The next three fits use different training and evaluation seeds. Test
+two ways of using trusted metadata identifying which status feeds are
+bound to the observed task. Specialists select a full or no-cue model
+per job. Each fits the same 128k examples. Marked uses one model with
+status unavailable on a random half of training jobs. A sentinel of −1
+in the three internal features distinguishes missing from a genuine zero.
+Never infer binding from page content or a model prediction.
+
+Clean groups have all channels bound. Partial gives two jobs per group
+unrelated status, with those channels explicitly unbound. Misbound
+presents the same observations with the adapter incorrectly claiming
+all are bound. These additional diagnostic flags never enter the five
+primary scores. Also test homogeneous groups of Word, Excel, PowerPoint
+and media on disjoint simulated streams. Prior transfer checks replay
+the same recordings with unavailable status on every job. Do not pool
+repeated replays as fresh data. For the scripts above use the earlier
+60000, 70000 and 90000 collections under the same root.
+
+## Parsing ahead of a verified commit
+
+An offline experiment uses generated miniature worksheets. Both arms
+see the same final immutable archive and expected generation and cells.
+A provisional parse creates no verdict. Reuse it only for an outstanding
+local ticket and byte-for-byte equality with the committed snapshot.
+A change causes a full parse. Both arms check the independent manifest
+after commit. Record the outcome even if the ticket cannot be consumed.
+The wager is that a complete snapshot sometimes exists before a trusted
+commit signal. Native support and the frequency of this condition remain
+unknown. No real documents or untrusted input are supported.
+
+```sh
+python -m unittest scripts.sprint24.test_preparse
+for seed in 1988 1989; do
+  python -S -m scripts.sprint24.preparse --seed "$seed"
+done
+```
+
+Run alone on an idle host. For each size and seed, cross two execution
+orders, four outcomes and two staging states eight times. Always prepare
+before timing the two post-commit paths. Identical snapshots still use
+distinct byte buffers. Replaced cases include repairs as well as damage.
+Report paired latency differences, preparation time, counts over the
+100 ms minimum lead and additional CPU including preparation. Exclude
+fixture generation, capture, copying from a real file, commit discovery,
+worker contention and UI dispatch. This measures one already selected
+job. None of these measurements replaces an end-to-end trial.
+
+## Single-use rule beside the observer
+
+```sh
+python -m unittest scripts.sprint24.test_local
+for seed in 1990 1991; do
+  python -m scripts.sprint24.bench --local --seed "$seed" --trials 100 \
+    --raw ".scratch/local-$seed.json" || exit 1
+done
+python -m scripts.sprint24.paired --base event --candidate local .scratch/local-199{0,1}.json
+python -m scripts.sprint24.paired --base poll --candidate local .scratch/local-199{0,1}.json
+```
+
+For each observation send the single-use unique-label rule along with
+the event observer. It can issue at most one proposal from the returned
+snapshot before control goes back to Python. The existing synchronous
+fixture gate must still accept it. Return the observation and gate
+response, skip stopped states and never retry a rejected epoch. No
+private state or pre-read target labels. No changes to the observer's
+125 ms watchdog, page, dispatcher, timing or receipt grading. Tests
+compare with the Python chooser, including duplicate labels and an
+expired proposal. The slot model remains an independent shadow study.
+
+This tests the cost of placing a previously specified rule next to
+a trusted event source. Page code here is a disposable synthetic
+instrument. Never run a real authorization check inside a web page
+or take page text as an instruction. Authoritative stop, scope,
+permissions and target evidence would have to be checked at the
+trusted execution boundary. In particular, a local responder must
+see cancellation before committing, even when a remote host is slow.
+A DOM mutation can precede both paint and physical visibility.
+
+### Continuity check
+
+The single-use policy cannot account for an unobserved warning followed
+by a current matching board. Keep it as a negative control. A second
+policy requires the feed's initial generation, consecutive updates and a
+terminal barrier at the current generation. Allow a watchdog repeat only
+when the visible state matches the last observation. An unexplained gap
+stops the attempt before proposing and counts as incorrect. The test
+injects a skipped warning in a separate inert page. The timed fixture
+does not generate that failure.
+
+Run the two blocks independently. Keep raw results even when a safety
+failure disqualifies the block. Use the paired command only for eligible
+runs. With this variant, event and guarded local exchange first and last
+place in the existing alternation. Polling occupies the middle position.
+
+```sh
+python -m scripts.sprint24.bench --guarded-local --seed 1992 --trials 100 --raw .scratch/guard-1992.json
+python -m scripts.sprint24.bench --guarded-local --seed 1993 --trials 100 --raw .scratch/guard-1993.json
+python -m scripts.sprint24.paired --base event --candidate guarded_local .scratch/guard-199{2,3}.json
+```
+
+This assumes an authoritative sequence that includes every relevant
+transition. If UI events can be coalesced before reaching that sequence,
+an unbroken count alone cannot establish completeness. Keep ordinary
+failure collection and cancel checks active. Verify all recorded raw
+durations against the three-second limit, which the driver checks before
+each read.

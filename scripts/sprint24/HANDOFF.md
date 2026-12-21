@@ -1,0 +1,85 @@
+# Windows handoff for the anticipation lab
+
+Start with one disposable application window and an inert result log.
+Keep the existing desktop behavior and permission checks intact. The
+[development journal](JOURNAL.md) records synthetic trials on Linux.
+The 111–179 ms Windows medians are historical reports from another
+machine. We have no comparable Skydive run.
+
+## First experiment
+
+Repeat the [five-app baseline](../forecast/HANDOFF.md) with typing in
+a separate synthetic window. Alternate matched jobs between the current
+watcher and the same watcher with a read-only condition prepared before
+the event. Use generated files and local pages. Keep speech and rendering
+outside the original reaction clock. Record them separately if measured.
+
+1. The [Live wait](../../src/freefall/live/agent.py#L2888) already wakes
+   on changed elements and frames. Trace the time spent awaiting an
+   event, acquiring fresh elements, matching the target, crossing a
+   process boundary and independently verifying the application's
+   response. Use monotonic times, log clock domains and avoid subtracting
+   clocks across processes without checking their offset.
+2. In parallel with the normal check, let a trusted worker next to the
+   event source evaluate one previously registered predicate. Return
+   only a candidate identity and observation generation. Revalidate
+   identity, scope, freshness, cancellation and permissions at the
+   existing gate. A renderer or model cannot approve anything. Compare
+   the result with normal resolution on the *same* observation.
+3. Test a warning followed immediately by a plausible success, two
+   matching names, an old document with the right name, a changed
+   last cell and a corrected target while a result is queued. Reject
+   unexplained sequence gaps and collect fresh evidence. No inference
+   can prove a missed update was harmless.
+4. Report per-app median and p95 through verified response, all misses,
+   correction and cancellation outcomes, focus loss, CPU and memory.
+   A fast candidate match alone earns no completed job. Stop on any
+   stale acceptance, hidden failure, lost stop or focus theft.
+
+## Which experiments to carry over
+
+- **Late results.** Keep a local [ticket](interrupt.py) with the submitted
+  future. Recheck after the final await. Reproduce stop followed by empty
+  speech with the [mock intake probe](live_probe.py). Test downstream
+  gates independently. No stale product action was demonstrated.
+- **Evidence binding.** Record whether warnings and retry counts are
+  demonstrably from the watched job, whether the clock starts at job
+  launch, and whether progress is a byte count or a display estimate.
+  Use only anonymous synthetic measurements. Missing evidence and a
+  negative reading have different meanings.
+- **Preparation.** First determine whether initializing the verifier or
+  parsing committed bytes costs significant time. Test a shared warm
+  verifier before prediction. The [worksheet experiment](preparse.py)
+  assumes an immutable complete snapshot is available early. It is
+  deliberately unsuitable for real or untrusted office files.
+- **Ranking.** If four jobs compete for one expensive verifier setup,
+  follow the [portable example](README.md#windows-shadow-handoff).
+  Compare shortest ETA, boosted and direct on the same pending group.
+  Keep checking every failure, including unselected jobs. Do not deploy
+  an experimental ranker on the strength of synthetic recall alone.
+
+## Native event traps to reproduce
+
+Microsoft documents that a [UI Automation event can arrive after
+unsubscribe](https://github.com/MicrosoftDocs/win32/blob/bc82a65f74ef2c4f2f44a3d7db5f7cfebfdc3583/desktop-src/WinAuto/uiauto-eventsforclients.md#L90-L92).
+Revoke the old subscription's ticket before unregistering. Keep the
+handler alive under the COM reference-count rules. Deliver an old
+callback after registering a new watch on the same target. It must
+never be attributed to the replacement. Serialize registration and
+removal on the [same non-UI MTA thread](https://github.com/MicrosoftDocs/win32/blob/bc82a65f74ef2c4f2f44a3d7db5f7cfebfdc3583/desktop-src/WinAuto/uiauto-threading.md#L34-L40).
+
+Also test a [text change event with unchanged text](https://github.com/MicrosoftDocs/win32/blob/bc82a65f74ef2c4f2f44a3d7db5f7cfebfdc3583/desktop-src/WinAuto/uiauto-eventsoverview.md#L42).
+Use the event to trigger a fresh read. A locally incremented callback
+counter cannot prove the provider emitted every meaningful transition.
+
+## Related work to reuse
+
+[The real-PC scorecard proposal](https://github.com/nadkilani/jump-master/pull/353)
+tracks correctness, time from end of speech and cost. Keep those
+separate from the application event clock. Do not run paid tasks as part
+of this lab. [The interruption stress harness](https://github.com/nadkilani/jump-master/pull/359)
+has useful scenarios. In the [reviewed revision](https://github.com/nadkilani/jump-master/blob/640cf5f8a1d0a8890c3de00e3ea9c9bd67e64a8d/scripts/sprint24/stress_interruption.py#L66-L74),
+two early accepts can end a trial before the final correction fires.
+Require evidence that each intervention actually arrived before crediting
+the corresponding test. Never penalize a correct response retroactively
+for an instruction that had yet to arrive.
