@@ -30,6 +30,17 @@ class CompetitionTests(unittest.TestCase):
         np.testing.assert_allclose(values[~sensor, 4:], 0.5)
         np.testing.assert_allclose(values[0, 4:], [0.3, 0.4, 0.6, 0.8, 0.3, 0.7])
 
+    def test_preserve_parent_sensor_and_first_index_ties(self):
+        values = np.zeros((8, len(study.NAMES)))
+        sensor = np.array([True, False, False, True] * 2)
+        values[:, study.NAMES.index("byte")] = [0.1, 0.7, 0.7, 0.2] * 2
+        values[6, study.NAMES.index("eta")] = 1
+        ranked = study.within_sensor(values, sensor)
+        self.assertEqual(ranked[:, len(study.NAMES)].reshape(-1, 4).argmax(1).tolist(), [3, 1])
+        self.assertEqual(ranked[:, -1].reshape(-1, 4).argmax(1).tolist(), [3, 3])
+        with self.assertRaises(ValueError):
+            study.within_sensor(values, ~np.ones(8, dtype=bool))
+
     def test_paired_views_preserve_opportunities_failures_and_clusters(self):
         pairs = [(row(i), row(i)) for i in range(12)]
         with patch.object(study.source_mix, "_jobs", return_value=[(row(0)[0], "quiet", 200)] * 8):

@@ -16,6 +16,7 @@ from .shock import START
 from .slots import _eta
 from .uncertainty import useful
 
+PARENTS = ("eta", "boosted", "mixed")
 NAMES = ("eta", "boosted", "direct", "mixed", "routed", "calibrated", "byte", "prior", "local_mixed", "local_byte")
 
 
@@ -68,6 +69,19 @@ def scores(prefixes, sensor, boosted, direct, mixed, byte, mappings):
     )
 
 
+def within_sensor(values, sensor):
+    groups = sensor.reshape(-1, 4)
+    if values.shape != (len(sensor), len(NAMES)) or not np.all(groups.sum(1) == 2):
+        raise ValueError("expected two pending jobs per source")
+    restricted = []
+    for name in PARENTS:
+        winner = values[:, NAMES.index(name)].reshape(-1, 4).argmax(1)
+        preferred = groups[np.arange(len(winner)), winner]
+        allowed = sensor == preferred.repeat(4)
+        restricted.append(np.where(allowed, values[:, NAMES.index("byte")], -np.inf))
+    return np.column_stack([values, *restricted])
+
+
 def compare(pairs, seed, models):
     # One simulated eight-profile draw spans two adjacent waves. Drop
     # only the unmatched final wave, before inspecting outcomes.
@@ -81,8 +95,11 @@ def compare(pairs, seed, models):
         sensor, rows = zip(*source_mix.interleave([r[:3] for r in transfers], seed))
         sensor = np.array(sensor)
         views.append(scores([p for p, _, _ in rows], sensor, *models))
-    matrix = np.column_stack(views)
-    names = NAMES + tuple("fresh_" + n for n in NAMES)
+    # Control the source choice exactly on each decision. Only choose
+    # between the two jobs on the sensor the parent already preferred.
+    labels = NAMES + tuple(f"within_{n}" for n in PARENTS)
+    matrix = np.column_stack([within_sensor(v, sensor) for v in views])
+    names = labels + tuple("fresh_" + n for n in labels)
     chosen = matrix.reshape(-1, 4, len(names)).argmax(1) + np.arange(len(rows) // 4)[:, None] * 4
     y = useful(rows)
     failed = y & np.array([e == "failed" for _, e, _ in rows])
@@ -90,6 +107,11 @@ def compare(pairs, seed, models):
     counts = np.stack([y[chosen], failed[chosen], chosen != chosen[:, [2]]], axis=-1)
     report = paired_report([(possible, counts)], names, references=names, cluster=4)
     report["unpaired_waves"] = (len(pairs) - len(retained)) // 4
+    for label, mask in (("byte", sensor), ("visual", ~sensor)):
+        report[label + "_offers"] = dict(
+            useful=int((mask & y).reshape(-1, 4).any(1).sum()),
+            failed=int((mask & failed).reshape(-1, 4).any(1).sum()),
+        )
     for i, name in enumerate(names):
         idx = chosen[:, i]
         for label, mask in (("byte", sensor), ("visual", ~sensor)):
@@ -97,7 +119,7 @@ def compare(pairs, seed, models):
             report[name][label] = dict(
                 picks=len(selected), hits=int(y[selected].sum()), failed_hits=int(failed[selected].sum())
             )
-        if i % len(NAMES):
+        if 0 < i % len(labels) < len(NAMES):
             report[name]["byte_scores"] = calibration(y[sensor], matrix[sensor, i])
             report[name]["selected"] = calibration(y[idx], matrix[idx, i])
     return report
