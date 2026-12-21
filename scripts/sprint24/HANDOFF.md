@@ -17,6 +17,15 @@ old and fresh observations at the same delivery time with the same
 list of independently verified completions. Never put a stop or a
 failure alert behind that measurement.
 
+For a [correction replay](README.md#repairing-an-interrupted-prediction),
+replace a download with a same-name job while a warning is in flight.
+Keep the original verifier identity through completion. Invalidate all
+affected scores before accepting a reply. Bind warning and retry data
+at collection as well as at delivery. A current ticket can carry another
+job's status. Log any mismatch and stop the experiment. Reusing three
+scores saved under 0.04 ms on Linux and consumed more total CPU. Measure
+observation and verification delays first.
+
 ## First experiment
 
 Repeat the [five-app baseline](../forecast/HANDOFF.md) with typing in

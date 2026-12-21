@@ -3577,3 +3577,175 @@ and their masks validated at 09:52:18. The next 256 have an added
    changing an independent verified failure. No further weight sweep.
    Development seeds from 2669, training from 272. Next two-hour
    review at 11:25 UTC. Previous issue/PR review 09:12 UTC.
+
+## 10:03 UTC checkpoint — retire the job, keep the evidence
+
+[Handoff replay](README.md#repairing-an-interrupted-prediction), starting
+from 66e3bbc. Three unchanged inputs, one correction, four reply orders.
+The pilot used 2669–2698 with one weighted fit per ten seeds (263–265),
+plus mixed cohorts 2699–2701. Of 24,156 primary opportunities in 60,000
+groups, ETA got 12,938, boosted 17,384, direct 17,877, repair 17,609.
+A current producer carrying a retired job's status got 17,519. Removing
+that status got 17,516. Pilot repair matched full recomputation in every
+case. Mixed refresh/drop/recover repair got 830/673/771 hits including
+15/13/10 visual failures vs ETA's 750/616/748 including 9/12/11.
+The last cohort lost one visual failure. The mixed cohorts share
+previously measured byte streams with the next study.
+
+Review exposed two limitations. The first replay lacked explicit sensor
+binding. It also counted a winning lane as unchanged even when its job
+was replaced. Added a rejection check for the former and separately
+counted job changes. A current producer can still supply misattributed
+data on the correct sensor. The negative control demonstrates that
+failure. Nine asynchronous checks released synthetic ZIP verification
+only after replacement, stop or disconnect. Stale, corrupt and truncated
+results stayed attached to the retired watch. All nine late scores were
+rejected. These checks model neither detection nor reversal of input.
+
+### Replication and timing
+
+The first four metrics here and in the renewal study carry forward the
+matched 06:35 Linux Chromium run, seeds 2154–2155. All 20 stops per arm
+were exact. This pre-paint clock rounded 127/900 captured steps to zero.
+No ranker was in that timed path. The fifth measure below uses 24,083 useful
+opportunities across 60,000 fresh groups, seeds 2702–2731.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact by 500 ms | Correct by 40 ms | Useful hits (recall) | Failed hits | Wasted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 13,005 (54.00%) | 1,292 | 46,995 |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,458 (72.49%) | 2,325 | 42,542 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,902 (74.33%) | 2,468 | 42,098 |
+| Captured + repair | .4 | 366.30 | 176/180 | 80/80 | 17,730 (73.62%) | 2,590 | 42,270 |
+| Captured + unbound | .4 | 366.30 | 176/180 | 80/80 | 17,645 (73.27%) | 2,605 | 42,355 |
+| Captured + quarantine | .4 | 366.30 | 176/180 | 80/80 | 17,659 (73.33%) | 2,542 | 42,341 |
+
+The winning job changed in 24,200 decisions. Only 18,074 changed
+position. Reusing the original winner would target a retired job 15,087
+times. All 45,085 replies delivered during or after the hold were
+rejected. Repair agreed with rebuilding on all 60,000. Its 272 extra
+hits vs boosted came from the weighted ranker, including 265 more failed
+and seven more ready hits. Paired bootstrap 95% intervals in recall
+points by fit were [.21, 1.50], [.59, 1.90], [.65, 1.91]. Both status
+controls crossed zero on the first fit. Contamination changed inputs
+in 38,846 cases and cost 85 hits overall despite gaining 15 failed hits.
+
+Mixed replication on seeds 2732–2734. Count useful hits with failed
+hits in parentheses. ETA and both specialists kept the same sensor.
+
+| Cohort | Opportunities | ETA | Direct specialist | Repair | Visual failures ETA → repair |
+|---|---:|---:|---:|---:|---:|
+| Refresh | 1,114 | 771 (121) | 845 (141) | 844 (143) | 12 → 17 |
+| Drop | 923 | 616 (106) | 682 (116) | 680 (116) | 7 → 10 |
+| Recovery | 1,146 | 755 (130) | 788 (143) | 790 (142) | 17 → 23 |
+
+No consistent advantage over the direct specialist. Keep the incumbents.
+[Third-party Skydive records](README.md#silence-before-an-interruption)
+also show a Blue click after 10,709 ms with no recorded Blue click
+in between. Silence cannot establish which work was retired. This is
+neither an attribution of that click nor a comparison with Jump Master.
+
+### 10:07 UTC — how many changed watches justify reuse?
+
+Isolated portable timings on the same group bank. Median of three
+runs in microseconds. A single correction with variable reply order
+took 28.37 median and 88.38 p95 vs 66.84 and 176.47 for direct
+recomputation of the same model. Building ahead took 89.27 median,
+combined median CPU rose from 67.29 to 119.29. The reduction on the
+critical path is under 0.04 ms, too small to explain a Windows
+reaction improvement. These are advisory costs only.
+
+| Already scored watches replaced together | Rebuild median | Repair median | Repair p95 | Combined CPU | Faster repairs across 3 × 1,000 |
+|---|---:|---:|---:|---:|---:|
+| 0 | 67.45 | 5.42 | 7.99 | 96.23 | 2,981 |
+| 1 | 67.62 | 29.53 | 89.96 | 120.59 | 2,857 |
+| 2 | 67.26 | 52.50 | 163.42 | 147.85 | 2,550 |
+| 3 | 66.93 | 72.63 | 155.21 | 162.60 | 656 |
+
+At three changes repair usually lost. Four changes would take 256
+tree visits, so this version closes and makes no speculative choice
+in the separate stress test. No primary group was dropped. This
+motivated reserving enough capacity for a full replacement.
+
+## 10:11 UTC — can we afford complete replacement?
+
+Both studies above and this [training comparison](README.md#reserve-enough-trees-to-refresh-every-watch)
+are reproducible at b389cf1. Shared root here is `.scratch/s24`.
+Three independent web draws of 128,000 jobs, training seeds 272–274,
+four fits per draw. Verified identical first 28 trees and bias between
+weighted and reserve on each draw. All four exports per seed passed
+the reader parity check. Development seeds 2735–2764 supplied 24,208
+opportunities in 60,000 new groups. Same four browser controls as above.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact by 500 ms | Correct by 40 ms | Useful hits (recall) | Failed hits | Wasted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 12,860 (53.12%) | 1,208 | 47,140 |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,417 (71.95%) | 2,266 | 42,583 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,888 (73.89%) | 2,427 | 42,112 |
+| Captured + weighted | .4 | 366.30 | 176/180 | 80/80 | 17,623 (72.80%) | 2,487 | 42,377 |
+| Captured + reserve | .4 | 366.30 | 176/180 | 80/80 | 17,640 (72.87%) | 2,469 | 42,360 |
+| Captured + margin | .4 | 366.30 | 176/180 | 80/80 | 17,621 (72.79%) | 2,487 | 42,379 |
+| Captured + lead | .4 | 366.30 | 176/180 | 80/80 | 17,609 (72.74%) | 2,444 | 42,391 |
+
+Reserve vs weighted gained 21, lost one and lost three total hits by
+fit. Paired 95% intervals in points were [.075, .443], [−.261, .227],
+[−.251, .174]. It lost 18 failed hits overall. Compared with boosted,
+it gained 223 total hits, including 203 additional failure hits and
+20 additional ready hits. Selected ECE10 was .020/.018/.014 vs
+.030/.024/.030. Different selected samples and failure weighting
+limit the calibration comparison. Versus direct, reserve gained 359
+failure hits but lost 317 others, with 248 fewer hits overall.
+
+Replayed views of the same groups. Parentheses count failed hits.
+Timings for four current inputs are medians of three isolated runs.
+
+| Model | Late start | Unrelated status | Coarse | CPU µs | Wall median / p95 µs |
+|---|---:|---:|---:|---:|---:|
+| Boosted | 17,315 (2,250) | 16,736 (2,421) | 17,239 (2,258) | 80.24 | 79.76 / 212.84 |
+| Direct | 17,728 (2,261) | 17,092 (2,388) | 17,725 (2,440) | 164.87 | 164.25 / 425.75 |
+| Weighted | 17,596 (2,419) | 17,214 (2,535) | 17,482 (2,473) | 67.19 | 66.69 / 170.88 |
+| Reserve | 17,590 (2,417) | 17,207 (2,505) | 17,493 (2,464) | 60.94 | 60.45 / 177.70 |
+| Margin | 17,622 (2,475) | 17,187 (2,526) | 17,477 (2,480) | 61.18 | 60.67 / 153.97 |
+| Lead | 17,580 (2,399) | 17,218 (2,509) | 17,448 (2,428) | 60.48 | 60.03 / 137.59 |
+
+Margin captured 56 more late-start failures than weighted but lost
+nine under unrelated status. Lead lost 43 primary failures and 45
+coarse-meter failures. Drop both as general replacements. On the
+same earlier transfers, reserve vs ETA changed hits by −4/−3/−5
+on stable, +2/0/+1 on variable and −3/−3/−1 on replication.
+Replication lost 0/2/2 failures. Do not promote.
+
+The complete replacement now fits (224 visits). One changed watch
+took 28.41 vs 63.67 µs median, faster on 2,881 of 3,000 timing
+pairs. Four changes took 92.19 vs 64.09, faster on only 348.
+Combined CPU was 115.42 and 181.41 µs respectively. All choices
+matched fresh computation. The main value of selective repair is
+correct attribution under sparse changes. Avoid precomputing a
+board when most inputs are about to expire.
+
+### Checks and next work
+
+* The first masking attempt used an empty donor and failed before
+  scoring. Explicitly zeroed both status fields. Bound loop variables
+  in the test and callback. The first burst timer launch without site
+  packages failed importing the ETA helper. The standalone board uses
+  the standard library. Run the timer with normal lab dependencies.
+* Linux `python -m unittest scripts/sprint24/test_*.py` passed 204
+  tests. Scoped Ruff checks and formatting passed. `make ci` stopped
+  at 25 pre-existing lint findings with output identical to the prior
+  checkpoint. No CI changes, generated models, raw traces or locked
+  evaluation draws included.
+* Worker resumed at 10:11:47 UTC after 15 validated batches and isolated
+  timings. Inspect `.scratch/s24/pipeline`, processes and
+  `.scratch/s24/arrive.log`. Only when absent and incomplete, resume
+  with `bash .scratch/s24/start-arrive.sh`. To pause, touch
+  `.scratch/s24/pipeline/pause`, wait for logged pause, remove the flag
+  before restarting. Deadline for this worker is 00:41 UTC.
+* First analyze `.scratch/s24/arrival{0,50}/report.jsonl` after all
+  48 batches. Separate terminal notifications from read freshness and
+  charge the entire observed delivery time. Next test whether preparing
+  only cheap observation metadata can avoid stale work while preserving
+  the same independently verified decisions. Stop tuning score weights.
+  Local summaries use `python .scratch/s24/read1002.py`,
+  `python .scratch/s24/burst.py` and `python .scratch/s24/read-renewal.py`.
+  Next development seed 2765, training 275. Next issue and PR inventory
+  due 11:12 UTC and two-hour direction review 11:25 UTC.

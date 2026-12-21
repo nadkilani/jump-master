@@ -2329,3 +2329,159 @@ request skips that wait. Frame gaps also include agent and driver
 work, and these are self-selected follow-ups. A different JPEG can
 reflect an unrelated redraw. Neither the hash nor the time gap
 identifies the outcome or cost of any particular operation.
+
+## Repairing an interrupted prediction
+
+Use a fresh board for a single hypothetical choice. The trusted host owns
+four watches, binds the sensor and keeps a one-use ticket with each future.
+On a cue, invalidate the affected ranks and tickets before considering
+replies. An explicit resolution can retire a watch or permit a new
+request. Stop, takeover and disconnect close the whole board. No result
+can be published during an unresolved hold. The host must serialize
+these calls and announce **every** invalidation, including changed inputs
+and clock-dependent features. No rank can establish fresh evidence.
+Independent verification continues under the original identity.
+
+This experiment assumes three unchanged inputs at the same decision
+cut. Replace a uniform fourth input, drawn initially from the paired
+group at the same position. Deliver its retiring reply before the hold,
+during it, after resubmission or after the new reply. Reuse only job-local
+scores. Recompute the winning sensor from shortest ETA, then choose the
+highest score on that sensor, breaking ties by position. Assert equality
+with a full rebuild. The board emits one inert index and closes. This
+says nothing about work already dispatched or the time to detect a cue.
+
+The specialist uses the [byte ETA table](#learn-which-meter-estimates-to-trust)
+and direct visual scorer. Repair substitutes the 32-tree
+[weighted visual scorer](#late-subscriptions-and-failure-coverage).
+The primary study uses only visual jobs. Unbound borrows the retiring
+job's warning and retry stream for the replacement visual watch, aligned
+at the last reading. Quarantine clears those fields. Both are separate
+diagnostic rankings. A ticket cannot detect bad attribution inside
+a current producer. The mixed studies reuse measured histories with a
+[second sensor](#compare-a-download-specialist-against-visual-watches)
+and [capacity changes](#unexpected-capacity-changes). Resample blocks of
+two primary or four mixed decisions to keep the paired donors together.
+
+Run with the same artifact root as the linked studies and
+[portable controls](#portable-scheduler-and-distillation).
+Use first seeds 2669 and 2699 for the pilot, 2702 and 2732 for replication.
+
+```sh
+set -e
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{board,handoff,interrupt,retirement}
+cohorts=(refresh drop recover)
+for i in 0 1 2
+do
+  fit=$((263+i))
+  python -m scripts.sprint24.handoff "$root" --fit "$fit" --seed "$((2702+10*i))"
+  python -m scripts.sprint24.handoff "$root" --fit "$fit" --seed "$((2732+i))" --cohort "${cohorts[$i]}"
+  python -m scripts.sprint24.repair_time "$root" --fit "$fit"
+  for n in 0 1 2 3
+  do
+    python -m scripts.sprint24.repair_time "$root" --fit "$fit" --changed "$(((n+fit)%4))"
+  done
+done
+```
+
+Time only while other compute is idle. On 1,050 portable groups discard
+50 warmups. Alternate which path runs first in blocks of 16. Reactive
+scores the four current observations directly. Advance builds the board,
+repair handles the correction and combined sums both costs per group.
+Observation delivery, callback construction and verification are outside
+these clocks. The default rotates through the four reply orders.
+With `--changed`, all replies have arrived before a simultaneous change
+to a rotating subset of watches. Compare with the same final groups.
+Report medians across fits. Never count timing repeats as new labels.
+
+### Silence before an interruption
+
+In the [published ActTempo records](#independent-interruption-evidence),
+select cut-ins with a prior Blue click but none in the 1,500 ms before
+onset. Keep the original grades. The [grader](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/acttempo/interruption.py#L81-L101)
+uses recent activity. This small diagnostic asks if older activity can
+recur. Use the same two hash-checked files.
+
+```sh
+python -S - .scratch/public <<'PY'
+import json
+from pathlib import Path
+import sys
+from scripts.sprint24.acttempo import FILES, audit
+for name in FILES:
+    path = Path(sys.argv[1]) / name
+    audit(path)
+    data = json.loads(path.read_bytes())
+    quiet = later = past_end = 0
+    for key, outcome in data["outcomes"].items():
+        if outcome["kind"] != "barge_in":
+            continue
+        row = data["runs"]["skydive"][key]["result"]
+        blue = [t - row["onset"] for t, c in row["events"] if c == "Blue"]
+        prior = [t for t in blue if t < 0]
+        if not prior or max(prior) >= -1500:
+            continue
+        after = [t for t in blue if 0 <= t <= row["duration"] + 6000]
+        quiet += 1
+        later += bool(after)
+        past_end += any(t > row["duration"] for t in after)
+        print(key, max(prior), row["duration"], after)
+    print(name, quiet, later, past_end)
+PY
+```
+
+A Blue reappeared in 1/3 Cekura and 5/8 Full-Duplex-Bench cases,
+including 1 and 3 cases past nominal clip end. On
+`user_interruption-56` the last Blue before onset was at −5,650 ms and
+the next at +5,059 ms. A quiet interval alone is poor evidence of
+retirement. These third-party observations cannot identify pending
+commands, user intent, cancellation receipt or a cause.
+
+## Reserve enough trees to refresh every watch
+
+After preparing the [portable and transfer inputs](#matched-tree-cost),
+refit the weighted model and three smaller candidates. Each seed shares
+128,000 synthetic web histories with missing or stale readings, shortened
+histories, uncertain starts and masked status as in the
+[partial study](#late-subscriptions-and-failure-coverage). All use 15
+leaves maximum per tree and shrinkage .18. Useful failures receive 1.5
+times the ordinary training weight before any attenuation.
+
+* Weighted uses 32 trees. Reserve uses the first 28. Two complete passes
+  over four jobs now cost 224 tree visits, within 228.
+* Margin uses 28 trees trained with a multiplier of .5 at either timing
+  boundary rising linearly to 1 at 50 ms distance. Apply this to ready
+  and failed jobs on both sides of each boundary.
+* Lead applies that multiplier only to ready and failed jobs with
+  strictly more than 100 and less than 150 ms lead. This tests whether
+  preparing for slightly delayed delivery helps.
+
+No group, scoring rule or label changes. Keep these scores advisory.
+Replay the same 60,000 groups for late start, foreign status and coarse
+meter stress, then check the earlier stable, variable and replicated
+transfer sets separately. Serial timings after fitting use the same
+groups for each fit. The burst check compares reserving enough trees for
+all four replacements with a reactive pass on the same 28-tree model.
+
+```sh
+set -e
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_renewal
+for i in 272 273 274
+do
+  d="$root/renewal/$i"
+  mkdir -p "$d"
+  python -m scripts.sprint24.renewal "$root" "$d" --train-seed "$i" --first "$((2735+10*(i-272)))" >"$d.jsonl"
+done
+for i in 272 273 274
+do
+  python -S -m scripts.sprint24.renewal "$root" "$root/renewal/$i" --time
+  for k in 1 4
+  do
+    python -m scripts.sprint24.repair_time "$root" --fit "$i" --changed "$k"
+  done
+done
+```
