@@ -1,5 +1,28 @@
 # Independent review of the Jump Master queue
 
+## Follow-up at 03:09 UTC
+
+GitHub showed no unresolved inline review threads across 42 open PRs at
+03:07 UTC. The remaining agent review on [#294](https://github.com/nadkilani/jump-master/pull/294)
+identified a disabled Export button after a mid-run settings change. The
+new Chromium regression failed on `ea42f65` and passed on `319eb82`.
+Both [earlier Windows jobs](https://github.com/nadkilani/jump-master/actions/runs/50716675717)
+finished before that follow-up was pushed. Check the new run separately.
+
+- Both [#291 Windows jobs](https://github.com/nadkilani/jump-master/actions/runs/50716939421)
+  passed at `cf9309d`. A [#295 run](https://github.com/nadkilani/jump-master/actions/runs/50716608324)
+  passed both jobs at `7e3dc09`. The duplicate branch checks also passed.
+- All Windows checks passed for [#306](https://github.com/nadkilani/jump-master/actions/runs/50716640484),
+  [#310](https://github.com/nadkilani/jump-master/actions/runs/50716635453) and
+  [#312](https://github.com/nadkilani/jump-master/actions/runs/50716640464).
+- The [#344 Windows build, package and verify job](https://github.com/nadkilani/jump-master/actions/runs/50717451136/job/156501752790)
+  passed at `6758067`. This does not establish physical session-lock delivery.
+- [#337](https://github.com/nadkilani/jump-master/pull/337) passed 537 Linux Rust tests. One extra timing case is release-only.
+  The isolated Linux PC suites for #337, #343, #320 and #325 each had 851
+  passes, 26 skips and the same managed-browser policy failure described below.
+  The #344 full run started before the last reader regression was added.
+  Its separate 57-case focused run covered that final code.
+
 ## Changes at 02:59 UTC on 21 December 2026
 
 Main is still `13159a7`. GitHub lists 42 open PRs and five open issues.
