@@ -23,3 +23,7 @@ Trial01 maximized observation likelihood with latent binary states, added an ada
 The fresh timing run reversed the apparent gain. Fixed won 143/250 vs 137/250 for trial03. There were 17 candidate-only hits and 23 fixed-only hits. Shrinking batches cost 13 hits, while growing and late bursts gained 7 and 6. Keep trial03 as the development leader and retain the fixed window as the conservative reference. No deployment. This replication is now exposed, so reserve a new family for the final evaluation.
 
 The first MiniWoB++ smoke test passed 38/40 synthetic episodes across four simple tasks. Both button selection and link selection passed all ten. One two-button selection and one sequence timed out under Playwright's 700 ms actionability limit. Inspect occlusion and visible target regions in independent layouts, without removing the timeout or bypassing actionability. These four tasks are now development. This is a harness check only and is not comparable to ActTempo's 130 full-agent trials.
+
+### Between-review work · 01:36 UTC
+
+The original two-hour automation created a gap between decisions. A separate Linux worker is now running with a hard stop before the sprint ends. Verified one completed 120-job cold-start block and continued process activity. The learned window and ETA methods begin on block two. See worker.md. Count completed jobs only, and resume from the last complete checkpoint if the instance suspends.
