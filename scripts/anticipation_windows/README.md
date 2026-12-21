@@ -111,7 +111,14 @@ emits `#295`-compatible replay v1 observed traces (`perception_lab.py`,
 Workflow deadlines start when the observer arms the fixture, after the baseline read.
 The trial suite keeps a shared clock for ground truth and observation times.
 Smoke mode checks that ready, transient and conflict lead to notify,
-report_error and ask respectively on both toolkits. The late case must still abstain.
+report_error and ask respectively on both toolkits. Each workflow must start
+from a confirmed working baseline and show the expected signal in the correct
+scope before its deadline, except that late must show verified ready at or
+after the deadline. A missing hold, stop, switch, late or visual-only signal
+fails smoke even if replay abstains. See `workflow_outcomes[].evidence_ok`
+in `summary.json`. Only the triggering observation can verify an in-scope
+ready. Another reader or later event cannot supply its review summary.
+Trial hit and false positive counts remain separate measurements.
 
 ### Exact commands for Codex on Windows
 

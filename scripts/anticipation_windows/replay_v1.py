@@ -183,6 +183,10 @@ def verify_synthetic_export(artifact: dict[str, Any] | None, expected_scope: str
         return None
     if artifact.get("status") != "complete":
         return None
+    return _review(artifact, expected_scope)
+
+
+def _review(artifact: dict[str, Any], expected_scope: str) -> dict[str, Any] | None:
     rows = artifact.get("rows")
     total_usd = artifact.get("total_usd")
     if type(rows) is not int or rows <= 0:
@@ -195,6 +199,14 @@ def verify_synthetic_export(artifact: dict[str, Any] | None, expected_scope: str
         "rows": rows,
         "total_usd": total_usd,
     }
+
+
+def validated_review(summary: Any, scope: str) -> dict[str, Any] | None:
+    """Accept only the same compact, scoped summary produced by verification."""
+    if not isinstance(summary, dict) or summary.get("verified") is not True:
+        return None
+    review = _review(summary, scope)
+    return review if review == summary else None
 
 
 def evaluate_workflow(
@@ -219,6 +231,7 @@ def evaluate_workflow(
         if ev.state == "working":
             continue
         if ev.state == "ready":
+            verified_output = validated_review(verified_output, trace.scope)
             if verified_output is None:
                 return WorkflowOutcome(trace.scenario, "abstain", idx, ev.t_ms)
             return WorkflowOutcome(trace.scenario, "notify", idx, ev.t_ms, review_summary=verified_output)

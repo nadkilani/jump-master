@@ -214,8 +214,9 @@ if ($Smoke -and -not $SkipWorkflowTraces) {
         $plan = Get-Content -LiteralPath (Join-Path $OutDir "workflow_schedule_$tk.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         foreach ($case in $plan.scenarios) {
             $hits = @($summary.workflow_outcomes | Where-Object { $_.toolkit -eq $tk -and $_.scenario -eq $case.scenario })
-            if ($hits.Count -ne 1 -or $hits[0].decision -ne $case.expected_decision) {
-                throw "Smoke failed for $tk/$($case.scenario). Expected $($case.expected_decision), got $($hits.Count) result(s) [$($hits.decision -join ', ')]."
+            if ($hits.Count -ne 1 -or $hits[0].decision -ne $case.expected_decision -or
+                $hits[0].deadline_ms -ne $case.deadline_ms -or $hits[0].evidence_ok -ne $true) {
+                throw "Smoke failed for $tk/$($case.scenario). Expected $($case.expected_decision), got $($hits.Count) result(s) [$($hits.decision -join ', ')]. Evidence matched [$($hits.evidence_ok -join ', ')]."
             }
         }
     }

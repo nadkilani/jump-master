@@ -28,6 +28,7 @@ from replay_v1 import (  # noqa: E402
     TraceEvent,
     evaluate_workflow,
     load_trace,
+    validated_review,
     verify_synthetic_export,
     write_trace,
 )
@@ -647,6 +648,16 @@ def build_observed_replay_trace(
     Never reads ground truth or expected labels. Only uia_batched and visual_fallback
     observations are merged; visual-only changes without UIA confirmation never emit ready.
     """
+    trace, _ = _trace_and_sources(scenario, monitored_scope, deadline_ms, observed_events)
+    return trace
+
+
+def _trace_and_sources(
+    scenario: str, monitored_scope: str, deadline_ms: int, observed_events: list[dict[str, Any]]
+) -> tuple[ReplayTrace, list[dict[str, Any]]]:
+    # Keep the originating observation alongside each event through sorting and
+    # deduplication, without adding fields to the portable replay contract.
+    sources = []
     if monitored_scope not in SCOPES:
         raise ValueError(f"invalid scope: {monitored_scope}")
 
@@ -668,23 +679,63 @@ def build_observed_replay_trace(
         if state not in STATES:
             state = "unknown"
         # Safety invariant: visual_fallback without UIA confirmation + verified output can NEVER emit ready.
-        if ev.get("method") == "visual_fallback" and not ev.get("uia_confirmed", False) and state == "ready":
+        if state == "ready" and ev.get("uia_confirmed") is not True:
             state = "unknown"
-        if state == "ready" and scope == monitored_scope and not ev.get("output_verified", False):
+        if (
+            state == "ready"
+            and scope == monitored_scope
+            and (ev.get("output_verified") is not True or validated_review(ev.get("review_summary"), scope) is None)
+        ):
             state = "unknown"
 
         # Deduplicate consecutive identical (scope, state) events except initial t_ms=0 working.
         if trace_events and trace_events[-1].scope == scope and trace_events[-1].state == state:
             continue
+        sources.append(ev)
         trace_events.append(TraceEvent(t_ms=t_ms, scope=scope, state=state))
         last_t = t_ms
 
-    return ReplayTrace(
+    trace = ReplayTrace(
         scenario=scenario,
         scope=monitored_scope,
         deadline_ms=deadline_ms,
         events=tuple(trace_events),
     )
+    return trace, sources
+
+
+def _workflow_evidence(trace: ReplayTrace, sources: list[dict[str, Any]], index: int | None, toolkit: str) -> bool:
+    """Check the cause of a decision, including why the replay abstained."""
+    if index is None or trace.scope != "book-a" or trace.events[0] != TraceEvent(0, "book-a", "working"):
+        return False
+    if sources[0]["method"] != "uia_batched" or sources[0].get("uia_confirmed") is not True:
+        return False
+    if any(row.get("toolkit") != toolkit for row in sources):
+        return False
+    expected = {
+        "ready": "ready",
+        "transient": "error",
+        "conflict": "overwrite",
+        "held": "held",
+        "stopped": "stop",
+        "switched": "ready",
+        "late": "ready",
+        "unknown": "unknown",
+    }
+    event, source = trace.events[index], sources[index]
+    if event.scope != ("book-b" if trace.scenario == "switched" else "book-a"):
+        return False
+    if event.state != expected[trace.scenario] or event.state != source.get("state"):
+        return False
+    if event.t_ms == 0 or (event.t_ms >= trace.deadline_ms) != (trace.scenario == "late"):
+        return False
+    if trace.scenario == "unknown":
+        return (
+            source["method"] == "visual_fallback"
+            and source.get("uia_confirmed") is False
+            and source.get("visual_delta", 0) > 0
+        )
+    return source.get("uia_confirmed") is True
 
 
 def export_workflow_traces(
@@ -701,22 +752,21 @@ def export_workflow_traces(
             continue
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         observed = _read_jsonl(obs_path)
-        trace = build_observed_replay_trace(
-            scenario=scenario,
-            monitored_scope=meta["scope"],
-            deadline_ms=int(meta["deadline_ms"]),
-            observed_events=observed,
-        )
+        trace, sources = _trace_and_sources(scenario, meta["scope"], int(meta["deadline_ms"]), observed)
         out_file = out_traces_dir / f"{scenario}.json"
         write_trace(out_file, trace)
         # Re-read and strictly validate the emitted file on disk.
         reloaded = load_trace(out_file)
-        # Only prepare a review summary if the observer itself verified the synthetic output on ready.
-        verified_summary = None
-        for ev in observed:
-            if ev.get("kind", "event") == "event" and ev.get("output_verified") and ev.get("review_summary"):
-                verified_summary = ev["review_summary"]
-                break
+        # The first in-scope ready ends replay. Never borrow another reader's
+        # verification, even if its observation has the same timestamp.
+        verified_summary = next(
+            (
+                row["review_summary"]
+                for ev, row in zip(reloaded.events, sources, strict=True)
+                if ev.state == "ready" and ev.scope == reloaded.scope
+            ),
+            None,
+        )
         outcome = evaluate_workflow(reloaded, verified_output=verified_summary)
         results.append(
             {
@@ -724,7 +774,9 @@ def export_workflow_traces(
                 "scenario": scenario,
                 "trace_file": out_file.name,
                 "event_count": len(reloaded.events),
+                "deadline_ms": reloaded.deadline_ms,
                 "decision": outcome.decision,
+                "evidence_ok": _workflow_evidence(reloaded, sources, outcome.event_index, toolkit),
                 "event_index": outcome.event_index,
                 "t_ms": outcome.t_ms,
                 "review_summary": outcome.review_summary,
@@ -928,7 +980,7 @@ def simulate_run(
         # Simulate the 8 #295 workflow scenarios independently per scenario.
         wf_dir = out_dir / "workflow_raw"
         wf_dir.mkdir(parents=True, exist_ok=True)
-        for wf in generate_workflow_schedule(toolkit, fast_late=False):
+        for wf in generate_workflow_schedule(toolkit, fast_late=smoke):
             sc = wf["scenario"]
             wf_obs: list[dict[str, Any]] = [
                 {

@@ -326,6 +326,12 @@ def test_shared_workflow_decisions() -> None:
     assert ok.decision == "notify"
     assert ok.review_summary == verified
 
+    for invalid in (dict(verified, scope="book-b"), dict(verified, verified=False), dict(verified, path="extra")):
+        assert (
+            replay_v1.evaluate_workflow(_trace("ready", 850, "book-a", "ready"), verified_output=invalid).decision
+            == "abstain"
+        )
+
     # Ready WITHOUT verified output -> abstain (never trust unverified ready)
     unverified = replay_v1.evaluate_workflow(_trace("ready", 850, "book-a", "ready"), verified_output=None)
     assert unverified.decision == "abstain"
@@ -552,6 +558,7 @@ def test_offline_simulation_120_trials_and_295_traces(tmp_path: Path) -> None:
             assert parsed.scenario == sc
             assert parsed.scope == "book-a"
             assert by_key[(tk, sc)]["decision"] == expected_dec
+            assert by_key[(tk, sc)]["evidence_ok"]
             if sc == "ready":
                 assert by_key[(tk, sc)]["review_summary"] == {
                     "scope": "book-a",
@@ -564,6 +571,8 @@ def test_offline_simulation_120_trials_and_295_traces(tmp_path: Path) -> None:
 def test_cli_smoke_and_validate_traces(tmp_path: Path) -> None:
     rc = perception_lab.main(["simulate", "--smoke", "--seed", "7", "--out", str(tmp_path)])
     assert rc == 0
+    late = replay_v1.load_trace(tmp_path / "traces_wpf/late.json")
+    assert late.deadline_ms == 1500 and late.events[1].t_ms >= late.deadline_ms
     rc_val = perception_lab.main(["validate-traces", "--trace-dir", str(tmp_path / "traces_wpf")])
     assert rc_val == 0
 
@@ -684,3 +693,49 @@ def test_csharp_sources_compile_cleanly_as_csharp5_with_roslyn(tmp_path: Path) -
             check=False,
         )
         assert res.returncode == 0, f"Roslyn C# 5 compile check failed for {cs_name}:\n{res.stdout}\n{res.stderr}"
+
+
+def test_smoke_requires_the_reason_for_abstention(tmp_path: Path) -> None:
+    perception_lab.simulate_run(seed=7, total_trials=120, smoke=True, out_dir=tmp_path)
+    raw = tmp_path / "workflow_raw"
+    for case in ("held", "stopped", "switched", "late", "unknown"):
+        log = raw / f"workflow_obs_wpf_{case}.jsonl"
+        baseline = log.read_text().splitlines()[0]
+        log.write_text(baseline + "\n")
+    results = perception_lab.export_workflow_traces(raw, tmp_path / "traces", "wpf")
+    abstained = [r for r in results if r["decision"] == "abstain"]
+    assert len(abstained) == 5
+    assert all(not r["evidence_ok"] for r in abstained)
+
+
+def test_smoke_rejects_wrong_signal_and_late_hold(tmp_path: Path) -> None:
+    perception_lab.simulate_run(seed=7, total_trials=120, smoke=True, out_dir=tmp_path)
+    raw = tmp_path / "workflow_raw"
+    for case, patch in (
+        ("held", {"state": "stop"}),
+        ("stopped", {"t_ms": 5000}),
+        ("unknown", {"method": "uia_batched"}),
+        ("late", {"state": "error"}),
+        ("transient", {"toolkit": "winforms"}),
+    ):
+        log = raw / f"workflow_obs_wpf_{case}.jsonl"
+        rows = perception_lab._read_jsonl(log)
+        rows[1].update(patch)
+        perception_lab._write_jsonl(log, rows)
+    results = perception_lab.export_workflow_traces(raw, tmp_path / "traces", "wpf")
+    assert {r["scenario"] for r in results if r["evidence_ok"]} == {"ready", "switched", "conflict"}
+
+
+@pytest.mark.parametrize("patch", [{"review_summary": None}, {"uia_confirmed": False}, {"output_verified": "false"}])
+def test_ready_cannot_borrow_verification_from_poll_or_later_event(tmp_path: Path, patch: dict) -> None:
+    perception_lab.simulate_run(seed=7, total_trials=120, smoke=True, out_dir=tmp_path)
+    raw = tmp_path / "workflow_raw"
+    log = raw / "workflow_obs_wpf_ready.jsonl"
+    baseline, ready = perception_lab._read_jsonl(log)
+    perception_lab._write_jsonl(log, [baseline, dict(ready, method="poll"), ready | patch, dict(ready, t_ms=950)])
+    results = perception_lab.export_workflow_traces(raw, tmp_path / "traces", "wpf")
+    outcome = next(r for r in results if r["scenario"] == "ready")
+    assert outcome["decision"] == "abstain"
+    assert outcome["review_summary"] is None
+    assert not outcome["evidence_ok"]
+    assert replay_v1.load_trace(tmp_path / "traces/ready.json").events[1].state == "unknown"
