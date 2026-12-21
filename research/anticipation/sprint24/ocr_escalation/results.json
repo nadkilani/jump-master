@@ -1,0 +1,977 @@
+{
+  "overall": {
+    "total": 48,
+    "full_ok": 17,
+    "full_p50_ms": 494.9,
+    "crop_ok": 35,
+    "crop_p50_ms": 234.4,
+    "ax_ok": 47,
+    "ax_p50_ms": 0.2,
+    "ocr_escalations": 12
+  },
+  "by_category": {
+    "toast_unknown_pos": {
+      "total": 12,
+      "full_ok": 0,
+      "full_p50_ms": 476.4,
+      "crop_ok": 12,
+      "crop_p50_ms": 237.5,
+      "ax_ok": 12,
+      "ax_p50_ms": 0.2,
+      "ocr_escalations": 0,
+      "residual_misses": []
+    },
+    "canvas_banner": {
+      "total": 12,
+      "full_ok": 8,
+      "full_p50_ms": 510.0,
+      "crop_ok": 11,
+      "crop_p50_ms": 219.3,
+      "ax_ok": 11,
+      "ax_p50_ms": 219.3,
+      "ocr_escalations": 12,
+      "residual_misses": [
+        {
+          "message": "Sync conflict in Q3.xlsx",
+          "got": "Sync conflict in Q3.xIsx"
+        }
+      ]
+    },
+    "low_contrast_badge": {
+      "total": 12,
+      "full_ok": 0,
+      "full_p50_ms": 489.2,
+      "crop_ok": 0,
+      "crop_p50_ms": 236.1,
+      "ax_ok": 12,
+      "ax_p50_ms": 0.2,
+      "ocr_escalations": 0,
+      "residual_misses": []
+    },
+    "tiny_status_bar": {
+      "total": 12,
+      "full_ok": 9,
+      "full_p50_ms": 514.1,
+      "crop_ok": 12,
+      "crop_p50_ms": 232.9,
+      "ax_ok": 12,
+      "ax_p50_ms": 0.2,
+      "ocr_escalations": 0,
+      "residual_misses": []
+    }
+  },
+  "rows": [
+    {
+      "id": 0,
+      "category": "toast_unknown_pos",
+      "message": "Export failed: disk full",
+      "bbox": [
+        43,
+        516,
+        233,
+        569
+      ],
+      "full_ok": false,
+      "full_ms": 496.01,
+      "crop_ok": true,
+      "crop_ms": 340.41,
+      "crop_text": "Export failed: disk full",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 1,
+      "category": "toast_unknown_pos",
+      "message": "Sync conflict in Q3.xlsx",
+      "bbox": [
+        81,
+        239,
+        283,
+        292
+      ],
+      "full_ok": false,
+      "full_ms": 477.43,
+      "crop_ok": true,
+      "crop_ms": 294.61,
+      "crop_text": "Sync conflict in Q3.xlsx",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 2,
+      "category": "toast_unknown_pos",
+      "message": "Cell B14 locked by Alex",
+      "bbox": [
+        776,
+        483,
+        981,
+        536
+      ],
+      "full_ok": false,
+      "full_ms": 503.03,
+      "crop_ok": true,
+      "crop_ms": 238.71,
+      "crop_text": "Cell B14 locked by Alex",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 3,
+      "category": "toast_unknown_pos",
+      "message": "Connection lost - retry",
+      "bbox": [
+        422,
+        546,
+        617,
+        599
+      ],
+      "full_ok": false,
+      "full_ms": 465.98,
+      "crop_ok": true,
+      "crop_ms": 228.29,
+      "crop_text": "Connection lost - retry",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 4,
+      "category": "toast_unknown_pos",
+      "message": "Saved draft to Sheet2!A12",
+      "bbox": [
+        166,
+        386,
+        390,
+        439
+      ],
+      "full_ok": false,
+      "full_ms": 479.31,
+      "crop_ok": true,
+      "crop_ms": 243.05,
+      "crop_text": "Saved draft to Sheet2!A12",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 5,
+      "category": "toast_unknown_pos",
+      "message": "Range C42:F88 read only",
+      "bbox": [
+        446,
+        571,
+        666,
+        624
+      ],
+      "full_ok": false,
+      "full_ms": 475.29,
+      "crop_ok": true,
+      "crop_ms": 236.23,
+      "crop_text": "Range C42:F88 read only",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 6,
+      "category": "toast_unknown_pos",
+      "message": "Permission denied ERR-409",
+      "bbox": [
+        342,
+        501,
+        579,
+        554
+      ],
+      "full_ok": false,
+      "full_ms": 473.83,
+      "crop_ok": true,
+      "crop_ms": 232.83,
+      "crop_text": "Permission denied ERR-409",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 7,
+      "category": "toast_unknown_pos",
+      "message": "Upload paused at 64%",
+      "bbox": [
+        443,
+        452,
+        643,
+        505
+      ],
+      "full_ok": false,
+      "full_ms": 461.99,
+      "crop_ok": true,
+      "crop_ms": 226.14,
+      "crop_text": "Upload paused at 64%",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 8,
+      "category": "toast_unknown_pos",
+      "message": "Formula error in D19",
+      "bbox": [
+        499,
+        515,
+        685,
+        568
+      ],
+      "full_ok": false,
+      "full_ms": 487.25,
+      "crop_ok": true,
+      "crop_ms": 228.67,
+      "crop_text": "Formula error in D19",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 9,
+      "category": "toast_unknown_pos",
+      "message": "Backup complete 14:20",
+      "bbox": [
+        555,
+        558,
+        760,
+        611
+      ],
+      "full_ok": false,
+      "full_ms": 455.66,
+      "crop_ok": true,
+      "crop_ms": 274.17,
+      "crop_text": "Backup complete 14:20",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 10,
+      "category": "toast_unknown_pos",
+      "message": "Printer offline: Queue 3",
+      "bbox": [
+        129,
+        329,
+        331,
+        382
+      ],
+      "full_ok": false,
+      "full_ms": 467.96,
+      "crop_ok": true,
+      "crop_ms": 231.19,
+      "crop_text": "Printer offline: Queue 3",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 11,
+      "category": "toast_unknown_pos",
+      "message": "Filter applied: 128 rows",
+      "bbox": [
+        674,
+        381,
+        877,
+        434
+      ],
+      "full_ok": false,
+      "full_ms": 530.68,
+      "crop_ok": true,
+      "crop_ms": 304.6,
+      "crop_text": "Filter applied: 128 rows",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 12,
+      "category": "canvas_banner",
+      "message": "Export failed: disk full",
+      "bbox": [
+        449,
+        400,
+        825,
+        460
+      ],
+      "full_ok": true,
+      "full_ms": 502.72,
+      "crop_ok": true,
+      "crop_ms": 218.83,
+      "crop_text": "Export failed: disk full",
+      "ax_ok": true,
+      "ax_ms": 218.83,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 13,
+      "category": "canvas_banner",
+      "message": "Sync conflict in Q3.xlsx",
+      "bbox": [
+        64,
+        286,
+        440,
+        346
+      ],
+      "full_ok": false,
+      "full_ms": 512.98,
+      "crop_ok": false,
+      "crop_ms": 214.26,
+      "crop_text": "Sync conflict in Q3.xIsx",
+      "ax_ok": false,
+      "ax_ms": 214.26,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 14,
+      "category": "canvas_banner",
+      "message": "Cell B14 locked by Alex",
+      "bbox": [
+        387,
+        317,
+        763,
+        377
+      ],
+      "full_ok": true,
+      "full_ms": 498.35,
+      "crop_ok": true,
+      "crop_ms": 218.58,
+      "crop_text": "Cell B14 locked by Alex",
+      "ax_ok": true,
+      "ax_ms": 218.58,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 15,
+      "category": "canvas_banner",
+      "message": "Connection lost - retry",
+      "bbox": [
+        319,
+        552,
+        695,
+        612
+      ],
+      "full_ok": false,
+      "full_ms": 467.49,
+      "crop_ok": true,
+      "crop_ms": 323.5,
+      "crop_text": "Connection lost - retry",
+      "ax_ok": true,
+      "ax_ms": 323.5,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 16,
+      "category": "canvas_banner",
+      "message": "Saved draft to Sheet2!A12",
+      "bbox": [
+        599,
+        286,
+        975,
+        346
+      ],
+      "full_ok": true,
+      "full_ms": 726.93,
+      "crop_ok": true,
+      "crop_ms": 284.09,
+      "crop_text": "Saved draft to Sheet2!A12",
+      "ax_ok": true,
+      "ax_ms": 284.09,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 17,
+      "category": "canvas_banner",
+      "message": "Range C42:F88 read only",
+      "bbox": [
+        251,
+        570,
+        627,
+        630
+      ],
+      "full_ok": true,
+      "full_ms": 926.15,
+      "crop_ok": true,
+      "crop_ms": 226.71,
+      "crop_text": "Range C42:F88 read only",
+      "ax_ok": true,
+      "ax_ms": 226.71,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 18,
+      "category": "canvas_banner",
+      "message": "Permission denied ERR-409",
+      "bbox": [
+        239,
+        577,
+        615,
+        637
+      ],
+      "full_ok": false,
+      "full_ms": 601.84,
+      "crop_ok": true,
+      "crop_ms": 242.4,
+      "crop_text": "Permission denied ERR-409",
+      "ax_ok": true,
+      "ax_ms": 242.4,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 19,
+      "category": "canvas_banner",
+      "message": "Upload paused at 64%",
+      "bbox": [
+        397,
+        442,
+        773,
+        502
+      ],
+      "full_ok": true,
+      "full_ms": 592.54,
+      "crop_ok": true,
+      "crop_ms": 219.83,
+      "crop_text": "Upload paused at 64%",
+      "ax_ok": true,
+      "ax_ms": 219.83,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 20,
+      "category": "canvas_banner",
+      "message": "Formula error in D19",
+      "bbox": [
+        507,
+        423,
+        883,
+        483
+      ],
+      "full_ok": true,
+      "full_ms": 493.77,
+      "crop_ok": true,
+      "crop_ms": 281.8,
+      "crop_text": "Formula error in D19",
+      "ax_ok": true,
+      "ax_ms": 281.8,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 21,
+      "category": "canvas_banner",
+      "message": "Backup complete 14:20",
+      "bbox": [
+        354,
+        262,
+        730,
+        322
+      ],
+      "full_ok": true,
+      "full_ms": 518.05,
+      "crop_ok": true,
+      "crop_ms": 216.08,
+      "crop_text": "Backup complete 14:20",
+      "ax_ok": true,
+      "ax_ms": 216.08,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 22,
+      "category": "canvas_banner",
+      "message": "Printer offline: Queue 3",
+      "bbox": [
+        771,
+        461,
+        1147,
+        521
+      ],
+      "full_ok": true,
+      "full_ms": 506.93,
+      "crop_ok": true,
+      "crop_ms": 217.49,
+      "crop_text": "Printer offline: Queue 3",
+      "ax_ok": true,
+      "ax_ms": 217.49,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 23,
+      "category": "canvas_banner",
+      "message": "Filter applied: 128 rows",
+      "bbox": [
+        707,
+        491,
+        1083,
+        551
+      ],
+      "full_ok": false,
+      "full_ms": 460.03,
+      "crop_ok": true,
+      "crop_ms": 215.95,
+      "crop_text": "Filter applied: 128 rows",
+      "ax_ok": true,
+      "ax_ms": 215.95,
+      "ax_used_ocr": true
+    },
+    {
+      "id": 24,
+      "category": "low_contrast_badge",
+      "message": "Export failed: disk full",
+      "bbox": [
+        132,
+        421,
+        295,
+        464
+      ],
+      "full_ok": false,
+      "full_ms": 460.9,
+      "crop_ok": false,
+      "crop_ms": 219.31,
+      "crop_text": "Poor aes ase",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 25,
+      "category": "low_contrast_badge",
+      "message": "Sync conflict in Q3.xlsx",
+      "bbox": [
+        164,
+        523,
+        338,
+        566
+      ],
+      "full_ok": false,
+      "full_ms": 490.71,
+      "crop_ok": false,
+      "crop_ms": 235.92,
+      "crop_text": "B sync contin gas J",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 26,
+      "category": "low_contrast_badge",
+      "message": "Cell B14 locked by Alex",
+      "bbox": [
+        537,
+        407,
+        713,
+        450
+      ],
+      "full_ok": false,
+      "full_ms": 461.63,
+      "crop_ok": false,
+      "crop_ms": 229.99,
+      "crop_text": "Bei ers ioctes by ater",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 27,
+      "category": "low_contrast_badge",
+      "message": "Connection lost - retry",
+      "bbox": [
+        475,
+        563,
+        642,
+        606
+      ],
+      "full_ok": false,
+      "full_ms": 486.25,
+      "crop_ok": false,
+      "crop_ms": 237.71,
+      "crop_text": "I connecionost-rety J",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 28,
+      "category": "low_contrast_badge",
+      "message": "Saved draft to Sheet2!A12",
+      "bbox": [
+        593,
+        434,
+        786,
+        477
+      ],
+      "full_ok": false,
+      "full_ms": 468.54,
+      "crop_ok": false,
+      "crop_ms": 234.51,
+      "crop_text": "J saved ratio seozni2 J",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 29,
+      "category": "low_contrast_badge",
+      "message": "Range C42:F88 read only",
+      "bbox": [
+        766,
+        264,
+        955,
+        307
+      ],
+      "full_ok": false,
+      "full_ms": 487.77,
+      "crop_ok": false,
+      "crop_ms": 227.47,
+      "crop_text": "I ange cree ead ony J",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 30,
+      "category": "low_contrast_badge",
+      "message": "Permission denied ERR-409",
+      "bbox": [
+        273,
+        441,
+        477,
+        484
+      ],
+      "full_ok": false,
+      "full_ms": 522.51,
+      "crop_ok": false,
+      "crop_ms": 468.42,
+      "crop_text": "De enie FRR-A",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 31,
+      "category": "low_contrast_badge",
+      "message": "Upload paused at 64%",
+      "bbox": [
+        92,
+        305,
+        264,
+        348
+      ],
+      "full_ok": false,
+      "full_ms": 592.12,
+      "crop_ok": false,
+      "crop_ms": 264.44,
+      "crop_text": "J rica pauses asa J",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 32,
+      "category": "low_contrast_badge",
+      "message": "Formula error in D19",
+      "bbox": [
+        248,
+        495,
+        408,
+        538
+      ],
+      "full_ok": false,
+      "full_ms": 696.13,
+      "crop_ok": false,
+      "crop_ms": 324.83,
+      "crop_text": "f Fomia erorino J",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 33,
+      "category": "low_contrast_badge",
+      "message": "Backup complete 14:20",
+      "bbox": [
+        376,
+        251,
+        552,
+        294
+      ],
+      "full_ok": false,
+      "full_ms": 515.58,
+      "crop_ok": false,
+      "crop_ms": 273.01,
+      "crop_text": "B caciup complet 1220 F",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 34,
+      "category": "low_contrast_badge",
+      "message": "Printer offline: Queue 3",
+      "bbox": [
+        194,
+        484,
+        367,
+        527
+      ],
+      "full_ok": false,
+      "full_ms": 510.17,
+      "crop_ok": false,
+      "crop_ms": 230.67,
+      "crop_text": "U Prirotine: que 3",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 35,
+      "category": "low_contrast_badge",
+      "message": "Filter applied: 128 rows",
+      "bbox": [
+        410,
+        241,
+        584,
+        284
+      ],
+      "full_ok": false,
+      "full_ms": 473.73,
+      "crop_ok": false,
+      "crop_ms": 236.23,
+      "crop_text": "Biter appied: 120,05",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 36,
+      "category": "tiny_status_bar",
+      "message": "Export failed: disk full",
+      "bbox": [
+        403,
+        686,
+        580,
+        717
+      ],
+      "full_ok": false,
+      "full_ms": 475.59,
+      "crop_ok": true,
+      "crop_ms": 228.06,
+      "crop_text": "Export failed: disk full",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 37,
+      "category": "tiny_status_bar",
+      "message": "Sync conflict in Q3.xlsx",
+      "bbox": [
+        791,
+        686,
+        968,
+        717
+      ],
+      "full_ok": false,
+      "full_ms": 484.4,
+      "crop_ok": true,
+      "crop_ms": 300.15,
+      "crop_text": "Sync conflict in Q3.xlsx",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 38,
+      "category": "tiny_status_bar",
+      "message": "Cell B14 locked by Alex",
+      "bbox": [
+        751,
+        686,
+        921,
+        717
+      ],
+      "full_ok": true,
+      "full_ms": 531.21,
+      "crop_ok": true,
+      "crop_ms": 223.88,
+      "crop_text": "Cell B14 locked by Alex",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 39,
+      "category": "tiny_status_bar",
+      "message": "Connection lost - retry",
+      "bbox": [
+        692,
+        686,
+        862,
+        717
+      ],
+      "full_ok": true,
+      "full_ms": 522.22,
+      "crop_ok": true,
+      "crop_ms": 265.81,
+      "crop_text": "Connection lost - retry",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 40,
+      "category": "tiny_status_bar",
+      "message": "Saved draft to Sheet2!A12",
+      "bbox": [
+        648,
+        686,
+        831,
+        717
+      ],
+      "full_ok": true,
+      "full_ms": 537.79,
+      "crop_ok": true,
+      "crop_ms": 231.4,
+      "crop_text": "Saved draft to Sheet2!A12",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 41,
+      "category": "tiny_status_bar",
+      "message": "Range C42:F88 read only",
+      "bbox": [
+        461,
+        686,
+        631,
+        717
+      ],
+      "full_ok": true,
+      "full_ms": 634.63,
+      "crop_ok": true,
+      "crop_ms": 234.56,
+      "crop_text": "Range C42:F88 read only",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 42,
+      "category": "tiny_status_bar",
+      "message": "Permission denied ERR-409",
+      "bbox": [
+        764,
+        686,
+        947,
+        717
+      ],
+      "full_ok": false,
+      "full_ms": 586.87,
+      "crop_ok": true,
+      "crop_ms": 238.58,
+      "crop_text": "Permission denied ERR-409",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 43,
+      "category": "tiny_status_bar",
+      "message": "Upload paused at 64%",
+      "bbox": [
+        764,
+        686,
+        916,
+        717
+      ],
+      "full_ok": true,
+      "full_ms": 505.99,
+      "crop_ok": true,
+      "crop_ms": 243.42,
+      "crop_text": "Upload paused at 64%",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 44,
+      "category": "tiny_status_bar",
+      "message": "Formula error in D19",
+      "bbox": [
+        335,
+        686,
+        487,
+        717
+      ],
+      "full_ok": true,
+      "full_ms": 558.96,
+      "crop_ok": true,
+      "crop_ms": 234.38,
+      "crop_text": "Formula error in D19",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 45,
+      "category": "tiny_status_bar",
+      "message": "Backup complete 14:20",
+      "bbox": [
+        152,
+        686,
+        310,
+        717
+      ],
+      "full_ok": true,
+      "full_ms": 484.93,
+      "crop_ok": true,
+      "crop_ms": 228.6,
+      "crop_text": "Backup complete 14:20",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 46,
+      "category": "tiny_status_bar",
+      "message": "Printer offline: Queue 3",
+      "bbox": [
+        624,
+        686,
+        801,
+        717
+      ],
+      "full_ok": true,
+      "full_ms": 489.95,
+      "crop_ok": true,
+      "crop_ms": 227.87,
+      "crop_text": "Printer offline: Queue 3",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    },
+    {
+      "id": 47,
+      "category": "tiny_status_bar",
+      "message": "Filter applied: 128 rows",
+      "bbox": [
+        707,
+        686,
+        884,
+        717
+      ],
+      "full_ok": true,
+      "full_ms": 473.91,
+      "crop_ok": true,
+      "crop_ms": 224.61,
+      "crop_text": "Filter applied: 128 rows",
+      "ax_ok": true,
+      "ax_ms": 0.2,
+      "ax_used_ocr": false
+    }
+  ]
+}
