@@ -66,3 +66,16 @@ GUARDED_LOCAL = _RULE.replace(
         return [state, "gap"];
     }""",
 )
+
+# Deliver both observations. Only an explicitly empty wait may share its
+# return trip with the next observation. Bound each invocation to one proposal.
+BUFFERED = """async args => {
+    const once = GUARDED;
+    const [state, accepted] = await once(args);
+    if (accepted !== null || state.stopped || state.epoch === args[0] ||
+        state.instruction !== "Waiting" || state.labels.length !== 0) {
+        return [[state], accepted];
+    }
+    const [next, result] = await once([state.epoch, args[1], state]);
+    return [[state, next], result];
+}""".replace("GUARDED", GUARDED_LOCAL)

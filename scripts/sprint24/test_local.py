@@ -5,7 +5,7 @@ import unittest
 from playwright.sync_api import sync_playwright
 
 from .bench import cases, run
-from .policy import GUARDED_LOCAL, LOCAL, choose
+from .policy import BUFFERED, GUARDED_LOCAL, LOCAL, choose
 
 
 class LocalTests(unittest.TestCase):
@@ -91,3 +91,50 @@ class LocalTests(unittest.TestCase):
         self.page.evaluate("state.stopped = true")
         self.assertIsNone(self.page.evaluate(GUARDED_LOCAL, [1, 1, first])[1])
         self.assertEqual(self.page.evaluate("calls"), 1)
+
+    def test_bounded_buffer_keeps_warnings_gaps_and_stops(self):
+        for epoch, text, labels, stopped, expected in (
+            (2, "Export failed", [], False, None),
+            (2, "Paused", ["A"], False, None),
+            (2, "Waiting", [], False, None),
+            (1, "cancelled", [], True, None),
+            (3, "A", ["A"], False, "gap"),
+            (2, "A", ["A", "A"], False, None),
+            (2, "A", ["A"], False, True),
+        ):
+            change = dict(epoch=epoch, instruction=text, labels=labels, stopped=stopped)
+            observations, result = self.page.evaluate(
+                """change => {
+                    let state = {epoch: 1, instruction: "Waiting", labels: [], stopped: false};
+                    window.snapshot = () => state;
+                    window.calls = 0;
+                    window.propose = p => { calls++; return true; };
+                    const pending = ("""
+                + BUFFERED
+                + """)([-1, -1, null]);
+                    setTimeout(() => {
+                        state = change;
+                        document.body.replaceChildren("updated");
+                    }, 0);
+                    return pending;
+                }""",
+                change,
+            )
+            self.assertEqual(observations[0]["instruction"], "Waiting")
+            self.assertEqual(observations[1:], [change])
+            self.assertEqual(result, expected)
+            self.assertEqual(self.page.evaluate("calls"), int(expected is True))
+
+    def test_buffer_never_waits_past_the_first_action_or_failure(self):
+        for text, labels, expected in (("A", ["A"], False), ("Export failed", [], None)):
+            first = dict(epoch=1, instruction=text, labels=labels, stopped=False)
+            self.page.evaluate(
+                """s => {
+                window.snapshot = () => s;
+                window.calls = 0;
+                window.propose = p => { calls++; return false; };
+            }""",
+                first,
+            )
+            self.assertEqual(self.page.evaluate(BUFFERED, [-1, -1, None]), [[first], expected])
+            self.assertEqual(self.page.evaluate("calls"), int(expected is False))

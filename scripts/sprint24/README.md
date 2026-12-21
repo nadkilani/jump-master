@@ -799,3 +799,70 @@ an unbroken count alone cannot establish completeness. Keep ordinary
 failure collection and cancel checks active. Verify all recorded raw
 durations against the three-second limit, which the driver checks before
 each read.
+
+## Revocation across a process boundary
+
+An [unofficial Skydive documentation mirror](https://github.com/jaykv/docs/blob/b5cf60dbbf0a652562b2f6363ec08b974ba42882/mirror/codex/features/skydive.md#L83-L96)
+distinguishes steering, mouse or keyboard takeover with possible resumption
+and explicit stop. Treat this as indirect behavioral evidence only. The
+separate [DiveBench scripted-controller test](https://github.com/wind127/DiveBench/blob/f02985e2cd4364cb4240835d8a00b1c8d3540949/docs/RESULTS.md#L48-L74)
+shows why first choices matter. At a requested 120 ms change the first-frame
+controller chose the right destination first in 0/6 trials versus 6/6 for
+the latest-frame controller. At 200 ms the latter fell from 3/6 to 0/6 on
+repeat. These are small scripted trials with variable actual timing.
+Neither source measures comparable Skydive latency.
+
+```sh
+python -m unittest scripts.sprint24.test_fence
+for i in 1994 1995; do
+  python -m scripts.sprint24.fence --seed "$i" --count 10000
+done
+```
+
+Use the same trials for all three policies. A spawned process prepares
+a unique-label match on a synthetic board. The label and local generation
+stay unchanged across scope replacement. A parent holds the original
+ticket with the request. Revoke before the host read, before sending,
+before recording or after recording. The worker can learn about the
+revocation before sending, acknowledge it after sending, or still be
+unaware when the result is recorded. Message barriers set the order.
+The frequency of these races is artificial. Keep intervening stops,
+ambiguous instructions, same-label replacements, late transcripts and
+legitimate earlier completions in the denominator.
+
+Compare relying on the worker's local view, adding a read of host
+state before the worker queues its reply, and consuming the original
+ticket on the same serialized owner that appends the inert log entry.
+All three carry a separate failure flag even on abstention. Count the
+first stale record independently from a repeated delivery of the same
+reply. The controls have no extra deduplication. Require an explicit
+new submission for a replacement or resolved hold. Takeover, stop and
+disconnect close this lab watch permanently.
+
+Measure clean submission through log append separately on the parent's
+monotonic clock without intervention barriers. The middle policy has
+an extra pipe exchange. Exclude cold startup. An undetected user stop
+cannot be enforced by any tested arm. This test ends at the log. An
+acknowledgment followed by another queue or an external OS call creates
+a new gap. Do not use a worker reply as permission.
+
+## Bounded delivery beside the observer
+
+```sh
+python -m unittest scripts.sprint24.test_local
+for i in 1996 1997; do
+  python -m scripts.sprint24.bench --buffered --seed "$i" --trials 100 --raw ".scratch/buffer-$i.json"
+done
+python -m scripts.sprint24.paired --base guarded_local --candidate buffered .scratch/buffer-199{6,7}.json
+python -m scripts.sprint24.paired --base poll --candidate buffered .scratch/buffer-199{6,7}.json
+```
+
+Test whether one fewer return trip per empty wait can reduce driver
+CPU without the earlier coalescing policy's deadline losses. Only a
+new, explicitly empty waiting observation may travel with the next
+update. Return both snapshots in order and count both reads. Apply
+the continuity check to each. Stop on an unexplained gap. A warning,
+hold, repeated watchdog observation, proposal or terminal state ends
+the call immediately. The second observation ends it unconditionally.
+Each invocation still permits at most one proposal through the fixture
+gate. The fixed page, 125 ms watchdog and scoring are unchanged.
