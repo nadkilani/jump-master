@@ -3030,3 +3030,128 @@ Use fresh primary seeds starting at 2498 and training seeds from
 257. Compare refreshed ETA and within-ETA by source per regime,
 including all failure counts and missing readings. Next two-hour
 review at 09:25 UTC. No locked draws yet.
+
+## 09:03 UTC — unreliable status and a 32-tree preparation model
+
+[Status comparison](README.md#status-from-another-job) at 5a83017
+on ec8af07. Three fits on 128,000 masked web jobs each, seeds
+257–259. Same examples and capacity across four variants. Fresh
+development seeds 2498–2527 yielded 24,210 opportunities in 60,000
+four-job groups. No new browser policy. Carry forward the isolated
+06:35 Chromium trials on 2154 and 2155 for the first four measures.
+20/20 cancellations exact per arm. Captured had 127/900 steps
+rounded to zero on the pre-paint clock. Separate scheduler trial.
+
+| Policy | Reaction p95 ms | Workflow median ms | Exact by 500 ms | Correct by 40 ms | Useful hits (recall) | Failed hits | Wasted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Poll + ETA | 55.5 | 505.15 | 81/180 | 57/80 | 12,928 (53.40%) | 1,347 | 47,072 |
+| Captured + boosted | .4 | 366.30 | 176/180 | 80/80 | 17,409 (71.91%) | 2,281 | 42,591 |
+| Captured + direct | .4 | 366.30 | 176/180 | 80/80 | 17,944 (74.12%) | 2,454 | 42,056 |
+| Captured + ordinary sparse | .4 | 366.30 | 176/180 | 80/80 | 17,735 (73.25%) | 2,390 | 42,265 |
+| Captured + blind | .4 | 366.30 | 176/180 | 80/80 | 17,432 (72.00%) | 2,287 | 42,568 |
+| Captured + drop half | .4 | 366.30 | 176/180 | 80/80 | 17,730 (73.23%) | 2,385 | 42,270 |
+| Captured + foreign half | .4 | 366.30 | 176/180 | 80/80 | 17,547 (72.48%) | 2,259 | 42,453 |
+
+The drop model gained 150, 67 and 104 useful preparations over
+boosted. Paired 95% intervals by block in points were [1.20, 2.53],
+[.21, 1.43] and [.65, 1.91]. Of 321 additional hits, 217 were
+ready jobs and 104 failures. Compared with ordinary sparse training
+it lost five hits and five failures. All three primary intervals
+versus ordinary crossed zero. The evidence for dropping status during
+training is resistance to unrelated signals, with gains of 146, 143
+and 126 hits versus ordinary [1.29, 2.35], [1.20, 2.34] and
+[1.04, 2.05] points. Selection confidence still needs work. Drop
+had higher selected Brier than boosted on every primary block,
+.1750/.1752/.1740 vs .1727/.1739/.1729. The policies choose
+different jobs, so this comparison also reflects job difficulty.
+
+| Scheduler | Late start | Unrelated status | Coarse meter | Median CPU µs | Wall median / p95 µs |
+|---|---:|---:|---:|---:|---:|
+| Boosted | 17,357 (2,318) | 16,841 (2,429) | 17,297 (2,293) | 80.63 | 80.15 / 195.83 |
+| Direct | 17,842 (2,328) | 17,153 (2,386) | 17,805 (2,464) | 163.40 | 162.88 / 368.27 |
+| Ordinary | 17,619 (2,264) | 16,882 (2,425) | 17,531 (2,379) | 68.94 | 68.46 / 161.30 |
+| Blind | 17,330 (2,225) | 17,432 (2,287) | 17,288 (2,288) | 64.73 | 64.25 / 162.33 |
+| Drop | 17,631 (2,285) | 17,297 (2,444) | 17,566 (2,391) | 65.72 | 65.27 / 158.06 |
+| Foreign | 17,440 (2,188) | 17,359 (2,319) | 17,376 (2,259) | 64.14 | 63.64 / 194.95 |
+
+Parentheses count failed hits. Each stress column reuses the
+same 60,000 groups. CPU and wall columns are medians of the three
+isolated 1,000-group timing summaries with 50 warmups each.
+Median CPU for drop fell 18.5% versus boosted. Its late-start
+advantage hid 33 fewer failed hits. On historical downloads it
+gained 6/8/6 hits on stable and 3/5/8 on burst, but changed by
+−1/+1/−2 on variable. No new transfer samples there.
+
+### Shared banner counterexample
+
+Seeds 2528–2530. Each family has 6,000 groups across fits. Every
+group contains only one held-out profile. Each cell shows useful
+hits with the failed subset. The broadcast pairs use the exact
+same pending jobs and labels. Blind scores matched exactly per job.
+
+| Profile | Offers | Clean boosted | Clean drop | Banner boosted | Banner drop |
+|---|---:|---:|---:|---:|---:|
+| Word | 3,226 | 2,349 (434) | 2,409 (456) | 2,335 (485) | 2,398 (529) |
+| Excel | 1,613 | 1,325 (192) | 1,340 (192) | 1,298 (216) | 1,323 (207) |
+| PowerPoint | 1,741 | 1,153 (525) | 1,190 (550) | 1,218 (595) | 1,225 (597) |
+| Media | 3,341 | 2,296 (215) | 2,358 (208) | 2,250 (224) | 2,322 (228) |
+
+The aggregate advantage over boosted in every family hides nine
+fewer Excel failure preparations with a shared banner and seven
+fewer media failure preparations on clean input. Keep boosted.
+Drop the foreign-feed approach for now. Its primary failure count
+regressed, even though its selected ECE10 looked good. No change
+to actual warning handling or verification.
+
+### 09:03 UTC — receipt, timeout and task completion
+
+Ran the [offline status audit and dry-run probe](README.md#lost-acknowledgement-after-a-receipt)
+at 9c2d304. Independently verified the pinned macOS data digest and
+counted 117 full and 24 zero grades for finished trials, two full
+and 15 zero grades for timeouts on Skydive build 1002610. The
+third-party driver grades later. This broader slice overlaps the earlier
+17 dialog pairs. The status alone cannot tell us whether the task
+succeeded. No Jump Master comparison or measured Windows effect.
+
+The new recorder probe delivered a late positive reply after a
+cancelled send or expired wait in nine cases on each revision.
+ec8af07 and #337 cac0f18 each produced six uncertain replies and
+three cancellations. #347 c78760b produced five uncertain replies
+and four cancellations, adding the server interruption. All 27
+had exactly one receipt and no success attributed to the late
+reply. The 18 earlier cases also passed per revision. The original
+ec8af07 output matched the earlier 0edfbae output byte for byte.
+This check ends after a single simulated request. It cannot rule
+out a subsequent retry by a planner or establish the actual state
+of a desktop.
+
+### 09:04 UTC — eight-minute checkpoint and queue
+
+On resumption at 08:56, 11 capacity batches had completed. Paused
+after 13 at 08:58:00. Three parallel deterministic fits and scores
+finished before the serial portable timings at 09:00:13–09:00:16.
+The profile audit and 175 Linux lab tests passed. Scoped Ruff checks,
+formatting and diff checks passed. Full `make ci` produced the same
+25 unrelated lint errors, with output identical to ec8af07. No
+product, fixture, primary scoring, dependency or CI changes.
+
+Capacity collection resumed at 09:01:13. At 09:04, 15 of 48 batches
+complete. Check `.scratch/s24/pipeline`, running processes and
+`.scratch/s24/shock.log`. Only if absent and incomplete resume using
+`bash .scratch/s24/start-shock.sh` with no pause file. Keep compute
+idle while timing. Hard stop for this worker at 00:41 UTC. Read
+results with `python .scratch/s24/read-race.py drop recover`.
+Use `root=.scratch/s24` for commands above. The earlier 206–208
+results in status are from profile_shift. Read 257–259 with
+`python .scratch/s24/read856.py` and `python .scratch/s24/show856.py`.
+Never add the same transfer cohort across multiple fits.
+
+1. Keep the drop model as a challenger. Test the interaction of
+   status loss with unknown start time on fresh groups. Attribute
+   the late failure deficit to profiles after scoring. Check whether
+   clock augmentation recovers failures without exchanging them for
+   ready hits. Avoid more variants of the foreign donor sampler.
+2. As capacity results arrive compare within-ETA to ETA on identical
+   fresh readings per regime, including visual failures and read cost.
+3. Next two-hour review at 09:25 UTC. Use development seeds from
+   2531 and training seeds from 260. The locked sample is untouched.

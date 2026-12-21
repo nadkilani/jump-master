@@ -1972,3 +1972,89 @@ do
   python -S -m scripts.sprint24.secant "$root" "$dest" --time
 done
 ```
+
+## Status from another job
+
+Keep the [sparse speed estimate](#fit-a-smaller-model-around-a-robust-speed-estimate)
+and the same 32-tree recipe. Compare ordinary training with three
+changes to the warning and retry history. Blind zeros both cues on
+every training example. Drop zeros them for half. Foreign replaces
+them on the same half with the history of a different training job.
+Randomly pair all 128,000 examples without replacement. Align the
+two final observations, then take the latest donor reading at or
+before each recipient timestamp. Default to false and zero before
+the donor starts. Keep labels, timings, meter noise, job order and
+all other inputs identical across arms.
+
+Train only on web jobs. The rankers never learn which inputs were
+altered. All are scored on the original inputs first. No change
+reaches real warnings, failure checks, cancellation or dispatch.
+Keep the existing stress views, including unrelated status aligned
+by sample index. For a second diagnostic, generate 2,000 groups
+per held-out profile and fit seed. Within each pair of four-job
+groups, broadcast the other group's most active warning history to
+all four jobs. Count warnings in the last eight readings, breaking
+ties by latest retry count and then original order. This mimics
+a generic banner appearing beside multiple watches. Re-evaluate
+the same jobs. Resample entire pairs and require identical blind
+scores. The altered views do not count toward primary recall.
+
+With the [portable controls](#portable-scheduler-and-distillation)
+and [historical downloads](#transfer-supervision-diagnostic) available,
+run from the repository root. Isolate each timing pass.
+
+```sh
+set -e
+root=.scratch
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m unittest scripts.sprint24.test_{status,secant,budget}
+for i in 257 258 259
+do
+  dest="$root/status/$i"
+  python -m scripts.sprint24.status "$root" "$dest" --train-seed "$i" --first "$((2498+(i-257)*10))"
+  python -S -m scripts.sprint24.status "$root" "$dest" --time
+  python -m scripts.sprint24.status_shift "$root" "$dest" --seed "$((2528+i-257))"
+done
+```
+
+## Lost acknowledgement after a receipt
+
+The [pinned ActTempo desktop data](#why-separate-actions-from-verification)
+record status and task grades separately. Across all Skydive records
+on build 1002610, 24 of 141 finishes scored zero and two of 17
+timeouts scored 100. The [driver drains an outstanding command](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/scripts/desktop/remote.py#L1222-L1245)
+and [grades the guest later](https://github.com/lexmount/acttempo/blob/2db1083a357251220cecc3c8b3815a5d3d5e2fe4/scripts/desktop/remote.py#L1514-L1539).
+These are third-party macOS records with different clocks. No
+comparison with Jump Master or causal inference about commands
+after the deadline is possible.
+
+```sh
+python -S - path/to/mac-desktop.json <<'PY'
+import collections, hashlib, json, pathlib, sys
+raw = pathlib.Path(sys.argv[1]).read_bytes()
+assert hashlib.sha256(raw).hexdigest() == "af9f4cd9e02fe61f16b403bd25b1539bd447129b6e70f7c773ac3eb98b697373"
+rows = json.loads(raw)["runs"]["skydive"].values()
+print(collections.Counter((r["status"], r["score"]) for r in rows if r["profile"]["version"] == "1002610"))
+PY
+```
+
+Extend the [recorder probe](#correction-between-approval-checks-and-acknowledgement)
+with `--lost`. Hold the in-memory send after recording a receipt.
+Introduce the cue, release the send, and use a zero-duration reply
+deadline on this test session's command requests. After the task
+ends and pending requests clear, deliver a positive acknowledgement
+for the original command ID. Require one receipt, no reported success
+and an explicit uncertain outcome for every uncancelled task.
+This simulates ordering, without measuring a production timeout.
+It does not test an actual client or a later model's retry decision.
+
+```sh
+set -e
+for ref in ec8af07 cac0f18bc7cb3a3ae64f73e16d952664ef2820e6 c78760b5d6721b38e1fb6e1ebdd8952ce0773d9b
+do
+  tmp=$(mktemp -d)
+  git archive "$ref" src tests/test_live_stop_any_model.py | tar -x -C "$tmp"
+  HOME="$tmp" PYTHONPATH="$tmp/src:$tmp/tests" .venv/bin/python -m scripts.sprint24.post_probe --lost
+  HOME="$tmp" PYTHONPATH="$tmp/src:$tmp/tests" .venv/bin/python -m scripts.sprint24.post_probe
+done
+```

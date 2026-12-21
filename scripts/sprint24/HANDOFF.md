@@ -278,3 +278,20 @@ failure reporting with the slot scheduler. The 14-tree pilot is worth
 timing offline alongside boosted. Its raw forecasts had about twice
 the calibration error in the short replication. Do not use
 the score as a probability threshold.
+
+## When a feed is shared or a reply disappears
+
+Start a watcher late, while another job on the same desktop raises
+a warning. Record whether the event identifies a job, process or
+whole window. Use the [status experiment](README.md#status-from-another-job)
+only to rank read-only preparation. The faster model missed some
+late-start failures. Keep ordinary warning handling, cancellation
+and independent verification active for every job.
+
+Run the [lost acknowledgement check](README.md#lost-acknowledgement-after-a-receipt)
+against a disposable receiver. Withhold its reply after a dry-run
+receipt, cancel, then deliver the reply. Separately test a committed
+synthetic change and a rejected change with the same missing reply.
+Require exactly one receipt, no automatic retry and a check of the
+actual application state. A command already received can outlive
+a cancelled request. A late success cannot revive an older instruction.
