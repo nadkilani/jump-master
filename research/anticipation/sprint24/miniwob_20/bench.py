@@ -342,6 +342,11 @@ def main(repo_path: Path, out_path: Path) -> None:
     rev = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
     if rev != REV:
         raise ValueError(f"Expected MiniWoB++ {REV}, got {rev}")
+    changes = subprocess.check_output(
+        ["git", "-C", str(repo), "status", "--porcelain", "--ignored", "--untracked-files=all", "--", "miniwob/html"]
+    )
+    if changes or not (repo / "miniwob/html").is_dir():
+        raise ValueError("Expected a clean MiniWoB++ fixture directory at miniwob/html")
     exe = shutil.which("chromium") or shutil.which("google-chrome")
     all_results: dict[str, dict[str, list[dict[str, Any]]]] = {}
     with sync_playwright() as pw:
