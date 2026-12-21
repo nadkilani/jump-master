@@ -82,7 +82,9 @@ class Shadow:
 
     def probability(self, prefix):
         """Rank utility in (100, 500] ms. This is never evidence of success."""
-        x = _features(prefix, self.encoder)
+        return self._predict(_features(prefix, self.encoder))
+
+    def _predict(self, x):
         value = self.bias
         for tree in self.trees:
             index, v, left, right = tree[0]
@@ -99,3 +101,34 @@ class Shadow:
         if len(prefixes) != 4:
             raise ValueError("expected four pending jobs")
         return max(range(4), key=lambda i: self.probability(prefixes[i]))
+
+
+@dataclass(frozen=True)
+class FailureRank:
+    """Combine two frozen ensembles sharing a single validated feature vector."""
+
+    useful: Shadow
+    conditional: Shadow
+    schema = "jm-slot-failure-rank-1"
+
+    @classmethod
+    def load(cls, payload: bytes):
+        if len(payload) > 2**21:
+            raise ValueError("oversized ranker")
+        data = json.loads(payload)
+        if not isinstance(data, dict) or data.get("schema") != cls.schema:
+            raise ValueError("unknown ranking schema")
+        models = [Shadow.load(json.dumps(data.get(key)).encode()) for key in ("useful", "conditional")]
+        if any(model.encoder != "robust_masked" for model in models):
+            raise ValueError("ranker requires robust features")
+        return cls(*models)
+
+    def score(self, prefix):
+        """This is a ranking weight, not a calibrated event probability."""
+        x = _features(prefix, self.useful.encoder)
+        return self.useful._predict(x) * (1 + 0.5 * self.conditional._predict(x))
+
+    def pick(self, prefixes):
+        if len(prefixes) != 4:
+            raise ValueError("expected four pending jobs")
+        return max(range(4), key=lambda i: self.score(prefixes[i]))

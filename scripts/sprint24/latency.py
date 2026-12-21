@@ -8,19 +8,23 @@ import sys
 from time import perf_counter_ns, process_time_ns
 import tracemalloc
 
-from .shadow import Shadow
+from .shadow import FailureRank, Shadow
 
 
-def profile(root: Path):
+def profile(root: Path, rank: Path | None = None):
     """Include validation, features, scoring and first-maximum selection."""
     models, results = {}, {}
-    for name in ("boosted", "direct", "hard", "soft"):
-        payload = (root / f"{name}.json").read_bytes()
+    variants = ("boosted", "direct", "hard", "soft") if rank is None else ("boosted", "direct", "failure_rank")
+    for name in variants:
+        is_rank = name == "failure_rank"
+        payload = (rank if is_rank else root / f"{name}.json").read_bytes()
         tracemalloc.start()
-        models[name] = Shadow.load(payload)
+        model = FailureRank.load(payload) if is_rank else Shadow.load(payload)
+        models[name] = model
         live, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
-        results[name] = dict(trees=len(models[name].trees), json_bytes=len(payload), live_bytes=live, peak_bytes=peak)
+        trees = len(model.useful.trees) + len(model.conditional.trees) if is_rank else len(model.trees)
+        results[name] = dict(trees=trees, json_bytes=len(payload), live_bytes=live, peak_bytes=peak)
 
     groups = [json.loads(line) for line in (root / "groups.jsonl").read_text().splitlines()]
     if len(groups) != 1050:
@@ -50,4 +54,4 @@ def profile(root: Path):
 
 
 if __name__ == "__main__":
-    print(json.dumps(profile(Path(sys.argv[1]))))
+    print(json.dumps(profile(*map(Path, sys.argv[1:]))))
