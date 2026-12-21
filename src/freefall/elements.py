@@ -360,8 +360,9 @@ class ElementStore:
         self._replaced.set()
 
     def receive(self, data: dict) -> None:
-        """An `ax.elements` payload: a full table, or `unchanged: true` saying
-        the table it names still holds for a newer frame."""
+        """An `ax.elements` payload: a full table, `unchanged: true` saying
+        the table it names still holds for a newer frame, or `delta: true`
+        applying incremental upserts/removals against `base_table`."""
         if data.get("unchanged") is True:
             t, seq, frame = self.latest, data.get("frame_seq"), data.get("frame")
             if (
@@ -373,6 +374,45 @@ class ElementStore:
                 t.frame_seq = max(t.frame_seq, seq)
                 self.received += 1
                 self._changed.set()
+            return
+        if data.get("delta") is True:
+            t, seq, frame = self.latest, _int(data.get("frame_seq")), data.get("frame")
+            new_table = data.get("table")
+            if (
+                t is None
+                or data.get("base_table") != t.table
+                or not isinstance(new_table, str)
+                or not new_table
+                or seq is None
+                or seq < t.frame_seq
+                or frame != [t.width, t.height]
+            ):
+                return
+            parsed = parse_table(data)
+            merged = dict(t.elements)
+            removed = data.get("removed")
+            if isinstance(removed, list):
+                for rid in removed:
+                    n = _int(rid)
+                    if n is not None:
+                        merged.pop(n, None)
+            merged.update(parsed.elements)
+            truncated = t.truncated or parsed.truncated
+            if len(merged) > MAX_ELEMENTS:
+                merged = dict(list(merged.items())[-MAX_ELEMENTS:])
+                truncated = True
+            self.put(
+                ElementTable(
+                    table=parsed.table,
+                    frame_seq=parsed.frame_seq,
+                    width=t.width,
+                    height=t.height,
+                    elements=merged,
+                    truncated=truncated,
+                    front_unread=parsed.front_unread if "front_unread" in data else t.front_unread,
+                    page_text=parsed.page_text if "page_text" in data else t.page_text,
+                )
+            )
             return
         self.put(parse_table(data))
 

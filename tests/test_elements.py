@@ -671,3 +671,57 @@ def test_duplicate_numbers_reject_even_when_the_first_is_offscreen():
     with pytest.raises(ValueError):
         table(onscreen, offscreen_first)
     assert sorted(table(onscreen).elements) == [1]
+
+
+def test_element_store_delta_upserts_removes_and_wakes_waiters():
+    async def run():
+        store = ElementStore()
+        initial = table(FIELD, SEARCH, table="t1", seq=1)
+        store.put(initial)
+        next_waiter = asyncio.create_task(store.next_table(initial))
+        frame_waiter = asyncio.create_task(store.wait_for(2, W, H, timeout=2))
+        await asyncio.sleep(0)
+
+        store.receive(
+            dict(
+                delta=True,
+                base_table="t1",
+                table="t2",
+                frame_seq=2,
+                frame=[W, H],
+                removed=[2],
+                elements=[dict(SEND)],
+            )
+        )
+        updated = await asyncio.wait_for(next_waiter, 1)
+        assert await asyncio.wait_for(frame_waiter, 1) is updated
+        assert updated is not initial
+        assert updated.table == "t2" and updated.frame_seq == 2
+        assert sorted(updated.elements) == [1, 3]
+        assert updated.elements[3]["title"] == "Send"
+        # Original table stays immutable.
+        assert sorted(initial.elements) == [1, 2]
+
+    asyncio.run(run())
+
+
+def test_element_store_delta_rejects_stale_base_size_mismatch_and_backwards_seq():
+    store = ElementStore()
+    initial = table(FIELD, SEARCH, table="t1", seq=5)
+    store.put(initial)
+
+    # Wrong base_table
+    store.receive(dict(delta=True, base_table="t0", table="t2", frame_seq=6, frame=[W, H], elements=[dict(SEND)]))
+    assert store.latest is initial
+
+    # Resolution mismatch
+    store.receive(dict(delta=True, base_table="t1", table="t2", frame_seq=6, frame=[W + 1, H], elements=[dict(SEND)]))
+    assert store.latest is initial
+
+    # Backwards frame_seq
+    store.receive(dict(delta=True, base_table="t1", table="t2", frame_seq=4, frame=[W, H], elements=[dict(SEND)]))
+    assert store.latest is initial
+
+    # Missing table id
+    store.receive(dict(delta=True, base_table="t1", table="", frame_seq=6, frame=[W, H], elements=[dict(SEND)]))
+    assert store.latest is initial
