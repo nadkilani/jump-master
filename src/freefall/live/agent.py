@@ -1678,8 +1678,13 @@ class LiveAgent:
                 await self._barge_in()
             await s.emit("live.activity", who="user", active=ev.active)
         elif ev.kind == "interrupted":
-            # Discard the partial reply before either turn_complete or the next reply arrives.
+            # Discard the partial reply and stop running tool calls before
+            # either turn_complete or the next reply arrives.
             self._drop_voice(talking=True)
+            for cid, task in list(self._tool_tasks.items()):
+                if not task.done():
+                    self._barged.add(cid)
+                    task.cancel()
             self.agent_text = ""
             self._turn_calls = 0
             self.playing_until = NOT_PLAYING
@@ -2358,6 +2363,7 @@ class LiveAgent:
 
     async def tool_act(self, lines: list[str] | str = ()) -> dict:
         denials = self._denials_at_queue()
+        request_epoch = self.user_inputs
         if isinstance(lines, str):
             lines = [l for l in lines.splitlines() if l.strip()]
         lines = [_scroll_words(_ESCAPED_ONLY.sub(_unescape, str(l))) for l in lines]
@@ -2392,6 +2398,10 @@ class LiveAgent:
             self.trace.append({"t": round(self.s.clock.now(), 3), "spoke_again": list(batch)})
             return {"ok": False, "done": done, "error": SPOKE_AGAIN}
         async with self.act_lock:
+            if getattr(self, "heard_stop", False):
+                return {"ok": False, "done": done, "error": HEARD_STOP}
+            if self.user_inputs != request_epoch:
+                return {"ok": False, "done": done, "error": BARGED_IN}
             if self.denials != denials:
                 return {"ok": False, "done": done, "error": QUEUED_AFTER_DENY}
             last = self._last_act
@@ -2566,6 +2576,12 @@ class LiveAgent:
                         act_frame = self.s.ring.newest()
                         if act_frame is not None:
                             seq_before = act_frame.seq
+                        if getattr(self, "heard_stop", False):
+                            self._count_undoable(ran)
+                            return {"ok": False, "done": done, "error": HEARD_STOP}
+                        if self.user_inputs != request_epoch:
+                            self._count_undoable(ran)
+                            return {"ok": False, "done": done, "error": BARGED_IN}
                         out = await self.s.live_act([resolved])
                         status = out[-1] if out else "no result"
                         if not status.rstrip().endswith("(error: stale_target)") or attempt == STALE_RETRIES:
