@@ -1,0 +1,435 @@
+{
+  "dev": {
+    "visible": 307,
+    "coverage": 307,
+    "cnn": {
+      "raw": {
+        "hit": 307,
+        "absent": 71,
+        "false": 6
+      },
+      "filtered": {
+        "hit": 290,
+        "absent": 77,
+        "miss": 17
+      },
+      "errors_by_label": {
+        "folder": 8,
+        "check": 9
+      }
+    },
+    "nearest": {
+      "raw": {
+        "hit": 307,
+        "absent": 65,
+        "false": 12
+      },
+      "filtered": {
+        "hit": 306,
+        "absent": 77,
+        "miss": 1
+      },
+      "errors_by_label": {
+        "check": 1
+      }
+    },
+    "ridge": {
+      "raw": {
+        "hit": 300,
+        "absent": 59,
+        "false": 18,
+        "wrong": 7
+      },
+      "filtered": {
+        "hit": 281,
+        "absent": 74,
+        "miss": 24,
+        "false": 3,
+        "wrong": 2
+      },
+      "errors_by_label": {
+        "more": 17,
+        "folder": 10,
+        "add": 1,
+        "trash": 1
+      }
+    },
+    "compact": {
+      "raw": {
+        "hit": 307,
+        "absent": 66,
+        "false": 11
+      },
+      "filtered": {
+        "hit": 307,
+        "absent": 76,
+        "false": 1
+      },
+      "errors_by_label": {
+        "check": 1
+      }
+    }
+  },
+  "test": {
+    "visible": 293,
+    "coverage": 268,
+    "cnn": {
+      "raw": {
+        "hit": 268,
+        "absent": 82,
+        "miss": 25,
+        "false": 9
+      },
+      "filtered": {
+        "hit": 246,
+        "absent": 90,
+        "miss": 47,
+        "false": 1
+      },
+      "errors_by_label": {
+        "check": 14,
+        "more": 25,
+        "folder": 9
+      }
+    },
+    "nearest": {
+      "raw": {
+        "hit": 268,
+        "absent": 80,
+        "false": 11,
+        "wrong": 25
+      },
+      "filtered": {
+        "hit": 267,
+        "absent": 91,
+        "miss": 26
+      },
+      "errors_by_label": {
+        "more": 25,
+        "calendar": 1
+      }
+    },
+    "ridge": {
+      "raw": {
+        "hit": 258,
+        "false": 35,
+        "absent": 56,
+        "wrong": 21,
+        "miss": 14
+      },
+      "filtered": {
+        "hit": 250,
+        "absent": 88,
+        "miss": 41,
+        "false": 3,
+        "wrong": 2
+      },
+      "errors_by_label": {
+        "more": 25,
+        "folder": 14,
+        "add": 4,
+        "calendar": 3
+      }
+    },
+    "compact": {
+      "raw": {
+        "hit": 268,
+        "absent": 84,
+        "miss": 24,
+        "false": 7,
+        "wrong": 1
+      },
+      "filtered": {
+        "hit": 268,
+        "absent": 87,
+        "miss": 25,
+        "false": 4
+      },
+      "errors_by_label": {
+        "more": 25,
+        "check": 3,
+        "folder": 1
+      }
+    }
+  },
+  "profile": {
+    "compact": [
+      17.957,
+      26.052
+    ],
+    "cnn": [
+      26.52,
+      47.386
+    ]
+  },
+  "first": {
+    "arms": {
+      "reactive": {
+        "exact": 22,
+        "wrong_or_missed": [
+          27405,
+          27429
+        ],
+        "premature_absent_proposals": 0,
+        "outcomes": {
+          "clicked": 22,
+          "abstain": 6,
+          "withdrawn": 8,
+          "rejected": 8,
+          "revoked": 4
+        },
+        "cache_hits": 0,
+        "unused_preparations": 0,
+        "inference_calls": 40,
+        "cpu_ms": 1321.471,
+        "median_p95_ms": {
+          "wait": [
+            104.099,
+            260.036
+          ],
+          "total": [
+            308.897,
+            552.739
+          ],
+          "fresh": [
+            39.823,
+            112.404
+          ]
+        }
+      },
+      "eager": {
+        "exact": 22,
+        "wrong_or_missed": [
+          27405,
+          27429
+        ],
+        "premature_absent_proposals": 0,
+        "outcomes": {
+          "clicked": 22,
+          "abstain": 6,
+          "withdrawn": 8,
+          "rejected": 8,
+          "revoked": 4
+        },
+        "cache_hits": 32,
+        "unused_preparations": 16,
+        "inference_calls": 56,
+        "cpu_ms": 1733.961,
+        "median_p95_ms": {
+          "wait": [
+            78.881,
+            134.736
+          ],
+          "total": [
+            278.977,
+            389.218
+          ],
+          "fresh": [
+            44.881,
+            73.664
+          ]
+        }
+      },
+      "stable": {
+        "exact": 22,
+        "wrong_or_missed": [
+          27405,
+          27429
+        ],
+        "premature_absent_proposals": 0,
+        "outcomes": {
+          "clicked": 22,
+          "abstain": 6,
+          "withdrawn": 8,
+          "rejected": 8,
+          "revoked": 4
+        },
+        "cache_hits": 25,
+        "unused_preparations": 8,
+        "inference_calls": 48,
+        "cpu_ms": 1583.376,
+        "median_p95_ms": {
+          "wait": [
+            82.148,
+            163.388
+          ],
+          "total": [
+            299.256,
+            495.514
+          ],
+          "fresh": [
+            46.601,
+            76.935
+          ]
+        }
+      }
+    },
+    "paired_ms": {
+      "stable-reactive wait": [
+        -21.629,
+        -45.146,
+        4.936
+      ],
+      "stable-reactive total": [
+        -35.463,
+        -61.361,
+        -0.068
+      ],
+      "stable-eager wait": [
+        5.029,
+        -19.716,
+        19.625
+      ],
+      "stable-eager total": [
+        8.008,
+        -5.919,
+        23.437
+      ],
+      "eager-reactive wait": [
+        -22.545,
+        -51.38,
+        5.778
+      ],
+      "eager-reactive total": [
+        -33.217,
+        -61.326,
+        -6.59
+      ]
+    }
+  },
+  "second": {
+    "arms": {
+      "reactive": {
+        "exact": 22,
+        "wrong_or_missed": [
+          28405,
+          28429
+        ],
+        "premature_absent_proposals": 0,
+        "outcomes": {
+          "clicked": 22,
+          "abstain": 6,
+          "withdrawn": 8,
+          "rejected": 8,
+          "revoked": 4
+        },
+        "cache_hits": 0,
+        "unused_preparations": 0,
+        "inference_calls": 40,
+        "cpu_ms": 1476.14,
+        "median_p95_ms": {
+          "wait": [
+            96.757,
+            189.753
+          ],
+          "total": [
+            314.956,
+            539.959
+          ],
+          "fresh": [
+            40.28,
+            74.158
+          ]
+        }
+      },
+      "eager": {
+        "exact": 22,
+        "wrong_or_missed": [
+          28405,
+          28429
+        ],
+        "premature_absent_proposals": 0,
+        "outcomes": {
+          "clicked": 22,
+          "abstain": 6,
+          "withdrawn": 8,
+          "rejected": 8,
+          "revoked": 4
+        },
+        "cache_hits": 32,
+        "unused_preparations": 16,
+        "inference_calls": 56,
+        "cpu_ms": 1916.451,
+        "median_p95_ms": {
+          "wait": [
+            75.17,
+            133.798
+          ],
+          "total": [
+            338.261,
+            398.55
+          ],
+          "fresh": [
+            45.451,
+            87.539
+          ]
+        }
+      },
+      "stable": {
+        "exact": 22,
+        "wrong_or_missed": [
+          28405,
+          28429
+        ],
+        "premature_absent_proposals": 0,
+        "outcomes": {
+          "clicked": 22,
+          "abstain": 6,
+          "withdrawn": 8,
+          "rejected": 8,
+          "revoked": 4
+        },
+        "cache_hits": 24,
+        "unused_preparations": 7,
+        "inference_calls": 47,
+        "cpu_ms": 1548.16,
+        "median_p95_ms": {
+          "wait": [
+            86.368,
+            179.717
+          ],
+          "total": [
+            324.621,
+            501.934
+          ],
+          "fresh": [
+            50.89,
+            99.693
+          ]
+        }
+      }
+    },
+    "paired_ms": {
+      "stable-reactive wait": [
+        -1.584,
+        -12.203,
+        19.969
+      ],
+      "stable-reactive total": [
+        5.218,
+        -53.873,
+        46.735
+      ],
+      "stable-eager wait": [
+        4.319,
+        -14.772,
+        22.332
+      ],
+      "stable-eager total": [
+        18.292,
+        -11.112,
+        46.795
+      ],
+      "eager-reactive wait": [
+        -12.591,
+        -35.078,
+        9.648
+      ],
+      "eager-reactive total": [
+        -29.059,
+        -67.269,
+        0.142
+      ]
+    }
+  }
+}

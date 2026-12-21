@@ -1,0 +1,24 @@
+{"seed": 27405, "label": "download", "change": "original", "contrast": 226, "point": [37, 101], "correct": true}
+{"seed": 27405, "label": "download", "change": "filter", "contrast": 4, "point": null, "correct": false}
+{"seed": 27405, "label": "download", "change": "theme", "contrast": 218, "point": [37, 101], "correct": true}
+{"seed": 27417, "label": "close", "change": "original", "contrast": 219, "point": [352, 29], "correct": true}
+{"seed": 27417, "label": "close", "change": "filter", "contrast": 219, "point": [352, 29], "correct": true}
+{"seed": 27417, "label": "close", "change": "theme", "contrast": 203, "point": [352, 29], "correct": true}
+{"seed": 27429, "label": "trash", "change": "original", "contrast": 222, "point": [37, 223], "correct": true}
+{"seed": 27429, "label": "trash", "change": "filter", "contrast": 46, "point": null, "correct": false}
+{"seed": 27429, "label": "trash", "change": "theme", "contrast": 228, "point": [37, 223], "correct": true}
+{"seed": 27441, "label": "close", "change": "original", "contrast": 216, "point": [502, 29], "correct": true}
+{"seed": 27441, "label": "close", "change": "filter", "contrast": 216, "point": [502, 29], "correct": true}
+{"seed": 27441, "label": "close", "change": "theme", "contrast": 205, "point": [502, 29], "correct": true}
+{"seed": 28405, "label": "calendar", "change": "original", "contrast": 218, "point": [37, 142], "correct": true}
+{"seed": 28405, "label": "calendar", "change": "filter", "contrast": 49, "point": null, "correct": false}
+{"seed": 28405, "label": "calendar", "change": "theme", "contrast": 226, "point": [37, 142], "correct": true}
+{"seed": 28417, "label": "search", "change": "original", "contrast": 221, "point": [603, 29], "correct": true}
+{"seed": 28417, "label": "search", "change": "filter", "contrast": 221, "point": [603, 29], "correct": true}
+{"seed": 28417, "label": "search", "change": "theme", "contrast": 209, "point": [603, 29], "correct": true}
+{"seed": 28429, "label": "close", "change": "original", "contrast": 223, "point": [37, 139], "correct": true}
+{"seed": 28429, "label": "close", "change": "filter", "contrast": 4, "point": null, "correct": false}
+{"seed": 28429, "label": "close", "change": "theme", "contrast": 219, "point": [37, 139], "correct": true}
+{"seed": 28441, "label": "close", "change": "original", "contrast": 207, "point": [423, 29], "correct": true}
+{"seed": 28441, "label": "close", "change": "filter", "contrast": 207, "point": [423, 29], "correct": true}
+{"seed": 28441, "label": "close", "change": "theme", "contrast": 216, "point": [423, 29], "correct": true}

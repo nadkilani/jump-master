@@ -8,6 +8,8 @@ Window 21 Dec 2026 01:26 UTC to 22 Dec 2026 01:26 UTC. Twelve cloud reviews sche
 
 [Latest interrupted recovery timing and queued-stop failures](locality/) · [First-command confirmation diagnostic](focus/)
 
+[Local visual grounding models, read-only demo and lookahead measurements](grounding/)
+
 ## Product benchmark
 
 [Six-task pilot with Gemma 4](typed_bridge/) reached full reward on four clicks and stopped twice for confirmation. See [Echo comparison and interrupted-field test](echo_review/) for independent evidence on when to discard a prepared lookup. These development probes are separate from the matched product scores.
