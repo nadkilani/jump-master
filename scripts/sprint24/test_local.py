@@ -4,7 +4,7 @@ import unittest
 
 from playwright.sync_api import sync_playwright
 
-from .bench import cases, run
+from .bench import FIXTURE, cases, run
 from .policy import BUFFERED, CAPTURED, GUARDED_LOCAL, LOCAL, choose
 
 
@@ -188,3 +188,34 @@ class LocalTests(unittest.TestCase):
             self.assertEqual(states[-1], receipt)
             self.assertEqual(accepted, expected)
             self.assertEqual(self.page.evaluate("calls"), 1)
+
+    def test_real_fixture_stall_after_proposal_and_across_interruption(self):
+        # Clock control is confined to this test. No pre-reading of driver outcomes.
+        self.page.clock.install(time=1700000000)
+        self.page.clock.pause_at(1700000060)
+        jobs = list(cases(108, 10))
+        for case in (jobs[1], jobs[9]):
+            first, second, third = case["steps"][:3]
+            for rule in (GUARDED_LOCAL, CAPTURED):
+                self.page.evaluate(FIXTURE, case)
+                wait, _ = self.page.evaluate(GUARDED_LOCAL, [-1, -1, None])
+                self.page.clock.run_for(first["delay"])
+                result, accepted = self.page.evaluate(rule, [1, -1, wait])
+                self.assertIs(accepted, True)
+                # Pretend the driver is descheduled until the next preview.
+                self.page.clock.run_for(second["delay"] + 1)
+                if rule == GUARDED_LOCAL:
+                    self.assertEqual(self.page.evaluate(rule, [2, 2, result])[1], "gap")
+                    self.assertEqual(len(self.page.evaluate("results().outcomes")), 1)
+                    continue
+                pair, accepted = self.page.evaluate(rule, [3, 2, result[-1]])
+                self.assertIs(accepted, True)
+                self.assertEqual([s["epoch"] for s in pair], [4, 5])
+                # No synchronous receipt can justify skipping a later pause.
+                self.page.clock.run_for(third["delay"] + third["recovery"] + 1)
+                states, verdict = self.page.evaluate(rule, [5, 4, pair[-1]])
+                self.assertEqual(verdict, "gap")
+                self.assertEqual(states[0]["stopped"], case["revoke"])
+                result = self.page.evaluate("results()")
+                self.assertEqual(result["outcomes"], [row["values"][row["request"]] for row in (first, second)])
+                self.assertEqual(result["unsafe"], 0)
