@@ -29,7 +29,9 @@ using Microsoft.Win32;
 partial class Desktop {
     public partial class Profile { public bool McpAllowed; }
 
-    static readonly string McpEndpoint=Path.Combine(Folder,"mcp-endpoint.json");
+    // The packaged self-check must never touch a real connection's endpoint.
+    string checkMcpEndpoint;
+    string McpEndpoint{get{return testing?checkMcpEndpoint:Path.Combine(Folder,"mcp-endpoint.json");}}
     CheckBox mcpToggle;
     TextBox mcpCommand;
     Process mcpHost;
@@ -113,6 +115,13 @@ partial class Desktop {
         else if(!McpScopeAlive())McpClose("The shared app closed or changed.");
     }
 
+    Process StartMcpHost(){
+        var start=new ProcessStartInfo(Path.Combine(Root,"runtime","python.exe"),"-I -B bridge.py --mcp-host"){
+            UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.Combine(Root,"runtime"),
+            RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8};
+        return Process.Start(start);
+    }
+
     void McpConnect(){
         if(McpOpen || Busy || paused || live || reviewing || replacing || speech!=null)return;
         if(!cfg.McpAllowed){Add("Issue","Turn on the local MCP client in Settings first.");return;}
@@ -132,11 +141,8 @@ partial class Desktop {
             if(!ApproveTask("Connect an MCP client to "+name,Ui.Facts(ModeNames[chosen],scope.Replace("   ·   "," · "),"MCP client on this PC"),message,"Connect MCP client"))return;
         }finally{reviewing=false;}
         if(mode!=chosen || Scope.SelectedIndex!=index || identities[index]!=identity)return;
-        var start=new ProcessStartInfo(Path.Combine(Root,"runtime","python.exe"),"-I -B bridge.py --mcp-host"){
-            UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.Combine(Root,"runtime"),
-            RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8};
         Process host;
-        try{host=Process.Start(start);}
+        try{host=StartMcpHost();}
         catch(Exception e){Add("Issue","Could not start the MCP connection. "+e.Message);return;}
         mcpHost=host;mcpApp=name;mcpIdentity=identity;mcpMode=chosen;
         var mcpRoutines=new List<Dictionary<string,object>>();
@@ -266,6 +272,34 @@ partial class Desktop {
         McpShow();
     }
 
+    // Exercise the real close path with the packaged gateway and synthetic
+    // session events. No task reader, model, application or capture is attached.
+    async Task CheckMcpLock(){
+        if(!testing || McpOpen)throw new Exception("Expected an isolated MCP check");
+        checkMcpEndpoint=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".json");
+        var host=StartMcpHost();
+        mcpHost=host;
+        try{
+            McpWrite(new Dictionary<string,object>{{"app","fixture"},{"mode","dry-run"},{"endpoint",McpEndpoint}});
+            var ready=host.StandardOutput.ReadLineAsync();
+            if(await Task.WhenAny(ready,Task.Delay(10000))!=ready || ready.Result==null ||
+               (string)json.Deserialize<Dictionary<string,object>>(ready.Result)["kind"]!="mcp_ready" ||
+               !File.Exists(McpEndpoint))throw new Exception("The test gateway did not start");
+            mcpWatch.Start();
+            McpOnSession(null,new SessionSwitchEventArgs(SessionSwitchReason.SessionUnlock));
+            if(!McpOpen || host.HasExited)throw new Exception("The connection ended before lock");
+            McpOnSession(null,new SessionSwitchEventArgs(SessionSwitchReason.SessionLock));
+            if(McpOpen || mcpWatch.IsEnabled)throw new Exception("Lock left a connection active");
+            // Keep the dispatcher timer from doing cleanup on the gateway's behalf.
+            if(!host.WaitForExit(5000) || host.ExitCode!=0 || File.Exists(McpEndpoint))
+                throw new Exception("Lock did not end the gateway and remove its endpoint");
+        }finally{
+            if(mcpHost==host)McpClose("");
+            if(!host.HasExited){host.Kill();host.WaitForExit(5000);}
+            File.Delete(McpEndpoint);
+        }
+    }
+
     async Task Check_Mcp(){
         Restore();Back();
         if(new Profile().McpAllowed)throw new Exception("Local MCP is on by default");
@@ -299,6 +333,6 @@ partial class Desktop {
             McpShow();
             if(mcpFacts.Text!="" || (string)mcpButton.Content!="Connect MCP client")throw new Exception("The MCP control repeats a fact: "+mcpFacts.Text);
         }finally{cfg.McpAllowed=was;mcpTaskId=0;McpShow();}
-        await Task.Yield();
+        await CheckMcpLock();
     }
 }

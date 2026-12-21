@@ -507,3 +507,48 @@ def test_mcp_lists_and_runs_saved_routines_safely():
         red_gw.answer({"op": "answer", "id": 1, "outcome": "done"})
         await p3
     asyncio.run(run())
+
+
+def test_late_pipe_eof_after_session_close(tmp_path, monkeypatch):
+    """A lock can close the gateway before its stdin reader sees EOF."""
+    import threading
+
+    endpoint = tmp_path / "fixture.json"
+    eof = threading.Event()
+    attempts = []
+
+    class Pipe:
+        reader = None
+
+        def readline(self, limit):
+            if threading.current_thread() is threading.main_thread():
+                return json.dumps({"app": "fixture", "mode": "dry-run", "endpoint": str(endpoint)}).encode()
+            if self.reader is None:
+                self.reader = threading.current_thread()
+                return b'{"op":"close"}\n'
+            eof.wait(10)
+            return b""
+
+    pipe = Pipe()
+
+    async def run():
+        loop = asyncio.get_running_loop()
+        schedule = loop.call_soon_threadsafe
+
+        def track(*args, **kwargs):
+            if loop.is_closed():
+                attempts.append("closed")
+                return
+            return schedule(*args, **kwargs)
+
+        monkeypatch.setattr(loop, "call_soon_threadsafe", track)
+        return await asyncio.wait_for(mcp.host(pipe, emit=lambda *a, **kw: None), 5)
+
+    try:
+        gateway = asyncio.run(run())
+        assert gateway.closed and not endpoint.exists()
+    finally:
+        eof.set()
+        if pipe.reader is not None:
+            pipe.reader.join(5)
+    assert not pipe.reader.is_alive() and not attempts
