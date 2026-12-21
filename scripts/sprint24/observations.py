@@ -42,19 +42,27 @@ def projections(meter, now):
 def encode(prefix, name):
     if name == "base":
         return features(prefix)
-    row = history(prefix)
+    lean = name in ("secant", "sparse_secant")
+    row = features(prefix) if lean else history(prefix)
     if name in ("history", "masked"):
         return row
     recent = prefix[-8:]
     now = recent[-1][0]
     meter = [(t, p) for t, p, *_ in recent if p >= 0]
+    if name == "sparse_secant":
+        # Pair disjoint halves. Skip an unpaired middle reading for odd counts.
+        gap = (len(meter) + 1) // 2
+        slopes = sorted((q - p) * 1000 / (b - a) for (a, p), (b, q) in zip(meter, meter[gap:]))
+    else:
+        slopes = sorted((q - p) * 1000 / (b - a) for i, (a, p) in enumerate(meter) for b, q in meter[i + 1 :])
+    speed = slopes[len(slopes) // 2] if slopes else 0
+    eta = (1 - meter[-1][1]) * 1000 / speed - (now - meter[-1][0]) if speed > 0 else -1
+    if lean:
+        return row + [speed, eta]
     # Quantify ambiguity of progress separately from the rate estimate.
-    slopes = sorted((q - p) * 1000 / (b - a) for i, (a, p) in enumerate(meter) for b, q in meter[i + 1 :])
     row += [len(meter), now - meter[-1][0] if meter else -1, sum(v < 0 for v in slopes), sum(v == 0 for v in slopes)]
     if name == "quality":
         return row
-    speed = slopes[len(slopes) // 2] if slopes else 0
-    eta = (1 - meter[-1][1]) * 1000 / speed - (now - meter[-1][0]) if speed > 0 else -1
     row += [speed, eta, slopes[-1] - slopes[0] if slopes else -1]
     if name in ("relative", "anchored"):
         row += projections(meter, now)

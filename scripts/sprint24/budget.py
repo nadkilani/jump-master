@@ -32,7 +32,7 @@ def binary_examples(x, targets):
     return np.repeat(x, 2, axis=0), np.tile([0, 1], len(p)), np.column_stack((1 - p, p)).ravel()
 
 
-def train(rows, trees, seed, *, weights=None, targets=None, omit_start=False):
+def train(rows, trees, seed, *, weights=None, targets=None, omit_start=False, encoder="base", learning_rate=0.1):
     import numpy as np
     from sklearn.ensemble import HistGradientBoostingClassifier
 
@@ -40,7 +40,7 @@ def train(rows, trees, seed, *, weights=None, targets=None, omit_start=False):
     from .uncertainty import matrix, useful
 
     order = np.random.default_rng(seed).permutation(len(rows))
-    x = matrix(rows, "base")[order]
+    x = matrix(rows, encoder)[order]
     if omit_start:
         # The only absolute timestamp in the base encoding. A constant cannot split.
         x[:, 0] = 0
@@ -51,9 +51,9 @@ def train(rows, trees, seed, *, weights=None, targets=None, omit_start=False):
             raise ValueError("expected unweighted rows with one target each")
         features, labels, sample_weight = binary_examples(x, np.asarray(targets)[order])
     estimator = HistGradientBoostingClassifier(
-        max_iter=trees, max_leaf_nodes=15, early_stopping=False, random_state=42
+        max_iter=trees, max_leaf_nodes=15, early_stopping=False, random_state=42, learning_rate=learning_rate
     ).fit(features, labels, sample_weight=sample_weight)
-    payload = export(estimator, "base")
+    payload = export(estimator, encoder)
     model = Shadow.load(payload)
     # Check a fixed training slice before independent evaluation on the reader.
     actual = np.array([model.probability(rows[i][0]) for i in order[:512]])
@@ -110,7 +110,7 @@ def experiment(root, models, first, names=NAMES):
         print(json.dumps({key: report(samples, names, names)}), flush=True)
 
 
-def run_study(description, names, min_seed, min_first, prepare):
+def run_study(description, names, min_seed, min_first, prepare, *, budgets=None):
     """Share the controls, exported cost checks and evaluation across equal-budget fits."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("root", type=Path)
@@ -136,7 +136,8 @@ def run_study(description, names, min_seed, min_first, prepare):
             prepare(args.root, args.out, args.train_seed, models)
     for key in names[3:]:
         model = Shadow.load((args.out / f"{key}.json").read_bytes())
-        if model.encoder != "base" or len(model.trees) != trees:
+        expected = budgets[key] if budgets is not None else ("base", trees)
+        if (model.encoder, len(model.trees)) != expected:
             raise ValueError("mismatched inference budget")
         models[key] = model
     if args.time:

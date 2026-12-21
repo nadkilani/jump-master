@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from .observations import encode
 
 SCHEMA = "jm-useful-slot-1"
-WIDTH = {"base": 16, "robust_masked": 29, "relative": 33, "anchored": 35}
+WIDTH = {"base": 16, "robust_masked": 29, "relative": 33, "anchored": 35, "secant": 18, "sparse_secant": 18}
 
 
 def _number(x):
@@ -84,13 +84,20 @@ class Shadow:
         """Rank utility in (100, 500] ms. This is never evidence of success."""
         return self._predict(_features(prefix, self.encoder))
 
-    def _predict(self, x):
-        value = self.bias
-        for tree in self.trees:
+    @staticmethod
+    def _accumulate(x, trees, value):
+        for tree in trees:
             index, v, left, right = tree[0]
             while index >= 0:
                 index, v, left, right = tree[left if x[index] <= v else right]
             value += v
+        return value
+
+    def _predict(self, x):
+        return self._sigmoid(self._accumulate(x, self.trees, self.bias))
+
+    @staticmethod
+    def _sigmoid(value):
         try:
             return 1 / (1 + math.exp(-value))
         except OverflowError:
