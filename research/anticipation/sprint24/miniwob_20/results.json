@@ -1,0 +1,2235 @@
+{
+  "rev": "63ef788082fc5f51bd8f134ff8135831f6621457",
+  "summary": {
+    "click-button": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "click-link": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "click-test": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "click-test-2": {
+      "center_pass": 0,
+      "clear_point_pass": 0,
+      "clear_point_failures": {
+        "match_ax_miss:ONE": 10
+      }
+    },
+    "click-button-sequence": {
+      "center_pass": 0,
+      "clear_point_pass": 0,
+      "clear_point_failures": {
+        "match_ax_miss:ONE": 10
+      }
+    },
+    "click-dialog": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "click-dialog-2": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "click-checkboxes": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "click-checkboxes-large": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "click-option": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "choose-list": {
+      "center_pass": 0,
+      "clear_point_pass": 0,
+      "clear_point_failures": {
+        "match_ax_miss:list": 10
+      }
+    },
+    "click-tab": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "click-tab-2-easy": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "click-collapsible": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "click-collapsible-nodelay": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "enter-text": {
+      "center_pass": 0,
+      "clear_point_pass": 0,
+      "clear_point_failures": {
+        "match_ax_miss:text field": 10
+      }
+    },
+    "focus-text": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "focus-text-2": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "login-user": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    },
+    "enter-password": {
+      "center_pass": 10,
+      "clear_point_pass": 10,
+      "clear_point_failures": {}
+    }
+  },
+  "results": {
+    "click-button": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "click-link": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "click-test": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "click-test-2": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        }
+      ]
+    },
+    "click-button-sequence": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:ONE"
+        }
+      ]
+    },
+    "click-dialog": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "click-dialog-2": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "click-checkboxes": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "click-checkboxes-large": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "click-option": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "choose-list": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:list"
+        }
+      ]
+    },
+    "click-tab": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "click-tab-2-easy": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "click-collapsible": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "click-collapsible-nodelay": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "enter-text": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 2,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 3,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 4,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 5,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 6,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 7,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 8,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 9,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        },
+        {
+          "seed": 10,
+          "passed": false,
+          "outcome": "match_ax_miss:text field"
+        }
+      ]
+    },
+    "focus-text": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "focus-text-2": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "login-user": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    },
+    "enter-password": {
+      "center": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ],
+      "clear_point": [
+        {
+          "seed": 1,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 2,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 3,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 4,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 5,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 6,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 7,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "outcome": "pass"
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "outcome": "pass"
+        }
+      ]
+    }
+  }
+}
