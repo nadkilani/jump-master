@@ -1,0 +1,2018 @@
+[
+ [
+  "Tesseract",
+  0,
+  "Export complete",
+  "Export complete",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Export not complete",
+  "Export not complete",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Exporting report...",
+  "Exporting report...",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Export failed - temporary lock",
+  "Export failed - temporary lock",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Replace existing file?",
+  "Replace existing file?",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "File already exists",
+  "File already exists",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Message sent",
+  "Message sent",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Message not sent",
+  "Message not sent",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Draft saved",
+  "Draft saved",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Draft not saved",
+  "Draft not saved",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Upload paused",
+  "Upload paused",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Upload complete",
+  "Upload complete",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Sync failed",
+  "Sync failed",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Offline",
+  "Offline",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Meeting canceled",
+  "Meeting canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Meeting not canceled",
+  "Meeting not canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Calendar updated",
+  "Calendar updated",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Protected View",
+  "Protected View",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Read-only",
+  "Read-only",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Slide 11 of 18",
+  "Slide 11 of 18",
+  true
+ ],
+ [
+  "Tesseract",
+  0,
+  "Cell B8: #REF!",
+  "Cell BB: #REF!",
+  false
+ ],
+ [
+  "Tesseract",
+  1,
+  "Export complete",
+  "Export complete",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Export not complete",
+  "Export not complete",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Exporting report...",
+  "Exporting report...",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Export failed - temporary lock",
+  "Export failed - temporary lock",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Replace existing file?",
+  "Replace existing file?",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "File already exists",
+  "File already exists",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Message sent",
+  "Message sent",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Message not sent",
+  "Message not sent",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Draft saved",
+  "Draft saved",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Draft not saved",
+  "Draft not saved",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Upload paused",
+  "Upload paused",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Upload complete",
+  "Upload complete",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Sync failed",
+  "Sync failed",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Offline",
+  "Offline",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Meeting canceled",
+  "Meeting canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Meeting not canceled",
+  "Meeting not canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Calendar updated",
+  "Calendar updated",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Protected View",
+  "Protected View",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Read-only",
+  "Read-only",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Slide 11 of 18",
+  "Slide 11 of 18",
+  true
+ ],
+ [
+  "Tesseract",
+  1,
+  "Cell B8: #REF!",
+  "Cell B8: #REF!",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Export complete",
+  "Export complete",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Export not complete",
+  "Export not complete",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Exporting report...",
+  "Exporting report...",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Export failed - temporary lock",
+  "Export failed - temporary lock",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Replace existing file?",
+  "Replace existing file?",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "File already exists",
+  "File already exists",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Message sent",
+  "Message sent",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Message not sent",
+  "Message not sent",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Draft saved",
+  "Draft saved",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Draft not saved",
+  "Draft not saved",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Upload paused",
+  "Upload paused",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Upload complete",
+  "Upload complete",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Sync failed",
+  "Sync failed",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Offline",
+  "Offline",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Meeting canceled",
+  "Meeting canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Meeting not canceled",
+  "Meeting not canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Calendar updated",
+  "Calendar updated",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Protected View",
+  "Protected View",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Read-only",
+  "Read-only",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Slide 11 of 18",
+  "Slide 11 of 18",
+  true
+ ],
+ [
+  "Tesseract",
+  2,
+  "Cell B8: #REF!",
+  "Cell B8: #REF!",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Export complete",
+  "Export complete",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Export not complete",
+  "Export not complete",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Exporting report...",
+  "Exporting report...",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Export failed - temporary lock",
+  "Export failed - temporary lock",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Replace existing file?",
+  "Replace existing file?",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "File already exists",
+  "File already exists",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Message sent",
+  "Message sent",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Message not sent",
+  "Message not sent",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Draft saved",
+  "Draft saved",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Draft not saved",
+  "Draft not saved",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Upload paused",
+  "Upload paused",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Upload complete",
+  "Upload complete",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Sync failed",
+  "Sync failed",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Offline",
+  "Offline",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Meeting canceled",
+  "Meeting canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Meeting not canceled",
+  "Meeting not canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Calendar updated",
+  "Calendar updated",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Protected View",
+  "Protected View",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Read-only",
+  "Read-only",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Slide 11 of 18",
+  "Slide 11 of 18",
+  true
+ ],
+ [
+  "Tesseract",
+  3,
+  "Cell B8: #REF!",
+  "Cell B8: #REF!",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Export complete",
+  "Export complete",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Export not complete",
+  "Export not complete",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Exporting report...",
+  "Exporting report...",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Export failed - temporary lock",
+  "Export failed - temporary lock",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Replace existing file?",
+  "Replace existing file?",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "File already exists",
+  "File already exists",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Message sent",
+  "Message sent",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Message not sent",
+  "Message not sent",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Draft saved",
+  "Draft saved",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Draft not saved",
+  "Draft not saved",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Upload paused",
+  "Upload paused",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Upload complete",
+  "Upload complete",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Sync failed",
+  "Sync failed",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Offline",
+  "Offline",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Meeting canceled",
+  "Meeting canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Meeting not canceled",
+  "Meeting not canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Calendar updated",
+  "Calendar updated",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Protected View",
+  "Protected View",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Read-only",
+  "Read-only",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Slide 11 of 18",
+  "Slide 11 of 18",
+  true
+ ],
+ [
+  "Tesseract",
+  4,
+  "Cell B8: #REF!",
+  "Cell B8: #REF!",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Export complete",
+  "Export complete",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Export not complete",
+  "Export not complete",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Exporting report...",
+  "Exporting report...",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Export failed - temporary lock",
+  "Export failed - temporary lock",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Replace existing file?",
+  "Replace existing file?",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "File already exists",
+  "File already exists",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Message sent",
+  "Message sent",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Message not sent",
+  "Message not sent",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Draft saved",
+  "Draft saved",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Draft not saved",
+  "Draft not saved",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Upload paused",
+  "Upload paused",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Upload complete",
+  "Upload complete",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Sync failed",
+  "Sync failed",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Offline",
+  "Offline",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Meeting canceled",
+  "Meeting canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Meeting not canceled",
+  "Meeting not canceled",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Calendar updated",
+  "Calendar updated",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Protected View",
+  "Protected View",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Read-only",
+  "Read-only",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Slide 11 of 18",
+  "Slide 11 of 18",
+  true
+ ],
+ [
+  "Tesseract",
+  5,
+  "Cell B8: #REF!",
+  "Cell B8: #REF!",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Export complete",
+  "Export complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Export not complete",
+  "Export not complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Exporting report...",
+  " Exporting repor...",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Export failed - temporary lock",
+  "Export failed - temporary lock",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Replace existing file?",
+  "Replace existing fle?",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "File already exists",
+  " File already exists ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Message sent",
+  " Message sent",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Message not sent",
+  " Message not sent ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Draft saved",
+  " Draft saved",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Draft not saved",
+  " Draft not saved ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Upload paused",
+  " Upload paused",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Upload complete",
+  " Upload complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Sync failed",
+  "Sync failed",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Offline",
+  "Offline",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Meeting canceled",
+  " Meeting canceled",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Meeting not canceled",
+  " Meeting not canceled ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Calendar updated",
+  " Calendar updated",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Protected View",
+  "Protected View",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Read-only",
+  "Read-only",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Slide 11 of 18",
+  "Slidle 11 of 18",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  0,
+  "Cell B8: #REF!",
+  "Cell B8:#REF!",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Export complete",
+  "Export complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Export not complete",
+  "Export not complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Exporting report...",
+  " Exporting report..",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Export failed - temporary lock",
+  " Export failed - temporary lock",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Replace existing file?",
+  "Replace existing fle?",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "File already exists",
+  " File already exists",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Message sent",
+  "Message sent",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Message not sent",
+  " Message not sent",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Draft saved",
+  " Draft saved",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Draft not saved",
+  " Draft not saved",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Upload paused",
+  " Upload paused",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Upload complete",
+  " Upload complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Sync failed",
+  " Sync failed",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Offline",
+  "Offine",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Meeting canceled",
+  " Meeting canceled",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Meeting not canceled",
+  " Meeting not canceled",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Calendar updated",
+  " Calendar updated",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Protected View",
+  "Protected View",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Read-only",
+  "Read-only",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Slide 11 of 18",
+  " Slide 11 of 18",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  1,
+  "Cell B8: #REF!",
+  "Cell B8:#REF!",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Export complete",
+  " Export complete ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Export not complete",
+  " Export not complete ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Exporting report...",
+  " Exporting report...",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Export failed - temporary lock",
+  " Export failed - temporary lock ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Replace existing file?",
+  " Replace existing fle?",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "File already exists",
+  " File already exists ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Message sent",
+  " Message sent ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Message not sent",
+  " Message not sent ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Draft saved",
+  " Draft saved ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Draft not saved",
+  " Draft not saved ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Upload paused",
+  " Upload paused ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Upload complete",
+  " Upload complete ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Sync failed",
+  " Sync failed",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Offline",
+  " Offine",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Meeting canceled",
+  " Meeting canceled ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Meeting not canceled",
+  " Meeting not canceled ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Calendar updated",
+  " Calendar updated ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Protected View",
+  " Protected View",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Read-only",
+  " Read-only",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Slide 11 of 18",
+  " Slide 11 of 18",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  2,
+  "Cell B8: #REF!",
+  "Cell B8: #REF!",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Export complete",
+  "Export complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Export not complete",
+  "Export not complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Exporting report...",
+  " Exporting repor...",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Export failed - temporary lock",
+  " Export failed - temporary lock",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Replace existing file?",
+  "Replace existing file?",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "File already exists",
+  " File already exists",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Message sent",
+  "Message sent",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Message not sent",
+  " Message not sent",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Draft saved",
+  " Draft saved",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Draft not saved",
+  " Draft not saved",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Upload paused",
+  " Upload paused ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Upload complete",
+  "Upload complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Sync failed",
+  " Sync failed",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Offline",
+  "Offline",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Meeting canceled",
+  " Meeting canceled",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Meeting not canceled",
+  " Meeting not canceled ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Calendar updated",
+  " Calendar updated",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Protected View",
+  "Protected View",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Read-only",
+  "Read-only",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Slide 11 of 18",
+  " Slide 11 of 18",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  3,
+  "Cell B8: #REF!",
+  "Cell B8: #REF!",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Export complete",
+  " Export complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Export not complete",
+  " Export not complete ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Exporting report...",
+  " Exporting repor....",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Export failed - temporary lock",
+  " Export failed - temporary lock ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Replace existing file?",
+  " Replace existing file?",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "File already exists",
+  " File already exists ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Message sent",
+  " Message sent ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Message not sent",
+  " Message not sent ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Draft saved",
+  " Draft saved ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Draft not saved",
+  " Draft not saved ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Upload paused",
+  " Upload paused ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Upload complete",
+  " Upload complete ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Sync failed",
+  " Sync failed",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Offline",
+  " offline",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Meeting canceled",
+  " Meeting canceled ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Meeting not canceled",
+  " Meeting not canceled ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Calendar updated",
+  " Calendar updated ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Protected View",
+  " Protected View",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Read-only",
+  " Read-only",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Slide 11 of 18",
+  " Slide 11 of 18 ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  4,
+  "Cell B8: #REF!",
+  "Cell B8: #REF!",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Export complete",
+  " Export complete ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Export not complete",
+  " Export not complete",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Exporting report...",
+  " Exporting repor...",
+  false
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Export failed - temporary lock",
+  " Export failed - temporary lock",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Error 0x80070020",
+  "Error 0x80070020",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Error 0x8007002D",
+  "Error 0x8007002D",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Replace existing file?",
+  " Replace existing file?",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Waiting for confirmation",
+  "Waiting for confirmation",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "File already exists",
+  " File already exists ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Message sent",
+  " Message sent ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Message not sent",
+  " Message not sent ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Draft saved",
+  " Draft saved ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Draft not saved",
+  " Draft not saved ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Upload paused",
+  " Upload paused ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Upload complete",
+  " Upload complete ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Sync failed",
+  " Sync failed ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Offline",
+  "Offline",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Meeting canceled",
+  " Meeting canceled ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Meeting not canceled",
+  " Meeting not canceled ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Calendar updated",
+  " Calendar updated ",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Protected View",
+  " Protected View",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Read-only",
+  " Read-only",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Slide 11 of 18",
+  " Slide 11 of 18",
+  true
+ ],
+ [
+  "PP-OCRv4",
+  5,
+  "Cell B8: #REF!",
+  "Cell B8: #REF!",
+  true
+ ]
+]

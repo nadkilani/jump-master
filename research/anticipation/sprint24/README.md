@@ -51,3 +51,7 @@ For the offline MiniWoB++ harness clone https://github.com/Farama-Foundation/min
 ### Review and allocation
 
 The complementary benchmark branch research/anticipation-24h has a ten-minute scheduled checkpoint, the fastest interval accepted by this scheduler. The local timing experiment has eight-minute checkpoints. The two-hour review cadence on this branch is unchanged. At each review inspect [parallel research procedures](swarm.md), the [worker progress](worker.md), the sprint journal and the other branch's journal read-only. Report which hypotheses survived, the cost of coordination, any idle time and the next allocation. Give each worker separate files. Avoid rerunning a different team's search. Keep one integrator and serialize timing-sensitive comparisons.
+
+### Use existing models first
+
+Read the [reuse decisions and CPU experiment](reuse/README.md), [open model survey](open_gui_models.md) and [December research review](recent_research.md) before assigning another implementation. Treat NightWatch as an observation baseline and MiniCPM-V 4.7 1B as an experimental teacher for residual visual errors. Compare them with event-driven local extraction under an equal observation budget. Keep uncertain model terms and unverified submissions separate from tested artifacts. Never use personal activity as training or evaluation data.

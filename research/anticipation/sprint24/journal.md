@@ -48,3 +48,13 @@ One coordinator, one event-model researcher and one literature reviewer ran in p
 **Timing.** Nine published blocks include 1,080 jobs. Excluding the warm-up, the fixed window caught 364/960, recent speed 380, trend 394, direct window forest 427 and ETA forest 428. The adaptive selector updates at eight-minute clock boundaries. Its first partial retrospective comparison over 720 eligible jobs scored 321 vs 332 ETA. Three tests passed for time boundaries, independence from future outcomes and prefix bucketing. Use `python checkpoint.py --restore --verify` and `python selector.py` to replay on a clean checkout. Keep subsequent untouched time windows separate. No measured advantage yet from adding the selector. Do not spend another worker on tuning it unless new evidence supports that.
 
 **Allocation.** The complementary branch is testing verifier-slot allocation. This branch should prioritize an independent browser intervention evaluation and an ablation isolating the contribution of learned dropout from the contribution of asymmetric transitions. Run only one wall-clock owner. Do not open the final evaluation until the agreed freeze.
+
+### 02:39 UTC · Open models and December research
+
+Two parallel reviewers covered 13 GUI model families and recent watcher, transition, frame selection and evaluation methods. The coordinator checked release and license claims, then tested two available recognizers with a fresh Chromium renderer on synthetic status lines. [Decision record and reproducible experiment](reuse/README.md).
+
+Tesseract English matched 143/144 and the packaged PP-OCRv4 recognizer 131/144. Reversing engine order reproduced all predictions. The single Tesseract miss changed a spreadsheet address. These are 24 messages repeated across six styles in known regions. Their timings were collected on a shared machine concurrently with the synthetic export worker. The experiment is independent of the frozen five metrics. No model was integrated into the application.
+
+For the next research allocation, compare the event subscription and existing OCR path with a watcher at matched resource cost. Test an additional observation as a control for learned frame selection. Only escalate to cropped multimodal inference for demonstrated errors. Verify weights, source license and regional availability before any downloads. Current hosted model cards were inaccessible, and several December submissions are index leads only.
+
+Checkpoint replay through block 16 matched all stored hit indices. Among 1,920 scored jobs after 120 warm-ups, ETA hit 868, direct window 857, trend 768, recent speed 751 and fixed 699. These repeated synthetic workloads are development data only.
