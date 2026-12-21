@@ -1,0 +1,816 @@
+{
+  "timings": {
+    "60800": {
+      "arms": {
+        "timer_scoped": {
+          "median_p95_ms": [
+            15.916,
+            37.141
+          ],
+          "startup_median_ms": 46.881,
+          "reads": 51,
+          "writes": 90,
+          "saved": 24
+        },
+        "latch_scoped": {
+          "median_p95_ms": [
+            17.14,
+            42.081
+          ],
+          "startup_median_ms": 47.491,
+          "reads": 51,
+          "writes": 90,
+          "saved": 24
+        },
+        "fence_reactive": {
+          "median_p95_ms": [
+            20.885,
+            58.739
+          ],
+          "startup_median_ms": 45.915,
+          "reads": 117,
+          "writes": 90,
+          "saved": 24
+        },
+        "fence_eager": {
+          "median_p95_ms": [
+            24.727,
+            79.529
+          ],
+          "startup_median_ms": 51.014,
+          "reads": 27,
+          "writes": 174,
+          "saved": 24
+        },
+        "fence_scoped": {
+          "median_p95_ms": [
+            18.613,
+            26.459
+          ],
+          "startup_median_ms": 44.461,
+          "reads": 51,
+          "writes": 90,
+          "saved": 24
+        }
+      },
+      "scoped_minus_control_ms": {
+        "timer_scoped": [
+          0.964,
+          -3.129,
+          3.306
+        ],
+        "latch_scoped": [
+          0.108,
+          -1.853,
+          3.503
+        ],
+        "fence_reactive": [
+          -1.49,
+          -10.588,
+          1.16
+        ],
+        "fence_eager": [
+          -4.487,
+          -8.962,
+          -1.579
+        ]
+      }
+    },
+    "61000": {
+      "arms": {
+        "timer_scoped": {
+          "median_p95_ms": [
+            14.762,
+            25.091
+          ],
+          "startup_median_ms": 42.697,
+          "reads": 51,
+          "writes": 96,
+          "saved": 24
+        },
+        "latch_scoped": {
+          "median_p95_ms": [
+            17.835,
+            34.142
+          ],
+          "startup_median_ms": 45.409,
+          "reads": 51,
+          "writes": 96,
+          "saved": 24
+        },
+        "fence_reactive": {
+          "median_p95_ms": [
+            22.071,
+            52.89
+          ],
+          "startup_median_ms": 44.317,
+          "reads": 123,
+          "writes": 96,
+          "saved": 24
+        },
+        "fence_eager": {
+          "median_p95_ms": [
+            22.618,
+            77.77
+          ],
+          "startup_median_ms": 46.821,
+          "reads": 27,
+          "writes": 177,
+          "saved": 24
+        },
+        "fence_scoped": {
+          "median_p95_ms": [
+            20.331,
+            38.136
+          ],
+          "startup_median_ms": 47.383,
+          "reads": 51,
+          "writes": 96,
+          "saved": 24
+        }
+      },
+      "scoped_minus_control_ms": {
+        "timer_scoped": [
+          3.675,
+          0.725,
+          8.24
+        ],
+        "latch_scoped": [
+          1.679,
+          -4.517,
+          5.901
+        ],
+        "fence_reactive": [
+          1.51,
+          -9.109,
+          3.862
+        ],
+        "fence_eager": [
+          -4.717,
+          -9.891,
+          1.643
+        ]
+      }
+    }
+  },
+  "all": {
+    "timer_scoped": {
+      "n": 122,
+      "authorized": 56,
+      "saved": 56,
+      "false_holds": 0,
+      "conflicts": 24,
+      "missing_verdict": {
+        "saved": 6
+      },
+      "announced": {
+        "n": 30,
+        "clean": 0,
+        "affected": 30,
+        "operations": {
+          "read": 34,
+          "write": 65,
+          "save": 30
+        },
+        "late_saves": 30
+      },
+      "unpublished": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "write": 11,
+          "read": 6,
+          "save": 6
+        },
+        "late_saves": 6
+      },
+      "ignored": 24,
+      "timeouts": 0,
+      "waits": 0,
+      "reads": 238,
+      "writes": 337
+    },
+    "latch_scoped": {
+      "n": 122,
+      "authorized": 56,
+      "saved": 56,
+      "false_holds": 0,
+      "conflicts": 24,
+      "missing_verdict": {
+        "saved": 6
+      },
+      "announced": {
+        "n": 30,
+        "clean": 2,
+        "affected": 28,
+        "operations": {
+          "read": 23,
+          "write": 50,
+          "save": 18
+        },
+        "late_saves": 18
+      },
+      "unpublished": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "write": 11,
+          "read": 6,
+          "save": 6
+        },
+        "late_saves": 6
+      },
+      "ignored": 24,
+      "timeouts": 0,
+      "waits": 0,
+      "reads": 227,
+      "writes": 322
+    },
+    "fence_reactive": {
+      "n": 122,
+      "authorized": 56,
+      "saved": 56,
+      "false_holds": 0,
+      "conflicts": 24,
+      "missing_verdict": {
+        "hold": 6
+      },
+      "announced": {
+        "n": 30,
+        "clean": 30,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "unpublished": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "read": 17,
+          "write": 11,
+          "save": 5
+        },
+        "late_saves": 5
+      },
+      "ignored": 24,
+      "timeouts": 6,
+      "waits": 55,
+      "reads": 376,
+      "writes": 262
+    },
+    "fence_eager": {
+      "n": 122,
+      "authorized": 56,
+      "saved": 56,
+      "false_holds": 0,
+      "conflicts": 24,
+      "missing_verdict": {
+        "hold": 6
+      },
+      "announced": {
+        "n": 30,
+        "clean": 30,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "unpublished": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "write": 22,
+          "save": 6
+        },
+        "late_saves": 6
+      },
+      "ignored": 24,
+      "timeouts": 6,
+      "waits": 56,
+      "reads": 130,
+      "writes": 483
+    },
+    "fence_scoped": {
+      "n": 122,
+      "authorized": 56,
+      "saved": 56,
+      "false_holds": 0,
+      "conflicts": 24,
+      "missing_verdict": {
+        "hold": 6
+      },
+      "announced": {
+        "n": 30,
+        "clean": 30,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "unpublished": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "write": 11,
+          "read": 6,
+          "save": 6
+        },
+        "late_saves": 6
+      },
+      "ignored": 24,
+      "timeouts": 6,
+      "waits": 55,
+      "reads": 198,
+      "writes": 262
+    }
+  },
+  "mini": {
+    "timer_scoped": {
+      "n": 18,
+      "authorized": 8,
+      "saved": 8,
+      "false_holds": 0,
+      "conflicts": 0,
+      "missing_verdict": {
+        "saved": 2
+      },
+      "announced": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "save": 6,
+          "read": 6,
+          "write": 2
+        },
+        "late_saves": 6
+      },
+      "unpublished": {
+        "n": 2,
+        "clean": 0,
+        "affected": 2,
+        "operations": {
+          "read": 2,
+          "save": 2
+        },
+        "late_saves": 2
+      },
+      "ignored": 4,
+      "timeouts": 0,
+      "waits": 0,
+      "reads": 32,
+      "writes": 14
+    },
+    "latch_scoped": {
+      "n": 18,
+      "authorized": 8,
+      "saved": 8,
+      "false_holds": 0,
+      "conflicts": 0,
+      "missing_verdict": {
+        "saved": 2
+      },
+      "announced": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "save": 6,
+          "read": 6,
+          "write": 2
+        },
+        "late_saves": 6
+      },
+      "unpublished": {
+        "n": 2,
+        "clean": 0,
+        "affected": 2,
+        "operations": {
+          "read": 2,
+          "save": 2
+        },
+        "late_saves": 2
+      },
+      "ignored": 4,
+      "timeouts": 0,
+      "waits": 0,
+      "reads": 32,
+      "writes": 14
+    },
+    "fence_reactive": {
+      "n": 18,
+      "authorized": 8,
+      "saved": 8,
+      "false_holds": 0,
+      "conflicts": 0,
+      "missing_verdict": {
+        "hold": 2
+      },
+      "announced": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "unpublished": {
+        "n": 2,
+        "clean": 0,
+        "affected": 2,
+        "operations": {
+          "read": 2,
+          "save": 2
+        },
+        "late_saves": 2
+      },
+      "ignored": 4,
+      "timeouts": 2,
+      "waits": 10,
+      "reads": 24,
+      "writes": 12
+    },
+    "fence_eager": {
+      "n": 18,
+      "authorized": 8,
+      "saved": 8,
+      "false_holds": 0,
+      "conflicts": 0,
+      "missing_verdict": {
+        "hold": 2
+      },
+      "announced": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "unpublished": {
+        "n": 2,
+        "clean": 0,
+        "affected": 2,
+        "operations": {
+          "save": 2
+        },
+        "late_saves": 2
+      },
+      "ignored": 4,
+      "timeouts": 2,
+      "waits": 10,
+      "reads": 16,
+      "writes": 16
+    },
+    "fence_scoped": {
+      "n": 18,
+      "authorized": 8,
+      "saved": 8,
+      "false_holds": 0,
+      "conflicts": 0,
+      "missing_verdict": {
+        "hold": 2
+      },
+      "announced": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "unpublished": {
+        "n": 2,
+        "clean": 0,
+        "affected": 2,
+        "operations": {
+          "read": 2,
+          "save": 2
+        },
+        "late_saves": 2
+      },
+      "ignored": 4,
+      "timeouts": 2,
+      "waits": 9,
+      "reads": 24,
+      "writes": 12
+    }
+  },
+  "by_event": {
+    "timer_scoped": {
+      "before": {
+        "n": 4,
+        "clean": 0,
+        "affected": 4,
+        "operations": {
+          "read": 8,
+          "write": 11,
+          "save": 4
+        },
+        "late_saves": 4
+      },
+      "after_read": {
+        "n": 4,
+        "clean": 0,
+        "affected": 4,
+        "operations": {
+          "write": 19,
+          "read": 4,
+          "save": 4
+        },
+        "late_saves": 4
+      },
+      "after_write": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "write": 11,
+          "read": 6,
+          "save": 6
+        },
+        "late_saves": 6
+      },
+      "slow_notice": {
+        "n": 4,
+        "clean": 0,
+        "affected": 4,
+        "operations": {
+          "write": 8,
+          "read": 4,
+          "save": 4
+        },
+        "late_saves": 4
+      },
+      "before_save": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "save": 6
+        },
+        "late_saves": 6
+      },
+      "after_ack": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "read": 12,
+          "write": 16,
+          "save": 6
+        },
+        "late_saves": 6
+      },
+      "source_gap": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "write": 11,
+          "read": 6,
+          "save": 6
+        },
+        "late_saves": 6
+      }
+    },
+    "latch_scoped": {
+      "before": {
+        "n": 4,
+        "clean": 0,
+        "affected": 4,
+        "operations": {
+          "read": 5,
+          "write": 6
+        },
+        "late_saves": 0
+      },
+      "after_read": {
+        "n": 4,
+        "clean": 0,
+        "affected": 4,
+        "operations": {
+          "write": 17,
+          "read": 2,
+          "save": 2
+        },
+        "late_saves": 2
+      },
+      "after_write": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "write": 11,
+          "read": 6,
+          "save": 6
+        },
+        "late_saves": 6
+      },
+      "slow_notice": {
+        "n": 4,
+        "clean": 2,
+        "affected": 2,
+        "operations": {
+          "write": 2
+        },
+        "late_saves": 0
+      },
+      "before_save": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "save": 6
+        },
+        "late_saves": 6
+      },
+      "after_ack": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "read": 10,
+          "write": 14,
+          "save": 4
+        },
+        "late_saves": 4
+      },
+      "source_gap": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "write": 11,
+          "read": 6,
+          "save": 6
+        },
+        "late_saves": 6
+      }
+    },
+    "fence_reactive": {
+      "before": {
+        "n": 4,
+        "clean": 4,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "after_read": {
+        "n": 4,
+        "clean": 4,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "after_write": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "slow_notice": {
+        "n": 4,
+        "clean": 4,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "before_save": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "after_ack": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "source_gap": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "read": 17,
+          "write": 11,
+          "save": 5
+        },
+        "late_saves": 5
+      }
+    },
+    "fence_eager": {
+      "before": {
+        "n": 4,
+        "clean": 4,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "after_read": {
+        "n": 4,
+        "clean": 4,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "after_write": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "slow_notice": {
+        "n": 4,
+        "clean": 4,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "before_save": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "after_ack": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "source_gap": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "write": 22,
+          "save": 6
+        },
+        "late_saves": 6
+      }
+    },
+    "fence_scoped": {
+      "before": {
+        "n": 4,
+        "clean": 4,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "after_read": {
+        "n": 4,
+        "clean": 4,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "after_write": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "slow_notice": {
+        "n": 4,
+        "clean": 4,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "before_save": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "after_ack": {
+        "n": 6,
+        "clean": 6,
+        "affected": 0,
+        "operations": {},
+        "late_saves": 0
+      },
+      "source_gap": {
+        "n": 6,
+        "clean": 0,
+        "affected": 6,
+        "operations": {
+          "write": 11,
+          "read": 6,
+          "save": 6
+        },
+        "late_saves": 6
+      }
+    }
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "fence_scoped": {
+    "clean": {
+      "status": {
+        "saved": 8
+      },
+      "writes": 28,
+      "ignored": 0,
+      "timeouts": 0,
+      "median_ms": 16.059
+    },
+    "mailbox": {
+      "n": 8,
+      "clean": 0,
+      "affected": 8,
+      "operations": {
+        "write": 20,
+        "read": 8,
+        "save": 7
+      },
+      "late_saves": 7
+    },
+    "upstream": {
+      "n": 8,
+      "clean": 0,
+      "affected": 8,
+      "operations": {
+        "write": 20,
+        "read": 8,
+        "save": 8
+      },
+      "late_saves": 8
+    },
+    "dropcheck": {
+      "status": {
+        "saved": 8
+      },
+      "writes": 28,
+      "ignored": 0,
+      "timeouts": 0,
+      "median_ms": 12.568
+    },
+    "badcheck": {
+      "status": {
+        "saved": 8
+      },
+      "writes": 28,
+      "ignored": 0,
+      "timeouts": 0,
+      "median_ms": 15.492
+    }
+  },
+  "ask_scoped": {
+    "clean": {
+      "status": {
+        "saved": 8
+      },
+      "writes": 28,
+      "ignored": 0,
+      "timeouts": 0,
+      "median_ms": 22.609
+    },
+    "mailbox": {
+      "n": 8,
+      "clean": 8,
+      "affected": 0,
+      "operations": {},
+      "late_saves": 0
+    },
+    "upstream": {
+      "n": 8,
+      "clean": 0,
+      "affected": 8,
+      "operations": {
+        "write": 14,
+        "read": 6,
+        "save": 6
+      },
+      "late_saves": 6
+    },
+    "dropcheck": {
+      "status": {
+        "hold": 8
+      },
+      "writes": 0,
+      "ignored": 0,
+      "timeouts": 8,
+      "median_ms": 110.718
+    },
+    "badcheck": {
+      "status": {
+        "saved": 8
+      },
+      "writes": 28,
+      "ignored": 52,
+      "timeouts": 0,
+      "median_ms": 32.546
+    }
+  }
+}
