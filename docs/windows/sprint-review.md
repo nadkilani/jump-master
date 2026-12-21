@@ -1,5 +1,23 @@
 # Independent review of the Jump Master queue
 
+## Release-mode follow-up at 03:22 UTC
+
+Both Windows jobs on [#337](https://github.com/nadkilani/jump-master/pull/337)
+passed at `cac0f18`. The extra Linux Rust release test finished after the
+earlier review. At that commit, run
+`cargo test --locked --release --manifest-path clients/Cargo.toml -p freefall-gate --test backtracking`
+with Rust 1.98.1. The limit check passed. The timing and growth check
+failed after 434 seconds, with 20 reported cap violations. The largest
+reported time at the cap was 80.47 ms against a 15 ms limit. This machine
+was shared with other tests and training for part of the run. The gate
+directory has no diff from main `13159a7`, so the result does not attribute
+a regression to the new observer. Confirm on idle hardware against main
+before making a performance claim. Keep both assertions and thresholds.
+
+Both Windows jobs also passed on [#344](https://github.com/nadkilani/jump-master/pull/344)
+and [#345](https://github.com/nadkilani/jump-master/pull/345). The open issue
+criteria still need real session-lock and bundled-runtime validation.
+
 ## Follow-up at 03:09 UTC
 
 GitHub showed no unresolved inline review threads across 42 open PRs at
