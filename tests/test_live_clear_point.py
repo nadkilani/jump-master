@@ -37,9 +37,10 @@ def test_partially_occluded_button_shifts_to_clear_interior_square():
 
 def test_sliver_and_full_overlay_abstain_with_none():
     target = _btn("Resume", 100, 100, 40, 30)
-    # 4 px sliver is smaller than the 6x6 minimum clear square.
-    sliver_cover = _btn("Other", 104, 100, 40, 30)
-    assert clear_point(target, [target, sliver_cover]) is None
+    # Which of two siblings is in front is not known: with no 6x6 clear square
+    # the centre is kept, never refused.
+    sibling = _btn("Other", 104, 100, 40, 30)
+    assert clear_point(target, [target, sibling]) == (120, 115)
 
     # Open modal dialog overlay fully covering a base-layer button.
     dialog_overlay = {"role": "AXGroup", "title": "Confirm", "x": 80, "y": 80, "w": 200, "h": 150, "layer": "dialog"}

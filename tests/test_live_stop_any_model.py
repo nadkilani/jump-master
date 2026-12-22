@@ -124,7 +124,7 @@ def test_tool_act_refuses_superseded_request_epoch_after_resolution():
 
     async def slow_resolve(line):
         # A new user correction arrives while target resolution is in flight.
-        await a._on_event(LiveEvent("transcript_in", text="Actually click Red", final=True))
+        await a.request_text("Actually click Red")
         return line, None
 
     a._resolve_line = slow_resolve
@@ -146,3 +146,16 @@ def test_tool_act_refuses_action_if_heard_stop_sets_during_resolution():
     result = asyncio.run(a.tool_act(['click @"Save"']))
     assert result["ok"] is False and "the user said stop" in result["error"]
     assert ran == []
+
+
+def test_late_transcript_of_the_same_words_does_not_refuse_the_act():
+    # OpenAI sends the transcript after the call: it can open a new utterance.
+    a, ran, _ = agent()
+
+    async def slow_resolve(line):
+        await a._on_event(LiveEvent("transcript_in", text="Click save", final=True))
+        return line, None
+
+    a._resolve_line = slow_resolve
+    assert asyncio.run(a.tool_act(['click @"Save"']))["ok"] is True
+    assert ran == ['click @"Save"']

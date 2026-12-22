@@ -86,3 +86,16 @@ def test_generic_controls_abstain_on_ambiguity_and_skip_browser_chrome():
     fields = [dict(role="field", title=t) for t in ("Password", "Email")]
     assert match_ax("text field", fields) is None
     assert match_ax("text field", [dict(role="field", title="", secure=True)]) is None
+
+
+def test_typographic_punctuation_accents_and_full_names_still_match():
+    def b(title, y=10, role="button", **k):
+        return dict(role=role, title=title, x=10, y=y, w=80, h=20, **k)
+
+    assert match_ax("Don’t Save", [b("Save"), b("Don't Save", 50)])[0]["title"] == "Don't Save"
+    assert match_ax("Save As…", [b("Save As..."), b("Cancel", 50)])[0]["title"] == "Save As..."
+    assert match_ax("Résumé final", [b("Résumé final.docx", role="row"), b("Notes", 50, "row")])[0]["y"] == 10
+    assert match_ax("second Télécharger button", [b("Télécharger"), b("Télécharger", 50)])[0]["y"] == 50
+    assert match_ax("Télécharger", [b("Télécharger", 900, side="below")]) is not None
+    assert match_ax("The One", [b("One"), b("The One", 50)])[0]["y"] == 50
+    assert match_ax("Text Field", [b("", role="field"), b("Text Field", 50, "field")])[0]["y"] == 50

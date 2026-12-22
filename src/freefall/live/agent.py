@@ -2009,6 +2009,7 @@ class LiveAgent:
         """A typed request: a user turn for the model. Its time is where the
         request's timings start."""
         self.user_inputs += 1
+        self.typed_requests = getattr(self, "typed_requests", 0) + 1
         if getattr(self, "_call_turn_ended", False):
             self._new_request_after_call = True
         self._utterance_open = False
@@ -2046,8 +2047,9 @@ class LiveAgent:
                 return {"ok": True, "found": False, "target": target, "note": err}
         else:
             f = await self.resolver.find(target, wait_s=0.6)
-            if f is None:
-                return {"ok": True, "found": False, "target": target}
+            if f is None or f.error is not None:
+                out = {"ok": True, "found": False, "target": target}
+                return out if f is None else {**out, "note": f.error}
             self._timed(f)
         await self.s.emit(
             "ink.draw",
@@ -2468,7 +2470,7 @@ class LiveAgent:
 
     async def tool_act(self, lines: list[str] | str = ()) -> dict:
         denials = self._denials_at_queue()
-        request_epoch = self.user_inputs
+        request_epoch = getattr(self, "typed_requests", 0)
         if isinstance(lines, str):
             lines = [l for l in lines.splitlines() if l.strip()]
         lines = [_scroll_words(_ESCAPED_ONLY.sub(_unescape, str(l))) for l in lines]
@@ -2505,7 +2507,7 @@ class LiveAgent:
         async with self.act_lock:
             if getattr(self, "heard_stop", False):
                 return {"ok": False, "done": done, "error": HEARD_STOP}
-            if self.user_inputs != request_epoch:
+            if getattr(self, "typed_requests", 0) != request_epoch:
                 return {"ok": False, "done": done, "error": BARGED_IN}
             if self.denials != denials:
                 return {"ok": False, "done": done, "error": QUEUED_AFTER_DENY}
@@ -2684,7 +2686,7 @@ class LiveAgent:
                         if getattr(self, "heard_stop", False):
                             self._count_undoable(ran)
                             return {"ok": False, "done": done, "error": HEARD_STOP}
-                        if self.user_inputs != request_epoch:
+                        if getattr(self, "typed_requests", 0) != request_epoch:
                             self._count_undoable(ran)
                             return {"ok": False, "done": done, "error": BARGED_IN}
                         out = await self.s.live_act([resolved])

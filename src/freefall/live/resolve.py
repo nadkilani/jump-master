@@ -249,6 +249,15 @@ def _target_words(target: str) -> tuple[list[str], set[str] | None, int | None]:
     return content, roles, ordinal
 
 
+_PLAIN = {0x2018: "'", 0x2019: "'", 0x201C: '"', 0x201D: '"', 0x2013: "-", 0x2014: "-", 0x2026: "...", 0xA0: " "}
+_NO_SPACES = re.compile("[\u0900-\u0dff\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]")
+
+
+def _title(c: dict) -> str:
+    label = next((v for k in ("title", "label", "placeholder") if isinstance(v := c.get(k), str) and v.strip()), "")
+    return " ".join(unicodedata.normalize("NFC", label.translate(_PLAIN).casefold()).split())
+
+
 def _literal_control(
     name: str, description: str, roles: set[str] | None, candidates: list[dict], threshold: float
 ) -> tuple[dict, float] | None:
@@ -259,11 +268,7 @@ def _literal_control(
         if not c.get("side") and c.get("w", 1) > 0 and c.get("h", 1) > 0 and (not roles or c.get("role") in roles)
     ]
 
-    def title(c):
-        label = next((v for k in ("title", "label", "placeholder") if isinstance(v := c.get(k), str) and v.strip()), "")
-        return " ".join(unicodedata.normalize("NFC", label.casefold()).split())
-
-    exact = [c for c in visible if name and title(c) == name]
+    exact = [c for c in visible if name and _title(c) == name]
     if exact:
         return (exact[0], 1.0) if len(exact) == 1 and threshold <= 1 else None
     if description in ("text field", "text box"):
@@ -274,14 +279,20 @@ def _literal_control(
             allowed.update(("AXList", "list"))
     else:
         return None
-    unnamed = [c for c in visible if c.get("role") in allowed and not title(c) and not c.get("secure")]
+    unnamed = [c for c in visible if c.get("role") in allowed and not _title(c) and not c.get("secure")]
     return (unnamed[0], 0.9) if len(unnamed) == 1 and threshold <= 0.9 else None
 
 
 def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tuple[dict, float] | None:
     """Best AX candidate for a description, with ordinals ("second result")."""
+    target = target.translate(_PLAIN)
+    whole = " ".join(unicodedata.normalize("NFC", target.casefold()).split())
+    named = [c for c in candidates if whole and _title(c) == whole and c.get("w", 1) > 0 and c.get("h", 1) > 0]
+    named = [c for c in named if not c.get("side")] or named
+    if len(named) == 1 and threshold <= 1:
+        return named[0], 1.0
     content, roles, ordinal = _target_words(target)
-    if ordinal is not None and (not target.isascii() or (not content and re.search(r"[^\w\s]", target))):
+    if ordinal is not None and not content and re.search(r"[^\w\s.,!?]", target):
         # A role and a position alone cannot identify a symbol. Leave
         # ordinal descriptions with unhandled labels to the next resolver.
         return None
@@ -297,7 +308,7 @@ def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tup
         # Do not send names recovered from stopwords or symbols through
         # prefix scoring. "Open" must never select "Open All".
         special = phrase in {"list", "dropdown", "combobox"} or generic in {"text field", "text box"}
-        if special or not literal.isascii() or (not content and phrase not in ROLE_WORDS):
+        if special or _NO_SPACES.search(literal) or (not content and phrase not in ROLE_WORDS):
             return _literal_control(phrase, generic, roles, candidates, threshold)
     scored = [(score_candidate(content, roles, c), c) for c in candidates]
     scored = [(s, c) for s, c in scored if s > 0]
@@ -696,6 +707,7 @@ def clear_point(
     c_layer = bool(c.get("layer"))
     c_name = " ".join(element_name(c).lower().split())
     occluders: list[tuple[int, int, int, int]] = []
+    on_top: list[tuple[int, int, int, int]] = []
     for o in elements:
         if o is c or not isinstance(o, dict) or o.get("side"):
             continue
@@ -708,6 +720,7 @@ def clear_point(
         o_layer = bool(o.get("layer"))
         if o_layer and not c_layer:
             occluders.append(or_)
+            on_top.append(or_)
             continue
         if o_layer != c_layer:
             continue
@@ -724,14 +737,16 @@ def clear_point(
     if not occluders or not any(ox <= cx < ox + ow and oy <= cy < oy + oh for ox, oy, ow, oh in occluders):
         return cx, cy
 
+    blocked = any(ox <= cx < ox + ow and oy <= cy < oy + oh for ox, oy, ow, oh in on_top)
+    fallback = None if blocked else (cx, cy)
     if tw < min_side or th < min_side:
-        return None
+        return fallback
     step = 1 if tw * th <= 16384 else max(2, int(((tw * th) / 16384) ** 0.5) + 1)
     cols = tw // step
     rows = th // step
     need = max(1, (min_side + step - 1) // step)
     if cols < need or rows < need:
-        return None
+        return fallback
 
     prev = [0] * cols
     best_side = 0
@@ -754,7 +769,7 @@ def clear_point(
         prev = cur
 
     if best_side < need:
-        return None
+        return fallback
     sq_x = tx + (best_c - best_side + 1) * step
     sq_y = ty + (best_r - best_side + 1) * step
     sq_px = best_side * step
