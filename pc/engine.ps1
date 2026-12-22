@@ -1,5 +1,15 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
+# The bundled Python (#43). Change these three together. The dates come from PEP 719 and are
+# written up in PLAN.md, "Bundled Python", with the steps for a move to a newer Python.
+$python='3.13.17'
+$pythonHash='9E35319BFFEDAB8B36AD44D8F377CB4F1733BCEC257A0B6D04D94F01486DDB38'
+$pythonEnds='2029-10-01' # the month Python 3.13 stops getting security fixes of any kind
+if ((Get-Date) -ge [datetime]$pythonEnds) {
+    throw "Python $python is out of support since $pythonEnds, so this build would ship a runtime without security fixes. Bundle a newer Python: follow 'Bundled Python' in PLAN.md, then change the version, hash and date at the top of pc/engine.ps1, its python313 file names and scripts/brain-lock-windows.txt."
+}
+# python.org makes no Windows build of 3.13 after this one, so its later fixes do not reach the app.
+Write-Warning "Python $python is the last 3.13 release with a Windows build. Its later security fixes are source only (#43)."
 if (Test-Path ".tools\cargo\bin\cargo.exe") {
     $env:RUSTUP_HOME="$PWD\.tools\rustup"
     $env:CARGO_HOME="$PWD\.tools\cargo"
@@ -14,9 +24,9 @@ $runtime="$base\runtime"
 Copy-Item clients/target/release/freefall-windows.exe $base -Force
 Copy-Item LICENSE "$base\LICENSE.txt" -Force
 if (!(Test-Path .tools/python.zip)) {
-    Invoke-WebRequest https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip -OutFile .tools/python.zip
+    Invoke-WebRequest https://www.python.org/ftp/python/$python/python-$python-embed-amd64.zip -OutFile .tools/python.zip
 }
-if ((Get-FileHash .tools/python.zip).Hash -ne '9E35319BFFEDAB8B36AD44D8F377CB4F1733BCEC257A0B6D04D94F01486DDB38') {throw 'Python archive checksum mismatch'}
+if ((Get-FileHash .tools/python.zip).Hash -ne $pythonHash) {throw 'Python archive checksum mismatch'}
 if (Test-Path $runtime) {
     if ((Resolve-Path -LiteralPath $runtime).Path -ne "$PWD\dist\JumpMaster\runtime") {throw 'Unexpected runtime path'}
     Remove-Item -Recurse -Force -LiteralPath $runtime

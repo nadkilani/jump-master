@@ -83,6 +83,8 @@ python.org, checked on 17 December 2026: 3.13.17 (21 October 2026) is the last 3
 
 The engine still bundles **Python 3.13.17**. The [3.13 schedule](https://peps.python.org/pep-0719/) records its exceptional binary release. The [3.14 schedule](https://peps.python.org/pep-0745/) still lists October 2027 as the end of regular binary builds. Rechecked both schedules on 21 December 2026.
 
+`pc/engine.ps1` stops the build from **1 October 2029**, the month 3.13 security fixes end. Until then it warns on every build that Windows gets no more of them. The last Windows build was on 21 October 2026, so a stop on that date would already block every build until the move to 3.14 is done. To stop sooner, set an earlier `$pythonEnds` in that script. The release notes state the version and both dates.
+
 ### 3.14.11 migration check, 21 December 2026
 
 - **Windows wheels.** [ONNX Runtime 1.23.2](https://pypi.org/project/onnxruntime/1.23.2/#files) lacks a CPython 3.14 Windows wheel. In a disposable copy of `scripts/brain-lock-windows.txt`, replacing its stanza with `onnxruntime==1.24.1 --hash=sha256:ea4942104805e868f3ddddfa1fbb58b04503a534d489ab2d1452bbfa345c78c2` let pip download and verify all 46 wheels from Linux. That hash covers only the [CPython 3.14 win_amd64 wheel](https://pypi.org/project/onnxruntime/1.24.1/#files). Reproduce with `python -I -m pip download --platform win_amd64 --implementation cp --abi cp314 --python-version 3.14.11 --only-binary=:all: --no-deps --require-hashes -r probe.txt -d wheels`.
@@ -94,7 +96,7 @@ One intentional difference remains for malformed roles. If replacing these addit
 
 To regenerate the ranges, install pytest in CPython 3.15 and run `PYTHONPATH=src python3.15 tests/test_element_text.py` from the repository root. The script prints the lines inside `_NEW_ROLE_CHARS` in `src/freefall/elements.py` by subtracting Rust's `PRINTABLE_RANGES` in `clients/brain/pycompat/src/pyclass.rs` from Unicode 17's printable set. Review both tables on future Unicode upgrades. Run `python -m pytest tests/test_element_text.py tests/test_lines_parity_fixture.py` on both versions. The range test checks all code points against the host interpreter and the Rust table. All nine existing parity tests passed on Linux x64 with Python 3.13.17 and 3.14.11. Python 3.15.2 reproduced the ranges byte for byte.
 
-On Windows, use a clean build directory, update the interpreter hash and lock in a test branch, run `./pc/engine.ps1`, then `./dist/JumpMaster/runtime/python.exe -I scripts/check_speech_runtime.py`. Run offline recognition on a known utterance and `./pc/verify.ps1 -Fixture` on the built app. Add a build expiry check and record support dates in the release notes before shipping.
+On Windows, use a clean build directory, update the interpreter hash and lock in a test branch, run `./pc/engine.ps1`, then `./dist/JumpMaster/runtime/python.exe -I scripts/check_speech_runtime.py`. Run offline recognition on a known utterance and `./pc/verify.ps1 -Fixture` on the built app. With the version, change its hash and end date in `pc/engine.ps1` and the dates in `pc/RELEASE_NOTES.md`.
 
 Facts for that change, checked on 17 December 2026:
 

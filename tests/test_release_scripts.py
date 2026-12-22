@@ -38,3 +38,20 @@ def test_the_release_checks_every_exe_but_the_bundled_pythons(tmp_path):
     function = re.search(r"(?ms)^function Get-OwnExe.*?^}", RELEASE).group(0)
     done = pwsh(f"{function}\nGet-OwnExe '{tmp_path / 'msi'}' | ForEach-Object Name", tmp_path)
     assert sorted(done.stdout.split()) == ["JumpMaster.exe", "new.exe"], done.stderr
+
+
+@needs_pwsh
+@pytest.mark.parametrize("today,stops", [("2029-09-30", False), ("2029-10-01", True)])
+def test_the_engine_build_stops_once_its_python_is_out_of_support(tmp_path, today, stops):
+    check = ENGINE[ENGINE.index("$python=") : ENGINE.index("if (Test-Path")]
+    done = pwsh(f"function Get-Date {{ [datetime]'{today}' }}\n{check}\nWrite-Output 'goes on'", tmp_path)
+    assert ("goes on" in done.stdout) is not stops, done.stderr
+    assert (done.returncode != 0) is stops
+    assert ("is out of support" in done.stderr) is stops
+
+
+def test_the_release_notes_state_the_bundled_python():
+    version = re.search(r"\$python='([\d.]+)'", ENGINE).group(1)
+    ends = re.search(r"\$pythonEnds='(\d{4})-\d\d-\d\d'", ENGINE).group(1)
+    notes = (ROOT / "pc" / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+    assert f"Python {version}" in notes and f"October {ends}" in notes

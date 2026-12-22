@@ -14,6 +14,10 @@ This option is off by default. When you approve it, changed pictures can go to G
 
 In Desks, choose **Show only results to review** to find missing sources, incomplete checks and unsuccessful jobs. Source checks now distinguish gains from losses. Your exports still include the full table.
 
+## Bundled Python
+
+This release includes Python 3.13.17, the last 3.13 version python.org built for Windows, on 21 October 2026. Later 3.13 security fixes come as source code only and end in October 2029, so this copy doesn’t receive them. A move to a newer Python is planned.
+
 ## Download
 
 Choose **JumpMaster-Setup-x64.msi** to install, or extract **JumpMaster-Portable-x64.zip** and open **JumpMaster.exe**. Both downloads are unsigned, so Windows may warn about an unknown publisher. Compare your download’s SHA-256 with **SHA256SUMS.txt**.
