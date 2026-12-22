@@ -607,7 +607,9 @@ class DeskLink {
 
     // ---- the person's own input during a takeover
     // A press lasts until its release and a move with a button down is a drag, as with a real pointer.
+    public DateTime Touched;   // the person's last press or key; a pointer passing over the page is neither
     public void Mouse(string type,double x,double y,string button,int buttons,int clicks,int modifiers){
+        if(type!="mouseMoved" || buttons!=0)Touched=DateTime.UtcNow;
         if(type=="mouseMoved" && button=="none")button=(buttons&1)!=0?"left":(buttons&2)!=0?"right":(buttons&4)!=0?"middle":"none";
         Post("Input.dispatchMouseEvent",Args("type",type,"x",x,"y",y,"button",button,"buttons",buttons,"clickCount",clicks,"modifiers",modifiers));
     }
@@ -615,12 +617,14 @@ class DeskLink {
         Post("Input.dispatchMouseEvent",Args("type","mouseWheel","x",x,"y",y,"deltaX",0,"deltaY",dy,"modifiers",modifiers));
     }
     public void Key(bool down,int vk,string key,string code,string text,int modifiers,string command){
+        Touched=DateTime.UtcNow;
         var a=Args("type",!down?"keyUp":text!=null?"keyDown":"rawKeyDown","windowsVirtualKeyCode",vk,"key",key,"code",code,"modifiers",modifiers);
         if(down && text!=null)a["text"]=text;
         if(down && command!=null)a["commands"]=new[]{command};
         Post("Input.dispatchKeyEvent",a);
     }
     public void Type(string text){
+        Touched=DateTime.UtcNow;
         if(!String.IsNullOrEmpty(text))Post("Input.insertText",Args("text",text));
     }
 
