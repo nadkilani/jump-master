@@ -376,6 +376,55 @@ def test_a_list_that_is_still_being_built_is_waited_for(monkeypatch):
     assert first == 'done "Read 2 messages in the mail list."\n' and again.startswith("done ") and len(model.calls) == 1
 
 
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_a_correction_in_the_middle_does_not_say_that_the_list_was_read(when, monkeypatch):
+    """New words end the turn that reads and begin another. Before the request the list is read then;
+    with the request on its way nothing is sent again, and the task says that nothing was read."""
+    import asyncio
+
+    monkeypatch.setattr(mail, "SETTLE_S", 0.2)
+    ctx, model = Ctx("olk"), Model('{"none": true}')
+    sending = asyncio.Event()
+
+    async def slow(messages, **kw):
+        model.calls.append(messages)
+        sending.set()
+        await asyncio.sleep(30)
+        yield ""
+    if when == "during":
+        model.request = slow
+    reader = mail.Reader(ctx)
+    reader.receive({"frame": [WIDTH, 800], **outlook([JANE[0], OMAR[0]])})
+
+    async def go():
+        turn = asyncio.ensure_future(reader.turn(model))
+        await (sending.wait() if when == "during" else asyncio.sleep(0.05))
+        turn.cancel()
+        await asyncio.wait([turn])
+        return await reader.turn(model)
+    said = asyncio.run(go())
+    assert len(model.calls) == 1
+    assert said == ('done "The mail list was not read. Ask again."\n' if when == "during" else 'done "Read 2 messages in the mail list."\n')
+    assert bool(ctx.sent) is (when == "before")
+
+
+def test_nothing_is_sent_after_a_stop(monkeypatch):
+    """The app stops the task when the PC is locked (MailAnswers.cs)."""
+    import asyncio
+
+    monkeypatch.setattr(mail, "SETTLE_S", 0.2)
+    ctx, model = Ctx("olk"), Model('{"none": true}')
+    reader = mail.Reader(ctx)
+    reader.receive({"frame": [WIDTH, 800], **outlook([JANE[0], OMAR[0]])})
+
+    async def go():
+        turn = asyncio.ensure_future(reader.turn(model))
+        await asyncio.sleep(0.05)
+        ctx.stopping = True
+        return await turn
+    assert asyncio.run(go()) == "" and not model.calls and not ctx.sent
+
+
 # ---- the request
 
 def configure(**fields):
@@ -395,6 +444,17 @@ def test_the_window_and_the_worker_know_the_same_apps_and_fields():
         listed[name] = set(re.findall(r'"(\w+)"', source.split(start, 1)[1].split("}", 1)[0]))
     assert listed["MailRules.cs"] == mail.MAIL_APPS
     assert listed["MailAnswers.cs"] | {"mail_answers"} == mail.FIELDS
+
+
+def test_the_window_check_and_the_question_before_the_first_request():
+    """Check_MailAnswers runs on Windows only. Its window has no button, and Look and LookBoth
+    (SelfTest.cs) want one filled button. The question does not promise that every secret is masked."""
+    source = (STANDIN.parent.parent / "features" / "MailAnswers.cs").read_text(encoding="utf-8")
+    assert "Look(" not in source and "LookBoth(" not in source and '-mail-answers",mailWindow)' in source
+    asked = next(line for line in source.splitlines() if "return mailRun?" in line)
+    assert "A password, PIN or code written in a mail can be among them" in asked
+    for written in ("Password is tulip77", "your PIN is 4821", "Your code is 552 913"):
+        assert mail.redact_provider_text(written) == written   # when this changes, the question can say more
 
 
 def test_reading_mail_never_acts():

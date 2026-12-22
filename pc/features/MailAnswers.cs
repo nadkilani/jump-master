@@ -1,11 +1,13 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using Microsoft.Win32;
 
 // What needs an answer: with a mail program or a browser chosen, the words in MailRules.cs read the
 // mail list on the screen, once, and show who waits for what. It is a Guide task with one more
@@ -24,11 +26,26 @@ partial class Desktop {
 
     void Init_MailAnswers(){
         AddApprovalLine(delegate(RunPlan plan){
-            return mailRun?"Only the words of the mail list are sent, with no picture, and likely keys and passwords are taken out. No mail is opened, marked or sent.":null;
+            return mailRun?"Only the words of the mail list are sent, with no picture. A password, PIN or code written in a mail can be among them: only some are recognised and taken out. No mail is opened, marked or sent.":null;
         });
         On("mail_answers",e=>MailShow(e.Data));
         TaskStarting+=HideMail;
         AppClosing+=delegate{MailClose();};
+        if(testing)return;
+        SessionSwitchEventHandler switched=(s,e)=>win.Dispatcher.Invoke(new Action(delegate{MailLocked(e.Reason);}));
+        SystemEvents.SessionSwitch+=switched;
+        AppClosing+=delegate{SystemEvents.SessionSwitch-=switched;};
+    }
+    // The mail list is not read or sent while the PC is locked or its screen is taken away, as with hands-free (OnSession).
+    void MailLocked(SessionSwitchReason reason){
+        if(mailRun && Busy && (reason==SessionSwitchReason.SessionLock || reason==SessionSwitchReason.RemoteDisconnect ||
+           reason==SessionSwitchReason.ConsoleDisconnect || reason==SessionSwitchReason.SessionLogoff))Stop();
+    }
+    // The title of the chosen app's window: in a browser, that of the page in front.
+    string MailTitle(int index){
+        int pid;
+        if(index<=0 || index>=identities.Count || !Int32.TryParse(identities[index].Split('-')[0],out pid))return "";
+        try{using(var p=Process.GetProcessById(pid))return p.MainWindowTitle??"";}catch(Exception){return "";}
     }
     void MailClose(){if(mailWindow!=null)mailWindow.Close();}
     // An older list goes when the mail is read again, and before a model is shown a whole screen.
@@ -40,7 +57,7 @@ partial class Desktop {
     bool TryMailAnswers(string task){
         if(mailRun || Demo || live || mcpTaskId>0)return false;
         int index=Scope.SelectedIndex;
-        var fit=MailRules.Fit(task,index<0?null:ScreenAt(index)?"":VideoApp());
+        var fit=MailRules.Fit(task,index<0?null:ScreenAt(index)?"":VideoApp(),MailTitle(index));
         if(fit==MailFit.No || RoutineRules.Match(task,routineList.Select(r=>SavedOf(r.Name,PlanOf(r))))!=null)return false;
         if(fit==MailFit.Share)Add("Issue","Share Outlook, or the browser your mail is open in, then ask again.");
         else if(cfg.Vendor==7)Add("Issue","Reading mail needs a model. Choose one in Settings, then ask again.");
@@ -107,7 +124,8 @@ partial class Desktop {
 
     // ---- self-test: a made-up answer of the worker. No mail program, no model.
     async Task Check_MailAnswers(){
-        int savedVendor=cfg.Vendor,savedMode=mode,savedScope=Scope.SelectedIndex,items=Scope.Items.Count,ids=identities.Count;
+        string savedIdentity=cfg.ScopeIdentity;
+        int savedVendor=cfg.Vendor,savedScope=Scope.SelectedIndex,items=Scope.Items.Count,ids=identities.Count;
         string from=mailFrom,by=mailBy;
         Func<string> says=delegate{return String.Join(" | ",FindAll<TextBlock>(mailWindow).Where(t=>t.IsVisible).Select(t=>t.Text));};
         Func<string,bool,int,bool,Task> show=async delegate(string rows,bool partial,int dropped,bool aimed){
@@ -142,7 +160,10 @@ partial class Desktop {
             // A mail can be pressed nowhere.
             if(FindAll<Button>(mailWindow).Any(b=>b.IsVisible) || FindAll<TextBlock>(mailWindow).Any(t=>t.Inlines.OfType<System.Windows.Documents.Hyperlink>().Any()))
                 throw new Exception("Something in the mail list can be pressed");
-            await LookBoth("mail-answers",mailWindow,0,true,null);
+            string palette=Theme.Current.Name;
+            try{
+                foreach(string p in new[]{"dark","light"}){Theme.Use(p);await Settle();Snapshot(Theme.Look+"-"+p+"-mail-answers",mailWindow);}
+            }finally{Theme.Use(palette);}
 
             var first=mailWindow;
             await show("",false,0,false);
@@ -154,13 +175,25 @@ partial class Desktop {
             if(mailWindow==null)throw new Exception("The mail list closed for a task in one app");
             Scope.SelectedIndex=0;HideMail(new RunPlan{Vendor=1});
             if(mailWindow!=null)throw new Exception("The mail list stayed on a screen shared with a model");
+
+            // The PC is locked while the list is read. The demo's task stands in for the reading.
+            cfg.Vendor=0;Prompt.Clear();Back();
+            var running=Run();
+            mailRun=true;
+            if(!Busy)throw new Exception("The demo did not start");
+            MailLocked(SessionSwitchReason.SessionUnlock);
+            bool early=cancelled;
+            MailLocked(SessionSwitchReason.SessionLock);
+            bool stopped=cancelled;
+            await running;
+            if(early || !stopped || Busy)throw new Exception("Locking the PC does not stop the reading, or unlocking it does");
         }finally{
             MailClose();
-            mailFrom=from;mailBy=by;cfg.Vendor=savedVendor;
+            mailRun=false;mailFrom=from;mailBy=by;cfg.Vendor=savedVendor;
             Scope.SelectedIndex=savedScope;
             while(Scope.Items.Count>items)Scope.Items.RemoveAt(Scope.Items.Count-1);
             while(identities.Count>ids)identities.RemoveAt(identities.Count-1);
-            SetMode(savedMode,false);Prompt.Clear();Back();
+            cfg.ScopeIdentity=savedIdentity;Prompt.Clear();Back();
         }
     }
 }

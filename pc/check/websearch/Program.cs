@@ -118,22 +118,28 @@ static class Program {
     }
     // What needs an answer in the mail (pc/features/MailRules.cs): the words, by the app that is chosen.
     static void Mail(){
-        Action<MailFit,string,string[]> all=(want,app,sentences)=>{
+        Action<MailFit,string,string,string[]> all=(want,app,title,sentences)=>{
             foreach(var s in sentences){
-                var got=MailRules.Fit(s,app);
-                Expect(got==want,"\""+s+"\" in "+(app??"no app")+" is "+got+", want "+want);
+                var got=MailRules.Fit(s,app,title);
+                Expect(got==want,"\""+s+"\" in "+(app??"no app")+" ("+title+") is "+got+", want "+want);
             }
         };
-        var named=new[]{"which emails need a reply","Which emails need an answer?","which mails need answering","What messages need a response?","what e-mails need to be answered today",
+        var named=new[]{"which emails need a reply","Which emails need an answer?","which mails need answering","What mails need a response?","what e-mails need to be answered today",
             "which emails do I need to answer","what mails should I reply to","What did I miss in my mail?","what did I miss in my inbox","please which emails need a reply","who needs an answer in my mail","what needs a reply in Gmail now?"};
         var open=new[]{"what needs an answer","What needs an answer?","  what  needs a reply today ","who needs an answer","what needs answering please","Who is waiting for a reply from me?","who is waiting for an answer"};
         var others=new[]{"","what","answer","what needs an answer in question 4","write an answer to the newest mail","reply to Jane","draft a reply to the first email","send the mail","open my mail","delete the emails that need a reply",
-            "what needs a reply and then send it","which emails need a reply? answer them","what is due this week","what did I miss","what did I miss in class","show me the reply button","point to Reply","list controls","mark all as read","find the mail from Jane",
+            "which messages need a reply","what messages do I need to answer","what needs a reply and then send it","which emails need a reply? answer them","what is due this week","what did I miss","what did I miss in class","show me the reply button","point to Reply","list controls","mark all as read","find the mail from Jane",
             "who is Jane","what is the answer","which emails need a reply from Jane","summarize this email","forward everything that needs an answer to Sam"};
-        foreach(string app in new[]{"olk","OUTLOOK","thunderbird","HxOutlook","chrome","msedge","firefox"}){all(MailFit.Yes,app,named);all(MailFit.Yes,app,open);all(MailFit.No,app,others);}
-        foreach(string app in new[]{null,"","notepad"}){all(MailFit.Share,app,named);all(app=="notepad"?MailFit.No:MailFit.Share,app,open);all(MailFit.No,app,others);}
+        string[] mail={"Inbox (3) - sam@example.com - Gmail - Google Chrome","Mail - Sam Lee - Outlook - Profile 1 - Microsoft\u200b Edge","Inbox - sam@example.com - Gmail and 3 more pages - Personal - Microsoft Edge","(2) Inbox | sam@example.com | Proton Mail \u2014 Mozilla Firefox"};
+        string[] pages={"","World Economic Outlook - Google Chrome","IMF - World Economic Outlook - Google Chrome","Calendar - Sam Lee - Outlook - Google Chrome","Sent Mail - sam@example.com - Gmail - Google Chrome","Quiz 4 - Canvas - Google Chrome","Inbox zero: a guide to mail - Google Chrome","Outlook for 2027 - Daily Mail - Google Chrome"};
+        foreach(string app in new[]{"olk","OUTLOOK","thunderbird","HxOutlook"}){all(MailFit.Yes,app,"",named);all(MailFit.Yes,app,"",open);all(MailFit.No,app,"",others);}
+        foreach(string app in new[]{"chrome","msedge","firefox"}){
+            foreach(string title in mail){all(MailFit.Yes,app,title,named);all(MailFit.Yes,app,title,open);all(MailFit.No,app,title,others);}
+            foreach(string title in pages){all(MailFit.Yes,app,title,named);all(MailFit.No,app,title,open);all(MailFit.No,app,title,others);}
+        }
+        foreach(string app in new[]{null,"","notepad","slack","ms-teams","WhatsApp"}){all(MailFit.Share,app,mail[0],named);all(MailFit.No,app,mail[0],open);all(MailFit.No,app,mail[0],others);}
         All(WebSearchFit.No,named);All(WebSearchFit.No,open);
-        Expect(MailRules.Fit(new string('a',5000),"olk")==MailFit.No && MailRules.Fit(null,"olk")==MailFit.No,"a long text or none is taken");
+        Expect(MailRules.Fit(new string('a',5000),"olk","")==MailFit.No && MailRules.Fit(null,"olk","")==MailFit.No,"a long text or none is taken");
         Expect(MailRules.Read(14)=="Read 14 messages that were on the screen. Older ones were not read, and no mail was opened." && MailRules.Read(1).StartsWith("Read 1 message that was "),"the count is said wrongly");
         Expect(MailRules.Gaps(false,0,false,false).Count==0 && MailRules.Gaps(true,2,true,true).Count==4,"a gap is not said, or said without one");
         Expect(MailRules.None(3,true).StartsWith("None of these 3") && !MailRules.None(3,false).Contains("None"),"a partial reading sounds complete");

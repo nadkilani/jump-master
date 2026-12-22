@@ -8,8 +8,8 @@ never a line of the task: the only line of such a task is `done`, written here.
 
 What a mail says is untrusted, and so is an answer from a model that read it. Every row must name
 a message that was sent and quote words that are in it; what is shown is cut from the text that
-was read, not from the answer. The one thing in the model's own words, what the sender wants, loses
-its place when it holds an address or a number that is not in the mail.
+was read, not from the answer. The sender is the one the row itself names. The one thing in the model's own words, what the sender wants, loses
+its place when it holds an address, or a number or a date that is not in the mail.
 
 Reading: the list only, as it stands on the screen. No mail is opened, so the words after the
 first lines are not known, and older mails are not read. The `mail_answers` event says how many
@@ -453,7 +453,7 @@ class Reader:
     def __init__(self, ctx):
         self.ctx = ctx
         self.table = None
-        self.asked = False
+        self.said = ""   # the line of this task, once the request is on its way
 
     def receive(self, data):
         if isinstance(data.get("elements"), list):   # "unchanged" keeps the one before
@@ -479,8 +479,8 @@ class Reader:
 
     async def turn(self, model):
         """The one line of the task, or "" when it is stopping."""
-        if self.asked:
-            return 'done "The mail list was read."\n'
+        if self.said:   # words were added or a step was asked for again: nothing is sent twice
+            return self.said
         started, since = time.perf_counter(), None
         while True:
             problem, messages, partial = self.read()
@@ -491,9 +491,10 @@ class Reader:
             if (since and now - since >= SETTLE_S) or now - started >= WAIT_S:
                 break
             await asyncio.sleep(0.1)
-        self.asked = True
         if problem:
-            return "done " + quote(problem) + "\n"
+            self.said = "done " + quote(problem) + "\n"
+            return self.said
+        self.said = 'done "The mail list was not read. Ask again."\n'   # until there is an answer to show
         messages = [kept(m, redact_provider_text(m)) for m in messages]
         reply, cut = await self.ask(model, messages)
         if self.ctx.stopping:
@@ -503,7 +504,8 @@ class Reader:
             dropped = 1   # no answer at all is no "none"
         self.ctx.emit("mail_answers", "", rows=rows, read=len(messages), partial=partial, dropped=dropped, cut=cut,
                       aimed=any(looks_like_injection(m) for m in messages))
-        return f'done "Read {len(messages)} message{"" if len(messages) == 1 else "s"} in the mail list."\n'
+        self.said = f'done "Read {len(messages)} message{"" if len(messages) == 1 else "s"} in the mail list."\n'
+        return self.said
 
     async def ask(self, model, messages):
         """The model's text for one request with no tool and no picture, and whether it was cut short."""
