@@ -75,12 +75,25 @@ static class Program {
         Expect(KeyRules.SavedStatus(false)=="Key not saved" && (KeyRules.NotSaved(false)??"").Contains("it was not saved"),"a key that was not saved is said");
     }
 
+    static void ModelTest(){
+        foreach(string name in names){
+            string note=ModelTestRules.Note(At(name),names);
+            bool here=name=="Ollama" || name=="LM Studio", none=name=="Offline demo" || name=="Local commands";
+            Expect(note.Contains(" on this PC")==here,"where the model test goes: "+name);
+            Expect(note.Contains("It may use a few tokens.")==(!here && !none),"what the model test costs: "+name);
+            Expect(none || name=="Custom server" || note.Contains(" to "+name),"the service is named: "+name);
+        }
+        Expect(ModelTestRules.Note(At("Custom server"),names).Contains("your custom server"),"a custom server");
+        Expect(ModelTestRules.Note(-1,names)=="","no service chosen");
+    }
+
     static int Main(string[] args){
         names=args;
         OtherServices();
         Around();
         TwoKeysInOneVisit();
         NotSaved();
+        ModelTest();
         if(failures>0)return 1;
         Console.WriteLine("key rules: "+checks+" checks passed");
         return 0;

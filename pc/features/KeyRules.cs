@@ -61,6 +61,19 @@ static class KeyRules {
     }
 }
 
+// Where the short text of Test model connection goes, said before it is pressed (SetupCheck.cs).
+static class ModelTestRules {
+    // Ollama and LM Studio only. A custom server may be on this PC or not, so nothing is claimed.
+    public static bool OnThisPc(int v){return v==5 || v==6;}
+    public static string Note(int v,string[] names){
+        if(v<0)return "";
+        if(v==0)return "Test model connection runs the offline demo. Nothing leaves this PC.";
+        if(v==7)return "Local commands use no model.";
+        string sends="Test model connection sends one short text message to "+(v==10?"your custom server":names[v]);
+        return OnThisPc(v)?sends+" on this PC, with no screenshot.":sends+", with no screenshot. It may use a few tokens.";
+    }
+}
+
 // What Settings holds for every model service from opening to Save or Cancel. Its fields show
 // one service at a time, so what was typed for another waits here, each service with its own
 // model name, key and address. Settings.cs drops this when Settings closes.

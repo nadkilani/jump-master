@@ -145,10 +145,7 @@ partial class Desktop {
         if(modelNote==null || Vendor==null)return;
         int v=Vendor.SelectedIndex;
         modelTest.Visibility=Show(v>=0 && v!=7);
-        modelNote.Text=v==0?"Test model connection runs the offline demo. Nothing leaves this PC.":
-            v==7?"Local commands use no model.":
-            v>=5?"Test model connection sends one short text message to "+Names[v]+" on this PC, with no screenshot.":
-            v>0?"Test model connection sends one short text message to "+Names[v]+", with no screenshot. It may use a few tokens.":"";
+        modelNote.Text=ModelTestRules.Note(v,Names);
     }
     // The request for the worker's model check (setup_check.py). Uses what Settings shows now.
     Dictionary<string,object> PingRequest(){
@@ -375,6 +372,11 @@ partial class Desktop {
         Vendor.SelectedIndex=0;
         var demo=await Ping(PingRequest());
         if(demo.State!="ready")throw new Exception("The offline model check failed: "+demo.Text);
+        // The note under the button: a cloud service is never said to be on this PC.
+        Vendor.SelectedIndex=8;
+        if(modelNote.Text.Contains("on this PC") || !modelNote.Text.Contains("tokens"))throw new Exception("The model test says a cloud service is on this PC: "+modelNote.Text);
+        Vendor.SelectedIndex=VendorOllama;
+        if(!modelNote.Text.Contains("on this PC"))throw new Exception("The model test does not say a local model is on this PC");
         // A key copied with quotes goes without them, and one that is not plain text stops a save.
         Vendor.SelectedIndex=8;Secret.Password="\u201Csk-test\u201D";Model.Text="m";
         if((string)PingRequest()["key"]!="sk-test")throw new Exception("The model test sends the quotes around a key");
