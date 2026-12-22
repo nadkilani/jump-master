@@ -74,6 +74,20 @@ partial class Desktop {
             if (!Directory.Exists(link) || linked == null || !linked.Contains("not a link"))
                 throw new Exception("A file behind a junction was not refused: " + linked);
 
+            // Updates and Watch a report use the same rules.
+            Func<string, string> update = path => {
+                try { return UpdateInput.Load(path).Rows.Count + " rows"; } catch (InvalidDataException e) { return e.Message; }
+            };
+            Func<string, string> watched = path => new ReportWatch(path).Poll(System.Threading.CancellationToken.None);
+            string behind = Path.Combine(link, "summary.csv");
+            if (update(summary) != "2 rows" || !watched(summary).StartsWith("Waiting for a second"))
+                throw new Exception("A plain file was refused: " + update(summary) + " / " + watched(summary));
+            if (!update(behind).Contains("outside linked folders") || !watched(behind).Contains("Linked files"))
+                throw new Exception("A table behind a junction was not refused: " + update(behind) + " / " + watched(behind));
+            File.SetAttributes(summary, File.GetAttributes(summary) | FileAttributes.Offline);
+            if (!update(summary).Contains("Always keep on this device") || !watched(summary).Contains("Always keep on this device"))
+                throw new Exception("An online-only table was not refused with what to do: " + update(summary) + " / " + watched(summary));
+
             File.SetAttributes(after, File.GetAttributes(after) | FileAttributes.Offline);
             string online = ParallelReviewRunner.ValidatePair("revisions", before, after);
             if (online == null || !online.Contains("Always keep on this device"))

@@ -106,7 +106,7 @@ partial class Desktop {
         foreach(var card in liveDraftCards)card.Visibility=Visibility.Collapsed;
     }
 
-    void CloseDraftEditor(){if(liveDraftEditor!=null)liveDraftEditor.Window.Close();}
+    void CloseDraftEditor(){if(liveDraftEditor!=null)liveDraftEditor.CloseNow();}
 
     // Its figures are private: off the screen while Windows is locked, back with the edits after.
     void HideDraftEditor(bool locked){

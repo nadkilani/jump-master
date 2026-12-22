@@ -22,6 +22,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../features/DeskBrowser.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/DeskProof.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/workspace/ProjectEvidence.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/ParallelReviewWatcher.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../desk/Json.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)*.cs" />
   </ItemGroup>

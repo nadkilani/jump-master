@@ -15,6 +15,7 @@ static class Overlay {public static int ProcessOf(IntPtr window){throw new NotSu
 static class Marshal {
     public static int SizeOf(Type type){return System.Runtime.InteropServices.Marshal.SizeOf(type);}
     public static object GetActiveObject(string name){throw new NotSupportedException();}
+    public static int GetLastWin32Error(){return System.Runtime.InteropServices.Marshal.GetLastWin32Error();}
     public static bool IsComObject(object value){return false;}
     public static int ReleaseComObject(object value){return 0;}
 }
@@ -24,6 +25,7 @@ static class Ui {
 sealed class ProjectVault {
     public sealed class Version {public Dictionary<string,byte[]> Files=new Dictionary<string,byte[]>();}
 }
+sealed class OnlineOnlyException:IOException {public const string Words="online only";}
 static class LocalText {
     public static void ValidateReport(string path){}
     public static string Identity(FileStream stream,string path){return "";}

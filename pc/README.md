@@ -415,7 +415,7 @@ Under Workspace, choose **Files**. **Read into draft** reads a selected local UT
 
 The app takes an exclusive handle and checks the bytes against the preview. It stores a Windows-encrypted checkpoint before writing through that same handle. This is an in-place write. A power loss can leave a partial file. Keep separate backups. If the bytes no longer match, use **Open original as draft** to inspect and recover earlier text. **Preview restore** requires an exact match and creates another checkpoint. Recovery of the original is byte for byte. History holds up to 20 changes within the shared storage limit. Each stored change includes the path and both versions. **Clear file history** clears all checkpoints without altering any external files. Removing a note does not clear file history.
 
-Use ordinary files on a fixed local drive. The workspace refuses multiple hard links, reparse points, alternate streams and unsupported formats. A local folder can still sync through other software. Close other editors and check that you trust the destination folder.
+Use ordinary files on a fixed local drive. The workspace refuses multiple hard links, symbolic links and junctions, files that are only online, alternate streams and unsupported formats. Files that OneDrive keeps on this PC work. A local folder can still sync through other software. Close other editors and check that you trust the destination folder.
 
 ### Project recall
 

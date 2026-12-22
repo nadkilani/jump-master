@@ -147,6 +147,8 @@ sealed class ReportWatch {
             return report;
         }catch(FileNotFoundException){
             candidate=null;return "Waiting for the selected file to appear.";
+        }catch(OnlineOnlyException e){
+            candidate=null;return e.Message;
         }catch(InvalidDataException){
             candidate=null;return "Check the file format and size. The limit is 8 MB and 50,000 lines or visible cells.";
         }catch(DecoderFallbackException){
