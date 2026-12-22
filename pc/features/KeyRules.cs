@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 // What is decided about a service key before anything is sent or saved. Pure: no window,
 // no network and no file, so it also runs on Linux (pc/check/keys, pc/tests/test_key_rules.py).
@@ -51,5 +52,33 @@ static class KeyRules {
     public static string NotForGoogle(string key,string[] names){
         if(!Plain(Clean(key)))return NotPlain;
         return ForAnother(key)?"This key is for "+names[Vendor(key)]+", not Google Gemini. It was not sent. To add it, press the link below: Use another service.":null;
+    }
+}
+
+// What Settings holds for every model service from opening to Save or Cancel. Its fields show
+// one service at a time, so what was typed for another waits here, each service with its own
+// model name, key and address. Settings.cs drops this when Settings closes.
+class UnsavedServices {
+    public readonly string[] Models, Keys, Addresses;
+    readonly string[] savedModels, savedKeys, savedAddresses;
+    public UnsavedServices(string[] models,string[] keys,string[] addresses){
+        savedModels=models;savedKeys=keys;savedAddresses=addresses;
+        Models=(string[])models.Clone();Keys=(string[])keys.Clone();Addresses=(string[])addresses.Clone();
+    }
+    public bool Changed(int v){
+        return (Models[v]??"")!=(savedModels[v]??"") || (Keys[v]??"")!=(savedKeys[v]??"") || (Addresses[v]??"")!=(savedAddresses[v]??"");
+    }
+    // The services a save writes: the chosen one first, then every other that was changed.
+    public List<int> ToSave(int chosen){
+        var list=new List<int>{chosen};
+        for(int v=0;v<Keys.Length;v++)if(v!=chosen && Changed(v))list.Add(v);
+        return list;
+    }
+    // A key typed or pasted at one service turned out to be another's: it moves there. When it
+    // was typed letter by letter its beginning was held for the first service, which gets its
+    // saved key back. A whole key that was typed there before stays.
+    public void Move(int from,int to,string key){
+        if(key.StartsWith(Keys[from]??"",StringComparison.Ordinal))Keys[from]=savedKeys[from];
+        Keys[to]=key;
     }
 }

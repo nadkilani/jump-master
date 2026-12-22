@@ -17,20 +17,25 @@ partial class Desktop {
     CheckBox Speak, Marks, Startup;
 
     bool syncingVendor;
+    UnsavedServices unsaved;   // null while Settings is closed: no typed key stays in memory
 
     void CoreSettings(){
         AddSettingsSection("Model",100,delegate{
             Vendor=Ui.Choice("Model service",Names);
             Vendor.SelectionChanged+=delegate{SelectVendor();};
             Model=Ui.TextField("Model name",160);
+            Model.TextChanged+=delegate{if(!syncingVendor && unsaved!=null)unsaved.Models[Vendor.SelectedIndex]=Model.Text;};
             Secret=Ui.SecretField("Key",1024);
             Secret.PasswordChanged+=delegate{
                 if(syncingVendor)return;
                 int v=Vendor.SelectedIndex;
-                if(v==10)return; // Custom server may legitimately use any provider key
                 string pasted=Secret.Password;
-                int detected=KeyRules.Vendor(pasted);
-                if(detected>0 && detected!=v){
+                // Custom server may legitimately use any provider key
+                int detected=v==10?-1:KeyRules.Vendor(pasted);
+                if(detected<=0 || detected==v){
+                    if(unsaved!=null)unsaved.Keys[v]=pasted;
+                }else{
+                    if(unsaved!=null)unsaved.Move(v,detected,pasted);
                     syncingVendor=true;
                     try{
                         Vendor.SelectedIndex=detected;
@@ -43,16 +48,25 @@ partial class Desktop {
             Privacy=Ui.Note("");
             modelField=Ui.Field("Model name",Model);
             keyField=Ui.Field("Key",Secret);
+            // Save, Cancel and Esc all close Settings. Not IsVisibleChanged: that also fires when
+            // the window is minimized to the tray, with Settings still open.
+            System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty,typeof(UIElement))
+                .AddValueChanged(Prefs,delegate{if(Prefs.Visibility!=Visibility.Visible)unsaved=null;});
             return Ui.Rows(Ui.Field("Model service",Vendor),modelField,keyField,Privacy);
         },delegate(Profile p){
+            unsaved=new UnsavedServices(p.Models,p.Keys,p.Addresses);
             Vendor.SelectedIndex=p.Vendor; SelectVendor();
         },delegate(Profile p){
-            int v=Vendor.SelectedIndex;
-            p.Vendor=v; p.Models[v]=Model.Text.Trim(); p.Keys[v]=KeyRules.Clean(Secret.Password);
+            p.Vendor=Vendor.SelectedIndex;
+            foreach(int v in unsaved.ToSave(p.Vendor)){
+                p.Models[v]=(unsaved.Models[v]??"").Trim(); p.Keys[v]=KeyRules.Clean(unsaved.Keys[v]);
+            }
         },delegate{
-            int v=Vendor.SelectedIndex;
-            if(v!=0 && String.IsNullOrWhiteSpace(Model.Text))return SettingProblem(Model,"Enter the model name.");
-            if(!KeyRules.Plain(KeyRules.Clean(Secret.Password)))return SettingProblem(Secret,KeyRules.NotPlain);
+            // A problem at a service that is not shown now: its fields come back with it.
+            foreach(int v in unsaved.ToSave(Vendor.SelectedIndex)){
+                if(v!=0 && String.IsNullOrWhiteSpace(unsaved.Models[v])){Vendor.SelectedIndex=v;return SettingProblem(Model,"Enter the model name.");}
+                if(!KeyRules.Plain(KeyRules.Clean(unsaved.Keys[v]))){Vendor.SelectedIndex=v;return SettingProblem(Secret,KeyRules.NotPlain);}
+            }
             // A key that looks like another service's is still saved: the paste above already
             // offered the switch, and a server that takes such a key must stay usable.
             return null;
@@ -110,7 +124,7 @@ partial class Desktop {
         bool wasSyncing=syncingVendor;
         syncingVendor=true;
         try{
-            Model.Text=cfg.Models[v]; Secret.Password=cfg.Keys[v]??"";
+            Model.Text=unsaved==null?cfg.Models[v]:unsaved.Models[v]; Secret.Password=(unsaved==null?cfg.Keys[v]:unsaved.Keys[v])??"";
             Model.IsEnabled=v!=0 && v!=7; Secret.IsEnabled=TakesKey(v);
             modelField.Visibility=Show(Model.IsEnabled);keyField.Visibility=Show(Secret.IsEnabled);
             Privacy.Text=VendorNote(v);
