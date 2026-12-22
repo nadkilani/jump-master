@@ -580,9 +580,8 @@ partial class Desktop {
             if (!bothSelected) return "Drop two local .txt or .csv files here, or choose each file above.";
 
             string lower = (message ?? "").ToLowerInvariant();
-            if (workflow == ParallelReviewRunner.WorkflowExports &&
-                (lower.Contains("amount") || lower.Contains("total") || lower.Contains("mismatch") ||
-                 lower.Contains("do not match") || lower.Contains("account"))) {
+            // Only the worker's own mismatch message says this. A bad header or total row also names amounts.
+            if (workflow == ParallelReviewRunner.WorkflowExports && lower.Contains("do not match")) {
                 return "Both files stay selected. Fix the mismatch in the ledger or summary, or choose a different file, then compare again.";
             }
             if (lower.Contains("missing") || lower.Contains("moved") || lower.Contains("deleted")) {

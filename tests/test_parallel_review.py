@@ -277,3 +277,10 @@ def test_the_format_the_window_shows_is_the_one_accepted(tmp_path):
         tmp_path, f"{ledger}\nrent,june,1250\n{ledger_total}\n", f"{summary}\nrent,1250\n{summary_total}\n", "csv"
     )
     assert "12.50" in review.request(encode(left, right, "exports"))["review"]
+
+
+def test_only_a_real_mismatch_gets_the_mismatch_advice():
+    source = WINDOW.read_text(encoding="utf-8")
+    condition = re.search(r"if \(workflow == ParallelReviewRunner\.WorkflowExports &&([^{]*)\{", source)[1]
+    words = re.findall(r'Contains\("([^"]+)"\)', condition)
+    assert [m for m in review.MESSAGES if any(w in m.lower() for w in words)] == [review.CONFLICT]
