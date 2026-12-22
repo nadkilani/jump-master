@@ -1,0 +1,17 @@
+# Findings of `make ci-secrets` that a person or agent looked at: none is a key.
+# FirstKey.cs: two lines that turn the key box on. TestLog.cs and test_task_report.py: a made-up
+# password the tests look for in a report. test_setup_check.py: a placeholder key, letters in order.
+# A finding is listed by commit, so a new one on the same line is reported again.
+0f4052afaf23a9f70fbb665cff3539997a6f4f5f:pc/features/FirstKey.cs:generic-api-key:180
+0f4052afaf23a9f70fbb665cff3539997a6f4f5f:pc/features/FirstKey.cs:generic-api-key:206
+0f4052afaf23a9f70fbb665cff3539997a6f4f5f:pc/tests/test_setup_check.py:generic-api-key:11
+6cfaa2ce7e7f7caaac79efee45822a8ecc1fb54d:pc/features/FirstKey.cs:generic-api-key:180
+6cfaa2ce7e7f7caaac79efee45822a8ecc1fb54d:pc/features/FirstKey.cs:generic-api-key:206
+6cfaa2ce7e7f7caaac79efee45822a8ecc1fb54d:pc/features/TestLog.cs:generic-api-key:350
+6cfaa2ce7e7f7caaac79efee45822a8ecc1fb54d:pc/tests/test_setup_check.py:generic-api-key:11
+6cfaa2ce7e7f7caaac79efee45822a8ecc1fb54d:pc/tests/test_task_report.py:generic-api-key:183
+f01df7d9891441e308956509258d20d87cc98a5d:pc/features/FirstKey.cs:generic-api-key:180
+f01df7d9891441e308956509258d20d87cc98a5d:pc/features/FirstKey.cs:generic-api-key:206
+f01df7d9891441e308956509258d20d87cc98a5d:pc/features/TestLog.cs:generic-api-key:350
+f01df7d9891441e308956509258d20d87cc98a5d:pc/tests/test_setup_check.py:generic-api-key:11
+f01df7d9891441e308956509258d20d87cc98a5d:pc/tests/test_task_report.py:generic-api-key:183

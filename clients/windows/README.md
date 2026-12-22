@@ -197,7 +197,7 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   do not load.
 - **Still unsigned:** the client and the compiled parts of some dependency
   wheels (cffi, cryptography, msgpack, pillow, pydantic-core, pywin32,
-  rpds-py, websockets). The build prints them; Smart App Control judges those
+  rpds-py). The build prints them; Smart App Control judges those
   by reputation.
 - **Isolated brain:** `freefall-brain.cmd` runs `python.exe -I -B`, so user
   site-packages, `PYTHONPATH` and `PYTHONUSERBASE` cannot load code into it.
@@ -210,7 +210,7 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   folder or the cargo home.
 
 It builds a file; it does not sign, upload or publish. The `msi` CI job runs it
-on every pull request, with Python 3.13 as the host.
+on every pull request, with Python 3.14 as the host.
 
 ```
 pwsh clients/windows/packaging/build-msi.ps1 -HostPython python

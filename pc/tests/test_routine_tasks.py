@@ -3,6 +3,8 @@ finished Background task, and running a saved routine as a new task that the
 brain replays through the same gate. Replay itself (one press per step, a stop
 at a changed control, no routine after a password field) is tested against
 the brain in tests/test_pc_routines.py."""
+from pathlib import Path
+import re
 import sys
 
 import pytest
@@ -52,22 +54,42 @@ def test_a_background_task_in_one_app_records_and_a_dry_run_does_not(bridge, tmp
 
 
 @posix
-def test_running_a_routine_hands_the_brain_only_that_routine_and_the_planner_takes_a_missing_control(bridge, tmp_path):
+def test_running_a_routine_hands_the_brain_only_that_routine_and_stops_at_a_missing_control(bridge, tmp_path):
     w = bridge.start(client=fake_client(bridge, tmp_path), **run_fields())
     w.finish()
     # routines.set goes to the brain from the worker (not hooked, so not traced);
     # the brain took it: a routine_only request it did not know would be refused.
     asked = w.trace("to_brain", "input.text.append")
     assert asked and asked[0]["data"] == {"text": "run Weekly report", "routine_only": True}
-    # The fake app has no Export button. As in the original, the planner takes the
-    # rest from the screen (here the local-commands planner, which finds no such
-    # control and says so): nothing is pressed and the task does not fail on it.
-    assert not [line for line in w.commands() if line.split(" ", 1)[0] not in ("say", "done")], w.commands()
-    assert not any("no longer matches" in p for p in w.texts("error")), w.events
+    # The fake app has no Export button: the routine stops there, names it and says
+    # what to do, once. No planner writes a line, not even a `say`.
+    assert w.commands() == []
+    [problem] = w.texts("error")
+    assert 'step 1 of 2 no longer matches the app (button "Export"); nothing was done.' in problem, w.events
+    assert problem.endswith("You can ask for it in your own words as an ordinary task.") and "dry run" not in problem
     assert "routine_offer" not in w.kinds()
 
 
+def typing(request):
+    """A routine that types word 3 of its task, with the task as the UI fills it."""
+    step = dict(action="type", role="field", label="Search", word=3)
+    return run_fields(routine=dict(ROUTINE, plan=dict(PLAN, request=request, steps=[step])))
+
+
+def test_a_new_word_reaches_the_brain_in_the_saved_task():
+    req = typing("search for Ben")
+    routines.check_routine(req["routine"], req)
+    ctx = Ctx(**req)
+    routines.start(ctx)
+    [(kind, data)] = ctx.sent
+    assert kind == "routines.set" and data["routines"][0]["plan"]["request"] == "search for Ben"
+
+
 @pytest.mark.parametrize("over,words", [
+    (typing("search for password"), "cannot type that word"),
+    (typing("search for payments"), "cannot type that word"),
+    (typing("search for delete"), "cannot type that word"),
+    (typing("search for Ben2"), "cannot type that word"),
     (dict(mode="guide"), "Background or as a dry run"),
     (dict(app="calc"), "saved for notepad"),
     (dict(task="run something else"), "could not be read"),
@@ -164,8 +186,39 @@ def test_a_routine_run_sends_routines_set_and_marks_the_request():
     assert ctx.events == []
 
 
-def test_the_planner_takes_over_at_a_changed_control_as_in_the_original():
+def test_a_changed_control_stops_the_routine_instead_of_the_planner_taking_over():
     from freefall.config import Config
-    cfg = Config(routine_handoff=False)
+    cfg = Config()
+    assert cfg.routine_handoff is True  # the brain's default for its other clients
     routines.handoff(cfg, {})
-    assert cfg.routine_handoff is True and Config().routine_handoff is True
+    assert cfg.routine_handoff is False
+
+
+def test_after_a_stop_part_way_the_advice_names_what_ran_and_never_the_whole_task_again():
+    stop = 'Task stopped: routine step 3 of 3 no longer matches the app (button "Open"); 2 of 3 steps ran'
+    req = typing("search for Ben")
+    steps = req["routine"]["plan"]["steps"]
+    steps[:] = [PLAN["steps"][0], steps[0], dict(action="press", role="button", label="Open")]
+    said = routines.say_what_next(Ctx(**req), {"data": {"message": stop}})["data"]["message"]
+    assert said == stop + ('. Already done: Press button "Export"; Type "Ben" into field "Search". '
+                           "Ask only for what is left.")
+
+
+def test_the_window_wires_the_safe_button_and_the_empty_field_after_a_part_way_stop():
+    """What the window does with the rules is tested on Windows (Check_Routines); here only that it is wired."""
+    pc = Path(__file__).resolve().parents[1]
+    question = (pc / "features" / "Routines.cs").read_text(encoding="utf-8")
+    question = question[question.index("Window RoutineQuestion("):question.index("Window RoutineWindow(")]
+    assert re.findall(r"(\w+)\.IsDefault=([^;]+);", question) == [("cancel", "true")]
+    assert re.findall(r"(\S+)\.Focus\(\)", question) == ["dialog.Loaded+=delegate{cancel"]
+    refills = [s for s in (pc / "App.cs").read_text(encoding="utf-8").splitlines() if "Prompt.Text=task" in s]
+    assert len(refills) == 1 and "RoutineRules.Refill(RoutineRuns(plan),plan.Mode,completed)" in refills[0]
+
+
+def test_only_a_routine_says_what_to_do_after_a_missing_control():
+    stop = "Task stopped: routine step 2 of 2 no longer matches the app; 1 of 2 steps ran"
+    dry = Ctx(task="run Weekly report", routine=ROUTINE, mode="dry-run")
+    said = routines.say_what_next(dry, {"data": {"message": stop}})["data"]["message"]
+    assert "A dry run presses nothing" in said and "Already done" not in said
+    assert routines.say_what_next(dry, {"data": {"message": "Task stopped"}}) is None
+    assert routines.say_what_next(Ctx(), {"data": {"message": stop}}) is None
