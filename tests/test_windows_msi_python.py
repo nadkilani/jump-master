@@ -136,10 +136,12 @@ def test_the_windows_lock_matches_the_pins_with_pywin32_and_without_mac_packages
     assert set(lock) == set(pins) and lock["pywin32"][0] == "312" and "setuptools" in lock
     assert not any(n.startswith("pyobjc") for n in lock)
     # Offline speech in Jump Master (#22): the local-stt extra ships on Windows too, hashed.
-    assert lock["onnxruntime"][0] == "1.23.2" and lock["onnx-asr"][0] == "0.13.0"
+    assert lock["onnxruntime"][0] == "1.24.1" and lock["onnx-asr"][0] == "0.13.0"
+    assert not {"coloredlogs", "humanfriendly"} & set(lock)  # only ONNX Runtime 1.23.2 needs them
     # The macOS lock is unchanged: pywin32 only applies on win32.
     assert "pywin32" not in dmg.parse_lock(dmg.LOCK.read_text())
-    dmg.check_target_lock("macos")
+    # It keeps the last ONNX Runtime with Intel Mac wheels, on Python 3.13.
+    assert dmg.check_target_lock("macos")["onnxruntime"] == "1.23.2"
 
 
 def test_markers_are_evaluated_strictly(dmg):
