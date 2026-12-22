@@ -134,3 +134,21 @@ def test_a_long_run_of_spaces_after_a_number_is_read_at_once():
     tidy_line("click #1" + " " * 20000 + "x")
     assert time.perf_counter() - t0 < 1.0
     assert tidy_line("click #1" + " " * 20000 + ";") == ["click #1"]
+
+
+@pytest.mark.parametrize("lines", [['type "eggs\nmilk\r\nflour"'], 'type "eggs\nmilk\nflour"'], ids=["list", "text"])
+def test_text_with_real_line_breaks_is_typed_as_one_line_break_each(lines):
+    """It was refused as "not a command", so a dictated list was never typed."""
+    a, act = listed([TO])
+    assert asyncio.run(a.tool_act(lines))["ok"]
+    assert acted(act) == ['type "eggs\\nmilk\\nflour"']
+
+
+def test_several_steps_in_one_item_are_never_typed_as_text():
+    steps = 'type "a"\npress enter\ntype "b"'
+    a, act = listed([TO])
+    asyncio.run(a.tool_act([steps]))
+    assert acted(act) == ['type "a"']  # the first step, as before
+    a, act = listed([TO])
+    assert asyncio.run(a.tool_act(steps))["ok"]
+    assert acted(act) == ['type "a"', "press enter", 'type "b"']

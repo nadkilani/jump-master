@@ -346,6 +346,16 @@ def tidy_line(line: str) -> list[str]:
 _ESCAPED_ONLY = re.compile(r'''^(\s*type\s+)\\"(.*)\\"\s*$''', re.S)
 
 
+# Text of several lines, sent with real line breaks in it: a command is one
+# line, so it was refused as "not a command". Written with \n it is the same text.
+# One quoted text only: `type "a"`, `press enter`, `type "b"` in one item is not one.
+_TYPE_LINES = re.compile(r"""^\s*type\s+(["'])(?:\\.|(?!\1)[^\\])*\1\s*$""", re.S)
+
+
+def _type_on_one_line(line: str) -> str:
+    return re.sub(r"\r\n|\r|\n", r"\\n", line.strip()) if _TYPE_LINES.match(line) else line
+
+
 def _unescape(m: re.Match) -> str:
     """`type \\"text\\"` (escaped quotes and no real ones, seen from the Live
     models) is `type "text"`: otherwise the backslashes and quotes are typed."""
@@ -2557,8 +2567,9 @@ class LiveAgent:
         denials = self._denials_at_queue()
         request_epoch = getattr(self, "typed_requests", 0)
         if isinstance(lines, str):
-            lines = [l for l in lines.splitlines() if l.strip()]
-        lines = [_scroll_words(_ESCAPED_ONLY.sub(_unescape, str(l))) for l in lines]
+            lines = [lines] if _TYPE_LINES.match(lines) else lines.splitlines()
+            lines = [l for l in lines if l.strip()]
+        lines = [_scroll_words(_ESCAPED_ONLY.sub(_unescape, _type_on_one_line(str(l)))) for l in lines]
         if resolve.LIVE_TIDY_LINES:
             lines = [self._without_own_name(part) for l in lines for part in tidy_line(l)]
         if not lines:
