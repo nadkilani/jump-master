@@ -1736,7 +1736,9 @@ class Brain:
                     self._skip_stopped(cmd, timing, held, typed)
                     return
         timing.dispatched_t = res.posted_t if res.posted_t is not None else self.clock.now()
-        if moves_focus(cmd):
+        if refocus_error:  # it never went out: the field holds what it held, and no line moved focus
+            self._restore_typed(typed)
+        elif moves_focus(cmd):
             self._note_focus_moved()
         if res.error is None:
             await self._retarget(cmd)

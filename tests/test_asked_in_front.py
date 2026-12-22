@@ -7,6 +7,8 @@ import time
 import pytest
 
 from freefall.server import dispatch
+from test_background_recovery import planner
+from test_server import ack, client, send, until
 from test_unacknowledged_command import session
 
 
@@ -73,3 +75,65 @@ def test_the_app_is_read_after_the_last_line_that_may_have_changed_it(monkeypatc
 
     asked, sent, _ = press_enter(monkeypatch, "notepad", before=a_click_opened_calc)
     assert asked == ["calc"] and sent == ["calc"]
+
+
+def test_a_task_looks_again_and_asks_again_after_another_app_came_up(monkeypatch):
+    """A click opens Excel, the question still names Explorer, and Excel appears before the yes."""
+    monkeypatch.setattr(dispatch, "FRONT_WAIT_S", 0.3)
+    seen = []
+    planner(monkeypatch, [["press enter"], ["press enter"], ['done "saved"']], seen)
+
+    async def run():
+        async with client("drive", drive_consent=True) as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            reports(s, "explorer")
+            await send(ws, "input.text.append", text="open the budget and press enter")
+            for front in ("explorer", "excel"):
+                asked = await until(ws, "confirm.request")
+                assert s.state["frontmost_bundle"] == front
+                reports(s, "excel")
+                await send(ws, "confirm.reply", confirm_id=asked["confirm_id"], approved=True)
+            sent = (await until(ws, "computer.commands"))["cmds"][0]
+            assert sent["line"] == "press enter" and sent["cmd_id"] == asked["cmd_id"]  # the second yes
+            await ack(ws, sent)
+            await ack(ws, (await until(ws, "computer.commands"))["cmds"][0])
+            await until(ws, "task.updated", state="done")
+            assert not s.stopped
+
+    asyncio.run(run())
+    assert f"press enter did not run ({dispatch.FRONT_CHANGED}): {dispatch.FRONT_HINT}" in seen[1][1]
+
+
+def test_a_task_does_not_ask_for_ever(monkeypatch):
+    monkeypatch.setattr(dispatch, "FRONT_WAIT_S", 0.3)
+    seen = []
+    # Not the same line each time: that has a limit of its own.
+    planner(monkeypatch, [["press enter"], ["press space"], ["press enter"], ["press space"]], seen)
+
+    async def run():
+        async with client("drive", drive_consent=True) as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            reports(s, "app0")
+            await send(ws, "input.text.append", text="open the budget and press enter")
+            for n in range(1, dispatch.MAX_RECOVERIES + 2):
+                asked = await until(ws, "confirm.request")
+                reports(s, f"app{n}")
+                await send(ws, "confirm.reply", confirm_id=asked["confirm_id"], approved=True)
+            assert dispatch.FRONT_CHANGED in (await until(ws, "error"))["message"]
+            assert s.sent_cmd_id is None
+
+    asyncio.run(run())
+    assert len(seen) == dispatch.MAX_RECOVERIES + 1
+
+
+def test_a_return_that_was_not_sent_leaves_the_typed_text_counted(monkeypatch):
+    """The gate judges the next line with the text still in the field."""
+    sessions = []
+
+    def typed(s):
+        s.typed_line.text = "make clean"
+        sessions.append(s)
+
+    assert press_enter(monkeypatch, "terminal", during="calc", before=typed)[1] == []
+    assert press_enter(monkeypatch, "terminal", before=typed)[1] == ["terminal"]
+    assert [s.typed_line.text for s in sessions] == ["make clean", ""]
