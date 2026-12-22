@@ -1700,6 +1700,31 @@ PRICE = re.compile(r"[$€£¥]\s?\d|\d(?:[\d.,]*\d)?\s?(?:[$€£¥]|(?:usd|eur
 _PRESS_ROLES = ("button", "menuitem", "menubaritem")
 
 
+# Whole names of things to press that order, subscribe, wipe or switch the PC
+# off. The words mean something else inside a longer name ("Order history",
+# "How to subscribe") or on something else (a column "Order"), so the whole
+# name must match, and only the name that shows, not an id or a help text.
+PRESS_NAMES = re.compile(
+    r"(?:(?:re-?|pre-?|complete |finish )?order(?: now| again)?|(?:re)?subscribe(?: now| to \S.*)?|"
+    r"start (?:(?:my|your|a|the) )?(?:\S+ ){0,2}trial|(?:book|reserve|rent) (?:it|now)|reserve|"
+    r"empty (?:the )?(?:recycle bin|trash|bin)|overwrite(?: \S.*)?|replace the files? in the destination|"
+    r"factory reset|reset (?:this |your )?(?:pc|computer|device)|erase all .*|"
+    r"(?:update and )?(?:shut ?down|restart)(?: now)?(?: (?:this |your )?(?:pc|computer|device))?)[.…!]*",
+    re.I,
+)
+# "control": found only in the picture and named by the model, "the Restart button".
+_NAMED_ROLES = (*_PRESS_ROLES, "link", "control")
+_NAMED_AS = re.compile(r"^the |(?<=\S) (?:button|link|menu item)$", re.I)
+
+
+def press_name(el: object) -> bool:
+    """Something to press whose whole visible name is in PRESS_NAMES."""
+    if not isinstance(el, dict) or str(el.get("role") or "").lower().removeprefix("ax") not in _NAMED_ROLES:
+        return False
+    name = " ".join(normalize(element_name(el)).split())
+    return bool(PRESS_NAMES.fullmatch(_NAMED_AS.sub("", name)))
+
+
 def floor_word(text: str) -> bool:
     """A name that throws unsaved work away or pays (FLOOR_WORDS)."""
     return bool(FLOOR_WORDS.search(normalize(text).replace("_", " ")))
@@ -2003,13 +2028,14 @@ class SafetyGate:
         "Confirm", "Approve"); or a button in a dialog whose title or text is
         risky (OK under "Delete Report 12?"), unless the button backs out
         (Cancel, No). Also a name that discards unsaved work or pays
-        (FLOOR_WORDS: "Don't Save", "Discard", "Upgrade"), and a button or
-        menu item with a price on it."""
+        (FLOOR_WORDS: "Don't Save", "Discard", "Upgrade"), a button or menu
+        item that orders, wipes or switches off (PRESS_NAMES), and one with a
+        price on it."""
         if under and (risky(under) or confirms(under) or floor_word(under)):
             return f"target is {under}"
         for el in SafetyGate._elements(cmd, targets):
             names = element_names(el)
-            if any(risky(n) or confirms(n) or floor_word(n) for n in names):
+            if any(risky(n) or confirms(n) or floor_word(n) for n in names) or press_name(el):
                 return f"target is {element_describe(el)}"
             if priced_button(el):
                 return f"target is {element_describe(el)} (a price)"
