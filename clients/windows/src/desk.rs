@@ -468,9 +468,19 @@ impl Browser {
     /// a person: leaving it for another page would be the model getting past it.
     pub fn navigate(&mut self, url: &str) -> Result<(), String> {
         self.for_the_desk(None, false)?;
-        let r = self.call("Page.navigate", json!({ "url": url }))?;
+        // `page_not_opened` leaves the task running: the model reads why and tries again or goes elsewhere.
+        let r = match self.call("Page.navigate", json!({ "url": url })) {
+            Ok(r) => r,
+            Err(e) if self.closed => return Err(e),
+            Err(e) => {
+                // Not waited for: a browser too busy to open a page is slow to answer this too.
+                let session = self.session.clone();
+                self.send("Page.stopLoading", json!({}), Some(&session)).ok();
+                return Err(format!("page_not_opened: {e}"));
+            }
+        };
         if let Some(e) = r["errorText"].as_str().filter(|e| !e.is_empty()) {
-            return Err(format!("open_failed: the page did not open ({e})"));
+            return Err(format!("page_not_opened: the page did not open ({e})"));
         }
         self.settle();
         Ok(())
