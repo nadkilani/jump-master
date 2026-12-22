@@ -14,7 +14,8 @@ using System.Text.RegularExpressions;
 //   Exact  every other word is the same, in the same order, whatever the case and the
 //          punctuation at the end of a word, and each new value is one plain word.
 //   Near   the same, but a few words are left over or one small word is missing. The
-//          question shows them.
+//          question shows them. Never a word that turns the task round or goes on with more
+//          to do: "open settings and ..." and "show ..." for a saved "don't show ..." are tasks.
 //   null   anything else, and whenever two routines or two readings fit.
 // The brain reads the filled task again and has the last word on each value: its lists of
 // private and risky words are not copied here (src/freefall/tasks/routines.py, _word).
@@ -37,8 +38,10 @@ static class RoutineRules {
     static HashSet<string> Set(string words){return new HashSet<string>(words.Split(' '),StringComparer.Ordinal);}
     // Before the routine's own words, these ask politely and change nothing.
     static readonly HashSet<string> Polite=Set("please can could would will you i i'd want need like to let's just now ok okay hey also then so and again");
-    // These start an exception or a second thing to do.
-    static readonly HashSet<string> Turn=Set("but not no never except excluding without unless only just and or then if instead minus skip please now again also don't");
+    // These start an exception or a second thing to do: a task with one more or one less is another task.
+    static readonly HashSet<string> Turn=Set("but not no never except excluding without unless only just and or then if instead minus skip also don't");
+    // After the routine's words, these alone change nothing.
+    static readonly HashSet<string> Closing=Set("please now again");
     static readonly HashSet<string> Small=Set("a an the my this that these those for in on of to from at by with as when until who which where");
     // Words that point at something else are never a value.
     static readonly HashSet<string> Pointing=Set("it its them they him her me us you something anything everything someone anyone everyone nothing here there all both none nobody neither more another other others out mine");
@@ -50,7 +53,7 @@ static class RoutineRules {
         return w.Length==0?word:w;
     }
     static string Key(string word){return Bare(word).Replace('\u2019','\'').ToLowerInvariant();}
-    static bool IsSmall(string key){return Small.Contains(key) || Turn.Contains(key);}
+    static bool IsSmall(string key){return Small.Contains(key) || Turn.Contains(key) || Closing.Contains(key);}
     static bool IsValue(string word){
         var w=Bare(word);var key=Key(word);
         return w.Length>=2 && w.Length<=MaxValue && w.All(Char.IsLetter) && !IsSmall(key) && !Polite.Contains(key) && !Pointing.Contains(key);
@@ -68,6 +71,19 @@ static class RoutineRules {
         return found.Count==1?found[0]:null;
     }
 
+    // The saved routine of the same app that already answers to the words of `r`, or null.
+    // With both saved, those words would fit two routines and bring neither.
+    public static SavedRoutine SameWords(SavedRoutine r,IEnumerable<SavedRoutine> saved){
+        return saved.FirstOrDefault(s=>Fits(r,s) || Fits(s,r));
+    }
+    static bool Fits(SavedRoutine asked,SavedRoutine r){
+        var m=One(Split(asked.Request),r);
+        return m!=null && m.Exact;
+    }
+    // Whether the words go back into the task field after a problem. Not when a Background routine
+    // stopped with steps done: Enter would repeat them. `done`: the steps the app acknowledged.
+    public static bool Refill(bool routine,int mode,string done){return !routine || mode!=2 || String.IsNullOrEmpty(done);}
+
     static RoutineMatch One(string[] asked,SavedRoutine r){
         var words=Split(r.Request);
         int n=words.Length;
@@ -83,7 +99,7 @@ static class RoutineRules {
         if(left<0){
             // One small word of the saved task is missing. All the others are there.
             for(int gone=0;gone<n;gone++){
-                if(blank[gone] || !IsSmall(Key(words[gone])))continue;
+                if(blank[gone] || !IsSmall(Key(words[gone])) || Turn.Contains(Key(words[gone])))continue;
                 int g=gone;
                 readings.Add(Read(asked,words,blank,Enumerable.Range(0,n).Select(i=>i==g?-1:i>g?i-1:i).ToArray(),r,"",Bare(words[g])));
             }
@@ -104,10 +120,11 @@ static class RoutineRules {
         return readings.Select(m=>m.Request).Distinct().Count()==1?readings[0]:null;
     }
     // Words that can stand outside the routine. Beside a blank they could be part of a longer value
-    // ("old invoices", "flights to Paris"), so there only an exception or a second thing to do counts.
+    // ("old invoices", "flights to Paris"), so there only the closing words can.
     static bool Loose(List<string> run,bool afterBlank,bool beforeBlank){
-        if(beforeBlank && !run.All(IsSmall))return false;
-        return afterBlank?Turn.Contains(run[0]):IsSmall(run[0]);
+        if(run.Any(Turn.Contains))return false;
+        if(run.All(Closing.Contains))return true;
+        return !afterBlank && Small.Contains(run[0]) && (!beforeBlank || run.All(IsSmall));
     }
     // `map`: where each saved word stands in the asked words, -1 for the missing one.
     static RoutineMatch Read(string[] asked,string[] words,bool[] blank,int[] map,SavedRoutine r,string unused,string missing){
@@ -144,6 +161,9 @@ static class RoutineRules {
         if(match.Missing.Length>0)notes.Add("This routine was saved with the word \u201c"+match.Missing+"\u201d, which you left out.");
         for(int i=0;i<steps.Length;i++)
             if(Regex.IsMatch(steps[i]??"","^Press (checkbox|AXCheckBox)\\b"))notes.Add("Step "+(i+1)+" switches a setting: if it is already on, this turns it off.");
+        // Windows lists many switches as a button or a menu item, so a step cannot say which it is.
+        if(steps.Any(s=>Regex.IsMatch(s??"","^Press (button|menuitem|AXButton|AXMenuItem)\\b")))
+            notes.Add("Pressing a button that turns something on may turn it off if it is already on.");
         notes.Add("It repeats these steps and gives no answer.");
         return notes.ToArray();
     }
