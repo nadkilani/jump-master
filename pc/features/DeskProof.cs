@@ -51,12 +51,17 @@ static class DeskProof {
     static bool Sign(char c){return c=='%' || Money.IndexOf(c)>=0;}
     // A dash that stands between two things, as in "Premium - $12" and "$10 - $20": a space after
     // it, and text before it on its line. One that begins a line or a table's cell, or follows
-    // a colon or an opening bracket, may be a loss and keeps its sign. So does a true minus.
+    // a colon, an opening bracket, a bar or a currency sign, may be a loss and keeps its sign.
+    // So does a true minus.
     static bool Between(string text,int at){
         if(text[at]!='-' || at+1>=text.Length || (text[at+1]!=' ' && text[at+1]!='\u00A0'))return false;
         int before=at-1;
         while(before>=0 && (text[before]==' ' || text[before]=='\u00A0'))before--;
-        return before>=0 && "\t\r\n:(=,;".IndexOf(text[before])<0;
+        if(before<0 || "\t\r\n:(=,;|".IndexOf(text[before])>=0)return false;
+        if(Money.IndexOf(text[before])<0)return true;
+        // "12 \u20AC - 20 \u20AC" is a range. "Net $ - 80" is a loss.
+        do before--;while(before>=0 && (text[before]==' ' || text[before]=='\u00A0'));
+        return before>=0 && Char.IsDigit(text[before]);
     }
     // Text as it is compared: lower case, every mark a space, and a number's digits together:
     // "10,639,726" is 10639726, "10.6" stays 10.6 and "12,50" is 12.50. A currency or per cent

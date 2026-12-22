@@ -397,6 +397,9 @@ static class Program {
             DeskProof.OnPage("-$20",dashes)==false && DeskProof.OnPage("-$12",dashes)==false && DeskProof.OnPage("-2023",dashes)==false,"a dash between two things is not a minus: "+dashes);
         Expect(DeskProof.OnPage("$80",dashes)==false && DeskProof.OnPage("-$80",dashes)==true && DeskProof.OnPage("7%",dashes)==false && DeskProof.OnPage("-7%",dashes)==true &&
             DeskProof.OnPage("5%",dashes)==false,"a spaced minus is still a minus: "+dashes);
+        string losses="Net $ - 80\nEPS | - 5%\nTeam 12 \u20AC - 20 \u20AC";
+        Expect(DeskProof.OnPage("80",losses)==false && DeskProof.OnPage("-80",losses)==true && DeskProof.OnPage("5%",losses)==false && DeskProof.OnPage("-5%",losses)==true &&
+            DeskProof.OnPage("20 \u20AC",losses)==true && DeskProof.OnPage("-20 \u20AC",losses)==false,"a minus after a currency sign or a bar is a minus, and one after an amount is not: "+DeskProof.Flat(losses));
         string prices=" "+DeskProof.Flat("Basic\n$10 per user/month\nBusiness\n$16 per user/month\nReleases\n15 pipelines\nStandard\n$\n8.48 per seat\nPremium $5USD\nSave 20% a year\nPro US$7 or 12 \u20AC")+" ";
         Expect(DeskProof.OnPage("$15 per user/month",prices)==false && DeskProof.OnPage("$15",prices)==false && DeskProof.OnPage("$10 per user/month",prices)==true &&
             DeskProof.OnPage("15 pipelines",prices)==true && DeskProof.OnPage("10 per user",prices)==true,"an amount is found with its sign, never as a bare number elsewhere: "+prices);
