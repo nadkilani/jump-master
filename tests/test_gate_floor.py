@@ -217,6 +217,28 @@ def test_a_button_that_orders_wipes_or_switches_off_has_a_floor():
     assert not SafetyGate.floor(cmd, targets=[dict(el(1, "button", "Sort", 10, 20), id="order", help="Reorder")])
 
 
+def test_a_button_that_books_or_hands_in_has_a_floor():
+    cmd = parse_line("click 10 20")
+    asks = (
+        "Book this flight", "Book with Delta", "Reserve your room", "I’ll reserve", "Request to book",
+        "Complete booking", "Complete your booking", "Complete reservation", "Finish booking",
+        "Cancel reservation", "Cancel my booking", "Cancel this trip", "Join the waitlist",
+        "Turn in", "Hand in", "Unsubmit", "Take the Quiz", "Start exam", "Begin test", "Drop this Course",
+        "Enroll", "Enroll in Course", "Anyone with the link",
+    )
+    for role in ("button", "link", "AXMenuItem"):
+        for text in asks:
+            assert SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), (role, text)
+    # These look, open a form or go back: a person who only compares is not asked.
+    for text in (
+        "Book", "Bookmarks", "Book a table", "Booking details", "Find a table", "My trips", "View deal", "Reservations",
+        "Flights", "Cancel", "Free cancellation", "Start Assignment", "New Attempt", "Quizzes", "Quiz 3", "Test results",
+        "Course home", "Courses", "Enrollment", "Turn on", "Check in dates", "Copy link", "Share",
+    ):
+        assert not SafetyGate.floor(cmd, targets=[el(1, "button", text, 10, 20)]), text
+    assert not SafetyGate.floor(cmd, targets=[el(1, "listitem", "Take the Quiz", 10, 20)])
+
+
 def test_a_price_on_a_button_or_menu_item_has_a_floor():
     cmd = parse_line("click 10 20")
     for role, text in (
