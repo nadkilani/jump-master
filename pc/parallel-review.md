@@ -4,12 +4,32 @@ Open the Jump Master tray menu and choose **Compare files**. Pick either **Revis
 
 Choosing **Compare files** authorizes reading only those two selected files on this PC. Nothing is written, saved, or sent off the machine, and results are shown as plain text only (never executed as commands). A verified result shows a single summary line (`Verified in parallel · <left> · <right>`). Press **Stop**, press **Esc**, close the window, or lock Windows to cancel an in-flight comparison. Selecting a new file or switching workflows clears previous results immediately. On an exports amount mismatch (or other comparison problem), both selected files stay selected with contextual guidance so you can fix or swap a file and compare again.
 
+## What the files must be
+
+- Two different local files of the same kind: `.txt` for revisions, `.csv` for exports.
+- Plain UTF-8 text, not empty, without control characters (tabs and line breaks are fine) or marks that reverse text direction.
+- At most 256 KB (262,144 bytes) and 3,000 lines each.
+- On this PC. Files in a OneDrive folder work. An online-only file is refused, and nothing is downloaded: right-click it, choose **Always keep on this device**, and compare again.
+- Not a shortcut, symlink or junction, nor inside one.
+
+An export also has a fixed layout, which the window shows when **Exports** is chosen:
+
+```
+account,entry,amount_cents        account,amount_cents
+rent,june,1250                    rent,1250
+TOTAL,,1250                       TOTAL,1250
+```
+
+Amounts are whole cents. Each file ends with a `TOTAL` row that equals the sum of its rows. The ledger lists an account and entry once; the summary lists an account once.
+
+The worker has 5 seconds. The window waits up to 60.
+
 ## Keeping verified reviews current
 
 `ParallelReviewFileStamp` and `ParallelReviewPairMonitor` (`pc/features/ParallelReviewWatcher.cs`) keep verified results honest without broad filesystem watching or repeated content scans:
 
 - **Exact paths only:** observes only the two explicitly selected file paths via metadata (`CreateFile` with `FILE_READ_ATTRIBUTES` and `FILE_FLAG_OPEN_REPARSE_POINT`, `GetFileInformationByHandle`, and `GetFileInformationByHandleEx(FileBasicInfo)` on Windows). No `FileSystemWatcher`, no folder or sibling-file watching, and zero file-content reads during observation.
-- **What invalidates a result:** in-place edits, atomic saves/replacements (new NTFS file index, creation/change/write time, or size), deletes, renames, or replacement with a directory/reparse point.
+- **What invalidates a result:** in-place edits, atomic saves/replacements (new NTFS file index, creation/change/write time, or size), deletes, renames, or replacement with a directory or a link.
 - **Edits after a verified result:** immediately clears the old verified review, keeps both selected files intact, stops observing, and invites you to compare again. It never automatically runs another comparison.
 - **Edits during a comparison:** metadata stamps are checked before and after each comparison and monitored while active; if either selected file changes, moves, or disappears mid-run, the stale reply is discarded rather than rendered as verified.
 - **Bounded and lifecycle-scoped:** single-flight, one-shot timer checks (400 ms cadence) run only while the Compare files window is active (not deactivated or minimized) and holding a verified review or running comparison. Activating the window runs one immediate check for edits made in another app. Observation stops on window deactivation/minimize, Windows session lock, window close, Stop/Esc cancel, workflow/file selection change, or once a change is detected. Generation tokens drop stale callbacks from older runs or watch generations.
@@ -97,6 +117,6 @@ Remove-Item -Recurse -Force $tmp
 
 - **Path privacy:** full directory paths are never persisted, logged, or shown in visible UI labels, status notices, or error messages. Labels display the file name only (plus the immediate parent folder name when both files share the same name). Paths travel only over stdin JSON, never on the process command line.
 - **Observation scope:** metadata checks target only the two selected paths while the window is active, never enumerate or watch parent directories, and never read file contents. An in-place overwrite with the exact same byte size within a single Windows system clock tick (~15 ms) without replacing the file relies on the OS advancing `LastWriteTime` or `ChangeTime`.
-- **Input constraints:** only two distinct, canonical, local, non-reparse `.txt` (revisions) or `.csv` (exports) files are accepted; network shares, relative paths, alternate data streams, directories, and symlinks/junctions are rejected.
+- **Input constraints:** only two distinct, canonical, local `.txt` (revisions) or `.csv` (exports) files are accepted; network shares, relative paths, alternate data streams, directories, symlinks, junctions and online-only files are rejected. Both `ParallelReviewFileStamp.IsLink` and the worker read the reparse tag: a name-surrogate tag or a tag that cannot be read is a link, and a cloud tag is not.
 - **No silent success:** malformed JSON, missing/false `parallel` or `verified` flags, nonzero exit codes, missing `runtime\python.exe`, timeouts, or replies over 256 KiB always fail closed with a brief actionable error. Raw errors, tracebacks, and stderr are never rendered.
 - **Verification scope:** C# 5 compilation (`net48` reference assemblies), token/word checks, and Linux metadata-monitor/process-contract tests run offline on Linux; live WPF rendering, tray interaction, `OpenFileDialog`, NTFS `FileIndex`/`ChangeTime`, Windows Job Objects, `SessionSwitch`, and `JumpMaster.exe --check` require a Windows runner.
