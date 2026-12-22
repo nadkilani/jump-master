@@ -142,6 +142,31 @@ boxes for you to read and change. No desk starts from a plan by itself.
 - A desk ends at its time limit or after 3 model turns for each minute of that limit (30
   turns in 10 minutes), whichever comes first. Its row says which.
 
+## One sentence from the home screen
+
+Type what you want looked up in the task box: "hotel in Lisbon 12 to 15 February under $200 a
+night", "flights SFO to JFK next Friday", "compare the three cheapest standing desks". A line
+under the box says that Enter searches the web for it, with **Do it on screen instead** beside
+it. Enter asks once. That page says how many searches there can be (5), how many run at once and
+for how long (your last start's choices), which service receives what, that the browsers are
+signed out, and that the searches only look. Then one browser plans the searches and they start
+by themselves, in the Desks window, and end as the table with **Open spreadsheet**.
+
+What you agreed to is a ceiling. A longer plan is cut to 5 and the window names what it left out.
+If the service, model, address, key, step check or custom instructions in Settings changed while
+it planned, nothing starts and the plan waits in the boxes. Without a usable plan nothing starts
+and your sentence is in the first box. Each search is told not to book, reserve, order, pay, sign
+in or send. That is an instruction to the model; what stops such a step is the same review every
+desk has, which asks you first.
+
+The sentence is recognised by a fixed rule on your PC (`features/WebSearchRules.cs`), before any
+model sees it. It must start with the thing you want and name a place, a route or a rank, plus a
+day, a price or a word such as "good". When it is less sure ("hotel in Lisbon") Enter does what
+it always did and a **Search the web** button appears. Anything with a word for a file, an
+email, a page, a control, a step such as "click" or "book", or the name of an app in the app list
+is never offered. With the demo or Local commands chosen only the button shows, and it says a
+model is missing. The companion does not offer it.
+
 ## Limits
 
 - **Not a second computer.** Every desk runs in your Windows account on this PC. A page a
@@ -255,3 +280,5 @@ Looked at and left out:
 | An answer in named parts arrives whole from the model through brain, client and worker | `pc/tests/test_desk.py` |
 | In the built app on Windows: a desk takes the browser and the worker made ready for it (its times and those of a desk with nothing made ready are logged, not compared); a start that is refused leaves nothing running; Stop shows at once; a minimised window draws nothing and catches up when it is back; the time each press takes to show | `--check` (`DeskCheckChain` in `features/Desks.cs`) |
 | In the built app on Windows: the same link against Edge, the browser ending with the app, a planning desk filling the boxes, a scripted task from start to a row of the table, take over, hand back, Stop, both files, and the window in every state | `--check` (`Check_Desks` in `features/Desks.cs`) |
+| Which sentences are a web search and which stay a task, and what the search is asked and says | `pc/check/websearch/`, run by `pc/tests/test_web_search.py` |
+| In the built app on Windows: the line under the task box, the approval and a no to it, the way back to the screen, a plan that is none, stopped or made before Settings changed; with a browser and a scripted model, one yes to a table of 5 from a plan of 7 | `--check` (`Check_WebSearch` in `features/WebSearch.cs`) |

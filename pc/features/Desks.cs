@@ -658,7 +658,7 @@ partial class Desktop {
         deskCols=columns;deskTopic=task;
         var use=DeskBatchUse();
         foreach(var line in lines.Length==0?new[]{""}:lines){
-            var d=new Desk{Number=++deskNumber,Line=line,Task=DeskSheet.TaskFor(task,line,columns),Use=use};
+            var d=new Desk{Number=++deskNumber,Line=line,Task=DeskSheet.TaskFor(task,line,columns)+deskOnlyLook,Use=use};
             desks.Add(d);
             if(deskRows!=null)deskRows.Children.Add(DeskRow(d));
         }
@@ -1087,6 +1087,7 @@ partial class Desktop {
         if(link!=null)link.Close();
         var browser=d.Browser;d.Browser=null;
         if(browser!=null)browser.Close();
+        if(d.Plan)WebSearchPlanned(d);   // a search asked for in one sentence goes on from its plan (features/WebSearch.cs)
         DeskShow(d);
         DesksPump();
         TestLogDesksEnded();   // the run's entry in the test log, once the last desk has ended (features/TestLog.cs)
