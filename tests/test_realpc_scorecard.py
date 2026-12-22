@@ -212,3 +212,27 @@ def test_comparing_with_the_file_this_run_replaces_still_has_its_numbers(tmp_pat
     page = (tmp_path / "SCORECARD.md").read_text(encoding="utf-8")
     assert "| baseline older | 0 of 1 (0%)" in page
     assert [r["right"] for r in score.load(old)] == [True]
+
+
+def test_only_a_run_that_measured_every_task_is_a_full_one(tmp_path):
+    every = runs(*((t.id, False, None, 0.01) for t in tasks.TASKS))
+    path = tmp_path / "results.jsonl"
+
+    def full(records):
+        path.write_text("".join(json.dumps(r) + "\n" for r in records))
+        with pytest.raises(SystemExit) as stop:
+            score.main([str(path), "--full"])
+        return not stop.value.code
+
+    assert full(every)
+    assert not full(every[:-1])
+    assert not full(every[:-1] + [every[-1] | {"unmeasured": True}])
+    assert not full([])
+
+
+def test_the_workflow_is_started_by_hand_and_says_what_a_run_costs():
+    text = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "scorecard.yml").read_text(encoding="utf-8")
+    triggers = text.split("\non:\n")[1].split("\npermissions:")[0]
+    assert [line.strip() for line in triggers.splitlines() if line[2:3].strip()] == ["workflow_dispatch:"]
+    n = len(tasks.TASKS)
+    assert f"all {n} tasks 1 is about {n} sessions and 3 about {3 * n}" in triggers
