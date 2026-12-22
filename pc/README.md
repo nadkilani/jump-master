@@ -218,7 +218,7 @@ Windows English speech recognition runs locally. The provider gets accepted requ
 
 ## Drive
 
-**Drive** is the fourth mode. It moves your real mouse pointer and types with your real keyboard, on the whole desktop or in the one app you chose. A marker shows where the next click goes. The review window for a step that needs your approval does not take the focus from the app being driven. Sending, deleting, paying and entering a password still ask every time. Esc twice or Stop ends it. Use Drive for apps that Background cannot reach.
+**Drive** is the fourth mode. It moves your real mouse pointer and types with your real keyboard, on the whole desktop or in the one app you chose. A marker shows where the next click goes. The review window for a step that needs your approval does not take the focus from the app being driven. On the whole desktop an approved step goes only to the app that was in front when you were asked: if you switched to another, it is not sent, and Jump Master says so. Sending, deleting, paying and entering a password still ask every time. Esc twice or Stop ends it. Use Drive for apps that Background cannot reach.
 
 ## Live voice
 
