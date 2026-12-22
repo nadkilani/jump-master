@@ -85,9 +85,9 @@ class Mail(str):
 
 
 # What a program says about a row before the sender's name.
-_MARK = re.compile(r"(?:unread|unopened|read(?=,)|flagged|unflagged|important|(?:high|low) importance|urgent|(?:has|with) attachments?|"
+_MARK = re.compile(r"[\[(]?(?:unread|unopened|read(?=,)|flagged|unflagged|important|(?:high|low) importance|urgent|(?:has|with) attachments?|"
                    r"attachments?|replied|forwarded|pinned|(?:not )?starred|collapsed|expanded|(?:not )?selected|external|encrypted|"
-                   r"signed|draft|mentioned|meeting request)(?!\w)[\s,:;|\u00b7-]*", re.I)
+                   r"signed|draft|mentioned|meeting request)(?!\w)[\s,:;|\u00b7\])-]*", re.I)
 _LABELLED = re.compile(r"from:?\s+(.{2,60}?),?\s+subject\b", re.I)   # "From Jane Doe, Subject Room, Received 3:04 PM"
 _DAYS = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day"
 # A line between the messages, as "Yesterday" or "Date: Last week, 3 items".
@@ -131,7 +131,7 @@ def beginnings(text):
 
 def person(name):
     """`name` when it can be shown as a sender: letters, not a mark or a time, and never the app itself."""
-    name = name[beginnings(name)[-1]:].strip(" ,;:|\u00b7-")
+    name = re.sub(r"\s*\(\d+\)$", "", name[beginnings(name)[-1]:].strip(" ,;:|\u00b7-"))   # "(2)": messages in it
     plain = re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", name)).lower()
     if len(name) > 60 or sum(c.isalpha() for c in name) < 2 or "jumpmaster" in plain or _HEADING.fullmatch(name) or _MOMENT.search(name):
         return ""
@@ -261,59 +261,6 @@ def messages_in(elements):
     return found, lost, listed
 
 
-_FOLDERS = {"mail", "email", "e-mail", "inbox", "all inboxes", "all mail", "junk email", "spam", "archive", "deleted items", "trash",
-            "starred", "important", "unread", "focused", "other"}
-# Pages of a mail service that hold no mail to answer. The rows of sent mail name who got it.
-_NOT_MAIL = re.compile(r"(?:.* )?calendar|people|contacts|to do|tasks|notes|files|settings|sent(?: mail| items)?|drafts?|outbox|scheduled", re.I)
-
-
-def page(title):
-    """Does the title of a page say that it shows a mail list? True, False for another page of a mail
-    program, None when it says neither. "Inbox (3) - sam@example.com - Gmail", "Mail - Sam Lee - Outlook"."""
-    parts = [p.strip() for p in re.split(r"\s[-\u2013\u2014|]\s", title)]
-    first = re.sub(r"^\(\d+\+?\)\s*|\s*\([\d,.]+\+?\)$", "", parts[0]).lower()
-    if _NOT_MAIL.fullmatch(first):
-        return False
-    address = any(re.fullmatch(r"[^\s@]+@[^\s@]+", p) for p in parts[1:])
-    known = any(re.fullmatch(r"gmail|outlook(?:\.com| web app)?", p, re.I) for p in parts[1:])
-    other = re.fullmatch(r"(?:.* )?(?:web)?mail", parts[-1], re.I)
-    return True if (known and (address or first in _FOLDERS)) or (other and address and len(parts) > 2) else None
-
-
-def shows_mail(app, elements):
-    """Is the shared app a mail program at its mail, or the page in it a mail list by its own title?"""
-    name = re.sub(r"\.exe$", "", (app or "").strip(), flags=re.I).lower()
-    said = {page(_name(el)) for el in elements if el.get("role") == "document"}
-    return True in said or (name in MAIL_APPS and False not in said)
-
-
-def kept(mail, text):
-    """`mail` with another text (cut, or masked): its sender goes on only while the text still has it."""
-    new = Mail(text)
-    new.sender, new.sender_first = mail.sender if mail.sender in text else "", mail.sender_first
-    return new
-
-
-# ---- the answer
-
-_SAME = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"})
-# An address of any kind, or the app's own name, has no place in the words the model chose.
-_ADDRESS = re.compile(r"://|\bwww\.|@|\b[\w-]+\.[a-z]{2,}\b|jump\W*master", re.I)
-
-
-def _fold(text):
-    """For comparing only, and as long as `text`, so a place in one is the same place in the other."""
-    return "".join(low if len(low := c.lower()) == 1 else c for c in text.translate(_SAME))
-
-
-def place(part, whole, start=0, end=None):
-    """Where `whole` has the words of `part`, between two places, or None."""
-    part = clean(part, MAX_MESSAGE).strip("\"'\u201c\u201d\u2018\u2019 ")
-    end = len(whole) if end is None else end
-    at = re.compile(r"(?<!\w)" + re.escape(_fold(part)) + r"(?!\w)").search(_fold(whole), start) if part else None
-    return at.span() if at and at.end() <= end else None
-
-
 # When an answer is wanted. "may" and "march" are months only with a capital and a day.
 _NTH = r"(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?(?![\d:%]|[.,]\d)"
 _BARE = r"(?:january|february|april|june|july|august|september|october|november|december)"
@@ -333,6 +280,114 @@ _CUE = re.compile(r"\b(?:by|before|until|till|due|at|on|for|in|latest|deadline)(
 _NOT_DUE = re.compile(r"\b(?:after|since|from|last|past|every|each|(?:away|out|off|closed|open|valid) (?:until|till|on))(?: the| this)?\s+$", re.I)
 _NEGATED = re.compile(r"\b(?:no|not|never|nothing|none|without|cannot|\w+n't)\b", re.I)
 _NOT_NEGATED = re.compile(r"(?:not|n't|never) forget|(?:no|not) later than", re.I)
+
+
+_FOLDERS = {"mail", "email", "e-mail", "inbox", "all inboxes", "all mail", "junk email", "junk", "spam", "archive", "deleted items",
+            "trash", "starred", "important", "unread", "focused", "other", "search results"}
+# Pages of a mail service, or beside one, that hold no list of mail to answer. The rows of sent mail name who got it.
+_NOT_MAIL = re.compile(r"\b(?:calendar|contacts?|people|directory|to[- ]?do|tasks?|planner|notes|files|drive|settings|options|preferences|"
+                       r"rules|help|support|sign[- ]?(?:in|up|out)|log[- ]?(?:in|on|out)|accounts?|password|chats?|spaces|teams|meet|"
+                       r"feeds?|news|events?|groups?|sent|drafts?|outbox|scheduled|compose|new message)\b", re.I)
+
+
+def page(title):
+    """Does the title of a page say that it shows a mail list? True, False for another page of a mail
+    program, None when it says neither. "Inbox (3) - sam@example.com - Gmail", "Mail - Sam Lee - Outlook".
+    An open mail has its subject where the folder's name was, so any other beginning is not a list."""
+    parts = [p.strip() for p in re.split(r"\s[-\u2013\u2014|]\s", title)]
+    parts[0] = re.sub(r"^\(\d+\+?\)\s*|\s*\([\d,.]+\+?\)$", "", parts[0])
+    first, rest = parts[0].lower(), parts[1:]
+    # The account in the middle can be called anything.
+    if any(_NOT_MAIL.search(p) and len(p.split()) <= 3 for p in {parts[0], parts[-1]}) or any(_NOT_MAIL.fullmatch(p) for p in parts):
+        return False
+    known = any(re.fullmatch(r"gmail|outlook(?:\.com| web app)?", p, re.I) for p in parts)
+    other = any(re.fullmatch(r"(?:.* )?(?:web)?mail", p, re.I) for p in rest)
+    address = any(re.fullmatch(r"[^\s@]+@[^\s@]+", p) for p in rest)
+    return True if (first in _FOLDERS and rest and (known or address or (other and first == "inbox"))) or (known and not rest) else None
+
+
+# When a mail came, in the words of a list. A date after "due" or "on" is not that.
+_CAME = re.compile(r"(?<!\w)(?:just now|\d+ ?(?:min(?:ute)?s?|hours?|h|days?|d|weeks?) ago|(?:last|this) week|\d{1,2}\.\d{1,2}\.(?:\d{2,4})?|"
+                   r"today|" + _STAMP.pattern[len(r"(?<!\w)(?:"):-len(r")(?!\w)")] + r")(?!\w)", re.I)
+_PLANNED = re.compile(r"\b(?:due|starts?|begins?|ends?|expires?|completed|finished|birthday|created|modified|updated|changed|synced|seen|"
+                      r"active|by|until|on|at|before|after|since)(?: date| time| on| at| by)*\W*$", re.I)
+# Words of the rows of a calendar, a task list, contacts, a chat or an open mail.
+_OTHER_ROW = re.compile(r"\ball[- ]day\b|\b(?:not completed|completed|not started|in progress|appointment|busy|tentative|organi[sz]er|recurring|"
+                        r"job title|department|mobile|phone|online|offline|away|typing|last seen|last active|signed (?:in|out)|another account)\b|\bto me\b|"
+                        r"\b\d+ ?(?:min|minutes|hours?)\b(?! ago)|\bto: ", re.I)
+
+
+def is_mail(texts):
+    """Are these rows a list of mail? Most say when they came, as a mail does and a contact, a setting or a
+    task does not, and most have none of the words of another list. When unsure they are not."""
+    came = other = 0
+    for text in texts:
+        said = _fold(text)
+        came += any(not _PLANNED.search(said[:m.start()]) for m in _CAME.finditer(said))
+        begins = said[beginnings(said)[-1]:]
+        other += bool(_EVENT.search(said) or _OTHER_ROW.search(said) or (getattr(text, "sender_first", True) and _STAMP.match(begins)) or _CHAT_ROW.match(begins)
+                      or re.match(r"to\b", begins, re.I))
+    return came > len(texts) / 2 and other <= len(texts) / 2
+
+
+# "Jane Doe: see you there", as a chat shows its last words. "Jane Doe Re: Room" is a mail.
+_CHAT_ROW = re.compile(r"[^\W\d_][\w.'-]*(?: [^\W\d_][\w.'-]*){0,2}(?<!\bre)(?<!\bfw)(?<!\bfwd)(?<!\bfrom)(?<!\bsubject): ", re.I)
+_FOLDER_ROW = re.compile(r"(?:inbox|drafts|sent|archive|junk|deleted items|trash|spam|starred)\b", re.I)
+
+
+def shows_mail(app, elements):
+    """Is the shared app a mail program at its mail, or the page in it a mail list by its own title?"""
+    name = re.sub(r"\.exe$", "", (app or "").strip(), flags=re.I).lower()
+    said = {page(_name(el)) for el in elements if el.get("role") == "document"}
+    if name == "olk" and any(_name(el) for el in elements if el.get("role") == "document"):
+        return True in said   # the new Outlook is a page itself, and says what it shows
+    return True in said or (name in MAIL_APPS and False not in said)
+
+
+def one_is_a_list(elements):
+    """Can a single row be a list of mail? Beside folders, and with no answer button: an open mail has one."""
+    names = [(el.get("role"), _name(el)) for el in elements if isinstance(el.get("role"), str)]
+    return any(role in ("row", "cell", "link") and _FOLDER_ROW.match(name) for role, name in names) and not any(
+        role in ("button", "link") and re.match(r"reply\b", name, re.I) for role, name in names)
+
+
+def kept(mail, text):
+    """`mail` with another text (cut, or masked): its sender goes on only while the text still has it."""
+    new = Mail(text)
+    new.sender, new.sender_first = mail.sender if mail.sender in text else "", mail.sender_first
+    return new
+
+
+# ---- the answer
+
+_SAME = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"})
+# An address of any kind, or the app's own name, has no place in the words the model chose.
+_ADDRESS = re.compile(r"://|\bhxxp|\bwww\b|@|\b[\w-]+\.[a-z]{2,}\b|\[\.\]|\(?\bdot\b\)? ?(?:com|net|org|io|co)\b|\bat\) |jump\W*master", re.I)
+# Neither has a step that costs the person something, when the mail does not speak of it.
+_RISKY = re.compile(r"\b(password|passcode|pin|code|bank|account|wire|transfer|pay|payment|money|card|gift|click|link|open|download|install|"
+                    r"run|delete|forward|phone|call|log ?in|sign ?in|verify)\b", re.I)
+# Words that ask or tell someone to do something. Only for a mail in English; "?" asks in most languages.
+_ASKS = re.compile(r"\?|\b(?:please|pls|plz|kindly|can (?:you|we|i)|could|would you|would like|will you|shall (?:we|i)|let (?:me|us|him|her|them) know|needs?|needed|want|wants|"
+                   r"waiting|awaiting|wait for|confirm\w*|send|reply|respond|response|answer|rsvp|review|sign|approve\w*|approval|check|tell|give|share|fill|submit|"
+                   r"return|bring|choose|pick|decide|register|complete|update me|remind\w*|must|should|have to|has to|asap|urgent\w*|due|deadline|required|"
+                   r"action|call|what|when|where|which|who|how|are you|do you|did you|is it|is there|any (?:chance|news|thoughts|update)|your (?:thoughts|input|"
+                   r"feedback|comments|view|decision)|look forward to|hear from you|get back to|finish|provide|pay)\b", re.I)
+_NO_ANSWER = re.compile(r"\b(?:no (?:need|action|reply|response|answer|further action)|(?:do not|don't|need not|not) (?:need to|have to|reply|respond|answer|"
+                        r"require|necessary|needed|required)|nothing (?:to do|needed|is needed|for you to do)|(?:just )?for your information|fyi only)\b", re.I)
+_ENGLISH = re.compile(r"\b(?:the|to|you|is|for|and|your|our|are|we|this|that|with|have|my|from|until|off|by)\b", re.I)
+
+
+def _fold(text):
+    """For comparing only, and as long as `text`, so a place in one is the same place in the other."""
+    return "".join(low if len(low := c.lower()) == 1 else c for c in text.translate(_SAME))
+
+
+def place(part, whole, start=0, end=None):
+    """Where `whole` has the words of `part`, between two places, or None."""
+    part = clean(part, MAX_MESSAGE).strip("\"'\u201c\u201d\u2018\u2019 ")
+    end = len(whole) if end is None else end
+    at = re.compile(r"(?<!\w)" + re.escape(_fold(part)) + r"(?!\w)").search(_fold(whole), start) if part else None
+    return at.span() if at and at.end() <= end else None
 
 
 def clause(text, start, end):
@@ -370,11 +425,19 @@ def deadline(said, text, quote):
 
 
 _SMALL = set("a an the and or of to in on at for is are was were be been it its this that these with as by from i you he she we they my "
-             "your our me us him her them do does did can could will would have has had not no so if but re fw fwd external".split())
+             "your our me us him her them do does did can could will would have has had not no so if but re fw fwd external hi hello hey dear thanks thank regards best".split())
+
+
+def body(text, quote):
+    """Where the words of a quote begin that are the mail's own: after the sender, the subject and the time it
+    came, when the quote takes those in."""
+    came = _STAMP.search(text, *quote)
+    return came.end() if came and came.start() == _STAMP.search(text).start() and not _CUE.search(text[:came.start()]) else quote[0]
 
 
 def says(text, quote, sender):
     """Do the words between two places ask or tell anything, beyond a name, a mark, a time and small words?"""
+    quote = body(text, quote), quote[1]
     words = re.findall(r"\w[\w'\u2019-]*", text[slice(*quote)])
     starts = beginnings(text)
     if len(words) < 3 or (not sender and quote[0] in starts and len(words) < 5):
@@ -400,6 +463,17 @@ def sender_of(said, text):
     return ""
 
 
+def borne_out(wants, text, by):
+    """Do the model's own words stay with the mail: no address, and no number, date, name or step with a
+    price that the mail does not have?"""
+    said, words = _fold(text), set(re.findall(r"\w+", _fold(text)))
+    names = re.findall(r"(?<=[\w,'] )[A-Z][\w'-]+", wants)
+    return not (_ADDRESS.search(wants) or set(re.findall(r"\d+", wants)) - set(re.findall(r"\d+", text))
+                or any(_fold(when[0]) not in _fold(by) for when in _WHEN.finditer(wants))
+                or any(_fold(name) not in words and _fold(name) not in said for name in names)
+                or any(step[0].lower() not in said for step in _RISKY.finditer(wants)))
+
+
 def checked(item, messages):
     """One row to show from one object of the answer, or None when its quote is not in its message."""
     n = item.get("n")
@@ -410,14 +484,19 @@ def checked(item, messages):
     who = sender_of(item.get("who"), text)
     if quote is None or not 8 <= quote[1] - quote[0] <= 240 or not says(text, quote, who):
         return None
+    low, high = clause(text, *quote)
+    if _NO_ANSWER.search(_fold(text), low, high):
+        return None   # the mail itself says that it wants none
     by = deadline(item.get("by"), text, quote)
+    # The words quoted must ask for something themselves (a "?" may stand right after them), or say by when.
+    if not by and not _ASKS.search(_fold(text), body(text, quote), min(quote[1] + 1, len(text))) and _ENGLISH.search(text):
+        return None
     # A "not" just before the words stays with them: "no need to reply" does not ask for a reply.
-    no = denied(text, clause(text, *quote)[0], quote[0])
+    no = denied(text, low, quote[0])
     if no is not None and len(text[no:quote[0]].split()) <= 10:
         quote = (no, quote[1])
     wants = clean(item.get("wants"), 400)
-    if (len(wants) > 120 or _ADDRESS.search(wants) or set(re.findall(r"\d+", wants)) - set(re.findall(r"\d+", text))
-            or any(_fold(when[0]) not in _fold(by) for when in _WHEN.finditer(wants))):
+    if len(wants) > 120 or not borne_out(unicodedata.normalize("NFKC", wants), text, by):
         wants = ""
     return {"n": n, "who": who, "wants": wants, "by": by, "quote": text[slice(*quote)]}
 
@@ -468,7 +547,7 @@ class Reader:
         if not shows_mail(self.ctx.request.get("app"), elements):
             return "No mail was found in the shared app. Nothing was sent.", [], True
         found, partial, listed = messages_in(elements)
-        if not found or sum(bool(_EVENT.search(_fold(m))) for m in found) > len(found) / 2:
+        if not found or not is_mail(found) or (len(found) == 1 and not one_is_a_list(elements)):
             return "No mail list was found. Open your inbox. Nothing was sent.", [], True
         if re.sub(r"\.exe$", "", (self.ctx.request.get("app") or "").lower()) in SUBJECT_FIRST:
             for m in found:

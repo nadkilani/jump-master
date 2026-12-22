@@ -3,6 +3,7 @@ that Outlook, Outlook on the web and Gmail give a screen reader. What a real mai
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 import pytest
@@ -37,6 +38,9 @@ HIDDEN = [
 
 def rows(mails, x=300, w=500, role="row", top=100, first=1):
     return [dict(n=first + i, role=role, title=text, x=x, y=top + 40 * i, w=w, h=38) for i, text in enumerate(mails)]
+
+
+FOLDER = dict(role="row", title="Inbox 23 unread", x=10, y=100, w=180, h=22)
 
 
 def outlook(mails, **more):
@@ -84,7 +88,7 @@ ALL = [JANE, NEWS, OMAR, RECEIPT, LIN, NOTE]
 INBOXES = [
     ("outlook", outlook([m for m, _ in ALL]), "OUTLOOK", ALL, False),
     ("outlook cells", outlook([m for m, _ in ALL], role="cell"), "olk", ALL, False),
-    ("one mail", outlook([JANE[0]]), "outlook", [JANE], False),
+    ("one mail", dict(elements=rows([JANE[0]]) + [FOLDER]), "outlook", [JANE], False),
     ("nothing to answer", outlook([NEWS[0], RECEIPT[0], NOTE[0]]), "outlook", [NEWS, RECEIPT, NOTE], False),
     ("the same twice", outlook([OMAR[0], OMAR[0]]), "outlook", [OMAR, OMAR], False),
     # Its rows need not begin with the sender, so a name is not guessed.
@@ -100,7 +104,7 @@ INBOXES = [
     ("more than is sent", outlook([f"{NEWS[0]} {i}" for i in range(60)]), "outlook", [NEWS] * mail.MAX_MESSAGES, True),
     ("empty", dict(elements=[]), "outlook", [], True),
     ("not answering", dict(elements=[], front_unread="not_responding"), "outlook", [], True),
-    ("the front did not answer", dict(elements=[None] + rows([JANE[0]]), front_unread="no_answer"), "outlook", [JANE], True),
+    ("the front did not answer", dict(elements=[None, FOLDER] + rows([JANE[0]]), front_unread="no_answer"), "outlook", [JANE], True),
     ("only folders", dict(elements=outlook([])["elements"][:20]), "outlook", [], True),
     ("another page", gmail([m for m, _ in ALL], "Quarterly numbers - Sheets"), "chrome", [], True),
     ("another app", dict(elements=rows([m for m, _ in ALL])), "explorer", [], True),
@@ -234,8 +238,27 @@ def test_an_answer_that_is_not_one_is_never_taken_for_none(reply, count, dropped
 
 
 def test_a_no_before_the_quote_stays_with_it():
-    row = mail.checked(dict(n=1, who="Ana Silva", wants="Reply", by="Monday", quote="reply by Monday"), [NOTE[0]])
-    assert row["quote"] == "No need to reply by Monday" and row["by"] == ""
+    text = "Ana Silva Plan Fri 16:40 Please do not send the plan to Omar"
+    assert mail.checked(dict(n=1, who="Ana Silva", quote="send the plan to Omar"), [text])["quote"] == "not send the plan to Omar"
+
+
+@pytest.mark.parametrize("words, quote", [
+    ("No need to reply by Monday, they are final", "reply by Monday, they are final"), ("Your order will be there on Friday", "Your order will be there on Friday"),
+    ("You do not have to answer this mail", "answer this mail"), ("No action needed. The plan is final", "No action needed"),
+    ("Our editors tried ten notebooks this year", "Our editors tried ten notebooks"), ("This is for your information, please read the plan", "please read the plan"),
+    ("Hi Sam. Could you send the plan?", "Minutes Fri 16:40 Hi Sam."), ("Everything is 20% off until Sunday", "Everything is 20% off until Sunday")])
+def test_a_mail_that_asks_nothing_gives_no_row(words, quote):
+    text = "Ana Silva Minutes Fri 16:40 " + words
+    assert quote in text and mail.checked(dict(n=1, who="Ana Silva", wants="Reply", quote=quote), [text]) is None
+
+
+@pytest.mark.parametrize("wants, shown", [
+    ("Confirm the room", True), ("Say whether the room suits Jane", True), ("Tell her if Friday 5 pm works", True), ("Confirm the room by Thursday", False),
+    ("Confirm the room for Mallory", False), ("Send your password", False), ("Pay for the room", False), ("Click the link to confirm", False),
+    ("Confirm at evil dot com", False), ("Confirm at evil[.]example", False), ("Confirm at evil\uff0eexample", False), ("JumpMaster needs a new sign in", False)])
+def test_what_the_sender_wants_stays_with_the_mail(wants, shown):
+    row = mail.checked(dict(JANE[1], n=1, wants=wants), [JANE[0]])
+    assert row["wants"] == (wants if shown else "")
 
 
 # ---- who sent it, by when, and what is quoted
@@ -254,6 +277,7 @@ SENDERS = [   # the row, the parts inside it, the name the model gives -> the na
     ("Bob Hill Plan 8:00 AM please send me a copy of the plan today", ["Bob Hill", "Plan"], "Bob", "Bob Hill"),
     ("Bob Hill Jane Doe asks 8:00 AM please send me a copy of the plan today", ["Bob Hill", "Jane Doe asks"], "Bob Hill Jane Doe", "Bob Hill"),
     ("Unread, From Bob Hill, Subject From Jane Doe, Received 8:00 AM, please send me the plan today", [], "Jane Doe", "Bob Hill"),
+    ("[External] Bob Hill (2) Plan 8:00 AM please send me a copy of the plan today", ["Bob Hill (2)", "Plan"], "Bob Hill (2) Plan", "Bob Hill"),
     ("Subject Jane Doe needs you, Received 8:00 AM, please send me the plan today", [], "Jane Doe", ""),
     ("", ["Unread", "BH", "Bob Hill", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe asks", "Bob Hill"),
     ("", ["Jump Master", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe", ""),
@@ -266,15 +290,15 @@ SENDERS = [   # the row, the parts inside it, the name the model gives -> the na
 def test_the_sender_is_the_one_the_row_names(own, parts, said, shown, monkeypatch):
     row = dict(role="row", title=own, x=300, y=100, w=600, h=120)
     inner = [dict(role="text", title=t, x=310, y=102 + 20 * i, w=300, h=16) for i, t in enumerate(parts)]
-    answer = json.dumps(dict(n=1, who=said, wants="Send the plan", by="", quote=" ".join((own or parts[-1]).split()[-5:])))
-    _, event, _ = read(dict(elements=[row] + inner), "olk", answer, monkeypatch)
+    answer = json.dumps(dict(n=1, who=said, wants="Send the plan", by="", quote=re.search(r"(?:please|needs)(?!.*(?:please|needs)).*", own or parts[-1])[0]))
+    _, event, _ = read(dict(elements=[FOLDER, row] + inner), "olk", answer, monkeypatch)
     assert [r["who"] for r in event["rows"]] == [shown]
 
 
 DATES = [   # what the mail says, what the model gives, what is shown
     ("Please send 500 copies of the plan", "500", ""), ("You may send the plan to me", "may", ""),
-    ("Please send the plan, not before Monday", "Monday", ""), ("There is no need to reply by Monday", "Monday", ""),
-    ("You do not have to send it by May 5", "May 5", ""), ("Please send the plan by May 5", "May 5", "May 5"),
+    ("Please send the plan, not before Monday", "Monday", ""), ("Please never send it by Monday", "Monday", ""),
+    ("Please don't send it by May 5", "May 5", ""), ("Please send the plan by May 5", "May 5", "May 5"),
     ("Please send the plan by 5 May 2027", "5 May 2027", "5 May 2027"), ("Please march over and send the plan", "march", ""),
     ("Please send the plan after Friday", "Friday", ""), ("I am away until Friday, please send the plan", "Friday", ""),
     ("Please don't forget to reply by Friday", "Friday", "Friday"), ("Please reply no later than Friday noon", "Friday noon", "Friday noon"),
@@ -336,19 +360,42 @@ def test_one_message_is_one_row(table, count, partial, monkeypatch):
         assert not [m for m in sent if "Jane" in m["text"] and "Omar" in m["text"]], sent
         assert not any(w in json.dumps(sent) for w in ("Dean", "Wire", "archive")), sent
         return '{"none": true}'
-    _, event, _ = read(dict(elements=table), "olk", model, monkeypatch)
+    _, event, _ = read(dict(elements=table + [FOLDER]), "olk", model, monkeypatch)
     assert (event["read"], event["partial"]) == (count, partial)
 
 
 @pytest.mark.parametrize("title, shown", [
     ("Inbox (3) - sam@example.com - Gmail", True), ("(3) Inbox | sam@example.com | Proton Mail", True), ("Mail - Sam Lee - Outlook", True),
-    ("Inbox - sam@school.example - School Mail", True), ("Room for the offsite - sam@example.com - Gmail", True), ("Email \u2013 Sam Lee \u2013 Outlook", True),
+    ("Inbox - sam@school.example - School Mail", True), ("Room for the offsite - sam@example.com - Gmail", False), ("Outlook", True), ("Mail - Settings - Outlook", False), ("Sign in - Outlook", False), ("Email \u2013 Sam Lee \u2013 Outlook", True),
     ("World Economic Outlook", False), ("World Economic Outlook - IMF", False), ("IMF - World Economic Outlook", False), ("Calendar - Sam Lee - Outlook", False),
     ("People - Sam Lee - Outlook", False), ("Sent Mail - sam@example.com - Gmail", False), ("Inbox zero: a guide to e-mail", False), ("How to use Gmail", False),
     ("Inbox - Wikipedia", False), ("Gmail Help", False), ("Outlook for 2027 - Daily Mail", False), ("Weather - Outlook", False), ("", False)])
 def test_only_a_mail_page_is_read(title, shown, monkeypatch):
     line, event, model = read(gmail([JANE[0], OMAR[0]], title), "msedge", '{"none": true}', monkeypatch)
     assert bool(model.calls) is shown and (event is not None) is shown and ("Nothing was sent" in line) is not shown
+
+
+THREAD = [f"Jane Doe {t} to me Hi Sam, can you confirm the room by Friday?" for t in ("3:04 PM", "4:10 PM", "5:00 PM")]
+SCREENS = {   # shown by a mail program itself, with its folders beside it: no title says what it is
+    "contacts": ["Jane Doe jane@example.com Finance department", "Omar Reyes omar@example.com Law department", "Lin Wu lin@example.com 555 0100"],
+    "tasks": ["Send the plan to Jane Doe, due Friday, not completed", "Book the room for the offsite, Due: 12/31", "Call Omar about the draft, due tomorrow"],
+    "settings": ["Notifications for new mail are on", "Reply all is the default answer", "Signature is added to new messages"],
+    "chats": ["Jane Doe, online, last seen 3:04 PM, see you at the offsite", "Omar Reyes, away, last seen Monday, thank you for the draft"],
+    "agenda": ["9:00 AM Planning with Jane Doe in room 4", "12:30 PM Lunch with Omar at the usual place", "Offsite at the lake, all day event"],
+    "calendar": ["Planning with Jane Doe, 9:00 AM to 10:00 AM, Busy", "Lunch with Omar Reyes, 12:00 to 13:00, Tentative"],
+    "an open mail": ["Jane Doe Mon 3:04 PM Hi Sam, can you confirm the room by Friday 5 pm? Thanks"],
+    "a thread": THREAD,
+    "sent mail": ["To: Jane Doe Room for the offsite 3:04 PM the room is confirmed", "To Omar Reyes Draft Yesterday my comments are in the file"],
+    "files": ["plan for the offsite.pdf, shared by Jane Doe", "draft contract with comments.docx, shared by Omar Reyes"],
+}
+
+
+@pytest.mark.parametrize("texts", SCREENS.values(), ids=SCREENS)
+def test_a_screen_that_is_no_mail_list_sends_nothing(texts, monkeypatch):
+    reply = [dict(role="button", title="Reply all", x=900, y=20, w=60, h=30)] if len(texts) == 1 else []
+    for role in ("row", "cell"):
+        line, event, model = read(dict(elements=[FOLDER] + reply + rows(texts, role=role)), "olk", '{"none": true}', monkeypatch)
+        assert not model.calls and event is None and line == 'done "No mail list was found. Open your inbox. Nothing was sent."\n'
 
 
 def test_a_calendar_in_a_mail_program_is_not_sent(monkeypatch):
@@ -436,7 +483,6 @@ def configure(**fields):
 
 def test_the_window_and_the_worker_know_the_same_apps_and_fields():
     """MailRules.cs and MailAnswers.cs name what mail_answers.py takes."""
-    import re
     features = STANDIN.parent.parent / "features"
     listed = {}
     for name, start in (("MailRules.cs", "string[] Apps={"), ("MailAnswers.cs", "string[] MailFieldNames={")):
