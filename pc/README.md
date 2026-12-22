@@ -142,6 +142,15 @@ Jump Master can list what is due in the next seven days, read from the calendar 
 - The https link of another calendar, such as the secret iCal address in Google Calendar, works too. Times are read with the time zones the calendar describes. A time in a zone that neither it nor your PC describes is shown as written and marked **time zone not known**.
 - A link to an address inside a private network is not read, and neither is one that only works through a proxy.
 
+## What needs an answer
+
+With Outlook, Thunderbird or the browser your mail is open in chosen as the app, type `what needs an answer`, `which emails need a reply` or `what did I miss in my mail`. Jump Master reads the mail list on the screen and shows who wants what, by when if the mail says so, and the words it was read from.
+
+- It only reads. No mail is opened, marked, moved or sent. Only what the list itself shows is read: usually the sender, the subject and the first words. Older mails and the rest of a long mail are not, and the window says how many messages were read.
+- The words of the list go to the model service you chose, once, without a picture. You are asked before the first time. Likely keys and passwords are taken out first, but other private words in the list are sent. **Local commands** cannot do this.
+- A row whose quoted words are not in the mail is left out, and the window says so. The model can still miss a message or read one wrongly, so check the mail itself.
+- The list is not saved. It is gone when you close its window, and it closes when a task or Live shares a whole screen.
+
 ## Marks and pinned answers
 
 - In Guide, with pointers on in Settings, a vision model can circle a control, draw a box around an area or number the steps on the app you shared. Marks sit over that app only, follow it when it moves or its display scaling changes, hide while another app is in front and go when it changes size or closes. They never take a click: the app underneath works as usual. Jump Master hides them over a password field.

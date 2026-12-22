@@ -531,6 +531,29 @@ def test_tool_call_lines_stream_out_and_codex_gets_an_answer():
     assert not any(m.get("method") == "turn/interrupt" for m in t.sent)  # completed turns are not interrupted
 
 
+def test_a_request_for_words_only_has_no_tool_and_refuses_a_call():
+    async def turn(t, n):
+        await t.from_codex.put(note("item/agentMessage/delta", itemId="a", delta="Two rows."))
+        call = note("item/tool/call", callId="c", tool="freefall_commands", arguments={"lines": ["press cmd+t"]})
+        await t.from_codex.put({"id": 7, **call})
+        await t.from_codex.put(note("turn/completed", turn={"id": "U", "status": "completed"}))
+
+    async def consume(p):
+        p.offers_commands = False
+        got = []
+        try:
+            async for chunk in p.stream(MSGS):
+                got.append(chunk)
+        except ProviderError:
+            got.append("refused")
+        return got
+
+    chunks, t = run_memory(turn, consume)
+    assert "press" not in "".join(chunks) and chunks[-1] == "refused"
+    start = next(m for m in t.sent if m.get("method") == "thread/start")["params"]
+    assert start["dynamicTools"] == [] and "freefall_commands" not in json.dumps(start)
+
+
 def test_a_cancelled_request_is_cancelled_at_every_loop_step():
     """CodexClient.request (thread/start, turn/start) cancelled at each loop
     step around Codex's immediate reply: a cancel the task accepted always

@@ -685,6 +685,7 @@ partial class Desktop {
     string SharedKeyFor(int index,bool liveRun,int vendor){
         string service=vendor==7?Names[vendor]:Names[vendor]+" "+RunModel(vendor);
         if(liveRun)service=LiveName+(LivePictures?" with pictures":"")+" and "+service;
+        else if(mailRun)service+=" for mail";   // asked once of its own
         return LiveRules.SharedKey(service,LiveRules.ScopeKind(identities[index],MonitorMap.Prefix));
     }
     // The worker's command line; `warm` starts it ahead of its request (features/WarmWorker.cs).
@@ -714,6 +715,7 @@ partial class Desktop {
            task.Equals("clear drawings",StringComparison.OrdinalIgnoreCase)){ClearMark();Prompt.Clear();return;}
         if(!liveRun && !reviewPointer && !fromPause && TryUpdateCommand(task,false))return;
         if(!liveRun && !reviewPointer && !resume && TryDueCommand(task))return;
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryMailAnswers(task))return;   // features/MailAnswers.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryWebSearch(task))return;   // features/WebSearch.cs
         int index=Scope.SelectedIndex;
         // A Live key alone starts Live: the model service the request names (features/Live.cs).
@@ -783,7 +785,7 @@ partial class Desktop {
                 }
                 string message=ConsentSentence(there,oneStep || Acting(mode),liveRun,receivers);
                 if(liveRun && LivePictures)message+=" Gemini also gets pictures when the view changes, even while you are quiet.";
-                if(!oneStep && vendor!=7 && (prior.Length>0 || !String.IsNullOrEmpty(cfg.Instructions)))
+                if(!oneStep && !mailRun && vendor!=7 && (prior.Length>0 || !String.IsNullOrEmpty(cfg.Instructions)))
                     message+=" "+(prior.Length>0 && !String.IsNullOrEmpty(cfg.Instructions)?"Your recent tasks, replies and custom instructions":
                         prior.Length>0?"Your recent tasks and replies":"Your custom instructions")+" go with it.";
                 string allow=differentApp?"Resume here":oneStep?"Allow once":vendor==7?"Read "+title:ScreenAt(index)?ShareWords(index,2):"Share "+title;
@@ -836,6 +838,7 @@ partial class Desktop {
                 {"identity",identities[index]},{"approved",true}};
             foreach(var fill in requestHooks)fill(plan,fields);
             if(routedLocal)fields["instructions"]="";
+            if(mailRun)MailFields(fields);
             bool keepAlive=!liveRun && !screenshot && !Demo && !testing && NeedsSpare(vendor,LiveReady);
             if(keepAlive)fields["keep_alive"]=true;
             if(screenshot)fields["screenshot"]=StartScreenshot();

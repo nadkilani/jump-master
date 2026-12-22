@@ -116,8 +116,30 @@ static class Program {
         foreach(var fine in new[]{"Find the price per night for 12 to 15 February 2026. Top amenities too, e.g. a pool.","Under $1,200.50 a night, 4.5 stars, 7 p.m. or later","Find the fare. Compare it, St. Louis to N.Y.","Note: cost/night and Wi-Fi 6 at 2.4 GHz"})
             Expect(safe("hotel in Lisbon",fine,"rating","Hotel St. Regis")=="Hotel St. Regis","a plain plan is refused: "+fine);
     }
+    // What needs an answer in the mail (pc/features/MailRules.cs): the words, by the app that is chosen.
+    static void Mail(){
+        Action<MailFit,string,string[]> all=(want,app,sentences)=>{
+            foreach(var s in sentences){
+                var got=MailRules.Fit(s,app);
+                Expect(got==want,"\""+s+"\" in "+(app??"no app")+" is "+got+", want "+want);
+            }
+        };
+        var named=new[]{"which emails need a reply","Which emails need an answer?","which mails need answering","What messages need a response?","what e-mails need to be answered today",
+            "which emails do I need to answer","what mails should I reply to","What did I miss in my mail?","what did I miss in my inbox","please which emails need a reply","who needs an answer in my mail","what needs a reply in Gmail now?"};
+        var open=new[]{"what needs an answer","What needs an answer?","  what  needs a reply today ","who needs an answer","what needs answering please","Who is waiting for a reply from me?","who is waiting for an answer"};
+        var others=new[]{"","what","answer","what needs an answer in question 4","write an answer to the newest mail","reply to Jane","draft a reply to the first email","send the mail","open my mail","delete the emails that need a reply",
+            "what needs a reply and then send it","which emails need a reply? answer them","what is due this week","what did I miss","what did I miss in class","show me the reply button","point to Reply","list controls","mark all as read","find the mail from Jane",
+            "who is Jane","what is the answer","which emails need a reply from Jane","summarize this email","forward everything that needs an answer to Sam"};
+        foreach(string app in new[]{"olk","OUTLOOK","thunderbird","HxOutlook","chrome","msedge","firefox"}){all(MailFit.Yes,app,named);all(MailFit.Yes,app,open);all(MailFit.No,app,others);}
+        foreach(string app in new[]{null,"","notepad"}){all(MailFit.Share,app,named);all(app=="notepad"?MailFit.No:MailFit.Share,app,open);all(MailFit.No,app,others);}
+        All(WebSearchFit.No,named);All(WebSearchFit.No,open);
+        Expect(MailRules.Fit(new string('a',5000),"olk")==MailFit.No && MailRules.Fit(null,"olk")==MailFit.No,"a long text or none is taken");
+        Expect(MailRules.Read(14)=="Read 14 messages that were on the screen. Older ones were not read, and no mail was opened." && MailRules.Read(1).StartsWith("Read 1 message that was "),"the count is said wrongly");
+        Expect(MailRules.Gaps(false,0,false,false).Count==0 && MailRules.Gaps(true,2,true,true).Count==4,"a gap is not said, or said without one");
+        Expect(MailRules.None(3,true).StartsWith("None of these 3") && !MailRules.None(3,false).Contains("None"),"a partial reading sounds complete");
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();
+        Searches();Tasks();Words();Plans();Mail();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }
