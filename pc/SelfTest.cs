@@ -216,6 +216,10 @@ partial class Desktop {
         win.UpdateLayout();
         var rows=Feed.Children.OfType<FrameworkElement>().Where(r=>r.Visibility==Visibility.Visible).Take(2).ToList();
         if(rows.Count<2)throw new Exception("home-done: the demo left fewer than two activity rows");
+        if(resultLine.IsVisible)throw new Exception("home-done: a line repeats what the heading and the rows say: "+resultLine.Text);
+        double end=rows[0].TranslatePoint(new Point(rows[0].ActualWidth,0),Scroll).X;
+        if(Scroll.ComputedVerticalScrollBarVisibility==Visibility.Visible && end>Scroll.ViewportWidth-Theme.S2+0.5)
+            throw new Exception("home-done: the rows end at "+end+", against the scroll bar at "+Scroll.ViewportWidth);
         foreach(var row in rows){
             double top=row.TranslatePoint(new Point(),Scroll).Y, bottom=top+row.ActualHeight;
             if(top<-0.5 || bottom>Scroll.ViewportHeight+0.5)

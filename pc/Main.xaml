@@ -310,7 +310,10 @@
      <Button Name="TrySecond" HorizontalAlignment="Left"/>
     </StackPanel>
    </StackPanel>
-   <ScrollViewer Grid.Row="5" Name="Scroll" VerticalScrollBarVisibility="Auto" Margin="{DynamicResource FeedGap}" Visibility="Collapsed"><StackPanel Name="Feed"/></ScrollViewer>
+   <ScrollViewer Grid.Row="5" Name="Scroll" VerticalScrollBarVisibility="Auto" Margin="{DynamicResource FeedGap}" Visibility="Collapsed"><StackPanel Name="Feed">
+    <!-- With a scroll bar, the rows end 8 before it. -->
+    <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=Scroll}" Value="Visible"><Setter Property="Margin" Value="{DynamicResource After}"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+   </StackPanel></ScrollViewer>
    <!-- After a task: one quiet row of links under the activity (the timings and Save report come from TaskReport.cs). -->
    <DockPanel Grid.Row="6" Name="DoneLinks" Visibility="Collapsed">
     <Button Name="Clear" DockPanel.Dock="Right" Content="Clear activity" Visibility="Collapsed"/>
