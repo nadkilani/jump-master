@@ -17,6 +17,7 @@ import hashlib
 import os
 import re
 import time
+import unicodedata
 from collections import deque
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -123,14 +124,20 @@ INTERACTIVE = (
 )
 
 
-_WORDS_RE = re.compile(r"[a-z0-9]+")
+_WORDS_RE = re.compile(r"[^\W_]+")
 
 
 @lru_cache(maxsize=2048)
 def _words_tuple(text: str) -> tuple[str, ...]:
+    text = unicodedata.normalize("NFC", text.lower())
+    if not text.isascii():
+        # Python's word matcher excludes combining marks. Retain vowel
+        # signs in scripts where NFC cannot compose them into one letter.
+        tokens = "".join(ch if ch.isalnum() or unicodedata.category(ch).startswith("M") else " " for ch in text).split()
+    else:
+        tokens = _WORDS_RE.findall(text)
     return tuple(
-        w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
-        for w in _WORDS_RE.findall(text.lower())
+        w[:-1] if w.isascii() and len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in tokens
     )
 
 
@@ -242,9 +249,56 @@ def _target_words(target: str) -> tuple[list[str], set[str] | None, int | None]:
     return content, roles, ordinal
 
 
+def _literal_control(
+    name: str, description: str, roles: set[str] | None, candidates: list[dict], threshold: float
+) -> tuple[dict, float] | None:
+    """Require a unique whole display name. Never recover it from an id or typed value."""
+    visible = [
+        c
+        for c in candidates
+        if not c.get("side") and c.get("w", 1) > 0 and c.get("h", 1) > 0 and (not roles or c.get("role") in roles)
+    ]
+
+    def title(c):
+        label = next((v for k in ("title", "label", "placeholder") if isinstance(v := c.get(k), str) and v.strip()), "")
+        return " ".join(unicodedata.normalize("NFC", label.casefold()).split())
+
+    exact = [c for c in visible if name and title(c) == name]
+    if exact:
+        return (exact[0], 1.0) if len(exact) == 1 and threshold <= 1 else None
+    if description in ("text field", "text box"):
+        allowed = TEXT_ROLES
+    elif description in ("list", "dropdown", "combobox"):
+        allowed = {"AXPopUpButton", "AXComboBox", "combobox", "listbox"}
+        if description == "list":
+            allowed.update(("AXList", "list"))
+    else:
+        return None
+    unnamed = [c for c in visible if c.get("role") in allowed and not title(c) and not c.get("secure")]
+    return (unnamed[0], 0.9) if len(unnamed) == 1 and threshold <= 0.9 else None
+
+
 def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tuple[dict, float] | None:
     """Best AX candidate for a description, with ordinals ("second result")."""
     content, roles, ordinal = _target_words(target)
+    if ordinal is not None and (not target.isascii() or (not content and re.search(r"[^\w\s]", target))):
+        # A role and a position alone cannot identify a symbol. Leave
+        # ordinal descriptions with unhandled labels to the next resolver.
+        return None
+    if ordinal is None:
+        literal = " ".join(unicodedata.normalize("NFC", target.casefold()).split())
+        generic = literal.removeprefix("the ")
+        phrase = generic
+        parts = phrase.split()
+        if len(parts) > 1 and parts[-1] in ROLE_WORDS:
+            phrase = " ".join(parts[:-1])
+        elif len(parts) > 1 and parts[0] in ROLE_WORDS:
+            phrase = " ".join(parts[1:])
+        # Do not send names recovered from stopwords or symbols through
+        # prefix scoring. "Open" must never select "Open All".
+        special = phrase in {"list", "dropdown", "combobox"} or generic in {"text field", "text box"}
+        if special or not literal.isascii() or (not content and phrase not in ROLE_WORDS):
+            return _literal_control(phrase, generic, roles, candidates, threshold)
     scored = [(score_candidate(content, roles, c), c) for c in candidates]
     scored = [(s, c) for s, c in scored if s > 0]
     best = max((s for s, _ in scored), default=0.0)
@@ -275,6 +329,8 @@ def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tup
     # results rather than the heading that also says "results"), then count
     # in reading order. Only what is on screen is counted.
     group = [(s, c) for s, c in scored if s >= best - 0.15 and not c.get("side")]
+    if not group:
+        return None
     counts: dict[str, int] = {}
     for _, c in group:
         counts[c.get("role", "")] = counts.get(c.get("role", ""), 0) + 1
@@ -282,8 +338,6 @@ def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tup
     group = sorted(
         (c for _, c in group if c.get("role", "") == role), key=lambda c: (round(c.get("y", 0) / 8), c.get("x", 0))
     )
-    if not group:
-        return None
     i = len(group) - 1 if ordinal == -1 else ordinal - 1
     if i >= len(group):
         return None
