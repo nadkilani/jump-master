@@ -297,6 +297,9 @@ static class Program {
             plan.Lines.SequenceEqual(new[]{"HubSpot","Pipedrive","Zoho CRM"}),"a plan is read");
         plan=DeskSheet.ReadPlan("Task: Find the price\nItems: Acme, Globex, Initech");
         Expect(plan!=null && plan.Columns.Length==0 && plan.Lines.SequenceEqual(new[]{"Acme","Globex","Initech"}),"a plan with commas and no facts is read");
+        plan=DeskSheet.ReadPlan("Task: Find it; Items: 2.4 GHz router; 6.5 inch phone; 8.8.8.8; 1.5L bottle; 3. Acme; 4) Globex; 5.Initech; 6)Umbrella; 7. 8.8.4.4; - Hooli");
+        Expect(plan!=null && plan.Lines.SequenceEqual(new[]{"2.4 GHz router","6.5 inch phone","8.8.8.8","1.5L bottle","Acme","Globex","Initech","Umbrella","8.8.4.4","Hooli"}),
+            "a list's own number is dropped and a number that is part of the item is not: "+(plan==null?"":String.Join(" | ",plan.Lines)));
         Expect(DeskSheet.ReadPlan("I could not plan this")==null && DeskSheet.ReadPlan("Task: x; Items: ")==null && DeskSheet.ReadPlan(null)==null,"an answer that is not a plan is not a plan");
         Expect(DeskFiles.Clean("a\u0000b\u0007\tc\ud83d\ude00\ud800")=="ab\tc\ud83d\ude00","text that a file refuses is dropped");
 

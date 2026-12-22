@@ -200,7 +200,8 @@ static class DeskSheet {
         if(pieces.Length==1 && pieces[0].Contains(","))pieces=pieces[0].Split(',');
         var lines=new List<string>();
         foreach(var piece in pieces){
-            string item=Regex.Replace(piece,@"^\s*(?:[-*\u2022]|\d+[.)])\s*","").Trim();
+            // The list's own mark or number goes. "2.4 GHz" and "8.8.8.8" begin with a number of the item's.
+            string item=Regex.Replace(piece,@"^\s*(?:[-*\u2022]|\d+(?:\)|\.(?!\d)))\s*","").Trim();
             if(item.Length>DeskRules.LineChars)item=item.Substring(0,DeskRules.LineChars);
             if(item!="" && !lines.Contains(item) && lines.Count<DeskRules.MostLines)lines.Add(item);
         }
