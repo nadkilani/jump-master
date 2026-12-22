@@ -88,6 +88,14 @@ def test_a_key_that_may_open_a_dialog_late_keeps_the_question(monkeypatch, key, 
     assert line not in ran and len(asked) == 1
 
 
+@pytest.mark.parametrize("click", ["click 100 40", "double 100 40"])
+@pytest.mark.parametrize("line", [LINES, "press enter"])
+def test_a_click_that_may_open_a_dialog_late_keeps_the_question(monkeypatch, click, line):
+    """Mail merge: "Subject line:" comes up a moment after the page was reported."""
+    ran, asked = run(monkeypatch, [click, line], lambda _: WORD, **DRIVE_WORD)
+    assert line not in ran and len(asked) >= 1
+
+
 def test_the_same_key_on_the_whole_desktop_keeps_the_question_for_return(monkeypatch):
     lines = ['type "x"', "press alt", "press enter"]
     ran, asked = run(monkeypatch, lines, lambda _: WORD, **DESKTOP_WORD)
@@ -110,6 +118,14 @@ def test_which_keys_may_open_a_dialog_late(monkeypatch):
     assert all(may_open_late(parse_line(x)) for x in late)
     plain = ["press enter", "press shift+enter", "press f", "press down", "press win", 'type "f12"', "wait 1"]
     assert not any(may_open_late(parse_line(x)) for x in plain)
+    click, double, button = (
+        parse_line("click 100 40"),
+        parse_line("double 100 40"),
+        {"role": "button", "title": "Merge"},
+    )
+    assert may_open_late(click, button) and may_open_late(double, button)
+    assert may_open_late(click, None, one_app=True) and not may_open_late(click)
+    assert not may_open_late(click, WORD, one_app=True) and may_open_late(double, WORD, one_app=True)
 
 
 def test_a_shared_word_captured_as_the_whole_screen_asks(monkeypatch):

@@ -1153,7 +1153,6 @@ class Brain:
         app, focus_before = self._plan_app, self._focus
         if self._opens_late and app is not None and windows_app(app) in WINDOWS_EDITOR_APPS:
             app = None  # its page may be behind a dialog that is still opening
-        self._opens_late = self._opens_late or may_open_late(cmd)
         out: list[dict | None] = []
         focus_key = (v == "press" and bool(set(a["keys"]) & FOCUS_KEYS)) or (v == "hold" and a.get("key") in FOCUS_KEYS)
         if v in ("click", "double") and "x" in a:
@@ -1173,6 +1172,8 @@ class Brain:
             out += [f for f in self._focused() if secure_field(f)]
         targets = [e for e in out if e]
         # Planned state after this line.
+        landed = a.get("element") or (targets[0] if targets else None)
+        self._opens_late = self._opens_late or may_open_late(cmd, landed, self.gate.one_app)
         if v in ("move", "click", "double", "scroll") and "x" in a:
             self._pointer_at = (a["x"], a["y"])
         elif v == "drag":

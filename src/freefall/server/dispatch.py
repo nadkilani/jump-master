@@ -670,7 +670,7 @@ class SessionBrain(Brain):
         return app if isinstance(app, str) and len(app) <= 255 else None
 
     def _dialog_may_be_opening(self, app: str) -> bool:
-        """A key that can open a menu or a dialog (may_open_late) went to this
+        """A line that can open a menu or a dialog (may_open_late) went to this
         document or editor app, and what the client says has the focus may be
         from before it opened: for the rest of that turn, and after it until a
         report came OPENS_LATE_S later."""
@@ -848,7 +848,8 @@ class SessionBrain(Brain):
         try:
             await super()._dispatch(cmd, timing, frame, assessment, plan)
         finally:
-            if may_open_late(cmd) and s.sent_cmd_id == s.cmd_id:
+            seen = cmd.args.get("element") or next(iter((plan or {}).get("targets") or []), None)
+            if may_open_late(cmd, seen, self.gate.one_app) and s.sent_cmd_id == s.cmd_id:
                 s.opens_late_t = time.monotonic()
             if preview and s.sent_cmd_id != s.cmd_id:
                 # It showed where it would act but never went out (blocked,

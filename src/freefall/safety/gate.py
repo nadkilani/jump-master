@@ -1501,10 +1501,20 @@ def rests_on_document(cmd: Command, targets: Sequence[dict], app: str | None, pl
     return any(editor_text_area(el, app, platform) for el in targets)
 
 
-def may_open_late(cmd: Command) -> bool:
-    """A key that can open a menu or a dialog the client's next focus report
-    may come too early to show: Alt, a function key, or a chord with Ctrl or
-    Alt (F12 and Ctrl+P in Word)."""
+def may_open_late(cmd: Command, target: object = None, one_app: bool = False) -> bool:
+    """A line that can open a menu or a dialog the client's next focus report
+    may come too early to show: Alt, a function key, a chord with Ctrl or Alt
+    (F12 and Ctrl+P in Word), or a click or press on anything but text.
+    `target` is the element it lands on. When that is unknown it counts only
+    where the session is bound to one app (`one_app`), as line breaks run
+    there without a look at the window in front."""
+    pressed = cmd.verb in ("click", "el_press", "drag", "double") or (
+        cmd.verb == "release" and cmd.args.get("key") in ("mouse", "all")
+    )
+    if pressed:
+        if not isinstance(target, dict):
+            return one_app
+        return element_role(target) not in ("field", "document") or (one_app and cmd.verb == "double")
     if cmd.verb == "press":
         keys = set(cmd.args["keys"])
     elif cmd.verb == "hold":
