@@ -472,6 +472,7 @@ OUT_RATE = 24_000  # the agent's voice, PCM16 mono, to the client
 PLAYBACK_SLACK_S = 1.0
 NOT_PLAYING = float("-inf")
 BARGED_IN = "stopped: the user started talking over you"
+NOT_SENT = " (skipped: interrupted)"  # how the brain ends the status of a line it did not send
 HEARD_STOP = "refused: the user said stop; nothing runs until they ask again"
 SPOKE_AGAIN = (
     "not run: the user started talking again before this ran, so they had not finished."
@@ -1147,6 +1148,12 @@ class LiveAgent:
         # Set by a spoken "stop" until the user speaks again: the agent's
         # voice is dropped and its tool calls (duplex ones come late) refused.
         self.heard_stop = False
+        # Requests that replace a running act: typed ones, and spoken ones known
+        # only by their words (_words_replace_act). A running act compares.
+        self.typed_requests = 0
+        self._speech_reported = False  # the service has said when the user talks
+        self._line_request: int | None = None  # the request of the act line in live_act now (superseded)
+        self._called_voice_t = -1e9  # at the newest tool call: when the user's run of voice had begun
         self.checks = True  # set in start(): whether `check` is offered (answers_checks)
         # Per stream ("audio", "frame"): since when every send has failed.
         self._failing_since: dict[str, float] = {}
@@ -1648,6 +1655,7 @@ class LiveAgent:
                 self._turn_denials, self._turn_inputs = self.denials, getattr(self, "user_inputs", 0)
             self._change_told = None  # a call after a reported change answers it
             self._called_inputs, self._called_t = getattr(self, "user_inputs", 0), s.clock.now()
+            self._called_voice_t = getattr(self, "_voice_run_t", -1e9)
             self._answered_inputs = self._called_inputs
             self._call_turn_ended = False
             self._new_request_after_call = False
@@ -1705,6 +1713,8 @@ class LiveAgent:
                 now = s.clock.now()
                 if not self._utterance_open or now - self._last_heard_t > self.UTTERANCE_GAP_S:
                     self.user_inputs += 1
+                    if self._words_replace_act():
+                        self.typed_requests += 1
                     if getattr(self, "_call_turn_ended", False):
                         self._new_request_after_call = True
                 self._utterance_open = not ev.final
@@ -1833,6 +1843,29 @@ class LiveAgent:
             self.metrics.usage.add(ev.usage)
         elif ev.kind == "error":
             self.metrics.errors.append(ev.text[:200])
+
+    def _words_replace_act(self) -> bool:
+        """The words that just opened a new utterance ask for something else
+        than the newest tool call did, so an act still running stops before
+        its next line. Only for a service that never reports speech (the
+        others end the act in _barge_in). Words alone prove nothing: a
+        transcript may come after the call it caused. So the user must have
+        been heard talking since that call, not over the agent's voice, and
+        words of the request it answered must have come already. When any of
+        that is not known the act goes on."""
+        run = self._voice_run_t
+        return (
+            not self._speech_reported
+            and run > getattr(self, "_called_t", run)
+            and self.last_voice_t - run >= VOICE_MIN_RUN_S
+            and run >= self.playing_until + PLAYBACK_SLACK_S
+            and self._last_heard_t >= self._called_voice_t
+        )
+
+    def superseded(self) -> bool:
+        """The act line now in Session.live_act was replaced by a newer
+        request: asked there right before the line is sent."""
+        return self._line_request is not None and self.typed_requests != self._line_request
 
     async def _barge_in(self) -> None:
         """The user started talking: tool calls still running stop before
@@ -2693,8 +2726,15 @@ class LiveAgent:
                         if getattr(self, "typed_requests", 0) != request_epoch:
                             self._count_undoable(ran)
                             return {"ok": False, "done": done, "error": BARGED_IN}
-                        out = await self.s.live_act([resolved])
+                        self._line_request = request_epoch
+                        try:
+                            out = await self.s.live_act([resolved])
+                        finally:
+                            self._line_request = None
                         status = out[-1] if out else "no result"
+                        if status.endswith(NOT_SENT) and self.typed_requests != request_epoch:
+                            self._count_undoable(ran)
+                            return {"ok": False, "done": done, "error": BARGED_IN}
                         if not status.rstrip().endswith("(error: stale_target)") or attempt == STALE_RETRIES:
                             break
                         # The client refused the line and posted nothing: the
