@@ -277,7 +277,7 @@ Jump Master opens only an app the Start menu lists, by its name; a folder on thi
 - Ctrl + Enter runs your request. Press Stop, use the tray menu, or press Esc twice within a second during a real task, in any app or in Jump Master's own windows. One Esc in a text box that holds text closes nothing and clears nothing: press Esc again to close. Esc twice is not heard while an elevated window has focus. Use Stop in that case.
 - Hold the shortcut shown by the mic (Ctrl + Alt + Space, with V or F as fallback keys) or hold the dashboard mic button to dictate using the installed Windows desktop speech recognizer. Release, check the text, then run it. Windows needs a supported speech language and microphone access. Change the shortcut, enable local spoken replies, or opt into sign-in launch in Settings.
 - Minimize hides the window in the tray. Double-click the tray icon to reopen. Close the main window or choose Exit to quit.
-- Settings and keys are encrypted with Windows user data protection in %LOCALAPPDATA%\FreefallPC\settings.dat. To forget a provider key, clear it and save. To reset all settings, turn off sign-in launch, exit, and remove that file. The installer leaves preferences in place. Each task starts a new session and the activity feed is held in memory.
+- Settings and keys are encrypted with Windows user data protection in %LOCALAPPDATA%\FreefallPC\settings.dat. To forget a provider key, clear it and save. To reset all settings, turn off sign-in launch, exit, and remove that file, and settings.dat.previous if it is there. The installer leaves preferences in place. Each task starts a new session and the activity feed is held in memory.
 
 ## Updates
 

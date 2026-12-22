@@ -134,6 +134,7 @@ partial class Desktop {
         if(DesktopPreview)win.Title+=" (preview)";
         Bind();
         StyleCore();
+        if(!test)SettingsFile.Recover(FileName);   // never the self-test: this is the person's own folder
         if(!test && File.Exists(FileName)) try {
             var data=ProtectedData.Unprotect(File.ReadAllBytes(FileName),null,DataProtectionScope.CurrentUser);
             var profile=json.Deserialize<Profile>(Encoding.UTF8.GetString(data));
