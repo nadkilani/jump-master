@@ -48,9 +48,14 @@ static class KeyRules {
         return v>0 && v!=Gemini;
     }
     // Why the first screen does not send this key to Google, or null when it may. A shape
-    // nobody knows may: only Google can say whether it is a Gemini key.
+    // nobody knows may: only Google can say whether it is a Gemini key. Keys that start "sk-"
+    // (OpenAI's older ones, DeepSeek) or "gsk_" (Groq) are never Gemini's, but not one service's
+    // either, so the person chooses the service.
     public static string NotForGoogle(string key,string[] names){
         if(!Plain(Clean(key)))return NotPlain;
+        string k=Clean(key);
+        if(!ForAnother(k) && (k.StartsWith("sk-",StringComparison.Ordinal) || k.StartsWith("gsk_",StringComparison.Ordinal)))
+            return "This is not a Google Gemini key. It was not sent. To add it, press the link below, choose its service and paste the key there.";
         return ForAnother(key)?"This key is for "+names[Vendor(key)]+", not Google Gemini. It was not sent. To add it, press the link below: Use another service.":null;
     }
     // After Google accepted the key: the status line, and the row that stays on the home screen

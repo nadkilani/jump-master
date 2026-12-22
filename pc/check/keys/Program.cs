@@ -23,8 +23,14 @@ static class Program {
             Expect(said!=null && !said.Contains("xxxx"),"the key is not in the text: "+c[0]);
         }
         // Gemini keys go to Google, and so does a shape nobody knows.
-        foreach(var prefix in new[]{"AI"+"za","AQ"+".","sk-","something"})
+        foreach(var prefix in new[]{"AI"+"za","AQ"+".","something"})
             Expect(!KeyRules.ForAnother(Fake(prefix)) && KeyRules.NotForGoogle(Fake(prefix),names)==null,"may go to Google: "+prefix);
+        // Not Gemini's, and no telling whose: kept from Google, and no service is guessed.
+        foreach(var prefix in new[]{"sk-","sk-"+"admin-","gs"+"k_","\u201Csk-"}){
+            string said=KeyRules.NotForGoogle(Fake(prefix),names);
+            Expect(said!=null && said.StartsWith("This is not a Google Gemini key. It was not sent.") && !said.Contains("xxxx"),"kept from Google: "+prefix);
+            Expect(!KeyRules.ForAnother(Fake(prefix)),"no service is guessed: "+prefix);
+        }
         Expect(KeyRules.NotForGoogle(null,names)==null && KeyRules.NotForGoogle("",names)==null,"no key, nothing to say");
     }
 
