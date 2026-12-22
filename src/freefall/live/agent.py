@@ -2966,6 +2966,71 @@ class LiveAgent:
             self.trace.append({"t": now, "undo": True, "line": line, "status": status})
             return {"ok": True, "line": line, "status": status, "remaining": self.acted_count}
 
+    async def run_routine(self, routine, approve, elsewhere, ran: list) -> str:
+        """Run a saved routine for a host tool, as one act: under act_lock, in
+        the one acting turn, each step through the gate, and a newer request or
+        a spoken stop ends it before the next step. `approve()`: the person's
+        answer to a card; nothing runs before it is True, and what ends an act
+        closes the card. `elsewhere()`: why the routine cannot run in the app in
+        front, or "". `ran` gets the steps that ran. Returns why it ended, "" when
+        every step ran; the model reads it, so it names nothing the routine saved."""
+        denials, epoch = self._denials_at_queue(), self.typed_requests
+        if await self._spoke_again():
+            return SPOKE_AGAIN
+        async with self.act_lock:
+            if self.heard_stop:
+                return HEARD_STOP
+            if self.typed_requests != epoch:
+                return BARGED_IN
+            if self.denials != denials:
+                return QUEUED_AFTER_DENY
+            with self.s.live_turn() as held:
+                if not held:
+                    return "busy: another action is running (task stop to cancel it)"
+                if why := elsewhere():
+                    return why
+                self._line_request = epoch  # superseded() compares it
+                try:
+                    if why := await self._approved_routine(routine, approve, elsewhere, ran):
+                        self.denials += 1  # what the model queued behind it does not run
+                    return why
+                finally:
+                    self._line_request = None
+                    if ran:
+                        self._last_act = None  # the screen moved on: no act after it is a repeat
+                        self.last_act_t = self.s.clock.now()
+                        self._count_undoable(["routine"])
+
+    async def _approved_routine(self, routine, approve, elsewhere, ran: list) -> str:
+        from ..server import routines
+
+        card = asyncio.ensure_future(approve())
+        try:
+            while not card.done() and not self.superseded():
+                await asyncio.wait({card}, timeout=0.1)
+            if self.superseded():
+                return BARGED_IN
+        finally:
+            card.cancel()  # closes it, when still open
+        if card.result() is not True:
+            return "the user did not approve it"
+
+        def run(brain):
+            return routines.replay(brain, routine, task="Direct commands", here=lambda: not elsewhere(), ran=ran)
+
+        result = await self.s.live_act(["routine"], run=run)
+        if self.superseded():
+            return BARGED_IN
+        if isinstance(result, list):
+            return result[0]  # refused before the first step (Session.live_act)
+        if result is None:
+            return elsewhere() or "the next step did not match exactly one control on the screen"
+        if result.status == "done":
+            return ""
+        if result.summary == "routine action failed":
+            return "the app did not confirm the next step, so it may have run"
+        return "the next step was not allowed" if result.summary else result.error or "stopped"
+
     async def _play(self, pcm: bytes) -> None:
         now = self.s.clock.now()
         self.playing_until = max(now, self.playing_until) + len(pcm) / 2 / OUT_RATE

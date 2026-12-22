@@ -1686,8 +1686,9 @@ class Session:
         finally:
             self.acting, self.acting_owner = False, None
 
-    async def live_act(self, lines, rects=None):
+    async def live_act(self, lines, rects=None, run=None):
         """Live tool `act`: the same path as MCP act (safety gate, modes).
+        `run(brain)`: what to do instead of the lines (a saved routine).
         `rects`: line index -> the rectangle of the element a `step` line's
         point came from (Live draw), for the app to outline.
 
@@ -1717,7 +1718,7 @@ class Session:
             # A control's name asks even when no table shows it (gate `seen`).
             brain.named_target = getattr(self.live, "line_target", None)
             try:
-                return await brain.raw(lines, rects=rects)
+                return await (run(brain) if run else brain.raw(lines, rects=rects))
             finally:
                 await self.label("Listening")
 
