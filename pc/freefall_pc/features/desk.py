@@ -27,6 +27,19 @@ from freefall_pc import hooks
 ENDPOINT = re.compile(r"ws://127\.0\.0\.1:([1-9][0-9]{0,4})/devtools/browser/[A-Za-z0-9-]{1,64}")
 
 
+# What a desk that looks for a trip is told besides: addresses that open on results for someone who
+# is not signed in, each tried with the page's text read as a desk reads it (pc/DESKS.md).
+TRIP = re.compile(r"\b(?:flights?|fly|airports?|airlines?|hotels?|motels?|hostels?|restaurants?|diners?|places? to eat)\b", re.I)
+TRIP_NOTE = (
+    " Search addresses that show results without signing in, with the dates and places of your task in them: "
+    "hotels https://www.google.com/travel/search?q=hotels+in+Lisbon+Jan+15+to+Jan+18+2027 (check that the page shows "
+    "your dates before you take a price); restaurants https://www.google.com/maps/search/restaurants+in+Alfama+Lisbon; "
+    "flights https://www.google.com/travel/flights?q=flights+from+SFO+to+JFK+on+2027-01-15 (it may fill in only the "
+    "dates: then type the two airports into the form). A price belongs to the dates, the number of people and the "
+    "currency the page shows with it. Give the name of each hotel, airline or restaurant you report."
+)
+
+
 def check_desk(value, req):
     if not isinstance(value, dict) or set(value) != {"endpoint"}:
         raise ValueError("This desk could not be read. Start it again.")
@@ -69,6 +82,8 @@ def bind(ctx):
 def planner_note(ctx):
     if not on_desk(ctx):
         return None
+    task = ctx.request.get("task")
+    trip = TRIP_NOTE if isinstance(task, str) and TRIP.search(task) else ""
     return (
         "You are working at a desk: a web browser of your own that the person is not using and is not signed in "
         "to anything. It shows one page, with no address bar, no tabs and no back button. To go to a page write "
@@ -80,6 +95,7 @@ def planner_note(ctx):
         "page's text, from the top of what the picture shows and on below it: read answers from that text and "
         "give each value as the page writes it. Where the page and what you remember differ, the page is right. "
         "Scroll (about 700 at a time; the picture is 800 high) only when what you need lies further down than "
-        "the text reaches. Give what you found in your final answer, with the address of each page you took it "
-        "from."
+        "the text reaches. Never book, reserve, hold, order or pay for anything: a desk only looks. "
+        "Give what you found in your final answer, with the address of each page you took it "
+        "from." + trip
     )

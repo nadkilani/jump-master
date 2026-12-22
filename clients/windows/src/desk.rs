@@ -52,6 +52,8 @@ pub const VIEW: [u32; 2] = [1280, 800];
 pub const APP_NAME: &str = "desk";
 
 const CALL_WAIT: Duration = Duration::from_secs(20);
+// How long a browser that has just started may take to answer at all. Several start at once.
+const HANDSHAKE_WAIT: Duration = Duration::from_secs(60);
 // One read of the browser's socket while nothing is being waited for.
 const READ_WAIT: Duration = Duration::from_millis(200);
 const LOAD_WAIT: Duration = Duration::from_secs(12);
@@ -104,7 +106,7 @@ impl Browser {
         // The browser may take longer to answer the handshake than one read of
         // an event may wait (seen with Edge on Windows): the short wait is set
         // once the connection is up.
-        tcp.set_read_timeout(Some(CALL_WAIT)).ok();
+        tcp.set_read_timeout(Some(HANDSHAKE_WAIT)).ok();
         tcp.set_write_timeout(Some(CALL_WAIT)).ok();
         let (ws, _) = tungstenite::client::client(endpoint, tcp)
             .map_err(|e| format!("the desk's browser refused the connection: {e}"))?;
@@ -488,7 +490,13 @@ function editor(el){
 /// Only text nodes are read, so a field's value never is (a password field's
 /// included), and never what is in a field, a script, a style, a template or
 /// a list of options, nor anything not drawn (display none, visibility
-/// hidden, no size) or hidden from screen readers (aria-hidden).
+/// hidden, no size). Of what is drawn and hidden from screen readers
+/// (aria-hidden) only a rating is read ("4.6", "4.6/5", "4.6 (294)"): results pages draw one
+/// that way and name it in a label, which this text does not hold. The part is
+/// judged whole: it must be the rating and nothing else, be what the eye sees
+/// at its place, stand apart from other figures and not be in the words beside
+/// it already. Everything else there stays out, a price above all: it is often
+/// a copy, a part of a number ("$49" and a small "95") or on a card out of sight.
 const READ_PAGE: &str = concat!(
     "(function(){",
     page_helpers!(),
@@ -608,6 +616,48 @@ walk(document,0,0,document,[-1e9,-1e9,1e9,1e9]);
 var text='',pend='',TEXT_LIMIT=8000,seen=0,GAPS={'':0,' ':1,' | ':2,'\n':3};
 var SKIP={SCRIPT:1,STYLE:1,NOSCRIPT:1,TEMPLATE:1,INPUT:1,TEXTAREA:1,SELECT:1,OPTION:1,DATALIST:1};
 function gap(g){if(GAPS[g]>GAPS[pend])pend=g;}
+var RATING=/^(?:\d[.,]\d|(?:10|\d)(?:[.,]\d)?\s?\/\s?(?:5|10))(?:\s?\([\d.,]+ ?[KM]?\))?$/i,drawn=-1,before='';
+// The rating an aria-hidden part shows, or ''. When in doubt it is left out.
+function rating(el,oy){
+  if((el.textContent||'').length>400)return '';
+  var said=(el.innerText||'').replace(/\s+/g,' ').trim(),figure=(/^[\d.,]+/.exec(said)||[''])[0];
+  if(!RATING.test(said))return '';
+  var b=el.getBoundingClientRect(),view=el.ownerDocument.defaultView,doc=el.ownerDocument;
+  if(b.width<4||b.height<4||b.bottom+oy<=0||b.left<0||b.right>W)return '';
+  var shows=[b.left,b.top,b.right,b.bottom],inView=b.top+oy>=0&&b.bottom+oy<=H;
+  for(var p=el,i=0;p&&p.nodeType===1&&i<200;i++,p=p.parentElement){
+    var s=view.getComputedStyle(p),q=p.getBoundingClientRect();
+    if(s.visibility!=='visible'&&p===el||parseFloat(s.opacity)<0.2||s.clipPath!=='none'||(s.clip!=='auto'&&s.position==='absolute'))return '';
+    if(p!==el&&p!==doc.body&&p!==doc.documentElement&&(s.overflowX!=='visible'||s.overflowY!=='visible'))shows=meet(shows,[q.left,inView?q.top:-1e9,q.right,inView?q.bottom:1e9]);
+    // Out of the view nothing can say what lies on top, so nothing may lie there.
+    if(!inView&&q.height<H/2&&(s.position==='absolute'||s.position==='fixed'))return '';
+  }
+  if(shows[2]-shows[0]<b.width-1||shows[3]-shows[1]<b.height-1)return '';
+  if(inView){
+    // On top of it only what is seen through: a card's link often lies over the whole card.
+    var on=doc.elementsFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2),at=0;
+    while(at<on.length&&!el.contains(on[at])&&!on[at].contains(el)){
+      var o=view.getComputedStyle(on[at]);
+      var words=doc.createRange();words.selectNodeContents(on[at]);
+      var lies=[].some.call(words.getClientRects(),function(w){return w.width>1&&w.height>1&&w.left<b.right&&w.right>b.left&&w.top<b.bottom&&w.bottom>b.top;});
+      if(!/^(transparent|rgba\(.*, 0\))$/.test(o.backgroundColor)||o.backgroundImage!=='none'||lies||
+        /^(IMG|SVG|VIDEO|CANVAS|IFRAME|OBJECT|EMBED)$/i.test(on[at].tagName))return '';
+      at++;
+    }
+    if(at>=on.length)return '';
+  }
+  // One piece of text, not two drawn side by side.
+  var texts=doc.createTreeWalker(el,4),whole=false,t;
+  while((t=texts.nextNode()))if(t.data.trim().indexOf(figure)===0)whole=true;
+  if(!whole)return '';
+  // Said already in the words beside it, drawn or for screen readers only.
+  for(var a=el.parentElement,j=0;a&&j<3;j++,a=a.parentElement){
+    var all=a.textContent||'';
+    if(all.length>200)break;
+    if(all.split(figure).length>2)return '';
+  }
+  return said;
+}
 function read(node,oy,shown,cell){
   if(text.length>=TEXT_LIMIT||++seen>200000)return;
   if(node.nodeType===3){
@@ -618,6 +668,9 @@ function read(node,oy,shown,cell){
     var b=range.getBoundingClientRect();
     if(b.width<=0||b.height<=0||b.bottom<=0||b.bottom+oy<=0)return;
     if(/^\s/.test(raw))gap(' ');
+    // A figure right after a rating may be the rest of one number.
+    if(drawn>=0&&GAPS[pend]<2&&/^\s*[\d.,%$\u20ac\u00a3\u00a5\u20b9]/.test(raw)){text=text.slice(0,drawn);gap(before);}
+    drawn=-1;
     if(text&&pend)text+=pend;
     text+=raw.replace(/\s+/g,' ').trim();pend='';
     if(/\s$/.test(raw))gap(' ');
@@ -625,9 +678,18 @@ function read(node,oy,shown,cell){
   }
   if(node.nodeType!==1)return;
   var el=node,t=el.tagName,r=(el.getAttribute('role')||'').toLowerCase();
-  if(SKIP[t]||el.getAttribute('aria-hidden')==='true'||el.isContentEditable||r==='textbox'||r==='searchbox')return;
+  if(SKIP[t]||el.isContentEditable||r==='textbox'||r==='searchbox')return;
   var s=el.ownerDocument.defaultView.getComputedStyle(el);
   if(!s||s.display==='none')return;
+  if(el.getAttribute('aria-hidden')==='true'){
+    var fig=rating(el,oy);
+    if(!fig||(GAPS[pend]<2&&/[\d.,%$\u20ac\u00a3\u00a5\u20b9]$/.test(text)))return;
+    gap(' ');
+    drawn=text.length;before=pend;
+    if(text)text+=pend;
+    text+=fig;pend='';gap(' ');
+    return;
+  }
   if(t==='BR'){gap(cell?' ':'\n');return;}
   var d=s.display,isCell=d==='table-cell',block=!isCell&&d.indexOf('inline')!==0&&d!=='contents';
   var edge=cell?' ':'\n';

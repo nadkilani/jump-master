@@ -15,6 +15,7 @@ PC = Path(__file__).resolve().parents[1]
 
 # Words that keep their capital inside a sentence. Keep this short and say why.
 PROPER = {
+    "Boston", "Lisbon", "Seattle",  # places in the ready-made tasks (features/DeskSheet.cs)
     # Microsoft Office apps the workspace tools name
     "Excel", "Word", "PowerPoint",
     # A day and two cities in the sample text the workspace self-checks search
