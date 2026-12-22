@@ -116,8 +116,30 @@ static class Program {
         foreach(var fine in new[]{"Find the price per night for 12 to 15 February 2026. Top amenities too, e.g. a pool.","Under $1,200.50 a night, 4.5 stars, 7 p.m. or later","Find the fare. Compare it, St. Louis to N.Y.","Note: cost/night and Wi-Fi 6 at 2.4 GHz"})
             Expect(safe("hotel in Lisbon",fine,"rating","Hotel St. Regis")=="Hotel St. Regis","a plain plan is refused: "+fine);
     }
+    // What needs an answer in the mail (pc/features/MailRules.cs): the words, by the app that is chosen.
+    static void Mail(){
+        var named=new[]{"which emails need a reply","Which mails need answering?","What do I need to reply to in my email today?","who needs an answer in my mail","what did I miss in my inbox","Do I have any emails to answer?",
+            "is there anything urgent in my inbox","who is waiting for a reply in my mailbox","show me the emails I haven't answered","can you check my inbox for anything I need to answer","check my email and tell me what needs a response","list unanswered emails",
+            "do I owe anyone an email?","what's new in my inbox","catch me up on my email","which emails need a reply by Friday","what in Gmail needs my attention","which messages in Outlook need a reply","emails that need answering","I've been away, what did I miss in my email?"};
+        var open=new[]{"what needs an answer","  What  needs a reply today? ","Who is waiting for a reply from me?"};
+        var others=new[]{null,"",new string('a',5000),"answer","what needs an answer in question 4","which messages need a reply","what did I miss in class","which emails need a reply? answer them","go through my emails and reply to the urgent ones","reply to all my emails","can you answer the urgent emails",
+            "delete the emails that need a reply","any emails from Omar that need a reply","does this email need an answer","did Jane reply to my email","how do I reply to all in Outlook","open Outlook and answer the urgent email","what's in my inbox","list important emails in Excel",
+            "is my Outlook app missing an update","email Jane that I missed the meeting","what is the most important setting in Outlook"};
+        const string gmail="Inbox (3) - sam@example.com - Gmail - Google Chrome",outlook="Mail - Sam Lee - Outlook - Profile 1 - Microsoft\u200b Edge";
+        Action<string[],string,string,MailFit> all=(sentences,app,title,want)=>{
+            foreach(var s in sentences)Expect(MailRules.Fit(s,app,title)==want,"\""+s+"\" in "+(app??"no app")+" ("+title+") is not "+want);
+        };
+        foreach(string app in new[]{"olk","OUTLOOK","thunderbird","HxOutlook"}){all(named,app,"Inbox - ada@example.com - Outlook",MailFit.Yes);all(open,app,"",MailFit.Yes);all(others,app,"",MailFit.No);}
+        foreach(string kind in new[]{"Tasks","To-Do List","Calendar","RSS Feeds"}){all(named,"outlook",kind+" - ada@example.com - Outlook",MailFit.Share);all(open,"outlook",kind+" - ada@example.com - Outlook",MailFit.Share);}
+        foreach(string title in new[]{gmail,outlook,"(2) Inbox | sam@example.com | Proton Mail \u2014 Mozilla Firefox"}){all(named,"chrome",title,MailFit.Yes);all(open,"msedge",title,MailFit.Yes);all(others,"firefox",title,MailFit.No);}
+        foreach(string title in new[]{"","World Economic Outlook - Google Chrome","Calendar - Sam Lee - Outlook - Google Chrome","Inbox zero: a guide to mail - Google Chrome"}){all(named,"chrome",title,MailFit.Yes);all(open,"chrome",title,MailFit.No);}
+        foreach(string app in new[]{null,"","notepad","slack"}){all(named,app,gmail,MailFit.Share);all(open,app,gmail,MailFit.No);all(others,app,gmail,MailFit.No);}
+        All(WebSearchFit.No,named);All(WebSearchFit.No,open);
+        Expect(MailRules.Gaps(false,0,false,false).Count==0 && MailRules.Gaps(true,2,true,true).Count==4,"a gap is not said, or said without one");
+        Expect(MailRules.None(3,true).StartsWith("None of these 3") && !MailRules.None(3,false).Contains("None"),"a partial reading sounds complete");
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();
+        Searches();Tasks();Words();Plans();Mail();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

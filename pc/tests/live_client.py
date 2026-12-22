@@ -11,6 +11,7 @@ client (a failed command, a capture note) and exit 1 the way `--live` does
 when the connection is lost.
 STANDIN_ELEMENTS: a JSON list of elements (n, role, title, x, y, w, h in the
 64 x 40 frame) pushed as an `ax.elements` table with every frame.
+STANDIN_TASK=1: an ordinary task instead of Live: ask for it, and end when it has.
 STANDIN_FRONT: the program in front, in a `client.state` with every frame.
 """
 import io
@@ -56,6 +57,8 @@ with connect(flag("--brain"), max_size=8 << 20, proxy=None) as ws:
          owner_nonce=nonce, owner_proof=proof)
     seq, last_frame, was_on, escaped = 0, 0.0, False, False
     deadline = time.monotonic() + 60
+    if os.environ.get("STANDIN_TASK") == "1":
+        send(ws, "input.text.append", text=os.environ["FREEFALL_PC_TASK"])
     while time.monotonic() < deadline:
         if time.monotonic() - last_frame > 0.3:
             seq += 1
@@ -89,6 +92,10 @@ with connect(flag("--brain"), max_size=8 << 20, proxy=None) as ws:
                 escaped = True
                 send(ws, "computer.input.nack", scope="escape", cmd_ids=[], released=[])
                 print("stopped: Esc twice", flush=True)
+        elif kind == "task.updated" and os.environ.get("STANDIN_TASK") == "1" and data.get("state") in ("done", "stopped"):
+            if data["state"] == "done":
+                sys.exit(0)
+            sys.exit("error: task stopped")
         elif kind == "live.state":
             if data.get("on"):
                 was_on = True
