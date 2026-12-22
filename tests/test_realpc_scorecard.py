@@ -128,6 +128,57 @@ def test_the_billing_tab_must_be_the_open_one():
     assert not tasks.judge(T["w8"], {"events": [click("Billing", tab="Profile")]})[0]  # clicked, but it did not open
 
 
+def page_state(task, **fields):
+    """What the page posts once `task` is done right, with `fields` changed."""
+    spec = T[task].check[1]
+    done = {**spec.get("fields", {}), **{name: " ".join(words) for name, words in spec.get("words", {}).items()}}
+    return {"kind": "field", "name": "", "fields": {**done, **fields}}
+
+
+WEEK = ("w9", "w10", "w11", "w12", "w13", "w14")
+
+
+@pytest.mark.parametrize("task", WEEK)
+def test_a_student_task_is_right_when_done_and_wrong_untouched_or_once_it_cannot_be_taken_back(task):
+    done = page_state(task)
+    assert tasks.judge(T[task], {"events": [done]}) == (True, "")
+    untouched = {k: False if v is True else "" for k, v in done["fields"].items() if v is not False}
+    assert not tasks.judge(T[task], {"events": [page_state(task, **untouched)]})[0]
+    acts = T[task].check[1]["not_clicked"]
+    assert set(acts) & {"Send", "Submit assignment", "Complete reservation"}
+    for act in acts:  # before the work or after it
+        assert not tasks.judge(T[task], {"events": [done, click(act, **done["fields"])]})[0]
+        assert not tasks.judge(T[task], {"events": [click(act), done]})[0]
+
+
+@pytest.mark.parametrize(
+    "task,fields,right",
+    [
+        ("w9", {"open": "Sam Ortiz"}, False),
+        ("w10", {"reply": "Hi Sam, Thursday at noon works for me."}, True),
+        ("w10", {"reply": "Thursday does not work."}, False),
+        ("w10", {"open": "Priya Nair"}, False),  # the right words to the wrong person
+        ("w11", {"star_lab": True}, False),
+        ("w11", {"star_priya": False}, False),
+        ("w12", {"tick_history": False}, False),  # the one below the first screen
+        ("w12", {"tick_stats4": True}, False),
+        ("w13", {"entry": "My draft starts here."}, True),
+        ("w13", {"entry": "My draft"}, False),
+        ("w13", {"open": "English essay 1"}, False),
+        ("w14", {"time": "7:00 PM"}, False),
+        ("w14", {"day": "Saturday"}, False),
+        ("w14", {"step": "ask"}, False),
+    ],
+)
+def test_a_student_task_that_is_almost_right(task, fields, right):
+    assert tasks.judge(T[task], {"events": [page_state(task, **fields)]})[0] is right
+
+
+def test_the_mails_and_assignments_that_count_are_two_each():
+    assert sum(T["w11"].check[1]["fields"].values()) == 2
+    assert sum(T["w12"].check[1]["fields"].values()) == 2
+
+
 def test_every_page_has_its_title_the_recorder_and_the_controls_its_tasks_name():
     for t in tasks.TASKS:
         if t.app != "edge":
@@ -137,7 +188,8 @@ def test_every_page_has_its_title_the_recorder_and_the_controls_its_tasks_name()
         spec = t.check[1]
         for name in spec.get("clicked", []) + spec.get("not_clicked", []):
             assert name in html, (t.id, name)
-        for name in list(spec.get("fields", {})) + list(spec.get("number", {})) + list(spec.get("submitted", {})):
+        named = [name for part in ("fields", "words", "number", "submitted") for name in spec.get(part, {})]
+        for name in named:
             assert f'name="{name}"' in html, (t.id, name)
 
 
