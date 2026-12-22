@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -261,3 +263,17 @@ def test_reparse_tag_comes_from_the_folder_entry(monkeypatch, attributes, handle
     monkeypatch.setattr(ctypes, "WinDLL", lambda name: kernel32, raising=False)
     assert review._reparse_tag(review.Path("notes.txt")) == want
     assert closed == ([handle] if handle else [])
+
+
+WINDOW = Path(__file__).resolve().parents[1] / "pc/features/ParallelReview.cs"
+
+
+def test_the_format_the_window_shows_is_the_one_accepted(tmp_path):
+    source = WINDOW.read_text(encoding="utf-8")
+    note = "".join(re.findall(r'"([^"]*)"', re.search(r"ExportsFormat =([^;]*);", source)[1]))
+    ledger, summary = re.findall(r"First line of the \w+: (\S+)\.", note)
+    ledger_total, summary_total = re.findall(r"TOTAL,\S*\d", note)
+    left, right = pair(
+        tmp_path, f"{ledger}\nrent,june,1250\n{ledger_total}\n", f"{summary}\nrent,1250\n{summary_total}\n", "csv"
+    )
+    assert "12.50" in review.request(encode(left, right, "exports"))["review"]
