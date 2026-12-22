@@ -25,9 +25,17 @@ Never reuse or edit an id; a changed task gets a new one, so old results stay co
 
 ## Run it
 
-In CI, the `scorecard` workflow runs it on GitHub's Windows runner against the packaged app from
-the green `windows` build of the same commit. Its job summary shows the table; `results.jsonl` and
-`SCORECARD.md` are in the run's `realpc-scorecard` artifact.
+In CI, the `scorecard` workflow runs it on GitHub's Windows runner against the packaged app that the
+`windows` workflow built from the same push to `main`. Start it by hand (Actions, scorecard, Run
+workflow), on `main` only. **Each run of each task is a paid Live session**: about 18 for one run of
+every task, the default. Its job summary shows the table; `results.jsonl` and `SCORECARD.md` are in
+the run's `realpc-scorecard` artifact. A run of every task is compared with the last one on `main`
+that measured every task.
+
+Before the first run, the owner makes a `scorecard` environment (Settings, Environments) with
+themselves as required reviewer, `main` as the only allowed branch, and `GEMINI_API_KEY` as its
+secret. A repository secret of the same name also works, but any workflow on any branch here can
+read that one.
 
 On a Windows PC, from a checkout with a built app (or the portable ZIP unpacked to `dist/JumpMaster`):
 
@@ -38,15 +46,15 @@ dist\JumpMaster\runtime\python.exe -I -B benchmarks\realpc\run.py --stage dist\J
 
 Close other Notepad and File Explorer windows first. Each run opens its own window, on a folder
 under the temp directory, and closes it after. Edge runs on a throwaway profile. `--tasks n1,w4`
-runs a few, `--typed` types the requests instead of speaking them, `--compare old\results.jsonl`
+runs a few (an id it does not know stops it), `--typed` types the requests instead of speaking them, `--compare old\results.jsonl`
 adds a baseline row and names the tasks that moved.
 
 Score saved results anywhere: `python benchmarks/realpc/score.py results.jsonl --compare base.jsonl`.
 
 ## How agents use it
 
-- Report the three numbers from a scorecard run of your branch in the pull request, next to the
-  latest run on `main`.
+- Report the three numbers from a scorecard run of your branch, made on a Windows PC, in the pull
+  request, next to a run of `main` on the same PC.
 - A change that makes one number better and none worse is progress. A change that trades one for
   another says so, with the numbers.
 - Do not tune the tasks to the product. If a task is unfair (a person would not say it, or the

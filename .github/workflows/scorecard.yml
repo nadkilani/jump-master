@@ -1,0 +1,129 @@
+# Runs the real-PC scorecard (benchmarks/realpc) on GitHub's Windows runner,
+# against the packaged app the `windows` workflow built from this same commit
+# of main. Started by hand only, because each run is a paid Live session.
+#
+# It measures: a wrong task never fails it. It fails when it is not on main,
+# when there is no green build or no key, or when no run could be measured.
+#
+# The key belongs in the `scorecard` environment (Settings, Environments), with
+# the owner as required reviewer and main as the only allowed branch. The rules
+# here cannot enforce that: a branch may carry another copy of this file.
+name: scorecard
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Runs per task. Each is a short paid Live session, so with all 18 tasks 1 is about 18 sessions and 3 about 54
+        type: choice
+        options: ["1", "2", "3"]
+        default: "1"
+      tasks:
+        description: Task ids, comma-separated, such as n1,w4 (default all). A partial run is not compared with an earlier one
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scorecard
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: find the green Windows build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # find the build
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - name: Only main
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::The scorecard spends money on the owner's key, so it runs on main only, not on $GITHUB_REF. For a branch, run benchmarks/realpc/run.py on a Windows PC."
+            exit 1
+          fi
+      # A pull request's run can carry the same commit, so only a push to main counts.
+      - id: find
+        name: The windows run for this push to main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/windows.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          if [ -z "$run" ]; then
+            echo "::error::No green windows run for the push of $GITHUB_SHA to main. Wait for it to pass, then run this again."
+            exit 1
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  score:
+    name: real apps, real Live
+    needs: build
+    runs-on: windows-latest
+    environment: scorecard
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read # download the packaged app and an earlier scorecard
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: The key is there
+        env:
+          REALPC_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if (-not $env:REALPC_GEMINI_KEY) {
+            Write-Host "::error::No GEMINI_API_KEY secret, so Live cannot run. Add it to the scorecard environment in the repository's settings."
+            exit 1
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The packaged app from that build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ needs.build.outputs.run }}
+        run: |
+          gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name jump-master --dir art
+          if ($LASTEXITCODE) { throw "No jump-master artifact in run $env:RUN (they are kept for 14 days)" }
+          Expand-Archive art/dist/JumpMaster-Portable-x64.zip -DestinationPath stage
+          if (!(Test-Path stage/JumpMaster/runtime/bridge.py)) { throw "No packaged worker in the portable ZIP" }
+      - name: The latest full scorecard on main, to compare with
+        if: ${{ inputs.tasks == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          foreach ($id in (gh run list --repo $env:GITHUB_REPOSITORY --workflow scorecard.yml --branch main --event workflow_dispatch --status success --limit 10 --json databaseId --jq '.[].databaseId')) {
+            if (Test-Path base) { Remove-Item base -Recurse -Force }
+            gh run download $id --repo $env:GITHUB_REPOSITORY --name realpc-scorecard --dir base
+            if ($LASTEXITCODE) { continue }
+            stage/JumpMaster/runtime/python.exe -I -B benchmarks/realpc/score.py base/results.jsonl --full
+            if (!$LASTEXITCODE) { Write-Host "Comparing with run $id"; exit 0 }
+          }
+          if (Test-Path base) { Remove-Item base -Recurse -Force }
+          Write-Host "No full earlier scorecard on main: no baseline row."
+          exit 0
+      - name: Score
+        env:
+          REALPC_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
+          REALPC_COMMIT: ${{ github.sha }}
+          REALPC_MACHINE: GitHub windows-latest runner
+          RUNS: ${{ inputs.runs }}
+          TASKS: ${{ inputs.tasks }}
+        run: |
+          stage/JumpMaster/runtime/python.exe -I -B -u benchmarks/realpc/run.py --stage stage/JumpMaster --runs $env:RUNS "--tasks=$env:TASKS" --out scorecard-out --compare base/results.jsonl
+          if ($LASTEXITCODE) { throw "The scorecard did not run: see the lines above" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: realpc-scorecard
+          if-no-files-found: ignore
+          retention-days: 90
+          path: |
+            scorecard-out/results.jsonl
+            scorecard-out/SCORECARD.md

@@ -72,7 +72,7 @@ Checked on this branch, by test, with the configuration the PC app sends (`decid
 | `1220` A local-model setup sends screenshots to OpenAI | Fixed for the PC app's Ollama and LM Studio settings. With OpenAI and Gemini keys set, a network-level test sees one connection only: to the local model, which receives the screenshot. | `test_1220_a_local_model_task_connects_to_nothing_but_the_local_model`, `tests/test_local_planner_keeps_jobs_local_1220.py` |
 | `1226` `KeyError 'cmd_id'` ends every task | Fixed. A refused line never gets a command ID, and the update report skips it. | `tests/test_refused_command_report.py::test_report_updates_skips_timings_without_cmd_id` (fails with the guard removed) |
 | `1260` `freefall run --live` posts macOS keycodes on Windows | Not applicable. The PC app sends input through the Rust client and never uses `run --live`. | `tests/test_windows_input.py` |
-| `1266` "Windows.Graphics.Capture is not supported here" at launch | Cannot be decided from Linux. The client's error names session 0 when it is the cause. To decide: run `freefall-windows` on Windows 11 from a signed-in desktop and over SSH, and record what capture support reports. | `clients/windows` `frame.rs` unit test (fakes only) |
+| `1266` "Windows.Graphics.Capture is not supported here" at launch | Not seen on the one Windows 11 x64 PC tried: capture worked there in the 0.4.1 checks. Still open: devices without capture support, and remote sessions. The client's error names session 0 when it is the cause. To decide remote sessions: run `freefall-windows` on Windows 11 over SSH and record what capture support reports. | `pc/QA-0.4.1.md`, "Upstream report checks"; `clients/windows` `frame.rs` unit test (fakes only) |
 | `1240` A session bound to Notepad does not find its window | Cannot be decided from Linux. The lookup by executable name and by process ID passes with fakes. To decide: bind Notepad from the app picker on Windows 11 and run a Guide task. | `clients/windows` `winlist.rs` unit tests (fakes only) |
 
 A gate denial or a declined confirmation now reaches the person as the task's error, with the gate's reason redacted and without the typed text (`test_upstream_reports_36.py`). Recheck after the 0.4.0 merge.
@@ -82,6 +82,8 @@ A gate denial or a declined confirmation now reaches the person as the task's er
 python.org, checked on 17 December 2026: 3.13.17 (21 October 2026) is the last 3.13 release with Windows binaries; 3.13.18 and later are source only (PEP 719). 3.13 security fixes continue until October 2029, but not as a Windows package.
 
 The engine still bundles **Python 3.13.17**. The [3.13 schedule](https://peps.python.org/pep-0719/) records its exceptional binary release. The [3.14 schedule](https://peps.python.org/pep-0745/) still lists October 2027 as the end of regular binary builds. Rechecked both schedules on 21 December 2026.
+
+`pc/engine.ps1` stops the build from **1 October 2029**, the month 3.13 security fixes end. Until then it warns on every build that Windows gets no more of them. The last Windows build was on 21 October 2026, so a stop on that date would already block every build until the move to 3.14 is done. To stop sooner, set an earlier `$pythonEnds` in that script. The release notes state the version and both dates.
 
 ### 3.14.11 migration check, 21 December 2026
 
@@ -94,7 +96,7 @@ One intentional difference remains for malformed roles. If replacing these addit
 
 To regenerate the ranges, install pytest in CPython 3.15 and run `PYTHONPATH=src python3.15 tests/test_element_text.py` from the repository root. The script prints the lines inside `_NEW_ROLE_CHARS` in `src/freefall/elements.py` by subtracting Rust's `PRINTABLE_RANGES` in `clients/brain/pycompat/src/pyclass.rs` from Unicode 17's printable set. Review both tables on future Unicode upgrades. Run `python -m pytest tests/test_element_text.py tests/test_lines_parity_fixture.py` on both versions. The range test checks all code points against the host interpreter and the Rust table. All nine existing parity tests passed on Linux x64 with Python 3.13.17 and 3.14.11. Python 3.15.2 reproduced the ranges byte for byte.
 
-On Windows, use a clean build directory, update the interpreter hash and lock in a test branch, run `./pc/engine.ps1`, then `./dist/JumpMaster/runtime/python.exe -I scripts/check_speech_runtime.py`. Run offline recognition on a known utterance and `./pc/verify.ps1 -Fixture` on the built app. Add a build expiry check and record support dates in the release notes before shipping.
+On Windows, use a clean build directory, update the interpreter hash and lock in a test branch, run `./pc/engine.ps1`, then `./dist/JumpMaster/runtime/python.exe -I scripts/check_speech_runtime.py`. Run offline recognition on a known utterance and `./pc/verify.ps1 -Fixture` on the built app. With the version, change its hash and end date in `pc/engine.ps1` and the dates in `pc/RELEASE_NOTES.md`.
 
 Facts for that change, checked on 17 December 2026:
 

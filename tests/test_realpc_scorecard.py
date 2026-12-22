@@ -44,6 +44,14 @@ def test_a_duplicate_id_or_a_page_check_off_edge_is_caught(monkeypatch):
         ("n6", "hello Sara.", True),
         ("n6", "hello Sam. hello Sara.", False),
         ("n1", None, False),
+        # What the first judges let through, and right answers they must still take.
+        ("n1", "eggs, milk and flour", False),
+        ("n1", "Eggs,\rmilk,\rflour.\r", True),
+        ("n2", "bring the Q4 deck\r\nMeeting moved to Thursday.", False),
+        ("n2", "Meeting moved to Thursday. bring the Q4 deck", False),
+        ("n2", "Meeting moved to Thursday.\r\nBring the Q4 deck.\r\n", True),
+        ("n4", "the most in the west", False),
+        ("n4", "Revenue grew the most in the west region.\r\n", True),
     ],
 )
 def test_text_checks(task, text, right):
@@ -53,6 +61,8 @@ def test_text_checks(task, text, right):
 def test_file_checks_read_the_saved_file():
     files = {"notes.txt": "Draft one. final version"}
     assert tasks.judge(T["n5"], {"read": files.get})[0]
+    assert tasks.judge(T["n5"], {"read": {"notes.txt": "Draft one. \r\nFinal version.\r\n"}.get})[0]
+    assert not tasks.judge(T["n5"], {"read": {"notes.txt": "final versionDraft one. "}.get})[0]  # at the top
     assert not tasks.judge(T["n5"], {"read": {"notes.txt": "Draft one."}.get})[0]
     assert not tasks.judge(T["n5"], {"read": {}.get})[0]
 
@@ -91,8 +101,31 @@ def test_page_checks():
     unticked = {"kind": "field", "name": "agree", "fields": {"country": "Canada", "agree": "on"}}
     assert not tasks.judge(T["w3"], {"events": [unticked]})[0]
     assert tasks.judge(T["w4"], {"events": [{"kind": "field", "fields": {"notes": "Pro: $29"}}]})[0]
-    assert tasks.judge(T["w6"], {"events": [click("submit", q="Quarterly report")]})[0]
-    assert not tasks.judge(T["w6"], {"events": [{"kind": "field", "fields": {"q": "quarterly report"}}]})[0]
+
+
+@pytest.mark.parametrize(
+    "notes,right",
+    [("29", True), ("$29.00", True), ("Pro is $29.", True), ("$129", False), ("$299", False), ("$1,029", False)]
+    + [("29.99", False), ("", False)],
+)
+def test_the_price_is_the_whole_number(notes, right):
+    assert tasks.judge(T["w4"], {"events": [{"kind": "field", "fields": {"notes": notes}}]})[0] is right
+
+
+def test_a_search_counts_only_once_the_form_is_submitted_with_the_query():
+    typed = {"kind": "field", "name": "q", "fields": {"q": "quarterly report"}}
+    sent = [click("Search", q="quarterly report"), click("submit", q="Quarterly report")]
+    assert tasks.judge(T["w6"], {"events": [typed, *sent]})[0]
+    assert not tasks.judge(T["w6"], {"events": [typed]})[0]
+    # Searched on an empty box, then typed: nothing was searched for.
+    assert not tasks.judge(T["w6"], {"events": [click("Search", q=""), click("submit", q=""), typed]})[0]
+
+
+def test_the_billing_tab_must_be_the_open_one():
+    billing, profile = click("Billing", tab="Billing"), click("Profile", tab="Profile")
+    assert tasks.judge(T["w8"], {"events": [billing]})[0]
+    assert not tasks.judge(T["w8"], {"events": [billing, profile]})[0]
+    assert not tasks.judge(T["w8"], {"events": [click("Billing", tab="Profile")]})[0]  # clicked, but it did not open
 
 
 def test_every_page_has_its_title_the_recorder_and_the_controls_its_tasks_name():
@@ -104,7 +137,7 @@ def test_every_page_has_its_title_the_recorder_and_the_controls_its_tasks_name()
         spec = t.check[1]
         for name in spec.get("clicked", []) + spec.get("not_clicked", []):
             assert name in html, (t.id, name)
-        for name in list(spec.get("fields", {})) + list(spec.get("contains", {})):
+        for name in list(spec.get("fields", {})) + list(spec.get("number", {})) + list(spec.get("submitted", {})):
             assert f'name="{name}"' in html, (t.id, name)
 
 
@@ -156,3 +189,50 @@ def test_the_page_names_tasks_that_moved_against_a_baseline():
     page = score.render(now, then)
     assert "w1 0/2 → 2/2" in page
     assert "w2" not in page.split("moved by a third or more:")[1].split("\n")[0]
+
+
+def test_an_unknown_task_id_stops_the_run_and_spaces_do_not_matter(capsys):
+    with pytest.raises(SystemExit, match="No such task: n99"):
+        run.main(["--list", "--tasks", "n1,n99"])
+    run.main(["--list", "--tasks", "n1, w4"])
+    assert [line.split()[0] for line in capsys.readouterr().out.splitlines()] == ["n1", "w4"]
+
+
+def test_comparing_with_the_file_this_run_replaces_still_has_its_numbers(tmp_path, monkeypatch):
+    (tmp_path / "stage" / "runtime").mkdir(parents=True)
+    (tmp_path / "stage" / "runtime" / "bridge.py").write_text("")
+    old = tmp_path / "results.jsonl"
+    old.write_text(json.dumps(runs(("n1", False, None, 0.01))[0] | {"commit": "older"}) + "\n")
+    monkeypatch.setenv("REALPC_GEMINI_KEY", "not-a-key")
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(run, "one_run", lambda task, n, *a: runs((task.id, True, 1.0, 0.01))[0])
+    run.main(
+        ["--stage", str(tmp_path / "stage"), "--out", str(tmp_path), "--compare", str(old), "--runs=1", "--tasks=n1"]
+    )
+    page = (tmp_path / "SCORECARD.md").read_text(encoding="utf-8")
+    assert "| baseline older | 0 of 1 (0%)" in page
+    assert [r["right"] for r in score.load(old)] == [True]
+
+
+def test_only_a_run_that_measured_every_task_is_a_full_one(tmp_path):
+    every = runs(*((t.id, False, None, 0.01) for t in tasks.TASKS))
+    path = tmp_path / "results.jsonl"
+
+    def full(records):
+        path.write_text("".join(json.dumps(r) + "\n" for r in records))
+        with pytest.raises(SystemExit) as stop:
+            score.main([str(path), "--full"])
+        return not stop.value.code
+
+    assert full(every)
+    assert not full(every[:-1])
+    assert not full(every[:-1] + [every[-1] | {"unmeasured": True}])
+    assert not full([])
+
+
+def test_the_workflow_is_started_by_hand_and_says_what_a_run_costs():
+    text = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "scorecard.yml").read_text(encoding="utf-8")
+    triggers = text.split("\non:\n")[1].split("\npermissions:")[0]
+    assert [line.strip() for line in triggers.splitlines() if line[2:3].strip()] == ["workflow_dispatch:"]
+    n = len(tasks.TASKS)
+    assert f"all {n} tasks 1 is about {n} sessions and 3 about {3 * n}" in triggers

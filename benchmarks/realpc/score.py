@@ -5,6 +5,7 @@
   dollars  the Live session's own cost estimate per run (mean), and per right run
 
     python score.py RESULTS.jsonl [--compare BASELINE.jsonl] [--out SCORECARD.md]
+    python score.py RESULTS.jsonl --full    exits 1 unless every task has a measured run
 
 Standard library only, so it runs anywhere, including on Linux against downloaded results.
 """
@@ -15,6 +16,7 @@ import argparse
 import json
 import math
 import statistics
+import sys
 from pathlib import Path
 
 
@@ -57,6 +59,11 @@ def by_task(runs):
     for r in runs:
         out.setdefault(r["task"], []).append(r)
     return out
+
+
+def unmeasured(runs, ids):
+    """The task ids with no measured run. A run of a few tasks, or one cut short, has some."""
+    return [i for i in ids if not any(r["task"] == i and not r.get("unmeasured") for r in runs)]
 
 
 def _s(v, fmt="{:.2f}"):
@@ -127,7 +134,14 @@ def main(argv=None):
     ap.add_argument("results")
     ap.add_argument("--compare", help="a baseline results file")
     ap.add_argument("--out", help="write the page here as well as printing it")
+    ap.add_argument("--full", action="store_true", help="only check that every task has a measured run")
     args = ap.parse_args(argv)
+    if args.full:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script's folder off the path
+        import tasks
+
+        lacks = unmeasured(load(args.results), [t.id for t in tasks.TASKS])
+        sys.exit("Not a full run, nothing measured for: " + ", ".join(lacks) if lacks else 0)
     page = render(load(args.results), load(args.compare) if args.compare else None)
     print(page)
     if args.out:

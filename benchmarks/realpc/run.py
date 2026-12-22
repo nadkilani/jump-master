@@ -605,7 +605,11 @@ def main(argv=None):
     problems = tasks.validate()
     if problems:
         sys.exit("task table: " + "; ".join(problems))
-    chosen = [t for t in tasks.TASKS if not args.tasks or t.id in args.tasks.split(",")]
+    wanted = {i.strip() for i in args.tasks.split(",")} - {""}
+    unknown = sorted(wanted - {t.id for t in tasks.TASKS})
+    if unknown:
+        sys.exit("No such task: " + ", ".join(unknown) + ". --list prints them.")
+    chosen = [t for t in tasks.TASKS if not wanted or t.id in wanted]
     if args.list:
         for t in chosen:
             print(f"{t.id:4} {t.app:9} {' / '.join(t.say)}  ->  {t.right}")
@@ -646,6 +650,8 @@ def main(argv=None):
         machine=os.environ.get("REALPC_MACHINE") or platform.platform(),
     )
     results = args.out / "results.jsonl"
+    # Read the baseline first: it may be the very file this run is about to replace.
+    baseline = score.load(args.compare) if args.compare and args.compare.is_file() else None
     results.write_text("", encoding="utf-8")
     started, records = time.monotonic(), []
     for run in range(1, args.runs + 1):  # round by round, so a time limit leaves every task with runs
@@ -662,7 +668,7 @@ def main(argv=None):
                 flush=True,
             )
     measured = [r for r in records if not r.get("unmeasured")]
-    page = score.render(records, score.load(args.compare) if args.compare and args.compare.is_file() else None)
+    page = score.render(records, baseline)
     (args.out / "SCORECARD.md").write_text(page, encoding="utf-8")
     print(page)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

@@ -1,11 +1,10 @@
 # Releasing Jump Master
 
-A release is three signed binaries (JumpMaster.exe, freefall-windows.exe, the MSI), the
-portable zip, SHA256SUMS.txt, and an update manifest signed with the update key. The
+A release is four signed files (JumpMaster.exe, freefall-windows.exe, JumpMasterPractice.exe,
+the MSI), the portable zip, SHA256SUMS.txt, and an update manifest signed with the update key. The
 ordinary build (`pc/package.ps1`, the Windows CI) stays unsigned. Only `pc/release.ps1`
-signs, and it stops with no release if anything is unsigned or does not verify.
-JumpMasterPractice.exe, the practice window, ships in the MSI and the zip but is not
-in the signed list yet.
+signs, and it stops with no release if any .exe of ours in the MSI or the zip is unsigned
+or does not verify. The bundled Python under `runtime` keeps python.org's own signatures.
 
 Until the two things below exist, the app's update check says "Updates are not set up
 in this build" and offers nothing. That is on purpose.
@@ -13,11 +12,15 @@ in this build" and offers nothing. That is on purpose.
 ## What you need to obtain, once
 
 1. **A code-signing certificate** for Authenticode, from a certificate authority
-   (an OV or EV code-signing certificate, or Azure Trusted Signing). Install it in the
+   (see [Ways to sign](#ways-to-sign)). Install it in the
    Windows certificate store of the release PC (CurrentUser\My or LocalMachine\My) with
    its private key, or on the hardware token the CA ships. Note its SHA-1 thumbprint
    (`Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Format-List Subject,Thumbprint`).
-   SmartScreen reputation comes from this certificate; an EV certificate gets it sooner.
+   An EV certificate no longer gets past SmartScreen sooner: Microsoft
+   [removed that in 2024](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options).
+   With OV or EV, a new app [shows a warning](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
+   with the publisher's name until enough people have installed it. Keep the same certificate
+   identity from release to release, so its reputation carries over.
 2. **The Windows SDK signing tools** (signtool.exe), from the Windows SDK installer.
 3. **An update signing key** (Ed25519). Make it yourself, on a PC you trust, and keep it
    off GitHub and out of this repository (a password manager or an offline drive):
@@ -34,6 +37,16 @@ in this build" and offers nothing. That is on purpose.
    add the new public key in one release, sign the next with the new key, then remove
    the old entry.
 
+### Ways to sign
+
+For one developer publishing an open-source app. Prices and terms read on 22 December 2026.
+
+| Route | Cost | Who can use it | With `pc/release.ps1` |
+|---|---|---|---|
+| [Azure Artifact Signing](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options) (was Trusted Signing) | about $9.99 a month | Individuals in the US or Canada only. An [AI-written answer on Microsoft Q&A](https://learn.microsoft.com/en-us/answers/questions/5810735/cant-create-a-new-trusted-signing-individual-ident) said in March 2026 that individual sign-up was paused; Microsoft's November 2026 page lists it. Check the Azure portal. | Needs a change: its certificates [last 72 hours](https://learn.microsoft.com/azure/artifact-signing/concept-certificate-management), so there is no fixed thumbprint to give |
+| [Certum Open Source Code Signing in the Cloud](https://shop.certum.eu/open-source-code-signing-on-simplysign.html) | EUR 49 | One person publishing open source. The publisher shown is "Open Source Developer" and your name | Should work as it is, through Certum's SimplySign Desktop; not tried |
+| [SignPath Foundation](https://signpath.org/terms.html) | free | Open-source projects with a verifiable reputation. The publisher shown is SignPath Foundation, not you | Needs a change: SignPath signs on its own service, from an automated build |
+
 ## Each release
 
 1. Review the suggested model IDs against each provider's current model list, and
@@ -48,7 +61,7 @@ in this build" and offers nothing. That is on purpose.
 
        ./pc/release.ps1 -Version 0.5.0 -UpdateKey D:\keys\freefall-update.pem -Thumbprint <thumbprint>
 
-   (`FREEFALL_SIGN_THUMBPRINT` may give the thumbprint instead.) It builds, signs the two
+   (`FREEFALL_SIGN_THUMBPRINT` may give the thumbprint instead.) It builds, signs the three
    executables before they are packaged, builds the MSI and zip, signs the MSI, checks
    with `signtool verify /pa` and `Get-AuthenticodeSignature` that every signature is
    valid, timestamped and from this certificate, checks that the copies inside the MSI
@@ -58,7 +71,7 @@ in this build" and offers nothing. That is on purpose.
    prerelease) and upload every file in `dist\release`, unchanged:
    `JumpMaster-Setup-x64.msi`, `JumpMaster-Portable-x64.zip`, `SHA256SUMS.txt`,
    `freefall-update.json`, `freefall-update.json.sig`.
-5. From another PC, run `signtool verify /pa` on the downloaded MSI and on both
+5. From another PC, run `signtool verify /pa` on the downloaded MSI and on the three
    executables in the portable zip, and check SHA256SUMS.txt.
 
 ## Install, upgrade and uninstall on a clean Windows 11 machine
