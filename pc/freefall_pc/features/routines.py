@@ -10,8 +10,9 @@ UI with `routine_offer`. The UI offers Save as routine; nothing is saved unless
 the person saves it, and only the UI stores it (on this PC).
 
 Running. The request field `routine` ({"name", "plan"}) runs one saved
-routine as a new task: the task text must be "run <name>", the app must be the
-app it was recorded in, and the mode Background or Dry run (Guide never
+routine as a new task: the task text must be "run <name>", also when the person
+asked in the saved words with a new one in a blank (then `plan.request` holds the
+new word and the brain reads it from there); the app must be the app it was recorded in, and the mode Background or Dry run (Guide never
 replays input). The request is approved like any task. The worker hands the
 brain only that routine (`routines.set`) and marks the request `routine_only`,
 so the brain never plans it as a prompt. Each step goes through the same
@@ -43,6 +44,9 @@ def check_routine(value, req):
     try:
         routine = next(iter(catalog({"routines": [{"name": name, "plan": value["plan"]}]}).values()))
     except (ValueError, TypeError, KeyError) as exc:
+        # A new word the brain never types: the saved ones passed these when it was saved (RoutineRules.cs).
+        if "not a plain search term" in str(exc) or "reads like it holds a secret" in str(exc):
+            raise ValueError("A routine cannot type that word. It types one plain word that is not private or risky.") from exc
         raise ValueError("This routine could not be read. Save it again.") from exc
     if any(step.action == "plan" for step in routine.steps):
         raise ValueError("This routine has a step Jump Master cannot repeat. Save it again.")

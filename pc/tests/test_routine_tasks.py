@@ -68,7 +68,26 @@ def test_running_a_routine_hands_the_brain_only_that_routine_and_stops_at_a_miss
     assert "routine_offer" not in w.kinds()
 
 
+def typing(request):
+    """A routine that types word 3 of its task, with the task as the UI fills it."""
+    step = dict(action="type", role="AXSearchField", label="Search", word=3)
+    return run_fields(routine=dict(ROUTINE, plan=dict(PLAN, request=request, steps=[step])))
+
+
+def test_a_new_word_reaches_the_brain_in_the_saved_task():
+    req = typing("search for Ben")
+    routines.check_routine(req["routine"], req)
+    ctx = Ctx(**req)
+    routines.start(ctx)
+    [(kind, data)] = ctx.sent
+    assert kind == "routines.set" and data["routines"][0]["plan"]["request"] == "search for Ben"
+
+
 @pytest.mark.parametrize("over,words", [
+    (typing("search for password"), "cannot type that word"),
+    (typing("search for payments"), "cannot type that word"),
+    (typing("search for delete"), "cannot type that word"),
+    (typing("search for Ben2"), "cannot type that word"),
     (dict(mode="guide"), "Background or as a dry run"),
     (dict(app="calc"), "saved for notepad"),
     (dict(task="run something else"), "could not be read"),
