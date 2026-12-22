@@ -397,7 +397,7 @@ static class Program {
             DeskProof.OnPage("-$20",dashes)==false && DeskProof.OnPage("-$12",dashes)==false && DeskProof.OnPage("-2023",dashes)==false,"a dash between two things is not a minus: "+dashes);
         Expect(DeskProof.OnPage("$80",dashes)==false && DeskProof.OnPage("-$80",dashes)==true && DeskProof.OnPage("7%",dashes)==false && DeskProof.OnPage("-7%",dashes)==true &&
             DeskProof.OnPage("5%",dashes)==false,"a spaced minus is still a minus: "+dashes);
-        string losses="Net $ - 80\nEPS | - 5%\nTeam 12 \u20AC - 20 \u20AC";
+        string losses=" "+DeskProof.Flat("Net $ - 80\nEPS | - 5%\nTeam 12 \u20AC - 20 \u20AC")+" ";
         Expect(DeskProof.OnPage("80",losses)==false && DeskProof.OnPage("-80",losses)==true && DeskProof.OnPage("5%",losses)==false && DeskProof.OnPage("-5%",losses)==true &&
             DeskProof.OnPage("20 \u20AC",losses)==true && DeskProof.OnPage("-20 \u20AC",losses)==false,"a minus after a currency sign or a bar is a minus, and one after an amount is not: "+DeskProof.Flat(losses));
         string prices=" "+DeskProof.Flat("Basic\n$10 per user/month\nBusiness\n$16 per user/month\nReleases\n15 pipelines\nStandard\n$\n8.48 per seat\nPremium $5USD\nSave 20% a year\nPro US$7 or 12 \u20AC")+" ";
@@ -414,10 +414,11 @@ static class Program {
         // A model may group digits with ordinary spaces. Only the reported value is read that way: on a
         // page "5 100 g packs" may be two numbers.
         Expect(DeskProof.OnPage("10 639 726",page)==true && DeskProof.OnPage("about 10 639 726 people (2023)",page)==true && DeskProof.OnPage("10 639 727",page)==false &&
-            DeskProof.OnPage("\u20AC1 200,50","Total \u20AC1,200.50")==true && DeskProof.OnPage("10 639 726","Population 10 639 726 people")==true && DeskProof.OnPage("5 100 g packs","5 100 g packs")==true,"digits grouped with spaces in a value are one number");
-        Expect(DeskProof.OnPage("Q1 200 users","Q1 grew to 200 users")==true && DeskProof.OnPage("1 200 guests","1 room, 200 seats")==false && DeskProof.OnPage("5100","5 100 g packs")==false && DeskProof.OnPage("5,100","5 100 g packs")==false,"numbers that stand apart are not one number");
-        // What a page denies is not on it, and a value that denies something needs the page to say so.
-        Func<string,string,bool?> says=(value,text)=>DeskProof.OnPage(value,text);
+            DeskProof.OnPage("\u20AC1 200,50"," "+DeskProof.Flat("Total \u20AC1,200.50")+" ")==true && DeskProof.OnPage("10 639 726"," population 10 639 726 people ")==true && DeskProof.OnPage("5 100 g packs"," 5 100 g packs ")==true,"digits grouped with spaces in a value are one number");
+        Expect(DeskProof.OnPage("Q1 200 users"," q1 grew to 200 users ")==true && DeskProof.OnPage("1 200 guests"," 1 room 200 seats ")==false && DeskProof.OnPage("5100"," 5 100 g packs ")==false && DeskProof.OnPage("5,100"," 5 100 g packs ")==false,"numbers that stand apart are not one number");
+        // What a page denies is not found on it, and a value that denies something needs the page to say so.
+        Func<string,string,DeskProof.Mark> look=(value,text)=>DeskProof.Look(value,new DeskProof.Page(text));
+        Func<string,string,bool?> says=(value,text)=>{var mark=look(value,text);return mark==DeskProof.Mark.Nothing?(bool?)null:mark==DeskProof.Mark.Found;};
         foreach(var pair in new[]{new[]{"No free plan","Free plan available for everyone"},new[]{"Not included","Included in every plan"},new[]{"Not available","Available now"},
             new[]{"no trial","Start your free trial"},new[]{"Isn't included","Included"},new[]{"Doesn\u2019t expire","Links expire"},new[]{"Never expires","Expires"},new[]{"None included","Included"},
             new[]{"Without ads","Ads"},new[]{"Free plan unavailable","Phone support unavailable. Free plan available"},new[]{"Free plan not available","Phone support not available. Free plan available"},
@@ -433,26 +434,34 @@ static class Program {
             Expect(says("Free plan",text)==false,"a value is found on a page that denies it: "+text);
         foreach(string text in new[]{"Free plan available for everyone","Free plan available, no card required.","Free plan (no credit card needed)","Free plan \u2014 no long-term contract","Not sure? Start with the free plan.","No contract. Free plan for everyone.","No ads\nFree plan\nNo card needed","Free plan\tYes\nSSO\tNo","We don't offer a free plan for teams.\nPersonal\nFree plan"})
             Expect(says("Free plan",text)==true,"a denial of something else hides a value: "+text);
-        Expect(says("$12","Team is $12 a month, no contract")==true && says("$12","No contract, $12 a month")==true && says("14-day trial","No 14-day trial")==false && says("14-day trial","We don't have a 14-day trial")==false &&
-            says("$12","No contract - $12 a month")==true && says("No.",page)==null && says("None",page)==null && says("Not found.",page)==null,"a number is found unless its own words are denied");
+        Expect(says("$12","Team is $12 a month, no contract")==true && says("14-day trial","No 14-day trial")==false && says("14-day trial","We don't have a 14-day trial")==false &&
+            says("No.",page)==null && says("None",page)==null && says("Not found.",page)==null,"a number is found unless its own words are denied");
         // A number that names a thing, not an amount, is denied with it.
         foreach(var pair in new[]{new[]{"24/7 support","24/7 support\tNo"},new[]{"24/7 support","24/7 support\nNot available"},new[]{"SOC 2","SOC 2: No"},new[]{"SOC 2","Are you SOC 2 certified?\nWe are not."},
             new[]{"14-day trial","Is there a 14-day trial? No."},new[]{"14-day trial","A 14-day trial is not available."}})
             Expect(says(pair[0],pair[1])==false,"a number is found in what the page denies: "+pair[0]+" / "+pair[1]);
-        foreach(var pair in new[]{new[]{"14-day trial","14-day trial, no credit card required"},new[]{"24/7 support","24/7 support\tYes\nSSO\tNo"},new[]{"SOC 2","No ads. SOC 2 certified."},new[]{"5 users","No contract, 5 users"},new[]{"$12","$12 a month, not billed yearly"}})
+        foreach(var pair in new[]{new[]{"14-day trial","14-day trial, no credit card required"},new[]{"24/7 support","24/7 support\tYes\nSSO\tNo"},new[]{"SOC 2","No ads. SOC 2 certified."},new[]{"1.2 kg","Weight: 1.2 kg"},new[]{"5 GB","Starter\t5 GB\tYes\nSSO\tNo"}})
             Expect(says(pair[0],pair[1])==true,"a denial of something else hides a number: "+pair[0]+" / "+pair[1]);
         // A line that only denies speaks of the line before it.
         foreach(var pair in new[]{new[]{"Free plan","Free plan\nNo longer available"},new[]{"SSO","SSO\nNot available on this plan"},new[]{"SSO","SSO\nNot yet supported"},new[]{"SSO","SSO\nNot currently offered."},new[]{"SOC 2","SOC 2\nNot included in Team"},new[]{"SSO","SSO\nUnavailable on Free"}})
             Expect(says(pair[0],pair[1])==false,"a value is found though the next line denies it: "+pair[0]+" / "+pair[1]);
         Expect(says("SSO","SSO\nNot sure which plan to take? Ask us.")==true && says("Free plan","Free plan\nNo ads and no tracking")==true,"a line that denies something of its own hides the line before it");
-        // An amount and the denial after it may have the words of a price between them, and no other plan's.
-        foreach(string text in new[]{"Team\n$12 per user\nmonth\nNo contract","Team $12 per user / month\nNo contract","$12/mo, no contract"})
-            Expect(says("$12, no contract",text)==true && says("$12 per month, no contract",text)==true,"an amount and the denial under it are missing: "+text);
+        // An amount and a denial that stand apart on the page may belong to different plans.
+        foreach(string text in new[]{"Team\n$12 per user\nmonth\nNo contract","Team $12 per user / month\nNo contract","$12 per user / month\nNo contract on Enterprise only"})
+            Expect(look("$12, no contract",text)==DeskProof.Mark.Doubtful && says("$12",text)==true,"an amount with a denial that may be another plan's is not left to the person: "+text);
+        Expect(says("$12, no contract","$12, no contract")==true,"an amount and the denial after it in the same words");
         foreach(string text in new[]{"Starter $12 a month\nYearly contract\nTeam $20 a month\nNo contract","No contract\nTeam $20\n$12 setup","$12 a month\nNo trial. Contract needed.","$20 per user\nNo contract"})
             Expect(says("$12, no contract",text)==false,"an amount and another plan's denial are found as one: "+text);
         // "Non-" is a part of its word, and a fee that is not charged is not the amount after it.
-        Expect(says("$15","Non-members $15")==true && says("$12","No setup fee and $12 a month")==true && says("Refundable","Non-refundable")==false && says("Members","Non-members $15")==false &&
-            says("$12","Not $12 and $15")==false && says("$15","Not $12 and $15")==false && says("$12","No Basic and $12 plans")==false,"an amount after a denial of something else");
+        Expect(says("Refundable","Non-refundable")==false && says("Members","Non-members $15")==false &&
+            says("$12","Not $12 and $15")==false && says("$15","Not $12 and $15")==false && says("$12","No Basic and $12 plans")==false,"a value is found in what a no may be about");
+        // There, but beside a no that may be about something else: the person looks. Never called missing.
+        foreach(var pair in new[]{new[]{"$12","No contract, $12 a month"},new[]{"$12","No contract - $12 a month"},new[]{"$12","$12 a month, not billed yearly"},new[]{"$15","Non-members $15"},new[]{"$12","No setup fee and $12 a month"},new[]{"5 users","No contract, 5 users"},
+            new[]{"1.2 kg","Weight: 1.2 kg without the stand"},new[]{"5 GB","Starter\t5 GB\tNo\tYes"},new[]{"1998","Founded in 1998, the company has never raised money."},new[]{"30 days","Returns within 30 days, no questions asked"},
+            new[]{"SSO","SSO\tNo\tYes\tYes"},new[]{"99.9% uptime SLA","99.9% uptime SLA\tNo"},new[]{"20% student discount","Is there a 20% student discount? No."},new[]{"Hidden costs","Are there any hidden costs?\nOne price, no hidden costs."},
+            new[]{"Lock-in","Is there a lock-in?\nPay monthly, no contract."},new[]{"No free plan","Free plan available for everyone"},new[]{"Free plan","No free plan"}})
+            Expect(look(pair[0],pair[1])==DeskProof.Mark.Doubtful,"a value beside a no is not left to the person: "+pair[0]+" / "+pair[1]+": "+look(pair[0],pair[1]));
+        Expect(says("Free plan","Is there a free plan?\nYes, no card required.")==true && look("Free plan","Team $12")==DeskProof.Mark.Missing && look("No free plan","Team $12")==DeskProof.Mark.Missing,"a question answered with yes, and values the page does not have");
         // Two numbers side by side are not always one: a name's, and an amount with its unit.
         Expect(says("iPhone 15 256 GB","iPhone 15 Pro, Blue, 256 GB")==true && says("iPhone 15 256GB","iPhone 15 (256 GB)")==true && says("iPhone 15 256 GB","iPhone 15 Pro, 512 GB")==false && says("iPhone 15 256 GB","iPhone 14 with 256 GB, 15 in stock")==false &&
             says("about 1 200 guests","about 1 hour, 200 guests")==false && says("Room for 1 200 guests","Room for 1 bus and 200 guests")==false && says("iPhone 15 256 GB in 2024","iPhone 15, 256 GB")==false,"a name's number and the amount after it");
@@ -465,6 +474,9 @@ static class Program {
         var names=new[]{"Capital","Population","Free plan"};
         Expect(DeskProof.Words(names,new[]{"Lisbon","10,639,726","yes"},page)=="2 values found on its source page","every value that can be looked for is there: "+DeskProof.Words(names,new[]{"Lisbon","10,639,726","yes"},page));
         Expect(DeskProof.Words(names,new[]{"Lisbon","10.6 million","no"},page)=="Not on its source page as written: Population","a value that is not there as written is named");
+        Expect(DeskProof.Words(names,new[]{"Lisbon","10,639,726","Free plan"},"Lisbon 10,639,726\nNo free plan")=="Its source page may say otherwise: Free plan" &&
+            DeskProof.Words(names,new[]{"Porto","10,639,726","Free plan"},"Lisbon 10,639,726\nNo free plan")=="Not on its source page as written: Capital. Its source page may say otherwise: Free plan","a value beside a no is named: "+
+            DeskProof.Words(names,new[]{"Porto","10,639,726","Free plan"},"Lisbon 10,639,726\nNo free plan"));
         Expect(DeskProof.Words(names,new[]{"Lisbon","","not found"},page)=="1 value found on its source page" && DeskProof.Words(names,new[]{"","not found","yes"},page)==null,"one value, and none");
         Expect(DeskProof.Link("see https://a.example/p?x=1 (pricing).")=="https://a.example/p?x=1" && DeskProof.Link("<https://a.example/p>.")=="https://a.example/p" &&
             DeskProof.Link("(https://en.wikipedia.org/wiki/Mercury_(planet))")=="https://en.wikipedia.org/wiki/Mercury_(planet)" && DeskProof.Link("(https://a.example/p).")=="https://a.example/p" &&
