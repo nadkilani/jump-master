@@ -15,7 +15,8 @@ sealed class DueItem {
     public DateTime? End;                // when the feed gives one: for an all-day item the midnight after its last day
     public bool AllDay, Due, ZoneUnknown;
 
-    public bool Passed(DateTime now){return AllDay?(End??Start.AddDays(1))<=now:End!=null?End<=now:Start<now;}
+    // A time in a zone nobody knows may still be to come for most of a day after the PC's clock says it.
+    public bool Passed(DateTime now){return ZoneUnknown && !AllDay?(End??Start).AddDays(1)<=now:AllDay?(End??Start.AddDays(1))<=now:End!=null?End<=now:Start<now;}
     bool Runs(DateTime now){return End!=null && (AllDay?Start<now.Date:Start<=now) && !Passed(now);}
     static string Day(DateTime day,DateTime today){
         return day==today?"today":day==today.AddDays(1)?"tomorrow":
@@ -243,7 +244,7 @@ sealed class CalendarFeed {
                 bool unknown;
                 var at=Local(start,wall,out unknown);
                 DateTime? ends=Ends(start,stop,wall,at,span,item.Due);
-                if(at>=end || (at<today && !(ends>today)) || Excepted(r,at) ||
+                if(at>=end || (at<(unknown?today.AddDays(-1):today) && !(ends>today)) || Excepted(r,at) ||
                     ((r.Get("RRULE")??r.Get("RDATE"))!=null && moved.Contains(r.Text("UID")+"\n"+at.Ticks)))continue;
                 // The same item twice, never two that only look alike.
                 if(!seen.Add(r.Text("UID")+"\n"+item.Title+"\n"+item.Course+"\n"+at.Ticks+start.AllDay))continue;
@@ -337,10 +338,12 @@ sealed class CalendarFeed {
     // ---- what an item is called
     static readonly Regex InBrackets=new Regex(@"\A(.*?)\s*\[([^\[\]]{1,80})\]\z",RegexOptions.Singleline);
     // A deadline: Canvas says "assignment" in the UID and in the address, others in the title
-    // ("Essay is due", "Due: essay"). "Lecture: Due process" is none.
-    static readonly Regex Assignment=new Regex(@"\Aevent-(?:sub-)?assignment-",RegexOptions.IgnoreCase);
+    // ("Essay is due", "Due: essay"), Moodle with "Quiz 1 closes" and the course as its category,
+    // Blackboard in the UID. "Lecture: Due process" is none.
+    static readonly Regex Assignment=new Regex(@"\Aevent-(?:sub-)?assignment-|GradableItem",RegexOptions.IgnoreCase);
     static readonly Regex AssignmentPage=new Regex(@"#assignment_\d|/courses/\d+/assignments/\d");
     static readonly Regex SaysDue=new Regex(@"\Adue:|\bdue\z",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex Closes=new Regex(@"\bcloses\z",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static DueItem Describe(Raw r){
         string title=Clean(r.Text("SUMMARY")), course="";
         var m=InBrackets.Match(title);   // Canvas: "Problem set 4 [BIO 101]"
@@ -348,7 +351,8 @@ sealed class CalendarFeed {
         else course=Clean(r.Text("CATEGORIES"));   // Moodle
         if(title=="")title="Untitled";
         string link=WebLink(r.Text("URL"));
-        bool due=r.Todo || Assignment.IsMatch(r.Text("UID")) || AssignmentPage.IsMatch(link??"") || SaysDue.IsMatch(title);
+        bool due=r.Todo || Assignment.IsMatch(r.Text("UID")) || AssignmentPage.IsMatch(link??"") || SaysDue.IsMatch(title) ||
+            (Closes.IsMatch(title) && r.Text("CATEGORIES").Trim()!="");
         return new DueItem{Title=Short(title,200),Course=Short(course,60),Link=link,Due=due};
     }
     // Escapes undone, on one line, and without the marks that turn the reading direction.
