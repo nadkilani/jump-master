@@ -173,6 +173,41 @@ def test_discarding_revoking_resetting_and_paying_names_have_a_floor():
         assert not SafetyGate.floor(cmd, targets=[el(1, "AXButton", text, 10, 20)]), text
 
 
+def test_a_button_that_orders_wipes_or_switches_off_has_a_floor():
+    cmd = parse_line("click 10 20")
+    for role, text in (
+        ("button", "Order"),
+        ("button", "Order now"),
+        ("button", "Pre-order"),
+        ("button", "Subscribe"),
+        ("button", "Subscribe to Pro"),
+        ("button", "Start your 7-day trial"),
+        ("button", "Reserve"),
+        ("AXMenuItem", "Empty Recycle Bin"),
+        ("menuitem", "Empty Trash…"),
+        ("button", "Overwrite"),
+        ("button", "Replace the file in the destination"),
+        ("button", "Reset this PC"),
+        ("menuitem", "Shut down"),
+        ("menuitem", "Update and restart"),
+    ):
+        assert SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), text
+    for role, text in (
+        ("button", "Order by name"),
+        ("menuitem", "Sort order"),
+        ("columnheader", "Order"),
+        ("listitem", "Subscribe"),
+        ("listitem", "Recycle Bin"),
+        ("button", "Order history"),
+        ("button", "Trial balance"),
+        ("button", "Book"),
+        ("button", "Replace"),
+        ("button", "Empty line"),
+        ("button", "Restart numbering"),
+    ):
+        assert not SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), text
+
+
 def test_a_price_on_a_button_or_menu_item_has_a_floor():
     cmd = parse_line("click 10 20")
     for role, text in (
