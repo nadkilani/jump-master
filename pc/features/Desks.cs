@@ -1999,8 +1999,8 @@ partial class Desktop {
             // The table in the window: a header and 5 desks. One that reported has an item, 2 facts and a source;
             // the others have an item and one line across the 3 empty columns.
             var tableCells=deskGrid.Children.OfType<Border>().ToList();
-            var shownCells=tableCells.Select(b=>FindAll<TextBlock>(b).First().Text).ToList();
-            Func<Border,string> cellText=b=>FindAll<TextBlock>(b).First().Text;
+            Func<Border,string> cellText=b=>FindAll<TextBlock>(b).Last().Text;   // FindAll starts at the end: a name with Run again beside it comes last
+            var shownCells=tableCells.Select(cellText).ToList();
             Func<int,string[],bool> rowIs=(n,want)=>tableCells.Where(b=>Grid.GetRow(b)==n).Select(cellText).SequenceEqual(want) &&
                 tableCells.Where(b=>Grid.GetRow(b)==n).Sum(b=>Grid.GetColumnSpan(b))==4;
             DeskExpect(deskGrid.IsVisible && deskGrid.RowDefinitions.Count==6 && rowIs(0,new[]{"Item","Price","Free plan","Source"}) &&
