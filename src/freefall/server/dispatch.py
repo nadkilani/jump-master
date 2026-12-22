@@ -485,6 +485,8 @@ FOCUS_WAIT_S = 3.0
 # be in front again (Jump Master's own window may be there for a moment).
 FRONT_WAIT_S = 2.0
 FRONT_CHANGED = "another app came to the front, so it was not sent"
+# In every mode, unlike RECOVERY_HINTS: the brain itself held the line back.
+FRONT_HINT = "look at the screenshot for the app in front now and decide again; the user is asked again if needed."
 
 
 def _cmd_serial(cmd_id) -> int:
@@ -760,9 +762,13 @@ class SessionBrain(Brain):
             if error == "stale_target":
                 if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
                     self.killswitch.trigger(f"{stop_reason(cmd, timing.extra)} and no fresh frame arrived")
-            elif (hint := recoverable(error, s.mode)) and self._recoveries < MAX_RECOVERIES:
-                # The client refused the line and posted nothing: tell the
-                # planner why and let it try another way on the next turn.
+            elif (
+                hint := FRONT_HINT
+                if error == FRONT_CHANGED and s.sent_cmd_id != s.cmd_id
+                else recoverable(error, s.mode)
+            ) and self._recoveries < MAX_RECOVERIES:
+                # Nothing was posted: tell the planner why and let it try
+                # another way on the next turn.
                 self._recoveries += 1
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             else:
