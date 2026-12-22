@@ -531,27 +531,49 @@ def test_tool_call_lines_stream_out_and_codex_gets_an_answer():
     assert not any(m.get("method") == "turn/interrupt" for m in t.sent)  # completed turns are not interrupted
 
 
-def test_a_request_for_words_only_has_no_tool_and_refuses_a_call():
-    async def turn(t, n):
+CALL = {"callId": "c", "tool": "freefall_commands", "arguments": {"lines": ["press cmd+t"]}}
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        {"id": 7, **note("item/tool/call", **CALL)},
+        note("item/started", item={"type": "dynamicToolCall", "id": "c", "tool": "freefall_commands"}),
+    ],
+    ids=["the call", "its start"],
+)
+def test_a_request_for_words_only_has_no_tool_and_refuses_a_call(message):
+    """Each of the two ways a tool call arrives ends the request at once, with none of its lines."""
+
+    async def turn(t):
+        await t.from_codex.put(message)
         await t.from_codex.put(note("item/agentMessage/delta", itemId="a", delta="Two rows."))
-        call = note("item/tool/call", callId="c", tool="freefall_commands", arguments={"lines": ["press cmd+t"]})
-        await t.from_codex.put({"id": 7, **call})
         await t.from_codex.put(note("turn/completed", turn={"id": "U", "status": "completed"}))
 
     async def consume(p):
         p.offers_commands = False
-        got = []
-        try:
+        chunks = []
+        with pytest.raises(ProviderError, match="does not allow"):
             async for chunk in p.stream(MSGS):
-                got.append(chunk)
-        except ProviderError:
-            got.append("refused")
-        return got
+                chunks.append(chunk)
+        return chunks
 
     chunks, t = run_memory(turn, consume)
-    assert "press" not in "".join(chunks) and chunks[-1] == "refused"
+    assert chunks == []
     start = next(m for m in t.sent if m.get("method") == "thread/start")["params"]
     assert start["dynamicTools"] == [] and "freefall_commands" not in json.dumps(start)
+
+
+def test_words_only_gives_the_words():
+    async def turn(t):
+        await t.from_codex.put(note("item/agentMessage/delta", itemId="a", delta="Two rows."))
+        await t.from_codex.put(note("turn/completed", turn={"id": "U", "status": "completed"}))
+
+    async def consume(p):
+        p.offers_commands = False
+        return [c async for c in p.stream(MSGS)]
+
+    assert run_memory(turn, consume)[0] == ["Two rows.\n"]
 
 
 def test_a_cancelled_request_is_cancelled_at_every_loop_step():
