@@ -7,6 +7,8 @@ import json
 
 import pytest
 
+from brain_host import as_brain_host
+from freefall.providers.fake import FakeProvider
 from freefall.tasks.routines import Recording, Routine
 from test_routine_steps import command, table
 from test_routines import App, app
@@ -46,6 +48,77 @@ def test_typing_into_a_password_field_offers_no_routine(line):
     assert rec.candidate("done") is None
 
 
+SEARCH = dict(n=6, role="field", title="Search", id="SearchTextBox", x=4, y=30, w=80, h=16)
+FIND = dict(n=7, role="button", title="Find", x=90, y=30, w=30, h=16)
+
+
+def typed(**box):
+    rec = Recording("search for Ana in customers", NOTEPAD)
+    rec.acknowledge(command('type #6 "Ana"', dict(SEARCH, **box)))
+    return rec.candidate("done")
+
+
+@pytest.mark.parametrize(
+    "box",
+    [
+        {},
+        dict(role="combobox"),
+        dict(title="Search box, Find a setting"),
+        dict(title="Type here to search"),
+        dict(title="Search messages", id="1001"),
+    ],
+)
+def test_a_windows_search_box_is_a_blank(box):
+    plan = typed(**box)
+    el = dict(SEARCH, **box)
+    assert plan.payload()["steps"] == [dict(action="type", role=el["role"], label=el["title"], word=3)]
+    assert Routine.read(plan.payload()) == plan
+
+
+@pytest.mark.parametrize(
+    "box",
+    [
+        dict(title="Message"),
+        dict(title="Send"),
+        dict(title="Reply"),
+        dict(title="Search", label="Send a message"),
+        dict(title="Search", id="sendBox"),
+        dict(title="Search", id="searchPinBox"),
+        dict(title="Search or start a new chat"),
+        dict(title="Search and send"),
+        dict(title="Search or ask Copilot"),
+        dict(title="Search contacts"),  # fast_name_ok
+        dict(title="Search", label="Password"),
+        dict(title="Search", role="securefield"),
+        dict(title="Search", role="document"),
+        dict(title="Search", multiline=True),
+        dict(title="Search", dialog="Find in files"),
+        dict(title="Search", value="Bob"),  # typing would add to it
+        dict(title="Name"),  # only its id says search
+        dict(title=None),
+        dict(title="Address and search bar"),
+        dict(title="Search or enter address"),
+        dict(title="Search Google or type a URL"),
+        dict(title="Search", id="urlbar-input"),
+        dict(title="Address", id="41477"),
+    ],
+)
+def test_a_box_that_is_more_than_a_search_offers_no_routine(box):
+    # Read by the recorder itself: a table never lists some of these (a password field, for one).
+    cmd = command('type #6 "Ana"', SEARCH)
+    cmd.args["element"] = {k: v for k, v in dict(SEARCH, **box).items() if v is not None}
+    rec = Recording("search for Ana in customers", NOTEPAD)
+    rec.acknowledge(cmd)
+    assert rec.candidate("done") is None
+
+
+def test_enter_in_a_search_box_is_not_a_step_yet():
+    rec = Recording("search for Ana in customers", NOTEPAD)
+    rec.acknowledge(command('type #6 "Ana"', SEARCH))
+    rec.acknowledge(command("press enter"))
+    assert [s.action for s in rec.candidate("done").steps] == ["type", "plan"]  # features/routines.py offers none
+
+
 class PcApp(App):
     def __init__(self, tmp_path):
         super().__init__(tmp_path)
@@ -66,6 +139,39 @@ def test_a_two_step_replay_presses_each_control_exactly_once(tmp_path, monkeypat
             done = await client.ask("run weekly report")
             assert done["state"] == "done"
             assert client.lines == ["press #4", "press #5"]
+
+    asyncio.run(run())
+
+
+def test_a_saved_windows_search_types_the_new_word(tmp_path, monkeypatch):
+    as_brain_host(monkeypatch, "windows")
+
+    async def run():
+        monkeypatch.setattr("test_routines.App", PcApp)
+        async with app(tmp_path, monkeypatch, mode="background") as first:
+            planner = FakeProvider(script=['type #6 "Ana"\npress #7\ndone "found"\n'])
+            monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+            first.frame(SEARCH, FIND)
+            plan = (await first.ask("search for Ana in customers"))["routine"]
+        asked = len(planner.calls)
+        # What the app sends for "search for Ben in customers" (pc/tests/test_follow_up_rules.py).
+        plan = json.loads(json.dumps(dict(plan, request="search for Ben in customers")))
+        async with app(tmp_path, monkeypatch, mode="background") as second:
+            await _registered(second, plan)
+            second.frame(dict(SEARCH, n=3), dict(FIND, n=2))
+            second.after = lambda c: c.frame(dict(SEARCH, n=3, value="Ben"), dict(FIND, n=2))
+            done = await second.ask("run weekly report")
+            assert done["state"] == "done"
+            assert second.lines == ['type #3 "Ben"', "press #2"]
+        assert len(planner.calls) == asked  # no model
+        # The last word is still in the box: it stops instead of typing after it.
+        async with app(tmp_path, monkeypatch, mode="background") as third:
+            await _registered(third, plan)
+            third.frame(dict(SEARCH, value="Ben"), FIND)
+            assert (await third.ask("run weekly report"))["state"] == "stopped"
+            assert third.lines == []
+            message = third.data("error")[-1]["message"]
+            assert "or it already holds text" in message and "nothing was done" in message
 
     asyncio.run(run())
 

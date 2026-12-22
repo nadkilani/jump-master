@@ -385,7 +385,7 @@ partial class Desktop {
     }
     // The saved task asked for again in the person's words, and the question it always brings.
     async Task CheckRoutineWords(){
-        const string plan="{\"request\":\"search for ana in customers\",\"target\":\"notepad\",\"steps\":[{\"action\":\"type\",\"role\":\"AXSearchField\",\"label\":\"search\",\"word\":3},{\"action\":\"press\",\"role\":\"button\",\"label\":\"open\"}]}";
+        const string plan="{\"request\":\"search for ana in customers\",\"target\":\"notepad\",\"steps\":[{\"action\":\"type\",\"role\":\"field\",\"label\":\"search\",\"word\":3},{\"action\":\"press\",\"role\":\"button\",\"label\":\"open\"}]}";
         var entry=new RoutineEntry{Name="find a person",App="notepad",Plan=plan,Steps=new[]{"Type word 3 of the task into field \"search\"","Press button \"open\""}};
         routineList=new List<RoutineEntry>{entry};
         if(!RoutineChanges(SavedOf("",PlanOf(entry))).StartsWith("ana can change each time."))throw new Exception("Saving does not say which word can change");

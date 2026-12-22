@@ -62,6 +62,5 @@ def test_every_task_a_routine_would_run_is_one_the_brain_reads(rules_output):
     filled = {line[len("routine: "):] for line in rules_output.splitlines() if line.startswith("routine: search for ")}
     assert {"search for Ben in customers", "search for ben in customers", "search for Zo\u00eb in customers"} <= filled
     for request in filled:
-        # The role the recorder takes. It records no typing into a Windows "field" yet.
-        step = dict(action="type", role="AXSearchField", label="Search", word=3)
+        step = dict(action="type", role="field", label="Search", word=3)
         assert Routine.read(dict(request=request, target="notepad", steps=[step])).request == request
