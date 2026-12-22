@@ -14,6 +14,7 @@ partial class Desktop {
         public bool CheckSeen, CheckRefused;  // code sees the check (or only the model said so); the site refuses after it
         public bool CheckGone;                // code no longer sees it, and the desk waits to be handed back
         public bool CheckStays, Handing;      // it was handed back and still looks like a check; that look is on its way
+        public string Opened;                 // the last address its task did open, as the step was written
         public string Passed;                 // the site the desk went on with after a check
         public string Doc;                    // the page as last looked at
         public readonly HashSet<string> Alone=new HashSet<string>();   // sites it went on at with nobody there, in this run
@@ -25,7 +26,7 @@ partial class Desktop {
     }
     const int DeskSightsNeeded=2;     // some of these pages go away by themselves within a second
     const int DeskQuietSeconds=3;     // the person's last press or key before a desk goes on by itself
-    const int DeskMaybeMs=2500;       // how long a page that may still become a check is waited for
+    const int DeskMaybeMs=2500;       // how long a page that may still become a check is waited for, as in the desk's client
     const int DeskLeastSeconds=5;     // less than this is no time to work in
 
     void DesksLook(){
@@ -95,9 +96,10 @@ partial class Desktop {
         if(DeskStands(d,page))DeskCall(d,true,page.Kind==DeskPerson.Kind.Refused);
     }
     // Stop the desk's task, keep its page and call the person. The time it waits is not the desk's.
-    void DeskCall(Desk d,bool seen,bool refused){
+    // `held`: its step did not run, so the page is the one it had opened before.
+    void DeskCall(Desk d,bool seen,bool refused,bool held=false){
         if(d.State!=DeskWorking || d.Stopping || d.Taken || d.Link==null || !d.Link.Open)return;
-        d.Check=DeskPerson.Site(d.Link.Address);d.CheckUrl=DeskPerson.Own(d.Step,d.Link.Address);
+        d.Check=DeskPerson.Site(d.Link.Address);d.CheckUrl=DeskPerson.Own(held?d.Opened:d.Step,d.Link.Address);
         d.CheckSeen=seen;d.CheckRefused=refused;d.CheckGone=d.CheckStays=false;d.CheckSince=DateTime.UtcNow;d.Sights=0;
         d.Left-=(int)Math.Ceiling((d.Clock.Elapsed-d.WorkFrom).TotalSeconds);
         d.ReviewId=d.QuestionId=null;d.CanAddTime=false;

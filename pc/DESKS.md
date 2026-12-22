@@ -112,6 +112,12 @@ boxes for you to read and change. No desk starts from a plan by itself.
   After 5 minutes with nobody there it ends, says which site asked and reports nothing. An
   answer the model gives while the check stands is not taken. Jump Master never clicks or
   answers a check, never sends it to anyone, and never makes the browser look like another one.
+- **No input reaches a check.** Before each move, press, key, scroll or text a model sends, the
+  desk's client looks at the page as it is right then, and sends nothing to a check for a person,
+  also one that came up a moment ago in an open page. A model cannot leave a check for another
+  address or go back from it either. A small box on a contact form is a check's own too: no press
+  or key goes to it. What is held back ends the task and calls you. A page
+  that says such words, or is still loading, gets up to 2.5 seconds to show what it is.
 - A desk looks and does not buy: it is told never to book, reserve, hold, order or pay. A step
   that pays asks you first, whatever the desk was told.
 - A desk whose browser closes says so by its name and what to do: "Hooli's browser closed.
@@ -296,6 +302,7 @@ Looked at and left out:
 |---|---|
 | Which made-up pages are taken for a check for a person and which are not (a contact form with a small box, a page about robots, a map or a PDF of another site), and which show a field for a code; a press that lasts and a drag, also in another site's frame | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
 | In the built app on Windows: a desk waits at a check, takes no answer from there, stays with the person when it is handed back too soon, goes on after the person's press, opens the page in the person's own browser, and ends when nobody comes | `--check` (`DeskCheckPerson` in `features/Desks.cs`) |
+| No input of a model reaches a check for a person: a page that is one, one that comes up in an open page or in the middle of a drag, a box on a form; an address opened or a step back in the history from one | `clients/windows/tests/desk_browser.rs`, and through the whole chain with a scripted model `pc/tests/test_desk.py` |
 | A session bound to a real browser: read, click, type, keys, dialogs, password fields, new tabs, the page's text (never a field's value or hidden text) | `clients/windows/tests/desk_browser.rs` |
 | The same against a page that fights it: its scripts answer for the browser's and it removes what is added to it; a control scrolled out of a frame; an editor with formatted text; fields that take no text; Shift with digits, and each key coming up under the name it went down under; a page that moves to another site, where the browser starts a new process, read as itself and not as a frame inside it | `clients/windows/tests/desk_browser.rs` |
 | A reported value against a page's text, the address in a source cell, and two addresses of one page | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |

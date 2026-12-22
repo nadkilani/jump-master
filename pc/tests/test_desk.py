@@ -7,6 +7,7 @@ a Chromium on this machine (Microsoft Edge on Windows) and skips without one,
 unless FREEFALL_DESK_E2E=1 asks for it.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,6 +36,24 @@ PAGE = b"""<!doctype html><meta charset=utf-8><title>Desk page</title>
 document.getElementById('go').onclick=function(e){fetch('/clicked?trusted='+e.isTrusted);document.getElementById('out').textContent='Counted';};
 document.getElementById('name').addEventListener('input',function(){fetch('/typed?value='+encodeURIComponent(this.value));});
 </script>"""
+
+
+# A made-up check for a person, and a page that puts one over itself at the first press. Both report every
+# pointer, wheel and key event that reaches them once the check is up.
+WATCH = b"""<script>
+var up=UP;
+['mousemove','mousedown','mouseup','click','wheel','keydown','keyup','input'].forEach(function(k){
+addEventListener(k,function(e){if(up)fetch('/reached?'+k);},true);});
+function ask(){up=1;var s=document.createElement('section');s.style='position:fixed;inset:0;background:#fff';
+s.innerHTML='<p>Verify that you are a human</p><button style="position:absolute;left:100px;top:100px;width:200px;height:60px">I am here</button>';
+document.body.append(s);}
+</script>"""
+GATE = (b"<!doctype html><meta charset=utf-8><title>Just a moment</title><body style='margin:0'><p>Verify that you are a human</p>"
+        b"<button style='position:absolute;left:100px;top:100px;width:200px;height:60px'>I am here</button>" + WATCH.replace(b"UP", b"1"))
+OPENED = (b"<!doctype html><meta charset=utf-8><title>Rates</title><body style='margin:0'><h1>Rates</h1>"
+          b"<input aria-label='Name' style='position:absolute;left:100px;top:200px;width:300px;height:40px'>"
+          b"<button onclick=\"fetch('/clicked');ask()\" style='position:absolute;left:100px;top:100px;width:200px;height:60px'>Show</button>"
+          b"<p style='margin-top:300px'>" + b"Example Inn, 54 a night. " * 200 + b"</p>" + WATCH.replace(b"UP", b"0"))
 
 
 def configure(**fields):
@@ -77,7 +96,8 @@ def test_a_desk_is_a_browser_on_this_computer_only(endpoint):
         configure(desk={"endpoint": endpoint})
 
 
-@pytest.mark.parametrize("desk", [ENDPOINT, {}, {"endpoint": ENDPOINT, "profile": "C:\\x"}, [ENDPOINT], True])
+@pytest.mark.parametrize("desk", [ENDPOINT, {}, {"endpoint": ENDPOINT, "profile": "C:\\x"}, {"endpoint": ENDPOINT, "person": "1.5"},
+                                  [ENDPOINT], True])
 def test_a_desk_names_its_browser_and_nothing_else(desk):
     # Refused either way: a value that is not a table never counts as a desk at all.
     with pytest.raises(ValueError, match="could not be read|Choose an app"):
@@ -171,8 +191,9 @@ class Site:
 
             def do_GET(self):
                 owner.hits.append(self.path)
-                body = PAGE if self.path == "/" else b""
-                self.send_response(200)
+                body = {"/": PAGE, "/gate": GATE, "/opened": OPENED,
+                        "/framed": FRAMED.replace(b"PORT", owner.url.encode().rstrip(b"/").rpartition(b":")[2])}.get(self.path, b"")
+                self.send_response(403 if self.path == "/gate" else 200)
                 self.send_header("content-type", "text/html")
                 self.send_header("content-length", str(len(body)))
                 self.end_headers()
@@ -269,6 +290,47 @@ def test_a_check_for_a_person_is_put_to_the_app_and_nothing_is_pressed(bridge, b
         w.send("stop")
         w.finish(timeout=30)
         assert not {"summary", "done", "step"} & set(w.kinds()), w.events
+
+
+def read_as_a_person(look):
+    return re.search(r"function\(x,y\)\{.*?\n\}(?=\"[;#])", look, re.S).group(0)
+
+
+def test_the_app_and_the_client_know_a_check_by_the_same_script():
+    """The app looks to call the person, the client looks before each input. Two copies, one text."""
+    app = (PC / "features" / "DeskPerson.cs").read_text("utf-8")
+    client = (PC.parent / "clients" / "windows" / "src" / "desk.rs").read_text("utf-8")
+    assert read_as_a_person(app) == read_as_a_person(client)
+
+
+# The same check in a frame of another site, which a page's script cannot read, on a page that says nothing of it.
+FRAMED = b"<!doctype html><title>shop.example</title><body style='margin:0'><iframe src='//localhost:PORT/gate' style='width:100vw;height:100vh;border:0'></iframe>"
+
+ACTS = ['click 200 130', 'press down', 'type "Ada"', 'drag 120 130 280 130', 'scroll 200 130 0 700', 'press #1',
+        'open "SITEpass"', 'press alt+left']
+WAYS = {"a page that is a check": "gate", "a check that comes up in an open page": "opened", "a check in another site's frame": "framed"}
+
+
+@pytest.mark.parametrize("act", ACTS)
+@pytest.mark.parametrize("way", WAYS)
+def test_no_input_of_a_model_reaches_a_check(bridge, browser, way, act):
+    """A scripted model that acts at a check at once, sooner than the app's look each second. Nothing
+    reaches the page, the task ends there, and the app gets the words that call the person."""
+    site = Site()
+    if act == "press #1" and WAYS[way] == "framed":
+        pytest.skip("a page that is one frame has no control with a number")
+    opened = WAYS[way] == "opened"
+    plan = [f'open "{site.url}{WAYS[way]}"'] + (["click 200 130"] if opened else []) + [act.replace("SITE", site.url)] + ['done "rate: 99"']
+    with MockModel(plan=plan) as m:
+        w = bridge.start(vendor="openai-compatible", model="m", key="", base_url=m.url, key_for=m.url,
+                         mode="background", desk={"endpoint": browser}, task="Find the rate", time_limit=120)
+        w.finish(timeout=60)
+        held = [t for t in w.texts("error") if "127.0.0.1 " + desk.PERSON_WORDS.split(" ", 1)[1] in t]
+        assert held, ([(e["kind"], e.get("text", "")[:200]) for e in w.events], site.hits, w.results())
+        assert site.wait("/clicked") == opened if opened else "/gate" in site.hits, site.hits
+        time.sleep(0.5)
+        assert not [h for h in site.hits if h.startswith("/reached") or h == "/pass"], site.hits
+        assert "summary" not in w.kinds(), w.events
 
 
 def test_an_answer_in_named_parts_reaches_the_app_whole(bridge, browser):

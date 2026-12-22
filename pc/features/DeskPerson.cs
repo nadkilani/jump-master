@@ -20,7 +20,8 @@ static class DeskPerson {
     }
     public const int WaitSeconds=300;   // how long a desk waits for the person
     // What a page is, and with x and y (or the focus) whether input would land on a check's own box.
-    // It gives the kind
+    // The desk's client asks the same of a page before each input it sends there: the same script stands
+    // in clients/windows/src/desk.rs, and pc/tests/test_desk.py holds the two together. It gives the kind
     // (0 none, 1 a check, 2 refused, 3 may still become one), which page, how far it has loaded, its
     // text's length, its fields, whether the place is a check's box, the site, and whether a field for a
     // code or a password shows. A page that speaks of robots is long or has fields of its own, and a box
@@ -190,7 +191,8 @@ return [kind,performance.timeOrigin,d.readyState,length,fields,hit,location.host
     }
     static int Number(string text){int n;return Int32.TryParse(text,NumberStyles.None,CultureInfo.InvariantCulture,out n)?n:0;}
     const RegexOptions Plain=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-    // The model met one that code did not know and said so (freefall_pc/features/desk.py).
+    // The model met one that code did not know and said so (freefall_pc/features/desk.py), or the desk's
+    // client held back an input that would have reached one (clients/windows/src/desk.rs).
     public static bool Said(string text){return Regex.IsMatch(text??"",@"\basks for a check that you are a person\b",Plain);}
 
     // ---- the words

@@ -689,7 +689,7 @@ partial class Desktop {
     }
     async Task DeskRun(Desk d){
         d.Clock.Restart();d.Stopping=d.Halted=d.Finished=d.Unchecked=d.Proving=d.Spared=false;d.Proof=null;d.Problem=d.StepFault=d.Step=d.Result=d.Said="";d.Steps=0;d.Done.Clear();
-        d.Check=d.Passed=d.Doc=null;d.CheckGone=d.CheckStays=false;d.Alone.Clear();d.Left=deskSeconds;
+        d.Check=d.Passed=d.Doc=d.Opened=null;d.CheckGone=d.CheckStays=false;d.Alone.Clear();d.Left=deskSeconds;
         d.BrowserMs=d.WordMs=0;
         DeskShow(d);
         try{
@@ -963,10 +963,12 @@ partial class Desktop {
         if(d.Check!=null && kind!="completed" && kind!="usage")return;   // what a task says as it is stopped at a check for a person
         switch(kind){
             case "step": d.Steps++;d.Step=text;break;
-            case "completed": if(d.Done.Count<DeskDoneMost)d.Done.Add(text);break;
+            case "completed": if(d.Done.Count<DeskDoneMost)d.Done.Add(text);if(text.StartsWith("open "))d.Opened=text;break;
             case "summary": d.Result=text;break;
             case "reply": d.Said=text;break;
             case "error":
+                // The client held back a step at a check. What follows is that task's end.
+                if(DeskPerson.Said(text)){DeskCall(d,false,false,true);break;}
                 // The client's last word on a task the brain stopped names no reason; the reason came just before it.
                 if(text=="task stopped" && d.Problem!="")break;
                 // One step's failure is kept apart: it is the desk's problem only when no answer comes (DeskRules.Ending).
@@ -1656,6 +1658,27 @@ partial class Desktop {
         openLink=delegate(string url){went=url;};
         try{DeskOpenOwn(own);}finally{openLink=savedLink;}
         DeskExpect(went==server.Url+"/gate" && own.State==DeskStopped && own.Problem==DeskPerson.Opened("127.0.0.1") && own.Browser==null && own.Outcome=="","the person's own browser did not get the page, or the desk went on beside it: "+went+" "+own.State+" "+own.Problem);
+        // A model that acts at the check at once: its press is held back and calls the person. The check
+        // then goes by itself, and the desk goes on once with nobody there.
+        server.Plan("open \"GATE\"","click 200 130","done \"rate: 54; source: GATE\"");
+        DesksBegin("Find the rate",new string[0],new[]{"rate"},1,300);
+        var quick=desks[desks.Count-1];
+        DeskExpect(await DeskUntil(()=>(quick.State==DeskYours && quick.CheckSeen) || quick.Ended,180000) && quick.State==DeskYours && server.Hits("/pass")==1 && !server.Passed,
+            "a model's press reached a check, or did not call the person: "+quick.State+" "+quick.Problem+", "+server.Hits("/pass")+" checks done");
+        server.Plan("done \"rate: 54; source: GATE\"");
+        server.Passed=true;
+        await quick.Link.Go(server.Url+"/gate");
+        DeskExpect(await DeskUntil(()=>quick.Ended,120000) && quick.State==DeskFinished && quick.Result.Contains("54") && quick.Alone.Contains("127.0.0.1"),"a desk did not go on once a check had gone by itself: "+quick.State+" "+quick.Problem+" "+quick.Outcome);
+        // An address the model opens at the check does not run, and the person's browser gets the page the desk had opened.
+        // Left with the person and then closed, the desk's row says that nothing was read there.
+        server.Passed=false;
+        int passes=server.Hits("/pass");
+        server.Plan("open \"GATE\"","open \""+server.Url+"/pass\"","done \"rate: 99; source: GATE\"");
+        DesksBegin("Find the rate",new string[0],new[]{"rate"},1,300);
+        var past=desks[desks.Count-1];
+        DeskExpect(await DeskUntil(()=>past.State==DeskYours || past.Ended,180000) && past.State==DeskYours && past.CheckUrl==server.Url+"/gate" && server.Hits("/pass")==passes,"a model left a check for another page: "+past.State+" "+past.CheckUrl+" "+past.Problem);
+        DeskStop(past);
+        DeskExpect(past.State==DeskStopped && past.Problem==DeskPerson.Left("127.0.0.1") && past.Outcome=="","a desk closed at a check does not say what was not read: "+past.State+" "+past.Problem);
         // Nobody comes: the desk ends and says so, with nothing in its place.
         var alone=new Desk{Number=99,Task="t",State=DeskYours,Check="shop.example",Result="rate: 99",CheckSince=DateTime.UtcNow.AddSeconds(-DeskPerson.WaitSeconds-1)};
         DeskExpect(DeskGoesOnAlone(alone,new DeskPerson.Page()) && !DeskGoesOnAlone(alone,new DeskPerson.Page()),"a check that comes and goes by itself has a desk go on again and again");
