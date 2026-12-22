@@ -48,6 +48,15 @@ static class DeskProof {
     // Signs that stay with their number.
     const string Money="$\u20AC\u00A3\u00A5\u20B9";
     static bool Sign(char c){return c=='%' || Money.IndexOf(c)>=0;}
+    // A dash that stands between two things, as in "Premium - $12" and "$10 - $20": a space after
+    // it, and text before it on its line. One that begins a line or a table's cell, or follows
+    // a colon or an opening bracket, may be a loss and keeps its sign. So does a true minus.
+    static bool Between(string text,int at){
+        if(text[at]!='-' || at+1>=text.Length || (text[at+1]!=' ' && text[at+1]!='\u00A0'))return false;
+        int before=at-1;
+        while(before>=0 && (text[before]==' ' || text[before]=='\u00A0'))before--;
+        return before>=0 && "\t\r\n:(=,;".IndexOf(text[before])<0;
+    }
     // Text as it is compared: lower case, every mark a space, and a number's digits together:
     // "10,639,726" is 10639726, "10.6" stays 10.6 and "12,50" is 12.50. A currency or per cent
     // sign stays with its number however the two are spaced ("$12", "$ 12", "12 %"), and a word
@@ -59,7 +68,7 @@ static class DeskProof {
             char c=text[i];
             char last=b.Length>0?b[b.Length-1]:' ';
             // Keep a loss distinct from a gain. The dash in 10-12 is a range.
-            if((c=='-' || c=='\u2212' || c=='+') && (i==0 || !Char.IsLetterOrDigit(text[i-1]))){
+            if((c=='-' || c=='\u2212' || c=='+') && (i==0 || !Char.IsLetterOrDigit(text[i-1])) && !Between(text,i)){
                 int n=i+1;
                 while(n<text.Length && (text[n]==' ' || text[n]=='\u00A0'))n++;
                 char currency=n<text.Length && Money.IndexOf(text[n])>=0?text[n]:'\0';

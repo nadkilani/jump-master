@@ -387,6 +387,13 @@ static class Program {
             DeskProof.OnPage("-9%",movements)==false && DeskProof.OnPage("9%",movements)==true &&
             DeskProof.OnPage("$80",movements)==false && DeskProof.OnPage("$-80",movements)==true &&
             DeskProof.OnPage("-80",movements)==true && DeskProof.OnPage("15",movements)==true,"direction matters: "+movements);
+        // "Premium - $12" is a label and its price, and "$10 - $20" a range: no minus in either. A
+        // dash that begins its line or its cell, or follows a colon, still is one.
+        string dashes=" "+DeskProof.Flat("Premium - $12/month\nTeam $10 - $20\nActive 2020 - 2023\nAmount\t- $80\nChange: - 7%\n- 5%")+" ";
+        Expect(DeskProof.OnPage("$12",dashes)==true && DeskProof.OnPage("$10-$20",dashes)==true && DeskProof.OnPage("$20",dashes)==true && DeskProof.OnPage("2020-2023",dashes)==true &&
+            DeskProof.OnPage("-$20",dashes)==false && DeskProof.OnPage("-$12",dashes)==false && DeskProof.OnPage("-2023",dashes)==false,"a dash between two things is not a minus: "+dashes);
+        Expect(DeskProof.OnPage("$80",dashes)==false && DeskProof.OnPage("-$80",dashes)==true && DeskProof.OnPage("7%",dashes)==false && DeskProof.OnPage("-7%",dashes)==true &&
+            DeskProof.OnPage("5%",dashes)==false,"a spaced minus is still a minus: "+dashes);
         string prices=" "+DeskProof.Flat("Basic\n$10 per user/month\nBusiness\n$16 per user/month\nReleases\n15 pipelines\nStandard\n$\n8.48 per seat\nPremium $5USD\nSave 20% a year\nPro US$7 or 12 \u20AC")+" ";
         Expect(DeskProof.OnPage("$15 per user/month",prices)==false && DeskProof.OnPage("$15",prices)==false && DeskProof.OnPage("$10 per user/month",prices)==true &&
             DeskProof.OnPage("15 pipelines",prices)==true && DeskProof.OnPage("10 per user",prices)==true,"an amount is found with its sign, never as a bare number elsewhere: "+prices);
