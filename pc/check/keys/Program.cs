@@ -70,11 +70,17 @@ static class Program {
         Expect(u.Keys[gemini]=="saved-gemini" && !u.Changed(gemini) && u.Keys[openAi]==first,"the start of a typed key is not kept for the wrong service");
     }
 
+    static void NotSaved(){
+        Expect(KeyRules.NotSaved(true)==null && KeyRules.SavedStatus(true)=="Key saved on this PC","a saved key");
+        Expect(KeyRules.SavedStatus(false)=="Key not saved" && (KeyRules.NotSaved(false)??"").Contains("it was not saved"),"a key that was not saved is said");
+    }
+
     static int Main(string[] args){
         names=args;
         OtherServices();
         Around();
         TwoKeysInOneVisit();
+        NotSaved();
         if(failures>0)return 1;
         Console.WriteLine("key rules: "+checks+" checks passed");
         return 0;

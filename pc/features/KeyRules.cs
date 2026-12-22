@@ -53,6 +53,12 @@ static class KeyRules {
         if(!Plain(Clean(key)))return NotPlain;
         return ForAnother(key)?"This key is for "+names[Vendor(key)]+", not Google Gemini. It was not sent. To add it, press the link below: Use another service.":null;
     }
+    // After Google accepted the key: the status line, and the row that stays on the home screen
+    // when the key could not be saved (null when it was). It works until the app closes.
+    public static string SavedStatus(bool saved){return saved?"Key saved on this PC":"Key not saved";}
+    public static string NotSaved(bool saved){
+        return saved?null:"Your key works, but it was not saved. It is gone when you close Jump Master. The disk may be full, or the settings file read-only. Fix that, then save in Settings.";
+    }
 }
 
 // What Settings holds for every model service from opening to Save or Cancel. Its fields show

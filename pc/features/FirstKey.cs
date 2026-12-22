@@ -76,10 +76,11 @@ partial class Desktop {
     bool keySetting;              // the field is being filled by PutKey, which starts the check itself
     string keyTried="";           // the last text checked: the same text is not checked twice in a row
     int keyLength;                // the field's length before its last change (a paste arrives at once)
-    // The check, the browser and the clipboard. The self-test swaps all three.
+    // The check, the browser, the clipboard and the save. The self-test swaps all four.
     System.Threading.CancellationTokenSource keyAttempt;
     Func<string,System.Threading.CancellationToken,Task<SetupResult>> keyCheck;
     Action<string> openLink=delegate(string url){Process.Start(new ProcessStartInfo(url){UseShellExecute=true}).Dispose();};
+    Func<bool> saveKey;
     Func<string> copiedText=delegate{return Clipboard.ContainsText()?Clipboard.GetText():"";};
 
     // Nothing under the field until there is something to say: the first screen stays one action.
@@ -96,6 +97,7 @@ partial class Desktop {
 
     void Init_FirstKey(){
         keyCheck=delegate(string key,System.Threading.CancellationToken token){return Ping(KeyRequest(key),100000,token);};
+        saveKey=SaveProfile;
         KeyBlock.IsVisibleChanged+=delegate{if(!KeyBlock.IsVisible)CancelKeyCheck();};
         AppClosing+=CancelKeyCheck;
         Ui.Role(KeyPaste,Ui.RolePlain);
@@ -243,13 +245,15 @@ partial class Desktop {
         cfg.Keys[VendorGemini]=key;
         if(cfg.Vendor==0)cfg.Vendor=VendorGemini;
         if(LiveRules.KeyVendor[LiveRules.ProviderIndex(cfg.LiveProvider)]!=VendorGemini)cfg.LiveProvider=0;
-        bool saved=SaveProfile();
         keyAsked=false;keyTried="";
         KeyBox.Clear();
         SayKey(KeyIdle,false);
         Back();
+        // After Back, which empties the activity: what went wrong with the save must stay in sight.
+        bool saved=saveKey();
+        if(!saved)Add("Issue",KeyRules.NotSaved(saved));
         if(!testing){RegisterTalk();Raise(SettingsSaved);}
-        if(saved)Status.Text="Key saved on this PC";
+        Status.Text=KeyRules.SavedStatus(saved);
         Go.Focus();
     }
 
@@ -271,6 +275,7 @@ partial class Desktop {
             throw new Exception("First key: why the microphone did not open");
 
         var savedCfg=cfg;
+        var savedSave=saveKey;
         var savedCheck=keyCheck;var savedLink=openLink;var savedCopied=copiedText;
         try{
             cfg=json.Deserialize<Profile>(json.Serialize(savedCfg));
@@ -361,7 +366,17 @@ partial class Desktop {
             if(cfg.Keys[VendorGemini]!=good || cfg.Vendor!=VendorGemini || !LiveReady || OfflineStart)throw new Exception("First key: the key was not saved");
             if(KeyBlock.IsVisible || !TaskField.IsVisible || GoText.Text!="Start Live" || KeyBox.Password!="")
                 throw new Exception("First key: the home screen is not ready after the key");
+            // The same key when the settings cannot be written: it works, and the screen says it was not saved.
+            cfg.Vendor=0;cfg.Keys[VendorGemini]="";
+            Back();
+            saveKey=delegate{return false;};
+            answers.Enqueue(SetupResult.Ready("Google Gemini answered in 0.4 s."));
+            PasteKey();
+            await Settle();
+            if(!LiveReady || Status.Text!="Key not saved" || !Scroll.IsVisible || !FindAll<TextBlock>(Feed).Any(t=>t.IsVisible && t.Text==KeyRules.NotSaved(false)))
+                throw new Exception("First key: a key that was not saved looks saved");
         }finally{
+            saveKey=savedSave;
             keyCheck=savedCheck;openLink=savedLink;copiedText=savedCopied;
             keyAsked=keyChecking=false;keyTried="";KeyBox.Clear();SayKey(KeyIdle,false);
             cfg=savedCfg;Back();
