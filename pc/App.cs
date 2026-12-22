@@ -886,7 +886,7 @@ partial class Desktop {
                 previous=RecentContext(previous,turn);
             }
             if(cancelled){ClearMark();Silence();response="";}
-            if(failed && guideActRun==null && Prompt.Text=="" && RoutineRules.Refill(RoutineRuns(plan),plan.Mode,completed))Prompt.Text=task;
+            if(failed && guideActRun==null && Prompt.Text=="" && RoutineRules.Refill(RoutineRuns(plan),plan.Mode,completed,lastError))Prompt.Text=task;
             if(Floating && !replacing)Expand(true);
             Clear.IsEnabled=Settings.IsEnabled=Provider.IsEnabled=Options.IsEnabled=Prompt.IsEnabled=Mic.IsEnabled=SendTask.IsEnabled=true;
             SetLive(false);if(!paused && guideActRun==null)SetMode(Demo?0:mode,!replaying);

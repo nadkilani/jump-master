@@ -71,6 +71,14 @@ static class RoutineRules {
         return found.Count==1?found[0]:null;
     }
 
+    // What a Live session gets of the saved routines (request field live_routines): those of the
+    // shared app or, on the whole desktop (app ""), of every app that is not hidden. For the worker
+    // on this PC only: it gives the voice service the names and nothing else (features/routines.py).
+    public static List<object> ForLive(IEnumerable<string[]> saved,string app,Func<string,bool> hidden,Func<string,object> read){
+        return saved.Where(r=>app.Length>0?r[1]==app:!hidden(r[1]))
+            .Select(r=>(object)new Dictionary<string,object>{{"name",r[0]},{"plan",read(r[2])}}).ToList();
+    }
+
     // The saved routine of the same app that already answers to the words of `r`, or null.
     // With both saved, those words would fit two routines and bring neither.
     public static SavedRoutine SameWords(SavedRoutine r,IEnumerable<SavedRoutine> saved){
@@ -81,8 +89,11 @@ static class RoutineRules {
         return m!=null && m.Exact;
     }
     // Whether the words go back into the task field after a problem. Not when a Background routine
-    // stopped with steps done: Enter would repeat them. `done`: the steps the app acknowledged.
-    public static bool Refill(bool routine,int mode,string done){return !routine || mode!=2 || String.IsNullOrEmpty(done);}
+    // stopped with a step done, or one that may be: Enter would repeat it. `done`: the steps the app
+    // acknowledged; `problem`: the worker's line (say_what_next in features/routines.py).
+    public static bool Refill(bool routine,int mode,string done,string problem){
+        return !routine || mode!=2 || (String.IsNullOrEmpty(done) && (problem??"").IndexOf("so it may have run",StringComparison.Ordinal)<0);
+    }
 
     static RoutineMatch One(string[] asked,SavedRoutine r){
         var words=Split(r.Request);
