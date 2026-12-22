@@ -2,10 +2,8 @@
 bridge.py with the scripted Codex stand-in (tests/codex_stub.py)."""
 import json
 import os
-import stat
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 

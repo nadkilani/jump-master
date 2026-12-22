@@ -1,20 +1,22 @@
-import os
 """Opt-in native test. Capture and act only in our disposable Win32 fixture."""
+
 import asyncio
 import ctypes
 import json
+import os
 from pathlib import Path
 import re
 import sys
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
-
-root = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(root / "dist"/os.getenv("PC_STAGE","JumpMaster")/"runtime"))
-import bridge
-from freefall_pc import events, hooks  # noqa: E402
 from unittest.mock import patch
+
+sys.path.insert(
+    0, str((root := Path(__file__).resolve().parents[1]) / "dist" / os.getenv("PC_STAGE", "JumpMaster") / "runtime")
+)
+import bridge
+from freefall_pc import events, hooks
 
 seen = []
 mode = "guide"
