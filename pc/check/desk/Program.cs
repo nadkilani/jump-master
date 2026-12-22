@@ -405,6 +405,25 @@ static class Program {
             "a decimal comma keeps an amount whole: "+comma);
         Expect(DeskProof.OnPage("20%",prices)==true && DeskProof.OnPage("20",prices)==true && DeskProof.OnPage("15%",prices)==false,"a per cent sign stays with its number");
         Expect(DeskProof.OnPage("",page)==null && DeskProof.OnPage("not found",page)==null && DeskProof.OnPage("Yes",page)==null && DeskProof.OnPage("no",page)==null,"a bare yes or no, or nothing, is not looked for");
+        // What a page denies is not on it, and a value that denies something needs the page to say so.
+        Func<string,string,bool?> says=(value,text)=>DeskProof.OnPage(value,text);
+        foreach(var pair in new[]{new[]{"No free plan","Free plan available for everyone"},new[]{"Not included","Included in every plan"},new[]{"Not available","Available now"},
+            new[]{"no trial","Start your free trial"},new[]{"Isn't included","Included"},new[]{"Doesn\u2019t expire","Links expire"},new[]{"Never expires","Expires"},new[]{"None included","Included"},
+            new[]{"Without ads","Ads"},new[]{"Free plan unavailable","Phone support unavailable. Free plan available"},new[]{"Free plan not available","Phone support not available. Free plan available"},
+            new[]{"$12, no contract","$12 a month with a contract"},new[]{"not $12","$12"},
+            // The denial is another line's, another cell's or another sentence's.
+            new[]{"No free plan","SSO\tNo\nFree plan\tYes"},new[]{"No free plan","SSO: no, free plan: yes"},new[]{"No free plan","Card needed? No. Free plan available"},new[]{"No free plan","Trial only? No \u2013 free plan available"}})
+            Expect(says(pair[0],pair[1])==false,"a value that denies is found on a page that does not: "+pair[0]+" / "+pair[1]);
+        foreach(var pair in new[]{new[]{"No free plan","There is no free plan, only a trial."},new[]{"Not included","Priority support: Not included."},new[]{"No free plan.","Pricing\nNo free plan\nTeam $12"},
+            new[]{"Isn\u2019t included","SSO isn't included"},new[]{"Free plan: no","Free plan\tNo\tNo"},new[]{"$12, no contract","Team is $12, no contract."},new[]{"Without ads","Watch without ads"}})
+            Expect(says(pair[0],pair[1])==true,"a value that denies as its page does is missing: "+pair[0]+" / "+pair[1]);
+        foreach(string text in new[]{"No free plan","We don't offer a free plan","We don\u2019t offer a free plan","The free plan is not available","Free plan unavailable","Try it without a free plan","There was never a free plan",
+            "No contract, free plan or trial","Free plan\tNo","Free plan: no","Free plan\nNo\nTrial\nYes","Free plan\nNot available","Is there a free plan? No.","Do you have a free plan?\nWe do not. Try Team.","None of the tools has a free plan"})
+            Expect(says("Free plan",text)==false,"a value is found on a page that denies it: "+text);
+        foreach(string text in new[]{"Free plan available for everyone","Not sure? Start with the free plan.","No contract. Free plan for everyone.","No ads\nFree plan\nNo card needed","Free plan\tYes\nSSO\tNo","We don't offer a free plan for teams.\nPersonal\nFree plan"})
+            Expect(says("Free plan",text)==true,"a denial of something else hides a value: "+text);
+        Expect(says("$12","Team is $12 a month, no contract")==true && says("$12","No contract, $12 a month")==true && says("14-day trial","No 14-day trial")==false && says("14-day trial","We don't have a 14-day trial")==false &&
+            says("$12","No contract - $12 a month")==true && says("No.",page)==null && says("None",page)==null && says("Not found.",page)==null,"a number is found unless its own words are denied");
         var names=new[]{"Capital","Population","Free plan"};
         Expect(DeskProof.Words(names,new[]{"Lisbon","10,639,726","yes"},page)=="2 values found on its source page","every value that can be looked for is there: "+DeskProof.Words(names,new[]{"Lisbon","10,639,726","yes"},page));
         Expect(DeskProof.Words(names,new[]{"Lisbon","10.6 million","no"},page)=="Not on its source page as written: Population","a value that is not there as written is named");

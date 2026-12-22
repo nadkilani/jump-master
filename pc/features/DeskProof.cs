@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 static class DeskProof {
     public const int PageChars=600000;   // the most of a page's text that is read
@@ -117,18 +118,44 @@ static class DeskProof {
         foreach(char c in flat)if(!Sign(c))b.Append(c);
         return b.ToString();
     }
-    // Whether a reported value is in a page's text (given as Flat, with a space at each end):
+    // Words that deny what stands with them. "No free plan" and "Free plan" are opposites, and so
+    // is a page's "Free plan" with "No" in the next cell. Which words a denial reaches is not
+    // always sure; then the value is not said to be found.
+    const string Denies=@"(?:\b(?:no|not|none|nor|neither|never|without|cannot|non|unavailable)\b|n['\u2019]t\b)";
+    // Where one thing said ends and the next begins. Not inside a number.
+    const string Break=@"(?:(?<![0-9])[,.:;]|[,.:;](?![0-9])|[!?()\[\]|\t\r\n\u2014]|(?<=\S[ \u00A0])[-\u2013](?=\s))";
+    const RegexOptions Plain=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+    static readonly Regex Denial=new Regex(Denies,Plain), Breaks=new Regex(Break,Plain),
+        Denied=new Regex(Denies+"(?:(?!"+Break+").)*",Plain),
+        // A stop before a small letter is an abbreviation's more often than a sentence's.
+        Sentence=new Regex(@"(?<=[.!?;])\s+(?![\p{Ll}\s])|[\r\n]+",RegexOptions.CultureInvariant),
+        BareDenial=new Regex(@"\A\W*(?:no|none|never|unavailable|not\s+\w+)\W*\z",Plain);
+    // Text as Flat compares it, with its breaks kept, so that "SSO: No" and the "Free plan"
+    // under it never read as "no free plan".
+    static string Said(string text){return String.Join(" | ",Breaks.Split(text).Select(Flat).Where(s=>s!=""));}
+    // A page's text without the sentences and table rows that deny something, and without a line or a
+    // question that the next one answers with a no.
+    static string Undenied(string text){
+        var said=Sentence.Split(text).Where(s=>s.Trim()!="").ToArray();
+        return String.Join("\n",said.Where((s,i)=>!Denial.IsMatch(s) &&
+            (i+1==said.Length || !(BareDenial.IsMatch(said[i+1]) || (s.TrimEnd().EndsWith("?",StringComparison.Ordinal) && Denial.IsMatch(said[i+1]))))));
+    }
+    // Whether a reported value is in a page's text:
     // the value as a whole; or, when it holds numbers, every one of them (the words around a
     // number are the model's own: "$12 per user per month" for a page's "$12 user / mo"); or,
     // when it holds none, every word of it that says something. An amount given with a sign
     // ("$15", "20%") is found only with that sign; a number given bare is found with or
-    // without one. null when there is nothing to look for: an empty value, "not found", a bare
-    // yes or no.
-    public static bool? OnPage(string value,string page){
+    // without one. A value that denies something is found only where the page says the whole of
+    // it, and one that does not is never found in words the page denies. null when there is
+    // nothing to look for: an empty value, "not found", a bare yes or no.
+    public static bool? OnPage(string value,string text){
         string v=Flat(value);
         var words=v.Split(' ').Where(w=>w.Any(Char.IsDigit) || (w.Length>=3 && !Small.Contains(w))).Distinct().ToArray();
         if(words.Length==0)return null;
-        string bare=Bare(page);
+        if(Denial.IsMatch(value))return (" "+Said(text)+" ").IndexOf(" "+Said(value)+" ",StringComparison.Ordinal)>=0;
+        // The words around a number are the model's own, so there only the number must stand undenied:
+        // what a denial says to the end of its part of the sentence is left out.
+        string page=" "+Flat(words.Any(w=>w.Any(Char.IsDigit))?Denied.Replace(text,"no "):Undenied(text))+" ", bare=Bare(page);
         Func<string,bool> on=w=>(w.Any(Sign)?page:bare).IndexOf(" "+w+" ",StringComparison.Ordinal)>=0;
         if(on(v))return true;
         var numbers=words.Where(w=>w.Any(Char.IsDigit)).ToArray();
@@ -136,11 +163,10 @@ static class DeskProof {
     }
     // What to say of a row whose source page was read. null when no value could be looked for.
     public static string Words(string[] names,string[] cells,string pageText){
-        string page=" "+Flat(pageText)+" ";
         var missing=new List<string>();
         int found=0;
         for(int i=0;i<names.Length && i<cells.Length;i++){
-            bool? on=OnPage(cells[i],page);
+            bool? on=OnPage(cells[i],pageText??"");
             if(on==true)found++;
             else if(on==false)missing.Add(names[i]);
         }

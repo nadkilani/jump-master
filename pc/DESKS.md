@@ -64,7 +64,11 @@ source is not a page the desk had open. A number is found whole, however its dig
 grouped (10,639,726 and 10 639 726 are the same; 10.6 million is not), an amount with its
 decimals (€12 is not found on a page that says €12,50), and with its sign: $15 is not found on a page that says $10 and, elsewhere, "15 pipelines". The
 words around a number are the model's own and are not looked for; a value without a
-number is looked for by its words. This says what is on the page, not what is true: a
+number is looked for by its words. A value that denies something ("No free plan", "$12, no
+contract") is found only where the page says the whole of it. Words the page denies do not
+count: "Free plan" is not found in "No free plan", in a table row that says No, or in any
+sentence with a no in it, even when the no is about something else. A heading such as "Not
+included" over a list is not seen. This says what is on the page, not what is true: a
 number the model rounded shows as not found as written, a bare yes or no is not looked
 for, and a page can be wrong. The page is read as the desk left it, so a price shown only
 after a switch the desk pressed and pressed back is not found. The browser goes nowhere
