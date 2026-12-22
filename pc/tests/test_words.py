@@ -17,8 +17,8 @@ PC = Path(__file__).resolve().parents[1]
 PROPER = {
     # Microsoft Office apps the workspace tools name
     "Excel", "Word", "PowerPoint",
-    # A day and two cities in the sample text the workspace self-checks search
-    "Friday", "Austin", "Portland",
+    # Days and two cities in the sample text the workspace and Due this week self-checks search
+    "Tuesday", "Thursday", "Friday", "Austin", "Portland",
     # The product, Jump Master, and the platform
     "Jump", "Master", "PC", "Windows",
     # File formats offered in save dialogs

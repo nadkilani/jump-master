@@ -186,4 +186,4 @@ def test_only_these_files_touch_the_saved_link():
     PrivateDraft.cs masks it in a draft, like a key."""
     named = {p.name for p in (PC / "features").rglob("*.cs") if ".DueLink" in p.read_text(encoding="utf-8")}
     named |= {p.name for p in PC.glob("*.cs") if ".DueLink" in p.read_text(encoding="utf-8")}
-    assert named == {"DueLink.cs", "PrivateDraft.cs"}
+    assert named == {"DueLink.cs", "Due.cs", "PrivateDraft.cs"}
