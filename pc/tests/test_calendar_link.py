@@ -183,7 +183,7 @@ def test_an_unexpected_failure_says_nothing_of_the_link(monkeypatch, capfdbinary
 
 def test_only_these_files_touch_the_saved_link():
     """The link is a secret: a request to the worker, a log or another feature has no use for it.
-    PrivateDraft.cs masks it in a draft, like a key."""
+    PrivateDraft.cs masks it in a draft, like a key; DueHome.cs has a made-up one in its self-test."""
     named = {p.name for p in (PC / "features").rglob("*.cs") if ".DueLink" in p.read_text(encoding="utf-8")}
     named |= {p.name for p in PC.glob("*.cs") if ".DueLink" in p.read_text(encoding="utf-8")}
-    assert named == {"DueLink.cs", "Due.cs", "PrivateDraft.cs"}
+    assert named == {"DueLink.cs", "Due.cs", "DueHome.cs", "PrivateDraft.cs"}
