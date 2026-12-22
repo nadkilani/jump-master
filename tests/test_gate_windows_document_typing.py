@@ -1,9 +1,9 @@
-"""Typing a page into Word or Notepad on Windows.
+"""Typing a page into Word on Windows.
 
 The words of a document are not an action: "please submit the report by Friday"
 sends nothing, and a line break there starts a line. Both asked, for every
 paragraph. They still ask wherever the gate cannot tell that the text lands in
-the document of a document app, and on the whole desktop a line break inside a
+the page of a Word document, and on the whole desktop a line break inside a
 text still does: another window can come to the front before it goes out."""
 
 import asyncio
@@ -41,10 +41,9 @@ def assess(monkeypatch, line, app, *targets, gate=OneApp, decider=None, platform
 
 
 @pytest.mark.parametrize("decider", [None, LocalDecider()], ids=["none", "local"])
-@pytest.mark.parametrize("app,focus", [("WINWORD.EXE", WORD), ("notepad", NOTEPAD)])
 @pytest.mark.parametrize("line", [LINE, LINES])
-def test_a_page_typed_into_a_document_does_not_ask(monkeypatch, line, app, focus, decider):
-    assert assess(monkeypatch, line, app, focus, decider=decider).action == "allow"
+def test_a_page_typed_into_word_does_not_ask(monkeypatch, line, decider):
+    assert assess(monkeypatch, line, "WINWORD.EXE", WORD, decider=decider).action == "allow"
 
 
 @pytest.mark.parametrize("line", [LINE, LINES])
@@ -66,6 +65,13 @@ def test_a_page_typed_into_a_document_does_not_ask(monkeypatch, line, app, focus
         ("winword", [dict(WORD, dialog="Email this document")]),
         ("winword", [{"role": "field", "title": "Ask Copilot"}]),
         ("winword", [SECURE]),
+        ("winword", [{"role": "field", "title": "Subject line:", "multiline": True}]),
+        ("winword", [{"role": "document", "title": "Subject line:", "multiline": True}]),
+        ("winword", [{"role": "document", "title": "Find what:", "multiline": True}]),
+        ("winword", [{"role": "document", "multiline": True}]),  # no name
+        ("notepad", [NOTEPAD]),  # perhaps a script: the client does not send the window's title
+        ("notepad", [{"role": "field", "title": "File name:", "multiline": True}]),
+        ("excel", [{"role": "field", "title": "Formula Bar", "multiline": True}]),
     ],
 )
 def test_everywhere_else_it_asks_as_before(monkeypatch, line, app, targets):
@@ -114,7 +120,5 @@ def test_a_shared_mail_and_the_whole_desktop_ask(monkeypatch):
         drive(monkeypatch, SCRIPT, lambda line: OUTLOOK, first=OUTLOOK, shared="OUTLOOK", task=TASK)
     )
     assert ran == [] and asked
-    ran, asked = asyncio.run(
-        drive(monkeypatch, SCRIPT, lambda line: WORD, first=WORD, app_after="winword", task=TASK)
-    )
+    ran, asked = asyncio.run(drive(monkeypatch, SCRIPT, lambda line: WORD, first=WORD, app_after="winword", task=TASK))
     assert ran == [] and asked

@@ -1415,6 +1415,23 @@ def element_surroundings(el: dict) -> list[str]:
     return out
 
 
+# Word's page as the Windows client names it. The search boxes and address
+# lines of Word's own dialogs can be documents too ("Find what:"), so the role
+# is not enough; a page with any other name (another language) asks.
+WORD_PAGE = re.compile(r"(?i)^page \d+ content$")
+
+
+def word_page(el: dict) -> bool:
+    """The page of a Word document, in no dialog."""
+    names = element_names(el)
+    return (
+        str(el.get("role") or "") == "document"
+        and bool(names)
+        and all(WORD_PAGE.match(n) for n in names)
+        and not element_dialog(el)
+    )
+
+
 def editor_text_area(el: dict, app: str | None, platform: str | None = None) -> bool:
     """A multi-line text area or document where Return starts a new line:
     in a document app (`app` is its bundle id, on Windows its process name),
@@ -1463,18 +1480,16 @@ def return_may_send(el: object, app: str | None = None, platform: str | None = N
 
 
 def writes_document(cmd: Command, targets: Sequence[dict], app: str | None, platform: str | None) -> bool:
-    """Plain text typed into the document of a Windows document app (Word,
-    Notepad; never a code editor): every element it may land on is one
-    editor_text_area accepts, in no dialog, and the text holds no control
-    character but line breaks. Nothing in it can send, pay or delete."""
-    if platform != "windows" or cmd.verb not in TEXT_VERBS or windows_app(app) not in WINDOWS_DOCUMENT_APPS:
+    """Plain text typed into the page of a Word document on Windows: every
+    element it may land on is that page, and the text holds no control
+    character but line breaks. Nothing in it can send, pay or delete.
+
+    Word only. A file open in Notepad may be one that runs (x.bat), and the
+    client does not send the window's title, so nobody here can tell; a line
+    typed in Excel may be a formula that sends (=WEBSERVICE)."""
+    if platform != "windows" or cmd.verb != "type" or windows_app(app) != "winword":
         return False
-    els = SafetyGate._elements(cmd, targets)
-    return (
-        bool(els)
-        and all(editor_text_area(el, app, platform) and not element_dialog(el) for el in els)
-        and leaves_field_at(cmd.args["text"]) < 0
-    )
+    return bool(targets) and all(word_page(el) for el in targets) and leaves_field_at(cmd.args["text"]) < 0
 
 
 def is_focus_key(cmd: Command) -> bool:
@@ -1893,7 +1908,7 @@ class SafetyGate:
 
     @property
     def one_app(self) -> bool:
-        """Input can reach only the app `assess` is told of. False here: on
+        """Keys can reach only the app `assess` is told of. False here: on
         the whole desktop another window can come to the front after the check
         and before the text goes out, and a line break would press Return there."""
         return False
@@ -2252,6 +2267,8 @@ class SafetyGate:
                 plain = self.keys_down(cmd, held) <= {"return", "shift"}
                 pc = self.platform == "windows"
                 editor = app if plain and self.platform in ("macos", "windows") else None
+                if pc and self.one_app and not all(word_page(el) for el in targets):
+                    editor = None  # the one shared app is Word (SessionBrain._keys_app): its page, no other box
                 field = next(
                     (
                         el

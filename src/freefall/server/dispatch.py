@@ -21,7 +21,7 @@ from ..platforms import resolve_platform
 from ..act.events import sync_held
 from ..act.keys import normalize_key
 from ..redact import redact
-from ..safety.gate import MODIFIER_KEYS, SafetyGate, Verdict, _unside
+from ..safety.gate import MODIFIER_KEYS, SafetyGate, Verdict, _unside, windows_app
 from ..tasks.routines import Recording
 
 
@@ -127,6 +127,13 @@ def _reported_name(name: str) -> str:
 RECHECK_REASON = "this step may already have run before the task was changed"
 
 
+def keys_bound(s) -> bool:
+    """Keys go to the target app's process only: Background mode with a target
+    app, or Private capture. In Drive with Screen capture they go to whatever
+    is in front, target app or not."""
+    return bool(s.target_app) and (s.mode == "background" or bool(s.private_capture))
+
+
 class WireGate(SafetyGate):
     def __init__(self, session, decider):
         self.s = session
@@ -154,7 +161,7 @@ class WireGate(SafetyGate):
 
     @property
     def one_app(self) -> bool:
-        return bool(self.s.target_app) and not self.s.local
+        return keys_bound(self.s) and not self.s.local
 
     def reported_held(self) -> set[str]:
         """Keys the client says are down (client.state `held`), named as the
@@ -616,19 +623,19 @@ class SessionBrain(Brain):
         target's pid there). In Drive with Screen capture, or without a
         target, keys follow the app in front or the app last pointed at, and a
         click on a covered part of a window moves them."""
-        s = self.executor.s
-        return bool(s.target_app) and (s.mode == "background" or bool(s.private_capture))
+        return keys_bound(self.executor.s)
 
     def _keys_app(self) -> str | None:
         """The app key lines go to, as the client names it. A Windows client
         bound to one app names none in client.state (it is always that one:
         its keys and its focus report reach no other process), so that app's
-        own name counts there; without it every Return in a shared Word or
-        Notepad asked. A Mac's target_app is a display name, never a bundle id."""
+        own name counts there if it is Word; without it every Return in a
+        shared Word asked. Every other shared app asks as before (a file open
+        in Notepad may be a script, and its window's title is not sent)."""
         s = self.executor.s
         app = s.state.get("frontmost_bundle")
-        if app is None and resolve_platform(s.platform) == "windows":
-            app = s.target_app
+        if app is None and keys_bound(s) and resolve_platform(s.platform) == "windows":
+            app = s.target_app if windows_app(s.target_app) == "winword" else None
         return app if isinstance(app, str) and len(app) <= 255 else None
 
     async def front_bundle(self):
