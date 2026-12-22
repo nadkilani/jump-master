@@ -6,12 +6,32 @@ using System;
 // services' places in App.cs Names. No text made here holds any part of a key.
 static class KeyRules {
     const int Gemini=3;
+    public const string NotPlain="This key holds a character that no key has, such as a curly quote. Copy the key again and paste it here.";
+
+    // A key as the service gave it: without the quotes, spaces and line breaks that a mail,
+    // a chat or a settings file puts around it. What is inside the key stays as it is.
+    public static string Clean(string raw){
+        string k=raw??"";
+        int from=0,to=k.Length;
+        while(from<to && Around(k[from]))from++;
+        while(to>from && Around(k[to-1]))to--;
+        return k.Substring(from,to-from);
+    }
+    // Straight and curly quotes, a backtick, and what shows as a space or as nothing.
+    static bool Around(char c){
+        return Char.IsWhiteSpace(c) || "\"'`\u201C\u201D\u201E\u2018\u2019\u201A\u00AB\u00BB\u200B\uFEFF".IndexOf(c)>=0;
+    }
+    // Only plain ASCII can go in a request's key header: anything else fails there with a coding error.
+    public static bool Plain(string key){
+        foreach(char c in key??"")if(c<' ' || c>'~')return false;
+        return true;
+    }
 
     // Unambiguous API key prefixes: pasting a key for another service switches to it
     // automatically instead of failing with a 401 on the user's first task.
     // Bare "sk-" is intentionally not matched (shared by DeepSeek and custom servers).
     public static int Vendor(string raw){
-        string k=(raw??"").Trim();
+        string k=Clean(raw);
         if(k.Length<20)return -1;
         if(k.StartsWith("AIza",StringComparison.Ordinal) && k.Length>=30)return 3;        // Google Gemini
         if(k.StartsWith("AQ.",StringComparison.Ordinal))return 3;                         // Google Gemini, keys made since 28 May 2026
@@ -29,6 +49,7 @@ static class KeyRules {
     // Why the first screen does not send this key to Google, or null when it may. A shape
     // nobody knows may: only Google can say whether it is a Gemini key.
     public static string NotForGoogle(string key,string[] names){
+        if(!Plain(Clean(key)))return NotPlain;
         return ForAnother(key)?"This key is for "+names[Vendor(key)]+", not Google Gemini. It was not sent. To add it, press the link below: Use another service.":null;
     }
 }

@@ -48,10 +48,11 @@ partial class Desktop {
             Vendor.SelectedIndex=p.Vendor; SelectVendor();
         },delegate(Profile p){
             int v=Vendor.SelectedIndex;
-            p.Vendor=v; p.Models[v]=Model.Text.Trim(); p.Keys[v]=Secret.Password.Trim();
+            p.Vendor=v; p.Models[v]=Model.Text.Trim(); p.Keys[v]=KeyRules.Clean(Secret.Password);
         },delegate{
             int v=Vendor.SelectedIndex;
             if(v!=0 && String.IsNullOrWhiteSpace(Model.Text))return SettingProblem(Model,"Enter the model name.");
+            if(!KeyRules.Plain(KeyRules.Clean(Secret.Password)))return SettingProblem(Secret,KeyRules.NotPlain);
             // A key that looks like another service's is still saved: the paste above already
             // offered the switch, and a server that takes such a key must stay usable.
             return null;

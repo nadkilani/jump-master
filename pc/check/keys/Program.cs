@@ -28,9 +28,27 @@ static class Program {
         Expect(KeyRules.NotForGoogle(null,names)==null && KeyRules.NotForGoogle("",names)==null,"no key, nothing to say");
     }
 
+    static void Around(){
+        string key=Fake("AI"+"za");
+        foreach(var copied in new[]{key,"\""+key+"\"","'"+key+"'","\u201C"+key+"\u201D","\u2018"+key+"\u2019","\u201E"+key+"\u201C","\u00AB\u00A0"+key+"\u00A0\u00BB",
+            "`"+key+"`"," \t"+key+"\r\n","\r\n \" "+key+" \" \n","\uFEFF"+key+"\u200B","\""+key})
+            Expect(KeyRules.Clean(copied)==key && KeyRules.Plain(KeyRules.Clean(copied)),"what is around a key goes: "+copied);
+        Expect(KeyRules.Clean(null)=="" && KeyRules.Clean("")=="" && KeyRules.Clean(" \u201C\u201D ")=="","nothing but quotes is no key");
+        Expect(KeyRules.Clean("a\"b c")=="a\"b c","what is inside a key stays");
+        // A quoted key is still known by its service.
+        Expect(KeyRules.ForAnother("\u201C"+Fake("sk-"+"proj-")+"\u201D"),"a quoted key of another service");
+        // What a request header cannot carry is said, not sent.
+        foreach(var odd in new[]{"\u201D","\u00E9","\u2013","\n","\u200B"}){
+            string bad=key+odd+"xx";
+            Expect(!KeyRules.Plain(bad) && KeyRules.NotForGoogle(bad,names)==KeyRules.NotPlain,"not plain: U+"+((int)odd[0]).ToString("X4"));
+        }
+        Expect(KeyRules.Plain("") && KeyRules.Plain(null) && KeyRules.Plain("aZ09-_.~!"),"plain");
+    }
+
     static int Main(string[] args){
         names=args;
         OtherServices();
+        Around();
         if(failures>0)return 1;
         Console.WriteLine("key rules: "+checks+" checks passed");
         return 0;

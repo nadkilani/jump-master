@@ -31,12 +31,12 @@ static class FirstKeyRules {
 
     // Text with the shape of a Gemini key: the only text taken from the clipboard without a press on Paste.
     public static bool LooksLikeKey(string text){
-        return text!=null && shape.IsMatch(text.Trim());
+        return text!=null && shape.IsMatch(KeyRules.Clean(text));
     }
     // Text worth a check when the person pasted or typed it themselves: one word, long enough to be a key.
     public static bool WorthChecking(string text){
         if(text==null)return false;
-        text=text.Trim();
+        text=KeyRules.Clean(text);
         return text.Length>=20 && text.Length<=1024 && text.IndexOfAny(new[]{' ','\t','\r','\n'})<0;
     }
     // Why the microphone did not open, with what to do. Live goes on muted: requests can still be typed.
@@ -181,7 +181,7 @@ partial class Desktop {
     void TakeCopiedKey(){
         if(keyChecking || Busy || !OfflineStart || !Home.IsVisible)return;
         string text;
-        try{text=(copiedText()??"").Trim();}
+        try{text=KeyRules.Clean(copiedText());}
         catch(Exception){return;}   // another program holds the clipboard: Paste still works
         if(!FirstKeyRules.LooksLikeKey(text) || text==keyTried)return;
         PutKey(text);
@@ -189,7 +189,7 @@ partial class Desktop {
     void PasteKey(){
         if(keyChecking)return;
         string text;
-        try{text=(copiedText()??"").Trim();}
+        try{text=KeyRules.Clean(copiedText());}
         catch(Exception){text="";}
         if(text==""){SayKey("Nothing is copied yet. Copy the key in Google AI Studio first.",true);KeyBox.Focus();return;}
         if(!FirstKeyRules.WorthChecking(text)){SayKey("What is copied does not look like a key. Copy the key in Google AI Studio and try again.",true);KeyBox.Focus();return;}
@@ -210,7 +210,7 @@ partial class Desktop {
         if(KeyBlock.IsVisible)KeyBox.Focus();
     }
     async void CheckKey(string key){
-        key=(key??"").Trim();
+        key=KeyRules.Clean(key);
         if(keyChecking || key=="" || key==keyTried)return;
         // Another service's key never goes to Google. It stays in the field.
         string why=KeyRules.NotForGoogle(key,Names);
@@ -332,6 +332,11 @@ partial class Desktop {
                 throw new Exception("First key: Use another service did not take the pasted key along");
             ReturnHome();
 
+            // A key with a curly quote inside is not sent, and the line says what to do.
+            copied="AIza"+new string('x',20)+"\u201D"+new string('x',14);
+            PasteKey();
+            if(asked.Count!=1 || KeyStatus.Text!=KeyRules.NotPlain)throw new Exception("First key: a key that is not plain text was sent");
+
             // A late success must never save a key or reset new settings.
             var normalCheck=keyCheck;
             var late=new TaskCompletionSource<SetupResult>();
@@ -349,7 +354,7 @@ partial class Desktop {
             keyCheck=normalCheck;
             // A key that works: saved, Gemini becomes the service, and Start Live is the button.
             string good="AQ.Ab8"+new string('c',40);
-            copied=good;answers.Enqueue(SetupResult.Ready("Google Gemini answered in 0.4 s."));
+            copied=" \u201C"+good+"\u201D\r\n";answers.Enqueue(SetupResult.Ready("Google Gemini answered in 0.4 s."));
             PasteKey();
             await Task.Yield();
             if(asked.Count!=2 || asked[1]!=good)throw new Exception("First key: the pasted key was not checked");
