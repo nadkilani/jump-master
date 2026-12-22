@@ -176,6 +176,17 @@ static class Program {
         new[]{"search for "+new string('b',41)+" in customers",null},
         new[]{"search for it in customers",null},
         new[]{"search for everyone in customers",null},
+        new[]{"search for all in customers",null},
+        new[]{"search for both in customers",null},
+        new[]{"search for none in customers",null},
+        new[]{"search for nobody in customers",null},
+        new[]{"search for neither in customers",null},
+        new[]{"search for more in customers",null},
+        new[]{"search for another in customers",null},
+        new[]{"search for other in customers",null},
+        new[]{"search for others in customers",null},
+        new[]{"search for out in customers",null},
+        new[]{"search for mine in customers",null},
     };
     static void Check(SavedRoutine[] saved,string[] c){
         var m=RoutineRules.Match(c[0],saved);
@@ -208,7 +219,12 @@ static class Program {
         var twice=new[]{Saved("Compare","find Ana in the list and in the archive",2,2)};
         Check(twice,new[]{"find Ben in the list and in the archive","exact","find Ben in the list and in the archive",""});
         Check(twice,new[]{"find Ben in the archive and in the list",null});
-        Check(new[]{Saved("Pair","compare Ana with the file of Ana",2)},new[]{"compare Ben with the file of Ben",null});
+        // The saved word stands elsewhere too: a new one would leave the old one there.
+        var pair=new[]{Saved("Pair","compare Ana with the file of Ana",2)};
+        Check(pair,new[]{"compare Ben with the file of Ben",null});
+        Check(pair,new[]{"compare Ben with the file of Ana",null});
+        Check(pair,new[]{"compare Ana with the file of Ana","exact","compare Ana with the file of Ana",""});
+        Check(new[]{Saved("Own","find Ana and open Ana\u2019s file",2)},new[]{"find Ben and open Ana's file",null});
         var two=new[]{Saved("Two","find Ana near Austin",2,4)};
         Check(two,new[]{"find Ben near Portland","exact","find Ben near Portland",""});
         Expect(RoutineRules.Match("find Ben near Portland",two).Values.SequenceEqual(new[]{"Ben","Portland"}),"two values, in order");
@@ -220,6 +236,14 @@ static class Program {
         // A plan that points at no word is never matched.
         Check(new[]{Saved("Broken","search for Ana",4)},new[]{"search for Ana",null});
         Expect(RoutineRules.StepWords("Type word 3 of the task into field \"Search\"","search for Ben")=="Type \"Ben\" into field \"Search\"","a typed step shows its word");
+        // The question says what goes unused, what a second run would undo, and that no answer comes.
+        var steps=new[]{"Press button \"Settings\"","Press checkbox \"Dark mode\""};
+        Expect(RoutineRules.Notes(RoutineRules.Match("search for Ben in customers",Person),steps).SequenceEqual(new[]{
+            "Step 2 switches a setting: if it is already on, this turns it off.","It repeats these steps and gives no answer."}),"a switch and no answer");
+        Expect(RoutineRules.Notes(RoutineRules.Match("search for Ben in customers but not paid",Person),new[]{"Press button \"a checkbox\""}).SequenceEqual(new[]{
+            "This routine would not use these words: \u201cbut not paid\u201d.","It repeats these steps and gives no answer."}),"words left over, no switch");
+        Expect(RoutineRules.Notes(RoutineRules.Match("search Ben in customers",Person),new string[0])[0]==
+            "This routine was saved with the word \u201cfor\u201d, which you left out.","a word left out");
         Expect(RoutineRules.StepWords("Press button \"word 3 of the task\"","search for Ben")=="Press button \"word 3 of the task\"","another step stays as it is");
     }
 

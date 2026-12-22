@@ -9,11 +9,12 @@ using System.Text.RegularExpressions;
 // any OS (pc/tests/test_follow_up_rules.py). pc/features/Routines.cs applies them.
 //
 // A routine types words of its saved task into search fields; each such word is a
-// blank. Strict on purpose, because an ordinary task must never turn into a routine:
+// blank. The person is always asked before a match runs. Strict all the same, so that
+// ordinary tasks are not met with a question:
 //   Exact  every other word is the same, in the same order, whatever the case and the
 //          punctuation at the end of a word, and each new value is one plain word.
 //   Near   the same, but a few words are left over or one small word is missing. The
-//          person is asked, and sees the words that would go unused.
+//          question shows them.
 //   null   anything else, and whenever two routines or two readings fit.
 // The brain reads the filled task again and has the last word on each value: its lists of
 // private and risky words are not copied here (src/freefall/tasks/routines.py, _word).
@@ -25,10 +26,10 @@ sealed class SavedRoutine {
 
 sealed class RoutineMatch {
     public SavedRoutine Routine;
-    public bool Exact;
     public string Request;            // the saved task with the new values in its blanks
     public string[] Values;           // the new values, in the order of their blanks
     public string Unused="", Missing="";   // Near: the words it would leave out, or the one the person left out
+    public bool Exact{get{return Unused.Length==0 && Missing.Length==0;}}
 }
 
 static class RoutineRules {
@@ -40,7 +41,7 @@ static class RoutineRules {
     static readonly HashSet<string> Turn=Set("but not no never except excluding without unless only just and or then if instead minus skip please now again also don't");
     static readonly HashSet<string> Small=Set("a an the my this that these those for in on of to from at by with as when until who which where");
     // Words that point at something else are never a value.
-    static readonly HashSet<string> Pointing=Set("it its them they him her me us you something anything everything someone anyone everyone nothing here there");
+    static readonly HashSet<string> Pointing=Set("it its them they him her me us you something anything everything someone anyone everyone nothing here there all both none nobody neither more another other others out mine");
     static readonly HashSet<string> Search=Set("search find look filter");
 
     static string[] Split(string text){return (text??"").Split((char[])null,StringSplitOptions.RemoveEmptyEntries);}
@@ -121,17 +122,30 @@ static class RoutineRules {
                 continue;
             }
             if(Key(words[i])==Key(word)){values.Add(words[i]);continue;}
-            if(!IsValue(word))return null;
+            // The saved word elsewhere in the task ("compare Ana with Ana's file") would still say the old one.
+            var old=Key(words[i]);
+            if(!IsValue(word) || words.Where((w,j)=>j!=i).Any(w=>Key(w)==old || Key(w)==old+"'s"))return null;
             filled[i]=Bare(word);values.Add(filled[i]);same=false;
         }
-        bool exact=unused.Length==0 && missing.Length==0;
+        var match=new RoutineMatch{Routine=r,Request=String.Join(" ",filled),Values=values.ToArray(),Unused=unused,Missing=missing};
         // In other than the saved words, the words around the blanks must say what the routine does:
         // "go to Ana" or "open Ana" would otherwise take over "go to settings".
-        if(!(exact && same)){
+        if(!(match.Exact && same)){
             var said=words.Where((w,i)=>!blank[i]).Select(Key).Where(k=>!IsSmall(k) && !Polite.Contains(k)).ToList();
             if(said.Count<2 && !said.Any(Search.Contains))return null;
         }
-        return new RoutineMatch{Routine=r,Exact=exact,Request=String.Join(" ",filled),Values=values.ToArray(),Unused=unused,Missing=missing};
+        return match;
+    }
+
+    // What the question says besides the steps. `steps`: the saved lines ("Press checkbox \"Dark mode\"").
+    public static string[] Notes(RoutineMatch match,string[] steps){
+        var notes=new List<string>();
+        if(match.Unused.Length>0)notes.Add("This routine would not use these words: \u201c"+match.Unused+"\u201d.");
+        if(match.Missing.Length>0)notes.Add("This routine was saved with the word \u201c"+match.Missing+"\u201d, which you left out.");
+        for(int i=0;i<steps.Length;i++)
+            if(Regex.IsMatch(steps[i]??"","^Press (checkbox|AXCheckBox)\\b"))notes.Add("Step "+(i+1)+" switches a setting: if it is already on, this turns it off.");
+        notes.Add("It repeats these steps and gives no answer.");
+        return notes.ToArray();
     }
 
     // A saved step in plain words, with the word it types ("Type word 3 of the task into ...").

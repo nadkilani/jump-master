@@ -22,10 +22,10 @@ using System.Windows.Controls;
 // in, never in Guide. The brain checks each control again before acting and
 // stops at the first one that changed. Settings lists them to rename or delete.
 //
-// The same task asked for again in the person's words runs it too, with a new word
-// where a step types one (RoutineRules.cs). If some of the words would go unused
-// a question comes first. Only for a task the person starts: not in hands-free, Live,
-// Guide or Drive, not on Resume, and not for an MCP client.
+// The same task asked for again in the person's words, with a new word where a step
+// types one (RoutineRules.cs), asks first: run the routine, or do it as a task. It never
+// runs unasked, because the same words may want something else now. Only for a task the person
+// starts: not in hands-free, Live, Guide or Drive, not on Resume, and not for an MCP client.
 partial class Desktop {
     class RoutineEntry {
         public string Name, App, Plan;   // Plan: the worker's portable steps, as JSON
@@ -41,8 +41,7 @@ partial class Desktop {
     Dictionary<string,object> routineOffer; string[] routineOfferSteps; string routineOfferTask;
     RoutineEntry routineRun;               // the routine this task runs
     string routineRunTask, routineRunPlan; // the task it was matched to, and its steps with the new words
-    RoutineMatch routineAsked;             // set when the person's own words asked for it, not run <name>
-    string routineAsTask;                  // words whose routine failed: sent again, they are an ordinary task
+    string routineAsTask;                  // words answered with Do as a task: not asked about again before they start
     Func<RoutineMatch,RoutineEntry,string> askRoutine;   // "run", "task" or "" for neither; the self-test answers it
     FrameworkElement routineCard;
     TextBlock routineFacts;
@@ -65,20 +64,8 @@ partial class Desktop {
             routineOfferSteps=e.Data.TryGetValue("steps",out steps) && steps is IEnumerable?((IEnumerable)steps).OfType<string>().ToArray():new string[0];
             routineOfferTask=e.Text;
         });
-        TaskStarting+=plan=>{
-            ForgetRoutineOffer();
-            if(!RoutineRuns(plan) || routineAsked==null)return;
-            // Say it where the task is shown: its row at home and the companion's caption.
-            string runs=RoutineTitle(routineAsked);
-            Add("Routine",Ui.Facts(runs,StepCount(routineRun.Steps.Length)));
-            SetState("routine",Ui.Facts("Routine",runs),StateBusy+5);
-        };
+        TaskStarting+=delegate{ForgetRoutineOffer();routineAsTask=null;};
         TaskEnded+=r=>{
-            ClearState("routine");
-            if(routineRun!=null && routineAsked!=null && r.Outcome=="failed"){
-                routineAsTask=routineRunTask;
-                Add("Routine","Send the same words again to do it as an ordinary task.");
-            }
             bool offer=r.Outcome=="done" && r.Mode==2 && routineRun==null && routineOffer!=null && routineOfferSteps.Length>0;
             routineRun=null;
             if(!offer)ForgetRoutineOffer();
@@ -96,9 +83,9 @@ partial class Desktop {
             Safely("Could not save routines",WriteRoutines);
         };
 
-        // "run <name>", or the saved task in the person's words: this task runs a saved routine.
+        // "run <name>", or a yes to the question the saved words bring: this task runs a saved routine.
         AddRunCheck(delegate(RunPlan plan){
-            routineRun=null;routineAsked=null;
+            routineRun=null;
             var r=FindRoutine(plan.Task);
             if(r==null){MatchRoutine(plan);return null;}
             if(plan.Mode==1)return "Routines repeat steps, so they run in Background or as a dry run. Guide never acts.";
@@ -115,14 +102,14 @@ partial class Desktop {
             // Only the task the run check matched: a declined or refused run leaves routineRun set.
             if(!RoutineRuns(plan))return null;
             int n=routineRun.Steps.Length;
-            return "Routine "+(routineAsked==null?routineRun.Name:RoutineTitle(routineAsked))+": "+(n==1?"1 saved step":n+" saved steps")+". Jump Master checks each control again before it acts and stops at the first one that changed.";
+            return "Routine "+routineRun.Name+": "+(n==1?"1 saved step":n+" saved steps")+". Jump Master checks each control again before it acts and stops at the first one that changed.";
         });
 
         AddSettingsSection("Routines",660,delegate{
             routineRows=new StackPanel();
             var s=new StackPanel();
             s.Children.Add(routineRows);
-            s.Children.Add(Ui.Note(RoutinesWhere+" To run one, type run and its name, or ask for it in the words you saved."));
+            s.Children.Add(Ui.Note(RoutinesWhere+" To run one, type run and its name, or ask in the words you saved."));
             return s;
         },delegate(Profile p){
             routinePending=routineList.Select(r=>new RoutineEntry{Name=r.Name,App=r.App,Plan=r.Plan,Steps=r.Steps}).ToList();
@@ -176,25 +163,22 @@ partial class Desktop {
         catch(InvalidOperationException){return new Dictionary<string,object>();}
     }
     void MatchRoutine(RunPlan plan){
-        bool again=plan.Task==routineAsTask;
-        routineAsTask=null;
-        if(again || (plan.Mode!=0 && plan.Mode!=2) || plan.Vendor==0 || plan.Live || plan.ReviewPointer || String.IsNullOrEmpty(plan.App) ||
+        if(plan.Task==routineAsTask || (plan.Mode!=0 && plan.Mode!=2) || plan.Vendor==0 || plan.Live || plan.ReviewPointer || String.IsNullOrEmpty(plan.App) ||
            live || liveOn || paused || replaying || mcpTaskId>0 || guideActRun!=null || handoffRunIdentity!=null)return;
         var here=routineList.Where(r=>String.Equals(r.App,plan.App,StringComparison.Ordinal)).ToList();
         if(here.Count==0)return;
         var match=RoutineRules.Match(plan.Task,here.Select(r=>SavedOf(r.Name,PlanOf(r))));
         if(match==null)return;
         var entry=here.First(r=>r.Name==match.Routine.Name);
-        if(!match.Exact){
-            string answer=askRoutine(match,entry);
-            if(answer!="run"){
-                if(answer!="task")plan.Task="";   // nothing starts; the words stay in the field
-                return;
-            }
+        string answer=askRoutine(match,entry);
+        if(answer!="run"){
+            if(answer=="task")routineAsTask=plan.Task;
+            else plan.Task="";   // nothing starts; the words stay in the field
+            return;
         }
         var filled=PlanOf(entry);
         filled["request"]=match.Request;
-        routineRun=entry;routineAsked=match;routineRunTask=plan.Task;routineRunPlan=json.Serialize(filled);
+        routineRun=entry;routineRunTask=plan.Task;routineRunPlan=json.Serialize(filled);
     }
     string AskRoutine(RoutineMatch match,RoutineEntry entry){
         string answer="";
@@ -203,25 +187,26 @@ partial class Desktop {
         try{dialog.ShowDialog();}finally{reviewing=false;}
         return answer;
     }
-    // The question: the routine, its steps with the new word, and the words that would go unused.
+    // The question: the routine, its steps with the new word, and what it would leave out or undo.
+    // Enter runs it only when every word is used; Esc always cancels.
     Window RoutineQuestion(RoutineMatch match,RoutineEntry entry,Action<string> answered){
         var dialog=RoutineWindow("Run a routine");
         var stack=new StackPanel{Margin=Theme.WindowPad};
         var heading=Ui.Text("Run "+RoutineTitle(match)+"?",Theme.SayLarge,Token.Ink);heading.TextWrapping=TextWrapping.Wrap;heading.TextTrimming=TextTrimming.None;
         stack.Children.Add(heading);
-        string left=match.Unused.Length>0?"This routine would not use these words: \u201c"+match.Unused+"\u201d.":
-            "This routine was saved with the word \u201c"+match.Missing+"\u201d, which you left out.";
-        var unused=Ui.Text(left,Theme.Body,Token.Ink);unused.TextWrapping=TextWrapping.Wrap;unused.TextTrimming=TextTrimming.None;unused.Margin=Theme.Above;
-        stack.Children.Add(unused);
         stack.Children.Add(RoutineSteps(entry.Steps,match.Request));
+        foreach(var note in RoutineRules.Notes(match,entry.Steps)){
+            var line=Ui.Text(note,Theme.Body,Token.Ink);line.TextWrapping=TextWrapping.Wrap;line.TextTrimming=TextTrimming.None;line.Margin=Theme.Above;
+            stack.Children.Add(line);
+        }
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=Theme.ActionsRow};
         var cancel=Ui.Secondary("Cancel","Cancel and start nothing",delegate{dialog.Close();});
-        cancel.IsCancel=true;cancel.IsDefault=true;cancel.Margin=Theme.After;
+        cancel.IsCancel=true;cancel.IsDefault=!match.Exact;cancel.Margin=Theme.After;
         var task=Ui.Secondary("Do as a task","Do it as an ordinary task, with all your words",delegate{answered("task");dialog.Close();});task.Margin=Theme.After;
-        var run=Ui.Primary("Run it anyway","Run the routine as shown here",delegate{answered("run");dialog.Close();});
+        var run=Ui.Primary("Run it","Run the routine as shown here",delegate{answered("run");dialog.Close();});run.IsDefault=match.Exact;
         buttons.Children.Add(cancel);buttons.Children.Add(task);buttons.Children.Add(run);stack.Children.Add(buttons);
         dialog.Content=stack;
-        dialog.Loaded+=delegate{cancel.Focus();};
+        dialog.Loaded+=delegate{(match.Exact?run:cancel).Focus();};
         return dialog;
     }
     Window RoutineWindow(string title){
@@ -241,7 +226,7 @@ partial class Desktop {
     static string RoutineChanges(SavedRoutine r){
         var words=r.Request.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
         var change=r.Blanks.Where(b=>b>=1 && b<=words.Length).Distinct().Select(b=>words[b-1]).ToList();
-        return change.Count==0?"It does the same each time you ask in these words.":
+        return change.Count==0?"Ask in the same words to be offered it again.":
             String.Join(" and ",change)+" can change each time. Ask in the same words with another one.";
     }
     static string RoutineNameProblem(string name){
@@ -396,9 +381,9 @@ partial class Desktop {
             // The offer card clears with the activity.
             ShowRoutineCard(true);Back();
             if(routineCard.Visibility==Visibility.Visible || routineOffer!=null)throw new Exception("The routine offer outlived the cleared activity");
-        }finally{routineList=saved;routineRun=null;routineAsked=null;routineAsTask=null;askRoutine=AskRoutine;ForgetRoutineOffer();}
+        }finally{routineList=saved;routineRun=null;routineAsTask=null;askRoutine=AskRoutine;ForgetRoutineOffer();}
     }
-    // The saved task asked for again in the person's words, and the question when some would go unused.
+    // The saved task asked for again in the person's words, and the question it always brings.
     async Task CheckRoutineWords(){
         const string plan="{\"request\":\"search for ana in customers\",\"target\":\"notepad\",\"steps\":[{\"action\":\"type\",\"role\":\"AXSearchField\",\"label\":\"search\",\"word\":3},{\"action\":\"press\",\"role\":\"button\",\"label\":\"open\"}]}";
         var entry=new RoutineEntry{Name="find a person",App="notepad",Plan=plan,Steps=new[]{"Type word 3 of the task into field \"search\"","Press button \"open\""}};
@@ -406,25 +391,38 @@ partial class Desktop {
         if(!RoutineChanges(SavedOf("",PlanOf(entry))).StartsWith("ana can change each time."))throw new Exception("Saving does not say which word can change");
         int asked=0;string answer="";
         askRoutine=(m,r)=>{asked++;return answer;};
-        // The same words with a new one run it, unasked, and the brain gets the new task under the routine's name.
+        // Never unasked: not with every word the same, and not with a new one. A task keeps every word and is not asked again.
+        foreach(var words in new[]{"search for ana in customers","search for ben in customers"}){
+            answer="";asked=0;
+            var same=new RunPlan{Task=words,App="notepad",Mode=2,Vendor=1};
+            if(RoutineFields(same).ContainsKey("routine") || asked!=1 || same.Task!="")throw new Exception("The saved words ran a routine unasked");
+            answer="task";
+            for(int i=0;i<2;i++){
+                same.Task=words;
+                if(RoutineFields(same).ContainsKey("routine") || asked!=2 || same.Task!=words)throw new Exception("Do as a task was not one press");
+            }
+            routineAsTask=null;
+        }
+        // Yes gives the brain the new task under the routine's name.
+        answer="run";asked=0;
         var run=new RunPlan{Task="SEARCH for ben in customers",App="notepad",Mode=2,Vendor=1};
         var fields=RoutineFields(run);
         var sent=fields.ContainsKey("routine")?(IDictionary<string,object>)((Dictionary<string,object>)fields["routine"])["plan"]:null;
-        if(asked!=0 || run.Task!="SEARCH for ben in customers" || sent==null || (string)sent["request"]!="search for ben in customers" || (string)fields["task"]!="run find a person")
+        if(asked!=1 || run.Task!="SEARCH for ben in customers" || sent==null || (string)sent["request"]!="search for ben in customers" || (string)fields["task"]!="run find a person")
             throw new Exception("The saved task with a new word did not run the routine");
         if(entry.Plan!=plan)throw new Exception("Running a routine changed the saved one");
-        if(!approvalHooks.Select(h=>h(run)).Any(s=>s!=null && s.StartsWith("Routine find a person with ben: 2 saved steps.")))throw new Exception("The approval does not name the routine and the new word");
-        // Words left over: asked first. Cancel starts nothing, a task keeps every word, and only yes runs it.
+        if(!approvalHooks.Select(h=>h(run)).Any(s=>s!=null && s.StartsWith("Routine find a person: 2 saved steps.")))throw new Exception("The approval does not name the routine");
+        // Words left over. Cancel starts nothing, a task keeps every word, and only yes runs it.
         const string near="search for ben in customers but not the paid ones";
         foreach(var a in new[]{"","task","run"}){
-            answer=a;asked=0;
+            answer=a;asked=0;routineAsTask=null;
             run=new RunPlan{Task=near,App="notepad",Mode=2,Vendor=1};
             fields=RoutineFields(run);
             if(asked!=1 || fields.ContainsKey("routine")!=(a=="run") || run.Task!=(a==""?"":near))throw new Exception("The routine question answered \""+a+"\" was not followed");
         }
         if(SavedOf("",PlanOf(new RoutineEntry{Plan="{broken"})).Request!="")throw new Exception("An unreadable plan was read");
-        // Never in Guide or Drive, in another app, for an MCP client or on Resume; and words that just failed are a task.
-        asked=0;
+        // Never in Guide or Drive, in another app, for an MCP client or on Resume.
+        asked=0;routineAsTask=null;
         foreach(var other in new[]{new RunPlan{Mode=1,App="notepad"},new RunPlan{Mode=3,App="notepad"},new RunPlan{Mode=2,App="calc"}}){
             other.Task=near;other.Vendor=1;
             if(RoutineFields(other).ContainsKey("routine") || asked!=0)throw new Exception("A routine took over a task in mode "+other.Mode+" in "+other.App);
@@ -432,22 +430,21 @@ partial class Desktop {
         run=new RunPlan{Task=near,App="notepad",Mode=2,Vendor=1};
         mcpTaskId=1;try{MatchRoutine(run);}finally{mcpTaskId=0;}
         paused=true;try{MatchRoutine(run);}finally{paused=false;}
-        routineAsTask=near;MatchRoutine(run);
-        if(asked!=0 || routineAsTask!=null)throw new Exception("A routine took over a task it must leave alone");
-        // The question names the routine, its steps with the new word and the unused words; Cancel is Enter, Esc and the bordered button.
-        var match=RoutineRules.Match(near,new[]{SavedOf(entry.Name,PlanOf(entry))});
-        foreach(var want in new[]{new[]{"Cancel",""},new[]{"Do as a task","task"},new[]{"Run it anyway","run"}}){
+        if(asked!=0)throw new Exception("A routine took over a task it must leave alone");
+        // The question names the routine, its steps with the new word and the unused words. Esc cancels; so does Enter when words are left over.
+        foreach(var want in new[]{new[]{"Cancel","",near},new[]{"Do as a task","task",near},new[]{"Run it","run",near},new[]{"Run it","run","search for ben in customers"}}){
             answer="";
+            var match=RoutineRules.Match(want[2],new[]{SavedOf(entry.Name,PlanOf(entry))});
             var dialog=RoutineQuestion(match,entry,a=>answer=a);
             dialog.Show();
             try{
                 await Settle();
                 if(want[1]=="")Look("routine-question",dialog,0,true);
                 var words=FindAll<TextBlock>(dialog).Select(t=>t.Text??"").ToList();
-                if(!words.Contains("Run find a person with ben?") || !words.Contains("Type \"ben\" into field \"search\"") || !words.Any(t=>t.Contains("but not the paid ones")))
+                if(!words.Contains("Run find a person with ben?") || !words.Contains("Type \"ben\" into field \"search\"") || !RoutineRules.Notes(match,entry.Steps).All(words.Contains))
                     throw new Exception("The routine question does not say what would happen: "+String.Join(" | ",words));
-                var safe=FindAll<Button>(dialog).Where(b=>b.IsDefault || b.IsCancel).ToList();
-                if(safe.Count!=1 || !safe[0].IsDefault || !safe[0].IsCancel || (string)safe[0].Content!="Cancel" || Ui.Filled(safe[0]))throw new Exception("Cancel is not the default of the routine question");
+                string enter=(string)FindAll<Button>(dialog).Single(b=>b.IsDefault).Content,esc=(string)FindAll<Button>(dialog).Single(b=>b.IsCancel).Content;
+                if(esc!="Cancel" || enter!=(want[2]==near?"Cancel":"Run it"))throw new Exception("Enter is "+enter+" and Esc is "+esc+" in the routine question");
                 FindAll<Button>(dialog).First(b=>(string)b.Content==want[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if(answer!=want[1])throw new Exception(want[0]+" answered \""+answer+"\"");
             }finally{dialog.Close();}
