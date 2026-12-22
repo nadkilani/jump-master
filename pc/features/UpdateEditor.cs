@@ -38,8 +38,11 @@ static class UpdateRevision {
     public static void SetValue(DeskSheet.Table table,int rowIndex,int columnIndex,string value){
         var row=table.Rows[rowIndex];
         string text=value??"";
+        if(columnIndex>=row.Cells.Length || (columnIndex<0?row.Notes:row.Cells[columnIndex])==text)return;
         if(columnIndex<0)row.Notes=text;
-        else if(columnIndex<row.Cells.Length)row.Cells[columnIndex]=text;
+        else row.Cells[columnIndex]=text;
+        // The old outcome vouched for the old figure. An unfinished row still says why it is unfinished.
+        if(!row.Edited)row.Outcome=(row.Finished || row.Outcome==""?"":row.Outcome+". ")+DeskSheet.EditedByHand;
     }
 
     public static string DisplayTitle(string title,DeskSheet.Table table){
@@ -119,8 +122,9 @@ partial class Desktop {
             if(source==host.recentUpdate)research=host.recentResearch;
             title=UpdateRevision.DisplayTitle(updateTitle,working);
 
-            bool aiDraft=working.LocalOrigin==LiveDraftOrigin || working.LocalOrigin==NotesDraftOrigin;
-            string heading=working.LocalOrigin==LiveDraftOrigin?"Review live draft":aiDraft?"Review draft":"Revise update";
+            // A saved update still names the draft it came from, but it is no longer one.
+            bool aiDraft=source!=host.recentUpdate && (working.LocalOrigin==LiveDraftOrigin || working.LocalOrigin==NotesDraftOrigin);
+            string heading=!aiDraft?"Revise update":working.LocalOrigin==LiveDraftOrigin?"Review live draft":"Review draft";
             bool wide=working.Columns.Length>=3;
             Window=new Window{
                 Title=heading,
@@ -301,10 +305,10 @@ partial class Desktop {
                         throw new OperationCanceledException();
                 }
                 string folder=await Task.Run(delegate{return UpdateFiles.Save(parent,topic,output);});
-                if(closed || owner.closing || owner.sessionLocked)return folder;
+                if(closed || owner.closing)return folder;
                 owner.RememberUpdate(title,snapshot,DescribeEdits(),research);
                 owner.DeskSay("Revised update saved",folder+"\nThe email is a text draft. Nothing was sent.");
-                if(!owner.testing){
+                if(!owner.testing && !owner.sessionLocked){
                     try{using(Process.Start(new ProcessStartInfo(folder){UseShellExecute=true})){}}
                     catch(System.ComponentModel.Win32Exception){}
                     catch(InvalidOperationException){}
@@ -417,6 +421,20 @@ partial class Desktop {
                 !slideXml.Contains("https://example.test/status") || !slideXml.Contains("ready on Friday") ||
                 !draftText.Contains("92%") || draftText.Contains("85%") || !draftText.Contains("https://example.test/status"))
                 throw new InvalidOperationException("The revised update did not regenerate all three files with the new figure");
+            if(!sheetXml.Contains(DeskSheet.EditedByHand) || !ReadPackageText(book,"/xl/worksheets/sheet2.xml").Contains("1 row edited by hand"))
+                throw new InvalidOperationException("The workbook does not say a row was edited by hand");
+            // Research: only the changed row loses its outcome, and the draft says so beside the figure.
+            var research=new DeskSheet.Table{Columns=new[]{"Price"}};
+            research.Rows.Add(DeskSheet.RowFor("Alpha","Price: $14; Source: https://alpha.example",null,"Finished. Found on its page",true,research.Columns));
+            research.Rows.Add(DeskSheet.RowFor("Beta","Price: $20; Source: https://beta.example",null,"Finished",true,research.Columns));
+            research.Rows.Add(DeskSheet.RowFor("Gamma","","Closed","Problem",false,research.Columns));
+            UpdateRevision.SetValue(research,0,0,"$15");
+            UpdateRevision.SetValue(research,1,0,"$20");
+            UpdateRevision.SetValue(research,2,0,"$9");
+            string mail=File.ReadAllText(Path.Combine(UpdateFiles.Save(outDir,"research",research),"Draft.txt"));
+            if(research.Rows[0].Outcome!=DeskSheet.EditedByHand || research.Rows[1].Outcome!="Finished" ||
+                research.Rows[2].Outcome!="Problem. "+DeskSheet.EditedByHand || !mail.Contains("$15 (edited by hand)") || mail.Contains("$20 (edited"))
+                throw new InvalidOperationException("A research figure changed by hand kept the research outcome");
             if(File.ReadAllText(file)!=data || loaded.Rows[0].Cells[0]!="85%")
                 throw new InvalidOperationException("The revision editor changed the original file or source table");
             if(!editor.Cleared || recentUpdate==null || recentUpdate.Rows[0].Cells[0]!="92%" ||

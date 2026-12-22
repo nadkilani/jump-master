@@ -27,7 +27,8 @@ static class UpdateCorrection {
     sealed class Extracted { public string Verb, Body; public bool Compound; }
 
     const int MaxRequestChars=500;
-    const string UpdateNoun=@"(?:my|the|that|this)\s+(?:(?:last|latest|recent|previous)\s+)?update\b(?!\s+(?:file|files|folder|folders|window|windows|app|apps|email|emails|draft|drafts|message|messages|settings|check|checks|service|dialog|page|schedule|policy|button|menu|panel|tab|screen)\b)";
+    // "the update" alone is ordinary words in any task. Only the last update is this table.
+    const string UpdateNoun=@"(?:my|the|that|this)\s+(?:last|latest|recent|previous)\s+update\b(?!\s+(?:file|files|folder|folders|window|windows|app|apps|email|emails|draft|drafts|message|messages|settings|check|checks|service|dialog|page|schedule|policy|button|menu|panel|tab|screen)\b)";
     const string PrepAnchor=@"(?:in|on|for)\s+"+UpdateNoun;
     const string Verbs=@"change|set|update|correct|revise|fix|edit|replace";
     const RegexOptions Ci=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
@@ -36,7 +37,7 @@ static class UpdateCorrection {
     static readonly Regex PoliteTail=new Regex(@"(?:\s*,?\s*\bplease)+$",Ci);
     static readonly Regex PrefixAnchor=new Regex(@"^"+PrepAnchor+@"(?:\s*[,:-]\s*|\s+)(?<rest>.+)$",Ci);
     static readonly Regex ColonAnchor=new Regex(@"^(?<verb>correct|revise|fix|edit|update|change)\s+(?:my|the|that|this)\s+(?:last|latest|recent|previous)\s+update\s*:\s*(?<rest>.+)$",Ci);
-    static readonly Regex PossessiveAnchor=new Regex(@"^(?<verb>"+Verbs+@")\s+(?:my|the|that|this)\s+(?:(?:last|latest|recent|previous)\s+)?update's\s+(?<body>.+)$",Ci);
+    static readonly Regex PossessiveAnchor=new Regex(@"^(?<verb>"+Verbs+@")\s+(?:my|the|that|this)\s+(?:last|latest|recent|previous)\s+update's\s+(?<body>.+)$",Ci);
     static readonly Regex LeadVerb=new Regex(@"^(?<verb>"+Verbs+@")(?:\s+(?<body>.+)|\s*)$",Ci);
     static readonly Regex SuffixAnchor=new Regex(@"^(?<body>.+?)(?:\s*,\s*|\s+)"+PrepAnchor+@"$",Ci);
     static readonly Regex MidAnchor=new Regex(@"^(?<before>.+?)(?:\s*,\s*|\s+)"+PrepAnchor+@"(?:\s*,\s*|\s+)(?<after>(?:from|to|with)\b.*)$",Ci);
@@ -625,6 +626,11 @@ partial class Desktop {
             !UpdateCorrection.Matches("Change mobile app launch date to Friday in my last update") ||
             !UpdateCorrection.Matches("Change website progress in my last update to 92 percent") ||
             UpdateCorrection.Matches("Change website progress to 92 percent") ||
+            UpdateCorrection.Matches("Set a reminder for the update") ||
+            UpdateCorrection.Matches("Change the title in the update") ||
+            UpdateCorrection.Matches("Edit the slide for this update") ||
+            UpdateCorrection.Matches("In the update change the title to launch") ||
+            UpdateCorrection.Matches("Change the update's title to launch") ||
             UpdateCorrection.Matches("Revise my last update") ||
             UpdateCorrection.Matches("What changed in my last update?"))
             throw new InvalidOperationException("Update correction anchor checks failed");

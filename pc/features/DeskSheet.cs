@@ -17,12 +17,14 @@ using System.Text.RegularExpressions;
 static class DeskSheet {
     public const int MostColumns=8, ColumnChars=40, CellChars=2000;
     public const string SourceName="Source", TaskName="Task", ColumnsName="Columns", ItemsName="Items";
+    public const string EditedByHand="Edited by hand";
     static readonly string[] Kept={"Item",SourceName,"Notes","Result","Outcome"};
 
     public sealed class Row {
         public string Item="", Source="", Notes="", Outcome="";
         public string[] Cells=new string[0];
         public bool Finished;
+        public bool Edited {get{return Outcome.EndsWith(EditedByHand,StringComparison.Ordinal);}}
     }
     public sealed class Table {
         public string[] Columns=new string[0];
@@ -330,6 +332,8 @@ static class DeskFiles {
             about.Add(new[]{"Review",table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+". Both are kept."});
             foreach(var line in table.Review)about.Add(new[]{"",line});
         }
+        int edited=table.Rows.Count(r=>r.Edited);
+        if(edited>0)about[2][1]+=", "+edited+(edited==1?" row":" rows")+" edited by hand";
         Write(path,delegate(Package file){
             var book=Add(file,"/xl/workbook.xml",SheetType+"sheet.main+xml",Head+"<workbook xmlns=\""+SheetMain+"\" xmlns:r=\""+Rel+"\">"+
                 "<bookViews><workbookView/></bookViews><sheets><sheet name=\"Comparison\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"About\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");

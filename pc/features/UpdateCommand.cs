@@ -60,12 +60,17 @@ partial class Desktop {
 
     bool TryUpdateCommand(string text,bool fromVoice){
         var intent=UpdateCommand.Match(text);
-        if(intent==UpdateIntent.None)return false;
+        // With no update to correct, the words are an ordinary task.
+        if(intent==UpdateIntent.None || (intent==UpdateIntent.Correct && recentUpdate==null))return false;
         bool playback=fromVoice && !closing && (overlap || DateTime.UtcNow<quietAfter ||
             (speaker!=null && speaker.State==System.Speech.Synthesis.SynthesizerState.Speaking));
         if(!UpdateCommand.Allowed(fromVoice,live && ScopeAlive(),muted,playback,
-            UpdateCommandBusy(),sessionLocked,UpdateCommandReviewing(),savingUpdate,mcpTaskId>0))
+            UpdateCommandBusy(),sessionLocked,UpdateCommandReviewing(),savingUpdate,mcpTaskId>0)){
+            // Say why, except to a locked screen or to words that were not meant for the app.
+            if(!closing && !sessionLocked && !(fromVoice && (muted || playback)))
+                Add("Issue","Wait for the current task or review to finish, then try again.");
             return true;
+        }
         if(!fromVoice)Prompt.Clear();
         if(intent==UpdateIntent.FromFile)PickUpdateFile(UpdatePickerOwner());
         else if(intent==UpdateIntent.FromCells)OpenUpdatePaste();
@@ -77,8 +82,7 @@ partial class Desktop {
                 return true;
             }
             OpenDesks();
-            if(recentUpdate==null)DeskSay("Last update","Create an update in this chat first.");
-            else ReviewUpdateCorrection(text,recentUpdateTitle,recentUpdate);
+            ReviewUpdateCorrection(text,recentUpdateTitle,recentUpdate);
         }
         else ShowResearchUpdate();
         return true;
@@ -142,6 +146,11 @@ partial class Desktop {
             deskOutFolder=dir;
             Restore();Back();
 
+            // With no update in this chat a correction stays in the task box for the agent.
+            Prompt.Text="Change website progress to 92 percent in my last update";
+            if(recentUpdate!=null || TryUpdateCommand(Prompt.Text,false) || Prompt.Text=="")
+                throw new InvalidOperationException("A correction with no update did not stay a task");
+
             // Regular task box: picker cancel must not save or fall back to a model.
             updateFilePicker=delegate{pickerCalls++;return null;};
             Prompt.Text="create an update from a file";
@@ -196,6 +205,14 @@ partial class Desktop {
             await Run();
             Prompt.Clear();
             reviewing=false;
+            lastError="";
+            savingUpdate=true;
+            Prompt.Text="create an update from a file";
+            await Run();
+            savingUpdate=false;
+            if(!lastError.StartsWith("Wait for the current task",StringComparison.Ordinal) || Prompt.Text=="")
+                throw new InvalidOperationException("A blocked update command said nothing");
+            Prompt.Clear();
             if(pickerCalls!=2 || Busy || finished)
                 throw new InvalidOperationException("Blocked state triggered an update command");
 
