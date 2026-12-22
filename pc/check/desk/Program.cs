@@ -125,10 +125,37 @@ static class Program {
         "<p id=s style='position:fixed;left:0;top:300px'></p><p id=t style='position:fixed;left:0;top:400px'>0</p>"+
         "<script>s.textContent=innerWidth+'x'+innerHeight;onmousemove=function(v){t.textContent=v.clientX+','+v.clientY}</script>";
 
+    // Made-up pages on this computer: a path, the status it is sent with and what it holds.
+    sealed class Site:IDisposable {
+        readonly System.Net.HttpListener listener=new System.Net.HttpListener();
+        public readonly string Url;
+        public Site(Func<string,KeyValuePair<int,string>> page){
+            var free=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);
+            free.Start();Url="http://127.0.0.1:"+((System.Net.IPEndPoint)free.LocalEndpoint).Port+"/";free.Stop();
+            listener.Prefixes.Add(Url);listener.Prefixes.Add(Url.Replace("127.0.0.1","localhost"));listener.Start();
+            Task.Run(delegate{
+                try{
+                    while(true){
+                        var asked=listener.GetContext();
+                        string path=asked.Request.Url.AbsolutePath;
+                        var answer=path=="/favicon.ico"?Sent(404,""):page(path);
+                        var bytes=System.Text.Encoding.UTF8.GetBytes(answer.Value);
+                        asked.Response.StatusCode=answer.Key;asked.Response.ContentType="text/html; charset=utf-8";
+                        asked.Response.OutputStream.Write(bytes,0,bytes.Length);asked.Response.Close();
+                    }
+                }catch(Exception){}   // closed
+            });
+        }
+        public void Dispose(){listener.Close();}
+    }
+    static string PortOf(string path){return path.Substring(path.LastIndexOf('/')+1);}
+    static KeyValuePair<int,string> Sent(int status,string html){return new KeyValuePair<int,string>(status,html);}
+
     static async Task Browser(string exe,string extra){
         string folder=Path.Combine(Path.GetTempPath(),"jump-master-desk-check");
         var clock=Stopwatch.StartNew();
-        var browser=await DeskBrowser.Start(exe,folder,120,extra);
+        // No page here reaches another computer: the check services' frames are named and never loaded.
+        var browser=await DeskBrowser.Start(exe,folder,120,(extra+" \"--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost\" --no-proxy-server").Trim());
         DeskLink link=null;
         string profile=browser.Profile;
         try{
@@ -182,6 +209,74 @@ static class Program {
                 whole.Contains("Count") && !whole.Contains("color:red") && !whole.Contains("forged"),"a source's text has its frames and shadow roots: "+whole);
             Expect(!(await link.ReadApart("document.body.innerText")).Contains("Inside the frame"),"the page's own text alone has neither");
             await link.Read("(function(){var f=document.querySelector('iframe');f.parentNode.removeChild(f);return 1})()");
+            // A results page adds its own words to its address as it opens and writes its prices after that.
+            // Named as a source by the address it was opened with, it is still read, prices and all.
+            using(var site=new Site(path=>Sent(200,path=="/deep/list"?"<script>location.replace('/')</script>":path=="/"?"<title>Front</title><p>Today only $54</p>":path=="/list"?"<title>List</title><p>Example Inn</p><script>history.replaceState(0,'','/list?q=an%20inn&v=1');"+
+                "setTimeout(function(){document.body.append('$54')},900)</script>":"<title>Other</title><p>Example Inn $99</p>"))){
+                string list=site.Url+"list?q=an+inn";
+                await link.Go(list);
+                Expect(await Until(()=>link.Address.EndsWith("v=1"),8000) && link.Had(list),"the site renamed its page: "+link.Address);
+                await link.Go(site.Url+"other");
+                Expect(await Until(()=>link.Address.EndsWith("/other"),8000),"another page opened: "+link.Address);
+                string prices=await link.SourceText(list,8000,t=>t.Contains("$54"));
+                Expect(prices!=null && prices.Contains("$54") && !prices.Contains("$99"),"a source its site renamed is not read whole: "+prices);
+                // One that its site sends to the front page is not read there.
+                string gone=await link.SourceText(site.Url+"deep/list",2500,t=>t.Contains("$54"));
+                Expect(gone==null && DeskProof.Address(link.Address)==DeskProof.Address(site.Url),"the front page is read as a source that is gone: "+gone+" at "+link.Address);
+                string never=await link.SourceText(site.Url+"other",1500,t=>false);
+                Expect(never!=null && never.Contains("$99"),"a page that opened is read though it does not hold the answer: "+never);
+                await link.Go(Page);
+                Expect(await Reads(link,"document.title","Desk check",15000),"back on the first page");
+                await link.Read("n.textContent='no',1");
+            }
+            // Pages that ask for a person, read as they are shown.
+            Site asks=null;
+            using(var site=asks=new Site(path=>{
+                int n;
+                if(!Int32.TryParse(path.Substring(1),out n))return Sent(200,"<button>I am here</button>");   // what a frame of the other name holds
+                return Sent((int)Pages[n][1],((string)Pages[n][2]).Replace("OTHER",asks.Url.Replace("127.0.0.1","localhost")));
+            }))
+                for(int n=0;n<Pages.Length;n++){
+                    await link.Go(site.Url+n);
+                    string at=site.Url+n, look="";
+                    DeskPerson.Page seen=null;
+                    for(var waited=Stopwatch.StartNew();waited.ElapsedMilliseconds<8000;await Task.Delay(50)){
+                        if(link.Address!=at)continue;
+                        look=await link.ReadApart(DeskPerson.Look);seen=DeskPerson.Read(look);
+                        if(DeskProof.Address(link.Address)==DeskProof.Address(site.Url+n) && seen.Ready && seen.Kind==(DeskPerson.Kind)Pages[n][3] && (seen.Kind!=DeskPerson.Kind.None || !seen.Maybe || waited.ElapsedMilliseconds>3000))break;
+                    }
+                    Expect(seen!=null && seen.Kind==(DeskPerson.Kind)Pages[n][3],"not taken for what it is: "+Pages[n][0]+": "+look);
+                    // A desk goes on by itself from none that is a check, refuses, or asks for a code or a password.
+                    if(Pages[n].Length>4)Expect(seen.Secret==(bool)Pages[n][4] && seen.Past!=seen.Secret,"a field for a code is not known, or another is taken for one: "+Pages[n][0]+": "+look);
+                }
+            // What a check may ask of the person's pointer reaches the page as a pointer: a press that lasts, a drag
+            // with its way, and the same inside a frame of another site, where such checks live.
+            const string holds="<body style='margin:0'><div id=h style='position:fixed;left:0;top:0;width:200px;height:60px;background:%23ccc'></div><div id=k style='position:fixed;left:0;top:100px;width:40px;height:40px;background:%23888;touch-action:none'></div>"+
+                "<p style='position:fixed;left:0;top:150px;margin:0;font:20px monospace'>some words to select</p><script>var t0,x0,n=0,say=function(w){(parent==self?function(v){window.told=(window.told||'')+v}:function(v){parent.postMessage(v,'*')})(w)};"+
+                "h.onpointerdown=function(e){t0=performance.now()};h.onpointerup=function(e){say(e.isTrusted&&performance.now()-t0>600?'held ':'short ')};"+
+                "k.onpointerdown=function(e){x0=e.clientX;k.setPointerCapture(e.pointerId)};k.onpointermove=function(e){if(e.buttons==1)n++};k.onpointerup=function(e){say(e.clientX-x0==150&&n>=5?'dragged ':'jumped '+n+' ')};</script>";
+            using(var site=new Site(path=>Sent(200,path=="/holds"?holds.Replace("%23","#"):"<body style='margin:0'><script>window.told='';onmessage=function(e){told+=e.data}</script>"+
+                "<iframe src='http://localhost:PORT/holds' style='position:fixed;left:300px;top:200px;width:500px;height:300px;border:0'></iframe>".Replace("PORT",PortOf(path)))))
+                foreach(bool framed in new[]{false,true}){
+                    double left=framed?300:0, top=framed?200:0;
+                    await link.Go(site.Url+(framed?"in/"+new Uri(site.Url).Port:"holds"));
+                    Expect(await Reads(link,framed?"String(told)":"typeof say",framed?"":"function",8000),"the page with things to hold opened");
+                    await Task.Delay(1000);
+                    link.Mouse("mouseMoved",left+50,top+30,"none",0,0,0);
+                    link.Mouse("mousePressed",left+50,top+30,"left",1,1,0);await Task.Delay(800);link.Mouse("mouseReleased",left+50,top+30,"left",0,1,0);
+                    link.Mouse("mousePressed",left+20,top+120,"left",1,1,0);
+                    for(int step=1;step<=15;step++){link.Mouse("mouseMoved",left+20+step*10,top+120,"none",1,0,0);await Task.Delay(20);}
+                    link.Mouse("mouseReleased",left+170,top+120,"left",0,1,0);
+                    Expect(await Reads(link,"told","held dragged ",5000),"a press that lasts and a drag "+(framed?"inside another site's frame":"on the page"));
+                    if(framed)continue;
+                    link.Mouse("mousePressed",2,161,"left",1,1,0);
+                    for(int step=1;step<=8;step++){link.Mouse("mouseMoved",2+step*12,161,"none",1,0,0);await Task.Delay(20);}
+                    link.Mouse("mouseReleased",98,161,"left",0,1,0);
+                    Expect((await link.Read("String(getSelection())")).StartsWith("some wor"),"words are selected by dragging over them: "+await link.Read("String(getSelection())"));
+                }
+            await link.Go(Page);
+            Expect(await Reads(link,"document.title","Desk check",15000),"the first page again");
+            await link.Read("n.textContent='no',1");
             // A new tab is followed, and closing it goes back to the one before.
             var made=await link.Call("Target.createTarget",DeskLink.Args("url","data:text/html,<title>Second tab</title>"),false);
             Expect(await Reads(link,"document.title","Second tab",8000),"the link followed a new tab");
@@ -242,9 +337,86 @@ static class Program {
         }
         return table;
     }
+    // Pages that ask whether a person is there, and pages that only look like it (pc/features/DeskPerson.cs). All made up.
+    static readonly object[][] Pages={
+        // what it is, status, its page, what it is taken for
+        new object[]{"a check with its box",200,"<title>Please verify that you are a real user</title><h1>Please confirm that you are a real user.</h1><iframe title=c src='https://www.google.com/recaptcha/enterprise/anchor?k=x' width=304 height=78></iframe>",DeskPerson.Kind.Check},
+        new object[]{"a check that is one frame",403,"<title>shop.example</title><style>body{margin:0}</style><iframe src='https://geo.captcha-delivery.com/captcha/?x=1' style='width:100vw;height:100vh;border:0'></iframe>",DeskPerson.Kind.Check},
+        new object[]{"a check behind a refusal",429,"<title>Bot or not?</title><p>We can't tell if you're a human or a bot.</p>",DeskPerson.Kind.Check},
+        new object[]{"a check that loads",403,"<title>Just a moment...</title><p>Verify you are human by completing the action below.</p>",DeskPerson.Kind.Check},
+        new object[]{"press and hold",403,"<title>Access to this page has been denied</title><p>Press & Hold to confirm you are a human (and not a bot).</p><div id=px-captcha style='width:300px;height:60px'></div>",DeskPerson.Kind.Check},
+        new object[]{"unusual traffic",429,"<title>https://search.example</title><p>Our systems have detected unusual traffic. This page checks to see if it's really you sending the requests, and not a robot.</p>",DeskPerson.Kind.Check},
+        new object[]{"a plain refusal",403,"<title>Access denied</title><p>You don't have permission to see this page.</p>",DeskPerson.Kind.Refused},
+        new object[]{"too many requests",429,"<p>Too many requests</p>",DeskPerson.Kind.Refused},
+        new object[]{"a check answered 405",405,"<title>Human Verification</title><p>Let's confirm you are human</p><button>Begin</button>",DeskPerson.Kind.Check},
+        new object[]{"a check answered 405 in another language",405,"<title>shop.example</title><p>Lassen Sie uns das kurz bestätigen</p><button>Beginnen</button>",DeskPerson.Kind.Check},
+        new object[]{"a slider that is no frame",200,"<title>shop.example</title><div class='geetest_holder geetest_wind' style='width:320px;height:300px;background:#ddd'>Slide to finish</div>",DeskPerson.Kind.Check},
+        new object[]{"a check answered 202",202,"<p>One more step</p><iframe src='https://x.token.awswaf.com/captcha' width=300 height=80></iframe>",DeskPerson.Kind.Check},
+        new object[]{"a check with a box of its own and no refusal",200,"<title>One moment</title><p>Verify that you are a human</p><button>I am here</button>",DeskPerson.Kind.Check},
+        new object[]{"a puzzle open over a form",200,"<title>Contact us</title><input placeholder=Name><p>"+String.Join(" ",Enumerable.Repeat("Example Inn, 54 a night.",120))+"</p><iframe src='https://www.google.com/recaptcha/api2/bframe?k=x' style='position:fixed;left:300px;top:100px;width:400px;height:580px'></iframe>",DeskPerson.Kind.Check},
+        new object[]{"a check laid over a long page",200,"<title>Hotels</title><p>"+String.Join(" ",Enumerable.Repeat("Example Inn, 54 a night.",120))+"</p><div style='position:fixed;inset:0;background:#0008'><div role=dialog style='margin:200px auto;width:400px;background:#fff'>Press &amp; hold to confirm you are a human <button>Press</button></div></div>",DeskPerson.Kind.Check},
+        new object[]{"a page with a check's frame nobody can see",200,"<title>Hotels</title><p>Example Inn, 54 a night</p><iframe src='https://geo.captcha-delivery.com/captcha/?x=1' style='position:fixed;inset:0;width:100vw;height:100vh;border:0;opacity:0;pointer-events:none'></iframe>",DeskPerson.Kind.None},
+        new object[]{"a page with a check's frame behind it",200,"<title>Hotels</title><iframe src='https://geo.captcha-delivery.com/captcha/?x=1' style='position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:-1;pointer-events:none'></iframe><main style='position:relative;background:#fff;height:100vh'>Example Inn, 54 a night</main>",DeskPerson.Kind.None},
+        new object[]{"a form that was accepted",202,"<title>Thank you</title><p>We have your words</p><input type=email>",DeskPerson.Kind.None},
+        new object[]{"a page with a question laid over it",200,"<title>Hotels</title><p>"+String.Join(" ",Enumerable.Repeat("Example Inn, 54 a night.",120))+"</p><div role=dialog style='position:fixed;left:300px;top:200px;width:600px;height:400px;background:#fff'>Are you travelling with a robot? Tell us.</div>",DeskPerson.Kind.None},
+        new object[]{"an empty page",200,"<title>Empty</title>",DeskPerson.Kind.None},
+        new object[]{"a missing page",404,"<h1>Not found</h1>",DeskPerson.Kind.None},
+        new object[]{"a contact form with a small box",200,"<title>Contact us</title><p>Please confirm you are not a robot.</p><input placeholder=Name><input type=email><textarea></textarea>"+
+            "<iframe src='https://www.google.com/recaptcha/api2/anchor?k=x' width=304 height=78></iframe><button>Send</button>",DeskPerson.Kind.None},
+        new object[]{"a sign-up with one field and a box",200,"<title>Newsletter</title><p>Prove you are human</p><input type=email><iframe src='https://challenges.cloudflare.com/x' width=300 height=65></iframe>",DeskPerson.Kind.None},
+        new object[]{"a short page about robots",200,"<title>Are you a robot?</title><p>A quiz that asks whether you are a human or a robot. 12 questions.</p>",DeskPerson.Kind.None},
+        new object[]{"a shop that sells robots",200,"<title>Robot vacuum</title><p>$190. Not a robot you have to watch.</p>",DeskPerson.Kind.None},
+        new object[]{"a page with a badge",200,"<title>Hotels</title><p>Verify you are human? No need.</p><div class=grecaptcha-badge><iframe src='https://www.google.com/recaptcha/api2/anchor?size=invisible' width=256 height=60></iframe></div>",DeskPerson.Kind.None},
+        new object[]{"a check in a frame of a site nobody listed, refused",403,"<title>shop.example</title><style>body{margin:0}</style><iframe src='OTHERf' style='width:100vw;height:100vh;border:0'></iframe>",DeskPerson.Kind.Check},
+        new object[]{"a check in a frame of a site nobody listed, not refused",200,"<title>shop.example</title><style>body{margin:0}</style><iframe src='OTHERf' style='width:100vw;height:100vh;border:0'></iframe>",DeskPerson.Kind.Check},
+        new object[]{"a smaller one beside a line of words",200,"<title>shop.example</title><p>One more step</p><iframe src='OTHERf' width=400 height=500></iframe>",DeskPerson.Kind.Check},
+        new object[]{"a small one on a page that refuses",403,"<title>shop.example</title><p>One more step</p><iframe src='OTHERf' width=300 height=70></iframe>",DeskPerson.Kind.Check},
+        new object[]{"a page that is a PDF of another site",200,"<title>View</title><style>body{margin:0}</style><iframe src='https://files.example/list.pdf' style='width:100vw;height:100vh;border:0'></iframe>",DeskPerson.Kind.None},
+        new object[]{"a page that is a map of another site",200,"<title>View</title><style>body{margin:0}</style><iframe src='https://www.google.com/maps/embed?pb=x' style='width:100vw;height:100vh;border:0'></iframe>",DeskPerson.Kind.None},
+        new object[]{"a page that is a document in a viewer of another site",200,"<title>View</title><style>body{margin:0}</style><iframe src='https://docs.google.com/document/d/x/preview' style='width:100vw;height:100vh;border:0'></iframe>",DeskPerson.Kind.None},
+        new object[]{"a page that is a video of another site",200,"<title>View</title><style>body{margin:0}</style><iframe src='https://www.youtube.com/embed/x' style='width:100vw;height:100vh;border:0'></iframe>",DeskPerson.Kind.None},
+        new object[]{"a long page with a large frame of another site",200,"<title>Hotels</title><p>"+String.Join(" ",Enumerable.Repeat("Example Inn, 54 a night.",120))+"</p><iframe src='OTHERf' style='position:fixed;left:0;top:0;width:100vw;height:60vh'></iframe>",DeskPerson.Kind.None},
+        new object[]{"a box known only by its answer field",200,"<title>shop.example</title><div id=w></div><script>var h=document.createElement('div');h.attachShadow({mode:'closed'}).innerHTML='<div style=height:65px;width:300px;background:gray></div>';h.insertAdjacentHTML('beforeend','<input type=hidden name=cf-turnstile-response>');w.append(h)</script>",DeskPerson.Kind.Check},
+        new object[]{"a form with such a box",200,"<title>Contact us</title><p>Write to us</p><input placeholder=Name><textarea></textarea><div id=w></div><script>var h=document.createElement('div');h.attachShadow({mode:'closed'}).innerHTML='<div style=height:65px;width:300px;background:gray></div>';h.insertAdjacentHTML('beforeend','<input type=hidden name=cf-turnstile-response>');w.append(h)</script><button>Send</button>",DeskPerson.Kind.None},
+        new object[]{"letters to type",200,"<title>shop.example</title><p>Type the characters you see in this image</p><img alt='' width=200 height=70><input name=field><button>Continue</button>",DeskPerson.Kind.Check},
+        new object[]{"letters to type under a search field",200,"<title>shop.example</title><input type=search><p>Enter the letters shown in the picture</p><input name=field><button>Continue</button>",DeskPerson.Kind.Check},
+        new object[]{"a robot check with one field",200,"<title>shop.example</title><p>Sorry, we need to make sure you're not a robot.</p><input name=field><button>Continue</button>",DeskPerson.Kind.Check},
+        new object[]{"letters to type, laid over a long page",200,"<title>Hotels</title><p>"+String.Join(" ",Enumerable.Repeat("Example Inn, 54 a night.",120))+"</p><div role=dialog style='position:fixed;left:300px;top:200px;width:600px;height:400px;background:#fff'>Type the characters you see in this image <input name=field></div>",DeskPerson.Kind.Check},
+        new object[]{"unusual traffic from the person's network, not refused",200,"<title>search.example</title><p>We have seen unusual traffic from your computer network.</p>",DeskPerson.Kind.Check},
+        new object[]{"traffic on a road",200,"<title>Unusual traffic on the ring road</title><p>Unusual traffic on the ring road this morning. Leave early.</p>",DeskPerson.Kind.None,false},
+        new object[]{"a code that was sent",200,"<title>shop.example</title><p>Enter the code we sent you</p><input name=verificationCode>",DeskPerson.Kind.None,true},
+        new object[]{"a sign-in",200,"<title>shop.example</title><p>Sign in</p><input type=email><input type=password>",DeskPerson.Kind.None,true},
+        new object[]{"a search with a postcode",200,"<title>Hotels</title><p>Where to?</p><input name=postcode placeholder='Postal code'><input name=promoCode>",DeskPerson.Kind.None,false},
+        new object[]{"a long page that says all of it",403,"<title>Verify you are human: a history</title><p>"+String.Join(" ",Enumerable.Repeat("Sites ask you to press and hold to confirm you are a human.",40))+"</p>",DeskPerson.Kind.None},
+    };
+    static void Person(){
+        var look=DeskPerson.Read("1 1766406000123.4 complete 40 0 0 shop.example 0");
+        Expect(look.Kind==DeskPerson.Kind.Check && look.Doc=="1766406000123.4" && look.Ready && look.Length==40 && look.Fields==0,"a look at a page is read");
+        Expect(DeskPerson.Read("2 1 complete 0 0 0 - 0").Kind==DeskPerson.Kind.Refused && DeskPerson.Read("3 1 loading 0 0 0 - 0").Kind==DeskPerson.Kind.None && !DeskPerson.Read("3 1 loading 0 0 0 - 0").Ready,"a page that may still become a check is not one yet");
+        Expect(DeskPerson.Read("0 1 complete 40 1 0 - 0").Past && !DeskPerson.Read("0 1 complete 40 1 0 - 1").Past && !DeskPerson.Read("3 1 complete 40 0 0 - 0").Past && !DeskPerson.Read("1 1 complete 40 0 0 - 0").Past &&
+            !DeskPerson.Read("0 1 loading 40 0 0 - 0").Past && !DeskPerson.Read("0 1 complete 0 0 0 - 0").Past,"a desk goes on by itself only from a page that is behind the check, never from one that asks for a code");
+        Expect(DeskPerson.Stays("shop.example",false)=="shop.example still looks like a check that you are a person, so the desk cannot go on there. Finish here yourself, or open it in your own browser." &&
+            DeskPerson.Stays("shop.example",true).StartsWith("shop.example still refuses this desk's browser, so") && DeskPerson.Left("shop.example").EndsWith("Nothing was read there."),"the words for a page that is handed back and still looks like a check");
+        Expect(DeskPerson.Read("").Kind==DeskPerson.Kind.None && DeskPerson.Read(null).Kind==DeskPerson.Kind.None && !DeskPerson.Read("complete").Ready,"a look that brought nothing is no check");
+        Expect(DeskPerson.Site("https://www.shop.example/a?b")=="shop.example" && DeskPerson.Site("about:blank")=="This page" && DeskPerson.Site(null)=="This page","a site by its name");
+        Expect(DeskPerson.Said("shop.example asks for a check that you are a person") && !DeskPerson.Said("Which person do you mean?") && !DeskPerson.Said(null),"the model's own word for a check");
+        Expect(DeskPerson.Wants("shop.example",false)=="shop.example wants to check that you are a person." && DeskPerson.NobodyCame("shop.example",false).EndsWith("nobody did it in 5 minutes. Nothing was read there.") &&
+            !DeskPerson.Choices(true).Contains("check") && !DeskPerson.NobodyCame("shop.example",true).Contains("nobody"),"the words for a check and for a refusal after it");
+        // What opens in the person's own browser: the page that was asked for, dates and all, never a check's own address or anything but the web.
+        Expect(DeskPerson.Own("open \"https://www.shop.example/list?from=2027-01-29\"","https://shop.example/are-you-human?back=1")=="https://www.shop.example/list?from=2027-01-29" &&
+            DeskPerson.Own("open \"https://other.example/\"","https://shop.example/list")=="https://shop.example/list" && DeskPerson.Own("click 10 10","https://shop.example/list")=="https://shop.example/list" &&
+            DeskPerson.Own("click 10 10","file:///c:/x")==null && DeskPerson.Own("open \"file:///c:/x\"","about:blank")==null && DeskPerson.Own(null,null)==null,"the address for the person's own browser");
+    }
     static void Sheet(){
         Expect(DeskSheet.Columns(" Price, free plan;\nFounded:\nprice, Source ,").SequenceEqual(new[]{"Price","Free plan","Founded"}),"the facts to report are read from a list, each with a capital first");
-        foreach(var example in DeskSheet.Examples)
+        // The trips are a month or so ahead, whatever day it is, on a weekend that the list, the task and the columns agree on.
+        foreach(var today in new[]{new DateTime(2026,12,22),new DateTime(2027,1,29,23,59,0),new DateTime(2028,2,1)}){
+            var trips=DeskSheet.Examples(today);
+            var days=trips[2].Lines.Select(l=>DateTime.ParseExact(l,"dddd d MMMM yyyy",System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            Expect(days[0].DayOfWeek==DayOfWeek.Friday && days[0]>=today.Date.AddDays(28) && days[0]<today.Date.AddDays(35) && days[1]==days[0].AddDays(1) && days[2]==days[0].AddDays(2) &&
+                trips[0].Task.Contains("from "+trips[2].Lines[0]+" to "+days[0].AddDays(3).ToString("dddd d MMMM yyyy",System.Globalization.CultureInfo.InvariantCulture)),"an example's days: "+trips[2].Lines[0]+" / "+trips[0].Task);
+        }
+        foreach(var example in DeskSheet.Examples(DateTime.Today))
             Expect(DeskRules.Problem(example.Task,example.Lines)==null && example.Lines.Length==3 && DeskSheet.Columns(example.Columns).Length>=2 &&
                 DeskSheet.Problem(DeskSheet.Columns(example.Columns))==null && example.Name.Length<40,"an example is a task that can start: "+example.Name);
         Expect(DeskFiles.FileName("Find the price: of <this> / that, please, for every single one of the companies",new DateTime(2026,12,18,9,5,0),".xlsx")==
@@ -481,6 +653,23 @@ static class Program {
         foreach(string text in new[]{"Free plan with no credit card required","Free plan, no sign-up fee","Free plan, no signup fees"})
             Expect(says("Free plan",text)==true,"an aside hides the value before it: "+text);
         var names=new[]{"Capital","Population","Free plan"};
+        // Trips: made-up results in the shapes that travel pages write them.
+        string trip="SFO\u2013JFK\n7:15\u202FAM \u2013 3:48\u202FPM\nNonstop\n5 hr 33 min\n$190\nround trip\nExample Air\n6:05 p.m.\u20132:40 a.m.+1\n1 stop\n$1,204";
+        foreach(string right in new[]{"$190","$190 round trip","SFO-JFK","7:15 AM","7:15","7:15 AM - 3:48 PM","3:48 pm","Nonstop","5 hr 33 min","6:05 PM","2:40 AM","$1,204","Example Air"})
+            Expect(says(right,trip)==true,"a fact of a flight is not found: "+right+" / "+DeskProof.Flat(trip));
+        // An hour with and without its minutes is one time, each with its half of the day.
+        foreach(var pair in new[]{new[]{"11 PM","Fri 5 PM\u201311 PM"},new[]{"9 AM","Opens 9:00 AM"},new[]{"9:00 AM","Opens 9 AM"},new[]{"9am","Opens 09:00 a.m."},new[]{"12:30 PM to 11 PM","12:30\u202FPM\u201311\u202FPM"},new[]{"11:00","Closes 11 PM"},new[]{"5-11 PM","5 PM\u201311 PM"},new[]{"5 to 11 PM","5\u201311 PM"}})
+            Expect(DeskProof.Look(pair[0],new DeskProof.Page(pair[1]))==DeskProof.Mark.Found,"an hour on the page is not found: "+pair[0]+" in "+pair[1]);
+        foreach(var pair in new[]{new[]{"11 PM","Opens 11 AM"},new[]{"11 PM","Room 11, open to 9 PM"},new[]{"9 AM","Opens 9:30 AM"},new[]{"9 AM","Closes 9:00 PM"},new[]{"1 PM","Closes 11 PM"}})
+            Expect(DeskProof.Look(pair[0],new DeskProof.Page(pair[1]))==DeskProof.Mark.Missing,"an hour that is not on the page is found: "+pair[0]+" in "+pair[1]);
+        foreach(string wrong in new[]{"7:48 AM","3:15 PM","7:15 PM","7:15 AM - 3:15 PM","15:48","$19","$204","$1,190"})
+            Expect(says(wrong,trip)==false,"a fact that no flight has is found: "+wrong+" / "+DeskProof.Flat(trip));
+        Expect(says("$190","Non-stop flight $190")==true && says("Non-stop","Non-stop flight $190")==true && says("$190","Not non-stop, $190")==false,"a non-stop flight denies its own price");
+        string places="Example Inn\n$153\n4.4/5\n(6.5K)\n \u00B7 4-star hotel\nExample Grill\n4.7(1,250) \u00B7 $$ \u00B7 Italian\nOpen \u00B7 Closes 11:30 PM\nExample Bar\n4.1 \u00B7 $20\u201330";
+        foreach(string right in new[]{"$153 a night","4.4/5 (6.5K)","4.4","4-star","$$","4.7 (1,250)","$$, Italian","closes 11:30 PM","$20-30","Italian"})
+            Expect(says(right,places)==true,"a fact of a hotel or a restaurant is not found: "+right+" / "+DeskProof.Flat(places));
+        foreach(string wrong in new[]{"$$$","$$$, 4.7","4.5/5","$15","closes 11:00 PM"})
+            Expect(says(wrong,places)==false,"a fact that no place has is found: "+wrong+" / "+DeskProof.Flat(places));
         Expect(DeskProof.Words(names,new[]{"Lisbon","10,639,726","yes"},page)=="2 values found on its source page","every value that can be looked for is there: "+DeskProof.Words(names,new[]{"Lisbon","10,639,726","yes"},page));
         Expect(DeskProof.Words(names,new[]{"Lisbon","10.6 million","no"},page)=="Not on its source page as written: Population","a value that is not there as written is named");
         Expect(DeskProof.Words(names,new[]{"Lisbon","10,639,726","Free plan"},"Lisbon 10,639,726\nNo free plan")=="Its source page may say otherwise: Free plan" &&
@@ -495,12 +684,18 @@ static class Program {
             DeskProof.Address("https://a.example:8443/p")=="a.example:8443/p" && DeskProof.Address("https://en.wikipedia.org/wiki/S%C3%A3o_Tom%C3%A9")==DeskProof.Address("https://en.wikipedia.org/wiki/São_Tomé") &&
             DeskProof.Address("https://a.example/s?q=tea%26sort%3Dprice")!=DeskProof.Address("https://a.example/s?q=tea&sort=price") && DeskProof.Address("https://a.example/a%2Fb")!=DeskProof.Address("https://a.example/a/b") &&
             DeskProof.Address("https://a.example/s?q=a%2Bb")!=DeskProof.Address("https://a.example/s?q=a+b") && DeskProof.Address("https://a.example/%7Euser?q=%c3%a9")==DeskProof.Address("https://a.example/~user?q=\u00E9") &&
+            DeskProof.Address("https://a.example/s?q=tea+cup")==DeskProof.Address("https://a.example/s?q=tea%20cup") && DeskProof.Address("https://a.example/a+b")!=DeskProof.Address("https://a.example/a%20b") &&
+            DeskProof.Renamed("https://www.a.example/s/an+inn","https://a.example/s/an+inn/@1,2?hl=en") && DeskProof.Renamed("https://a.example/s?q=an+inn","https://a.example/s?q=an%20inn&v=1") &&
+            !DeskProof.Renamed("https://a.example/deep/list","https://a.example/") && !DeskProof.Renamed("https://a.example/deep/list","https://a.example/deep/lists") && !DeskProof.Renamed("https://a.example/","https://a.example/deals") &&
+            !DeskProof.Renamed("https://a.example/room?id=5","https://a.example/room") && !DeskProof.Renamed("https://a.example/room?id=5","https://a.example/room?id=55") &&
+            !DeskProof.Renamed("https://a.example/s","https://b.example/s") && !DeskProof.Renamed("https://a.example/s","about:blank") &&
             DeskProof.Address("about:blank")=="" && DeskProof.Address(null)=="","two addresses of the same page are the same: "+DeskProof.Address("https://www.A.example/Pricing/#plans"));
     }
     static int Main(string[] argv){
         Rules();
         Sheet();
         Proof();
+        Person();
         if(argv.Length>0){
             var one=new OneThread();
             SynchronizationContext.SetSynchronizationContext(one);

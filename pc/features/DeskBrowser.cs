@@ -581,20 +581,50 @@ class DeskLink {
     }
     public Task Go(string url){return Call("Page.navigate",Args("url",url),true);}
 
+    // The text of the page a desk named as its source, or null when it does not open in time. `enough`:
+    // whether that text answers. A results page writes its facts after it has loaded, so one that had
+    // to be opened again is read until they are there or the time is up.
+    public async Task<string> SourceText(string source,int most,Func<string,bool> enough){
+        string page=DeskProof.Address(source), text=null;
+        bool opened=DeskProof.Address(Address)!=page;
+        string left=Address;
+        if(opened)await Go(source);
+        var clock=Stopwatch.StartNew();
+        while(true){
+            // Opened just now, it may have been renamed by its site already. The page that was there before is not it.
+            Func<bool> here=()=>DeskProof.Address(Address)==page || (opened && Address!=left && DeskProof.Renamed(source,Address));
+            bool there=here();
+            if(there && await ReadApart("document.readyState")=="complete"){
+                text=await ReadApart(DeskProof.ReadText);
+                there=here();   // a page may send its reader on while it is read: then this is another page's text
+                if(!there)text=null;
+                else if(!opened || enough(text))return text;
+            }
+            if(clock.ElapsedMilliseconds>most)return text;
+            await Task.Delay(there && text!=null?500:100);
+        }
+    }
+
     // ---- the person's own input during a takeover
+    // A press lasts until its release and a move with a button down is a drag, as with a real pointer.
+    public DateTime Touched;   // the person's last press or key; a pointer passing over the page is neither
     public void Mouse(string type,double x,double y,string button,int buttons,int clicks,int modifiers){
+        if(type!="mouseMoved" || buttons!=0)Touched=DateTime.UtcNow;
+        if(type=="mouseMoved" && button=="none")button=(buttons&1)!=0?"left":(buttons&2)!=0?"right":(buttons&4)!=0?"middle":"none";
         Post("Input.dispatchMouseEvent",Args("type",type,"x",x,"y",y,"button",button,"buttons",buttons,"clickCount",clicks,"modifiers",modifiers));
     }
     public void Wheel(double x,double y,double dy,int modifiers){
         Post("Input.dispatchMouseEvent",Args("type","mouseWheel","x",x,"y",y,"deltaX",0,"deltaY",dy,"modifiers",modifiers));
     }
     public void Key(bool down,int vk,string key,string code,string text,int modifiers,string command){
+        Touched=DateTime.UtcNow;
         var a=Args("type",!down?"keyUp":text!=null?"keyDown":"rawKeyDown","windowsVirtualKeyCode",vk,"key",key,"code",code,"modifiers",modifiers);
         if(down && text!=null)a["text"]=text;
         if(down && command!=null)a["commands"]=new[]{command};
         Post("Input.dispatchKeyEvent",a);
     }
     public void Type(string text){
+        Touched=DateTime.UtcNow;
         if(!String.IsNullOrEmpty(text))Post("Input.insertText",Args("text",text));
     }
 
