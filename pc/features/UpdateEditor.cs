@@ -600,7 +600,9 @@ partial class Desktop {
             int priorTask=mcpTaskId;
             try{
                 mcpTaskId=7;
-                if(await cancelEditor.SaveAsync()!=null || !FindAll<TextBlock>(cancelEditor.Window).Any(t=>t.Text==UpdateWait.Busy))
+                var refused=await cancelEditor.SaveAsync();
+                cancelEditor.Window.UpdateLayout();
+                if(refused!=null || !FindAll<TextBlock>(cancelEditor.Window).Any(t=>t.Text==UpdateWait.Busy))
                     throw new InvalidOperationException("An external task could save an update, or saving did not say why not.");
             }finally{mcpTaskId=priorTask;}
             if(!await WhenAsked(cancelEditor.Discard,PressButton("Discard changes")))

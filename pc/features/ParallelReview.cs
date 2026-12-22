@@ -686,7 +686,7 @@ partial class Desktop {
             ParallelReviewFileStamp rightStamp) {
             problemHost.Children.Clear();
             problemHost.Visibility = Visibility.Collapsed;
-            reviewFacts.Text = Ui.Facts("Verified in parallel", leftDisplay, rightDisplay);
+            reviewFacts.Text = Ui.Facts("Compared on this PC", leftDisplay, rightDisplay);
             reviewFacts.Visibility = Visibility.Visible;
             reviewBox.Text = text;
             reviewBox.ScrollToHome();
@@ -1055,7 +1055,7 @@ partial class Desktop {
 
             if (!parallelReviewPanel.HasVerifiedResult ||
                 !parallelReviewPanel.ReviewText.Contains("Budget: 1450") ||
-                !parallelReviewPanel.ReviewFactsText.Contains("Verified in parallel") ||
+                !parallelReviewPanel.ReviewFactsText.Contains("Compared on this PC") ||
                 !parallelReviewPanel.ReviewFactsText.Contains("v1 / notes.txt") ||
                 !parallelReviewPanel.ReviewFactsText.Contains("v2 / notes.txt") ||
                 !String.IsNullOrEmpty(parallelReviewPanel.StatusSummary))
@@ -1064,9 +1064,9 @@ partial class Desktop {
             var visibleText = FindAll<TextBlock>(parallelReviewWindow).Where(t => t.IsVisible).Select(t => t.Text ?? "").ToList();
             if (visibleText.Any(t => t.Contains(tempRoot)))
                 throw new Exception("Compare files window displayed a raw directory path");
-            int verifiedMentions = visibleText.Count(t => t.IndexOf("Verified", StringComparison.OrdinalIgnoreCase) >= 0);
+            int verifiedMentions = visibleText.Count(t => t.IndexOf("Compared on this PC", StringComparison.OrdinalIgnoreCase) >= 0);
             if (verifiedMentions != 1)
-                throw new Exception("Compare files window showed verified text " + verifiedMentions + " times, want 1");
+                throw new Exception("Compare files window showed its success line " + verifiedMentions + " times, want 1");
             if (!parallelReviewPanel.IsObserving || !parallelReviewPanel.IsPollingActive)
                 throw new Exception("Active verified comparison did not start exact-path monitoring");
 
@@ -1326,7 +1326,7 @@ partial class Desktop {
             parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await parallelReviewPanel.ActiveTask;
             await Settle();
-            if (!parallelReviewPanel.HasVerifiedResult || !parallelReviewPanel.ReviewFactsText.Contains("Verified in parallel") || intakeCalls != 1)
+            if (!parallelReviewPanel.HasVerifiedResult || !parallelReviewPanel.ReviewFactsText.Contains("Compared on this PC") || intakeCalls != 1)
                 throw new Exception("Explicit comparison after pair drop did not produce a verified badge");
 
             var appliedExp = parallelReviewPanel.HandleDropData(new DataObject(DataFormats.FileDrop, new[] { summaryFile, ledgerFile }));
@@ -1343,7 +1343,7 @@ partial class Desktop {
             parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await parallelReviewPanel.ActiveTask;
             await Settle();
-            if (!parallelReviewPanel.HasVerifiedResult || !parallelReviewPanel.ReviewFactsText.Contains("Verified in parallel") || intakeCalls != 2 ||
+            if (!parallelReviewPanel.HasVerifiedResult || !parallelReviewPanel.ReviewFactsText.Contains("Compared on this PC") || intakeCalls != 2 ||
                 lastRunWorkflow != ParallelReviewRunner.WorkflowExports || lastRunLeft != ledgerFile || lastRunRight != summaryFile)
                 throw new Exception("Explicit exports comparison did not verify dropped order");
 
