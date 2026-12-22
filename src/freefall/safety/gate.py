@@ -1700,24 +1700,29 @@ PRICE = re.compile(r"[$€£¥]\s?\d|\d(?:[\d.,]*\d)?\s?(?:[$€£¥]|(?:usd|eur
 _PRESS_ROLES = ("button", "menuitem", "menubaritem")
 
 
-# Whole names of buttons and menu items that order, subscribe, wipe or switch
-# the PC off. The words mean something else inside a longer name ("Order
-# history", "How to subscribe") or on something else (a column "Order"), so the
-# whole name of a thing to press must match.
+# Whole names of things to press that order, subscribe, wipe or switch the PC
+# off. The words mean something else inside a longer name ("Order history",
+# "How to subscribe") or on something else (a column "Order"), so the whole
+# name must match, and only the name that shows, not an id or a help text.
 PRESS_NAMES = re.compile(
-    r"(?:(?:re-?|pre-?)?order(?: now| again)?|(?:re)?subscribe(?: now| to \S.*)?|"
-    r"start (?:(?:my|your|a|the) )?(?:\S+ )?trial|(?:book|reserve|rent) (?:it|now)|reserve|"
+    r"(?:(?:re-?|pre-?|complete |finish )?order(?: now| again)?|(?:re)?subscribe(?: now| to \S.*)?|"
+    r"start (?:(?:my|your|a|the) )?(?:\S+ ){0,2}trial|(?:book|reserve|rent) (?:it|now)|reserve|"
     r"empty (?:the )?(?:recycle bin|trash|bin)|overwrite(?: \S.*)?|replace the files? in the destination|"
-    r"factory reset|reset this pc|erase all .*|shut ?down(?: now)?|restart(?: now)?|update and (?:shut down|restart))[.…!]*",
+    r"factory reset|reset (?:this |your )?(?:pc|computer|device)|erase all .*|"
+    r"(?:update and )?(?:shut ?down|restart)(?: now)?(?: (?:this |your )?(?:pc|computer|device))?)[.…!]*",
     re.I,
 )
+# "control": found only in the picture and named by the model, "the Restart button".
+_NAMED_ROLES = (*_PRESS_ROLES, "link", "control")
+_NAMED_AS = re.compile(r"^the |(?<=\S) (?:button|link|menu item)$", re.I)
 
 
 def press_name(el: object) -> bool:
-    """A button or menu item whose whole name is in PRESS_NAMES."""
-    if not isinstance(el, dict) or str(el.get("role") or "").lower().removeprefix("ax") not in _PRESS_ROLES:
+    """Something to press whose whole visible name is in PRESS_NAMES."""
+    if not isinstance(el, dict) or str(el.get("role") or "").lower().removeprefix("ax") not in _NAMED_ROLES:
         return False
-    return any(PRESS_NAMES.fullmatch(" ".join(normalize(n).split())) for n in element_names(el))
+    name = " ".join(normalize(element_name(el)).split())
+    return bool(PRESS_NAMES.fullmatch(_NAMED_AS.sub("", name)))
 
 
 def floor_word(text: str) -> bool:
