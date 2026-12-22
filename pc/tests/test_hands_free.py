@@ -76,6 +76,8 @@ def test_the_shortcuts_and_the_tray_ask_what_is_open_before_they_start():
     native, app = source(PC / "Native.cs"), source(PC / "App.cs")
     assert "!Summoned()" in method(native, "OnMessage") and "Prefs.Visibility" not in method(native, "OnMessage")
     assert "what==Summon.Settings)Restore()" in method(native, "Summoned")
+    # Only a minimized window becomes normal: a maximized one keeps its size.
+    assert "if(win.WindowState==WindowState.Minimized)win.WindowState=WindowState.Normal" in method(native, "Restore")
     assert re.search(r'"Open companion",null,delegate\{if\(workspaceOpen \|\| Summoned\(\)\)Compact\(\);\}', app)
 
 

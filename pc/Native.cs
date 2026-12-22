@@ -172,7 +172,7 @@ partial class Desktop {
     // Opening the main window keeps a hands-free session going.
     void Restore(){
         if(Floating){EndVoice();bubble.Hide();}
-        win.Show();win.WindowState=WindowState.Normal;win.Activate();Prompt.Focus();
+        win.Show();if(win.WindowState==WindowState.Minimized)win.WindowState=WindowState.Normal;win.Activate();Prompt.Focus();
     }
     readonly System.Collections.Generic.Queue<Window> arrows=new System.Collections.Generic.Queue<Window>();
     void ClearMark(){

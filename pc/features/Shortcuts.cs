@@ -338,6 +338,11 @@ partial class Desktop {
             if(!win.IsVisible || !Prefs.IsVisible || Model.Text!="not saved yet" || Floating || recording || livePending)
                 throw new Exception("Shortcut "+id+" did not bring Settings back as it was");
         }
+        win.WindowState=WindowState.Maximized;
+        try{
+            win.Hide();Summoned();
+            if(win.WindowState!=WindowState.Maximized)throw new Exception("A shortcut made a maximized Settings window smaller");
+        }finally{win.WindowState=WindowState.Normal;}
         reviewing=true;
         try{
             win.Hide();
