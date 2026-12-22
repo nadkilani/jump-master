@@ -139,9 +139,12 @@ partial class Desktop {
             var next=json.Deserialize<Profile>(json.Serialize(cfg));
             SaveSettings(next);
             WriteProfile(next);
-            if(!DesktopPreview)SaveStartup();
-            cfg=next; ReturnHome(); RegisterTalk();
+            cfg=next;   // at once: a later SaveProfile writes cfg, and must not put the old keys back
+            string startup=null;
+            try{if(!DesktopPreview)SaveStartup();}catch(Exception e){startup=e.Message;}
+            ReturnHome(); RegisterTalk();
             Raise(SettingsSaved);
+            if(startup!=null)MessageBox.Show(win,"Your settings are saved, but not the choice to start when you sign in. "+startup,"Settings");
         }catch(Exception e){ MessageBox.Show(win,e.Message,"Settings"); }
     }
     void SaveStartup(){
