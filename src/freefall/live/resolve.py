@@ -169,6 +169,9 @@ class Found:
     # Why there is no place to click (a row looked for by name in the app's
     # lists was found but could not be shown): x, y mean nothing then.
     error: str | None = None
+    # The whole element, when it came from a listed or read one: the safety
+    # gate reads the dialog it sits in.
+    element: dict | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {"x": self.x, "y": self.y, "label": self.label, "via": self.via, "ms": round(self.ms, 1)}
@@ -1328,6 +1331,7 @@ class Resolver:
             c.get("role", ""),
             rect_of(c),
             c if c.get("side") else None,
+            element=c,
         )
 
     async def _choose(self, target: str, cands: list[dict]) -> dict | None:
