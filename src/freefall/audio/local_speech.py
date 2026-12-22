@@ -8,7 +8,7 @@ the machine to transcribe.
 
 Needs the `local-stt` extra (onnx-asr, onnxruntime, numpy). Freefall.dmg's
 brain ships with it (hashed in scripts/brain-lock.txt) and install.sh adds it
-on Python 3.12 or 3.13. Nothing installs Python packages at runtime: only
+on a Mac with Python 3.12 or 3.13. Nothing installs Python packages at runtime: only
 the model files are downloaded, each checked against its SHA-256.
 """
 
@@ -50,9 +50,9 @@ NO_RUNTIME = (
 
 
 # The same two problems as said on Windows, where Jump Master's own runtime
-# (Python 3.13, pc/engine.ps1) runs the model and there is no make app.
+# (Python 3.14, pc/engine.ps1) runs the model and there is no make app.
 UNSUPPORTED_WINDOWS = (
-    "Offline speech needs Python 3.12 or 3.13; this Jump Master runs "
+    "Offline speech needs Python 3.12, 3.13 or 3.14; this Jump Master runs "
     f"{sys.version_info[0]}.{sys.version_info[1]}. Reinstall Jump Master, or use Windows speech."
 )
 NO_RUNTIME_WINDOWS = (
@@ -220,8 +220,8 @@ def other_copies() -> list[Path]:
 
 
 def python_supported() -> bool:
-    """The versions the extra's pins have wheels for (pyproject.toml)."""
-    return (3, 12) <= sys.version_info[:2] < (3, 14)
+    """The versions the extra's pins have wheels for (pyproject.toml): on a Mac not 3.14."""
+    return (3, 12) <= sys.version_info[:2] < ((3, 14) if sys.platform == "darwin" else (3, 15))
 
 
 def runtime_available() -> bool:
