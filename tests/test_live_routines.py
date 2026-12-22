@@ -17,6 +17,7 @@ from freefall.live.agent import LiveAgent
 from freefall.live.base import LiveEvent
 from freefall.live.fake import FakeLiveBackend
 from freefall.providers.fake import FakeProvider
+from freefall.server.dispatch import WireGate
 from test_routines import App
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pc"))
@@ -324,3 +325,195 @@ def test_a_risky_step_still_asks_on_its_own(tmp_path, monkeypatch, whole, approv
             assert result["ok"] is approve and len(pc.lines) == (2 if approve else 1)
 
     run(go())
+
+
+# ---- what the person and the model read when it ends
+
+
+@pytest.mark.parametrize("reply", ["timeout", "failed: boom", None])
+@pytest.mark.parametrize("step", [1, 2])
+def test_a_sent_step_nobody_confirmed_may_have_run(tmp_path, monkeypatch, reply, step):
+    async def go():
+        async with talking(tmp_path, monkeypatch, [saved()]) as (pc, ctx):
+
+            def refuse(app):
+                app.reply = None if reply is None else {"ok": False, "error": reply}
+
+            if step == 1:
+                refuse(pc)
+            else:
+                pc.after = lambda app: refuse  # runs before the second press is answered
+            await call(pc)
+            await answer(ctx)
+            if reply is None:  # no answer at all: what the 30 s end in
+                await asyncio.wait_for(pc.blocked.wait(), 5)
+                pc.session.resolve(pc.commands[-1]["cmd_id"], None)
+            error, [row] = (await done(pc))["error"], rows_said(ctx)
+            assert len(pc.lines) == step
+            for text in (error, row):
+                assert "may have run" in text and "Nothing ran" not in text and "not allowed" not in text
+                assert ("No step ran before it" if step == 1 else "1 of 2 steps ran before it") in text
+            assert f"at step {step} of 2" in row and "Export" not in error and "Keep copy" not in error
+
+    run(go())
+
+
+def test_a_newer_request_does_not_hide_that_a_step_may_have_run(tmp_path, monkeypatch):
+    async def go():
+        async with talking(tmp_path, monkeypatch, [saved()]) as (pc, ctx):
+            pc.reply = None
+            await call(pc)
+            await answer(ctx)
+            await asyncio.wait_for(pc.blocked.wait(), 5)
+            await pc.agent.request_text("no, open the other file")
+            pc.session.resolve(pc.commands[-1]["cmd_id"], None)
+            assert "may have run" in (await done(pc))["error"] and "may have run" in rows_said(ctx)[0]
+
+    run(go())
+
+
+@pytest.mark.parametrize("when", ["card", "step"])
+def test_the_request_that_interrupts_a_routine_runs(tmp_path, monkeypatch, when):
+    async def go():
+        async with talking(tmp_path, monkeypatch, [saved()]) as (pc, ctx):
+            if when == "step":
+                pc.reply = None
+            await call(pc)
+            await card(ctx)
+            if when == "step":
+                await answer(ctx)
+                await asyncio.wait_for(pc.blocked.wait(), 5)
+            await pc.agent._on_event(LiveEvent("turn_complete"))
+            await pc.agent.request_text("no, scroll down")
+            await pc.agent._on_event(LiveEvent("tool_call", name="act", args={"lines": ["scroll down"]}, call_id="n1"))
+            await asyncio.sleep(0.05)
+            if when == "step":
+                pc.reply = {"ok": True}
+                await pc.receive(
+                    "computer.command.results", results=[dict(cmd_id=pc.commands[0]["cmd_id"], ok=True, at=0.5)]
+                )
+            await done(pc)
+            [result] = [result for name, result in pc.voice.results if name == "act"]
+            assert result["ok"], result
+            assert rows_said(ctx)[0].endswith(
+                "you asked for something else. " + ("1 of 2 steps ran." if when == "step" else "Nothing ran.")
+            )
+
+    run(go())
+
+
+BOX = dict(n=1, role="field", id="SearchBox", title="Search", x=4, y=10, w=60, h=16)
+TYPING = dict(action="type", role="field", label="Search", word=3)
+
+
+@pytest.mark.parametrize(
+    "step,why",
+    [
+        (TYPING, "types into a search box"),
+        (dict(action="focus", role="combobox", label="Font"), "goes to a combobox without pressing it"),
+    ],
+)
+def test_a_step_no_click_can_do_is_refused_on_the_whole_desktop_before_the_card(tmp_path, monkeypatch, step, why):
+    async def go():
+        rows = [saved(steps=[press("Export"), step])]
+        async with talking(tmp_path, monkeypatch, rows, app=None, mode="drive") as (pc, ctx):
+            await call(pc)
+            error, [row] = (await done(pc))["error"], rows_said(ctx)
+            for text in (error, row):
+                assert f"this routine {why}, which works only when one app is shared" in text
+                assert "Choose notepad from the app list and start Live again. Nothing ran." in text
+            assert pc.lines == [] and "review" not in [kind for kind, *_ in ctx.said]
+
+    run(go())
+
+
+@pytest.mark.parametrize("value", ["", "old words"])
+def test_a_search_box_that_holds_text_says_so_in_a_shared_app(tmp_path, monkeypatch, value):
+    async def go():
+        async with talking(tmp_path, monkeypatch, [saved(steps=[press("Export"), TYPING])]) as (pc, ctx):
+            pc.show(dict(BOX, value=value), EXPORT)
+            await call(pc)
+            await answer(ctx)
+            result = await done(pc)
+            assert result["ok"] is (value == "")
+            assert pc.lines == (["press #2"] if value else ["press #2", 'type #1 "Zebra"'])
+            assert not value or ("or it already holds text. 1 of 2 steps ran" in rows_said(ctx)[0])
+
+    run(go())
+
+
+@pytest.mark.parametrize("asks", [True, False])
+def test_a_step_is_not_sent_once_another_app_is_in_front(tmp_path, monkeypatch, asks):
+    """The person switches while the step's own question is open, or while the gate still thinks."""
+    monkeypatch.setattr("freefall.server.dispatch.FRONT_WAIT_S", 0.2)
+
+    async def go():
+        rows = [saved(steps=[press("Send" if asks else "Export")])]
+        async with talking(tmp_path, monkeypatch, rows, app=None, mode="drive") as (pc, ctx):
+
+            def switch():
+                pc.front = "calc"
+                pc.show(dict(n=9, role="button", title="Delete all", x=70, y=10, w=30, h=46))
+
+            if asks:
+                pc.approve = None
+            else:
+                assess = WireGate.assess
+
+                async def slow(gate, *args, **kwargs):
+                    switch()
+                    return await assess(gate, *args, **kwargs)
+
+                monkeypatch.setattr(WireGate, "assess", slow)
+            await call(pc)
+            await answer(ctx)
+            if asks:
+                await asyncio.wait_for(pc.blocked.wait(), 5)
+                switch()
+                [asked] = pc.data("confirm.request")
+                await pc.receive("confirm.reply", confirm_id=asked["confirm_id"], approved=True)
+            error = (await done(pc))["error"]
+            assert pc.lines == [] and "Open notepad in front first. Nothing ran" in error
+            assert "Nothing ran" in rows_said(ctx)[0]
+
+    run(go())
+
+
+def test_a_routine_without_its_own_check_keeps_the_one_for_every_line(tmp_path, monkeypatch):
+    """From the home screen nothing says which app a routine is for: the app asked in decides."""
+    from freefall.server import routines as server
+    from freefall.tasks.routines import Routine
+
+    monkeypatch.setattr("freefall.server.dispatch.FRONT_WAIT_S", 0.2)
+
+    async def go():
+        async with talking(tmp_path, monkeypatch, [], app=None, mode="drive") as (pc, _ctx):
+            pc.approve = None
+            routine = Routine.read(saved(steps=[press("Send")])["plan"], where="test")
+            run_it = pc.session.live_act(["routine"], run=lambda brain: server.replay(brain, routine))
+            running = asyncio.ensure_future(run_it)
+            await asyncio.wait_for(pc.blocked.wait(), 5)
+            pc.front = "calc"
+            pc.show(dict(n=9, role="button", title="Delete all", x=70, y=10, w=30, h=46))
+            [asked] = pc.data("confirm.request")
+            await pc.receive("confirm.reply", confirm_id=asked["confirm_id"], approved=True)
+            result = await asyncio.wait_for(running, 5)
+            assert pc.lines == [] and "was not sent: another app came to the front" in result.summary
+
+    run(go())
+
+
+def test_every_reason_reads_as_a_sentence_to_the_person():
+    from freefall.live import agent
+
+    reasons = [getattr(agent, name) for name in ("BARGED_IN", "HEARD_STOP", "SPOKE_AGAIN", "QUEUED_AFTER_DENY")]
+    reasons += [agent.NOT_APPROVED, agent.STOPPED, "busy: another action is running (task stop to cancel it)"]
+    assert [routines.told(why) for why in reasons] == [
+        "you asked for something else",
+        "you said stop",
+        "you were still talking",
+        "a step before it was not allowed",
+        "you did not allow it",
+        "you stopped it",
+        "Jump Master is busy with something else",
+    ]

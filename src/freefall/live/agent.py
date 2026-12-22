@@ -493,6 +493,9 @@ NOT_PLAYING = float("-inf")
 BARGED_IN = "stopped: the user started talking over you"
 NOT_SENT = " (skipped: interrupted)"  # how the brain ends the status of a line it did not send
 HEARD_STOP = "refused: the user said stop; nothing runs until they ask again"
+STOPPED = "stopped"
+NOT_APPROVED = "the user did not approve it"
+MAY_HAVE_RUN = "the app did not confirm the last step sent, so it may have run"
 SPOKE_AGAIN = (
     "not run: the user started talking again before this ran, so they had not finished."
     " Act once on everything they said, the earlier words included."
@@ -2991,8 +2994,9 @@ class LiveAgent:
                     return why
                 self._line_request = epoch  # superseded() compares it
                 try:
-                    if why := await self._approved_routine(routine, approve, elsewhere, ran):
-                        self.denials += 1  # what the model queued behind it does not run
+                    why = await self._approved_routine(routine, approve, elsewhere, ran)
+                    if why and why != STOPPED and not self.superseded() and not self.heard_stop:
+                        self.denials += 1  # what the model queued behind it does not run; a new request does
                     return why
                 finally:
                     self._line_request = None
@@ -3013,23 +3017,26 @@ class LiveAgent:
         finally:
             card.cancel()  # closes it, when still open
         if card.result() is not True:
-            return "the user did not approve it"
+            return NOT_APPROVED
 
         def run(brain):
             return routines.replay(brain, routine, task="Direct commands", here=lambda: not elsewhere(), ran=ran)
 
         result = await self.s.live_act(["routine"], run=run)
+        if getattr(result, "error", None) == routines.UNCONFIRMED:
+            return MAY_HAVE_RUN  # whatever ended it
         if self.superseded():
             return BARGED_IN
         if isinstance(result, list):
             return result[0]  # refused before the first step (Session.live_act)
         if result is None:
-            return elsewhere() or "the next step did not match exactly one control on the screen"
+            holds = routines.or_holds_text(routine.steps[min(len(ran), len(routine.steps) - 1)])
+            return elsewhere() or "the next step did not match exactly one control on the screen" + holds
         if result.status == "done":
             return ""
-        if result.summary == "routine action failed":
-            return "the app did not confirm the next step, so it may have run"
-        return "the next step was not allowed" if result.summary else result.error or "stopped"
+        if result.summary == routines.REFUSED:
+            return "the next step was not allowed"
+        return result.error and (elsewhere() or result.error) or STOPPED
 
     async def _play(self, pcm: bytes) -> None:
         now = self.s.clock.now()

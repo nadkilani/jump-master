@@ -38,7 +38,7 @@ import asyncio
 import re
 
 from freefall.redact import redact
-from freefall.server.routines import MAX_ROUTINES, _key, catalog
+from freefall.server.routines import MAX_ROUTINES, _key, catalog, one_click
 from freefall.types import ToolSpec
 
 from freefall_pc import hooks
@@ -125,6 +125,32 @@ def for_live(req):
     return dict(list(found.items())[-MAX_ROUTINES:])
 
 
+def told(why):
+    """What the person reads for a reason written for the model; the others are plain for both."""
+    from freefall.live import agent as live  # imported by a Live session only: it is slow to load
+
+    if why.startswith("busy"):
+        return "Jump Master is busy with something else"
+    return {
+        live.BARGED_IN: "you asked for something else",
+        live.HEARD_STOP: "you said stop",
+        live.SPOKE_AGAIN: "you were still talking",
+        live.NOT_APPROVED: "you did not allow it",
+        live.QUEUED_AFTER_DENY: "a step before it was not allowed",
+        live.STOPPED: "you stopped it",
+    }.get(why, why)
+
+
+def not_here(session, routine):
+    """Why this routine cannot run on the whole desktop, where each step is a click; "" when it can."""
+    step = next((s for s in routine.steps if not one_click(s)), None)
+    if session.target_app or step is None:
+        return ""
+    what = "types into a search box" if step.action == "type" else f"goes to a {step.role} without pressing it"
+    return (f"this routine {what}, which works only when one app is shared. "
+            f"Choose {routine.target} from the app list and start Live again")
+
+
 def live_tool(ctx, saved):
     """The Live tool `run_routine` for these routines (LiveAgent host tools)."""
     spec = ToolSpec(
@@ -165,21 +191,22 @@ def live_tool(ctx, saved):
 
         def tell(why):
             """The person's own line, which may name the step. Returns the count, for the model."""
+            before = " before it" if why.endswith("so it may have run") else ""
             at = f" at step {len(ran) + 1} of {total} ({lines[len(ran)]})" if shown and len(ran) < total else ""
-            count = f"{len(ran)} of {total} steps ran" if ran else "Nothing ran"
-            ctx.emit("declined", f"Routine {name} stopped{at}: {why}. {count}.")
-            return count
+            count = f"{len(ran)} of {total} steps ran" if ran else "No step ran" if before else "Nothing ran"
+            ctx.emit("declined", f"Routine {name} stopped{at}: {told(why)}. {count}{before}.")
+            return count + before
 
+        seen = None
         try:
-            why = await agent.run_routine(routine, approve, elsewhere, ran)
-            told = why.replace("the user", "you")
+            why = not_here(agent.s, routine) or await agent.run_routine(routine, approve, elsewhere, ran)
         except asyncio.CancelledError:
             tell("you stopped it or said something else")
             raise
         except Exception as exc:  # noqa: BLE001 - the person who approved it sees why it did not run
-            why, told = "it could not run", str(exc)[:200]
+            why, seen = "it could not run", str(exc)[:200]
         if why:
-            return {"ok": False, "error": f"{why}. {tell(told)}. Do not do its steps another way unless the user asks."}
+            return {"ok": False, "error": f"{why}. {tell(seen or why)}. Do not do its steps another way unless the user asks."}
         return {"ok": True, "note": f"All {total} steps ran. Do not run it again unless the user asks again."}
 
     return spec, call
@@ -213,7 +240,13 @@ def only_the_routine(ctx, event):
 def say_what_next(ctx, event):
     # The brain names the step and the control (freefall.server.routines.mismatch).
     data = event.get("data")
-    if not running(ctx) or not isinstance(data, dict) or "no longer matches the app" not in str(data.get("message")):
+    if not running(ctx) or not isinstance(data, dict):
+        return None
+    if str(data.get("message")).startswith("Task stopped: routine step") and "so it may have run" in data["message"]:
+        data["message"] += ". Look in the app before you ask for the rest."
+        ctx.state["problem_said"] = True
+        return event
+    if "no longer matches the app" not in str(data.get("message")):
         return None
     ran = re.search(r"; (\d+) of \d+ steps ran$", data["message"])
     data["message"] += "."

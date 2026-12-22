@@ -270,8 +270,9 @@ static class Program {
         Expect(same(Saved("Own","export the monthly report"))==null && same(Saved("Own","export the weekly report for June"))==null,"other words can be saved");
         Expect(RoutineRules.SameWords(Person[0],new[]{Saved("Zoe","search for Zoe in customers")}).Name=="Zoe","the new one would answer to the saved words");
         // After a problem the words come back, except when Enter would repeat finished steps.
-        Expect(!RoutineRules.Refill(true,2,"press #4"),"a routine stopped part way does not refill the field");
-        Expect(RoutineRules.Refill(true,2,"") && RoutineRules.Refill(true,0,"press #4") && RoutineRules.Refill(false,2,"press #4"),"any other problem refills it");
+        Expect(!RoutineRules.Refill(true,2,"press #4",""),"a routine stopped part way does not refill the field");
+        Expect(!RoutineRules.Refill(true,2,"","Task stopped: it was sent, so it may have run. Look in the app."),"nor does one whose first step may have run");
+        Expect(RoutineRules.Refill(true,2,"",null) && RoutineRules.Refill(true,0,"press #4","") && RoutineRules.Refill(false,2,"press #4",""),"any other problem refills it");
         Check(new[]{Person[0],Short[0]},new[]{"search for Ben in customers","exact","search for Ben in customers",""});
         // A plan that points at no word is never matched.
         Check(new[]{Saved("Broken","search for Ana",4)},new[]{"search for Ana",null});

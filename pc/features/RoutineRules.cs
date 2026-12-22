@@ -89,8 +89,11 @@ static class RoutineRules {
         return m!=null && m.Exact;
     }
     // Whether the words go back into the task field after a problem. Not when a Background routine
-    // stopped with steps done: Enter would repeat them. `done`: the steps the app acknowledged.
-    public static bool Refill(bool routine,int mode,string done){return !routine || mode!=2 || String.IsNullOrEmpty(done);}
+    // stopped with a step done, or one that may be: Enter would repeat it. `done`: the steps the app
+    // acknowledged; `problem`: the worker's line (say_what_next in features/routines.py).
+    public static bool Refill(bool routine,int mode,string done,string problem){
+        return !routine || mode!=2 || (String.IsNullOrEmpty(done) && (problem??"").IndexOf("so it may have run",StringComparison.Ordinal)<0);
+    }
 
     static RoutineMatch One(string[] asked,SavedRoutine r){
         var words=Split(r.Request);

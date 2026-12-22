@@ -307,6 +307,10 @@ def test_a_step_that_may_have_been_posted_is_never_sent_again(tmp_path, monkeypa
             client.after = lambda c: c.frame(EXPORT, SAVE)
             assert (await client.ask("run weekly report"))["state"] == "stopped"
             assert client.lines == ["press #4"]
+            assert client.data("error")[-1]["message"] == (
+                "Task stopped: routine step 1 of 2 was sent, but the app did not confirm it, "
+                'so it may have run (button "Export")'
+            )
 
     asyncio.run(run())
 

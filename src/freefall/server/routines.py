@@ -21,6 +21,10 @@ MAX_ROUTINES = 32
 # How long one step waits for its control when a mismatch ends the task
 # (Config.routine_handoff off): a page or a menu can take a moment to show it.
 STEP_WAIT_S = 5.0
+# How _replay says why it ended, besides a stop: the gate or the person refused the
+# step (RunResult.summary), or it was sent and may have run (RunResult.error).
+REFUSED = "routine action refused"
+UNCONFIRMED = "sent, not confirmed"
 
 
 def catalog(data: dict) -> dict[str, Routine]:
@@ -89,15 +93,18 @@ def _stopped(session, brain) -> bool:
     return _halted(session, brain) or brain.interrupted.is_set() or brain.executor.stopping()
 
 
+def one_click(step) -> bool:
+    """Whether a click does this step. On the whole desktop Live has nothing else: the
+    client takes no element lines there, and a click presses what is no text field."""
+    return step.action == "press" or step.action == "focus" and "field" in step.role.lower()
+
+
 def _click(cmd, table):
-    """The step as Live acts on the whole desktop, where the client takes no
-    element lines: a click on the control's clear spot. None when it is covered, or
-    when a click would do something else than the step (it types, or only focuses)."""
+    """The step as a click on the control's clear spot; None when it is covered."""
     from ..live.resolve import clear_point
 
-    el = command_element(cmd)
-    spot = clear_point(el, list(table.elements.values()))
-    if spot is None or cmd.verb == "el_type" or (cmd.verb == "el_focus" and "field" not in el["role"].lower()):
+    spot = clear_point(command_element(cmd), list(table.elements.values()))
+    if spot is None:
         return None
     return parse_line("click {} {}".format(*spot), width=table.width, height=table.height)
 
@@ -116,6 +123,8 @@ async def _replay(brain, routine: Routine, here) -> RunResult | None:
         may have brought another app to the front."""
         return here is None or here() and bool(brain.elements or session.state_t > posted_t)
 
+    if here:  # otherwise the rule for every line stays (SessionBrain._still_in_front)
+        brain.in_place = in_place
     loop = asyncio.get_running_loop()
     index = 1
     until: float | None = None  # when this step gives up; None: not started
@@ -149,7 +158,7 @@ async def _replay(brain, routine: Routine, here) -> RunResult | None:
             # A pixel click does not say what it lands on, so the gate is told.
             brain.named_target = command_element(cmd) if cmd else None
             if cmd and not brain.elements:
-                cmd = _click(cmd, table)
+                cmd = _click(cmd, table) if one_click(step) else None
         if cmd is None:
             left = until - loop.time()
             if left <= 0:
@@ -179,10 +188,18 @@ async def _replay(brain, routine: Routine, here) -> RunResult | None:
             # A stop or interrupt landed while the line waited for the gate: it
             # was never sent, so it is neither done nor a failure.
             return RunResult("stopped")
-        if brain.killswitch.stopped or timing.extra.get("verdict") not in ("allow", "confirm"):
-            return RunResult("stopped", "routine action refused")
+        if timing.extra.get("verdict") not in ("allow", "confirm"):
+            return RunResult("stopped", REFUSED)
+        # Before the kill switch: the dispatcher sets it for each of these errors.
+        if error and error != "stale_target" and session.sent_cmd_id == last:
+            return RunResult("stopped", _at(brain, routine, f"was not sent: {error}"), error=error)
+        if error and error != "stale_target" and not recoverable(error, session.mode):
+            what = "was sent, but the app did not confirm it, so it may have run"
+            return RunResult("stopped", _at(brain, routine, what), error=UNCONFIRMED)
         if error and _halted(session, brain):
-            return RunResult("stopped")
+            # A refusal that posted nothing, and no fresh screen or no try left to repeat it.
+            what = "did not run: the app changed or refused it"
+            return RunResult("stopped", _at(brain, routine, what), error="the app changed or refused the next step")
         if not error and _stopped(session, brain):
             return RunResult("stopped")  # sent, then stopped: no next step
         if error:
@@ -197,10 +214,7 @@ async def _replay(brain, routine: Routine, here) -> RunResult | None:
                     brain._refused_turn = False
                     brain.interrupted.clear()
                     continue
-            # Only explicit, unposted refusals can hand off to the planner.
-            if error == "stale_target" or recoverable(error, session.mode):
-                return None
-            return RunResult("stopped", "routine action failed")
+            return None  # an explicit, unposted refusal: these alone can hand off to the planner
         if index < len(routine.steps) and not brain.cfg.dry_run:
             # A changed or unchanged table must correspond to a subsequent frame.
             until = loop.time() + wait  # this wait is part of the next step's
@@ -230,13 +244,27 @@ def handoff(brain, routine: Routine) -> str:
     )
 
 
+def _at(brain, routine: Routine, what: str) -> str:
+    """`what` happened at the first step that is not known to have run, for the person. The
+    label comes last: the line is cut at 300 characters, and the app reads `what`."""
+    completed, total = len(brain.ran), len(routine.steps)
+    step = routine.steps[min(completed, total - 1)]
+    label = f' ({step.role} "{step.label}")' if step.label else ""
+    before = f"; {completed} of {total} steps ran before it" if completed else ""
+    return f"routine step {completed + 1} of {total} {what}{label}{before}"
+
+
+def or_holds_text(step) -> str:
+    """The other reason a typed step finds no match: `type #N` adds to what a Windows box holds."""
+    return ", or it already holds text" if step.action == "type" and windows_single_line({"role": step.role}) else ""
+
+
 def mismatch(brain, routine: Routine) -> str:
     """Why a replay stopped instead of handing off (Config.routine_handoff off):
     the first step that did not run, by number and its saved control."""
     completed = len(brain.ran)
     total = len(routine.steps)
     step = routine.steps[min(completed, total - 1)]
-    holds = ", or it already holds text" if step.action == "type" and windows_single_line({"role": step.role}) else ""
-    what = f' ({step.role} "{step.label}"{holds})' if step.label else ""
+    what = f' ({step.role} "{step.label}"{or_holds_text(step)})' if step.label else ""
     done = "nothing was done" if completed == 0 else f"{completed} of {total} steps ran"
     return f"routine step {completed + 1} of {total} no longer matches the app{what}; {done}"
