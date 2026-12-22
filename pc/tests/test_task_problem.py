@@ -41,8 +41,8 @@ SAYS = {
 def gemini(bridge, tmp_path, url, client=None):
     """A typed task with Google Gemini, whose address is the stand-in service's."""
     feature = tmp_path / "address.py"
-    feature.write_text("from freefall_pc import hooks\n\n\n@hooks.on_config\ndef address(cfg, req):\n"
-                       f"    cfg.base_urls['gemini'] = {url!r}\n")
+    feature.write_text("from freefall_pc import hooks\n\n\ndef address(cfg, req):\n"
+                       f"    cfg.base_urls['gemini'] = {url!r}\n\n\nhooks.on_config(address)\n")
     return bridge.start(client=client or fake_client(bridge, tmp_path), features=[feature], vendor="gemini", model="m",
                         key=KEY, task=TASK, mode="guide", whole=True)
 
