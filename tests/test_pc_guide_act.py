@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from freefall.providers.fake import FakeProvider
-from test_routines import App, app
+from test_routines import app
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pc"))
 try:

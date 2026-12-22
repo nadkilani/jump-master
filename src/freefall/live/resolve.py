@@ -17,6 +17,7 @@ import hashlib
 import os
 import re
 import time
+import unicodedata
 from collections import deque
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -123,14 +124,20 @@ INTERACTIVE = (
 )
 
 
-_WORDS_RE = re.compile(r"[a-z0-9]+")
+_WORDS_RE = re.compile(r"[^\W_]+")
 
 
 @lru_cache(maxsize=2048)
 def _words_tuple(text: str) -> tuple[str, ...]:
+    text = unicodedata.normalize("NFC", text.lower())
+    if not text.isascii():
+        # Python's word matcher excludes combining marks. Retain vowel
+        # signs in scripts where NFC cannot compose them into one letter.
+        tokens = "".join(ch if ch.isalnum() or unicodedata.category(ch).startswith("M") else " " for ch in text).split()
+    else:
+        tokens = _WORDS_RE.findall(text)
     return tuple(
-        w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
-        for w in _WORDS_RE.findall(text.lower())
+        w[:-1] if w.isascii() and len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in tokens
     )
 
 
@@ -242,9 +249,77 @@ def _target_words(target: str) -> tuple[list[str], set[str] | None, int | None]:
     return content, roles, ordinal
 
 
+_PLAIN = {0x2018: "'", 0x2019: "'", 0x201C: '"', 0x201D: '"', 0x2013: "-", 0x2014: "-", 0x2026: "...", 0xA0: " "}
+_NO_SPACES = re.compile("[\u0900-\u0dff\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]")
+
+
+def _title(c: dict) -> str:
+    label = next((v for k in ("title", "label", "placeholder") if isinstance(v := c.get(k), str) and v.strip()), "")
+    return " ".join(unicodedata.normalize("NFC", label.translate(_PLAIN).casefold()).split())
+
+
+def _literal_control(
+    name: str, description: str, roles: set[str] | None, candidates: list[dict], threshold: float
+) -> tuple[dict, float] | None:
+    """Require a unique whole display name. Never recover it from an id or typed value."""
+    visible = [
+        c
+        for c in candidates
+        if not c.get("side") and c.get("w", 1) > 0 and c.get("h", 1) > 0 and (not roles or c.get("role") in roles)
+    ]
+
+    exact = [c for c in visible if name and _title(c) == name]
+    if exact:
+        return (exact[0], 1.0) if len(exact) == 1 and threshold <= 1 else None
+    if description in ("text field", "text box"):
+        allowed = TEXT_ROLES
+    elif description in ("list", "dropdown", "combobox"):
+        allowed = {"AXPopUpButton", "AXComboBox", "combobox", "listbox"}
+        if description == "list":
+            allowed.update(("AXList", "list"))
+    else:
+        return None
+    unnamed = [c for c in visible if c.get("role") in allowed and not _title(c) and not c.get("secure")]
+    return (unnamed[0], 0.9) if len(unnamed) == 1 and threshold <= 0.9 else None
+
+
 def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tuple[dict, float] | None:
     """Best AX candidate for a description, with ordinals ("second result")."""
+    target = target.translate(_PLAIN)
     content, roles, ordinal = _target_words(target)
+    whole = " ".join(unicodedata.normalize("NFC", target.casefold()).split())
+    named = [
+        c
+        for c in candidates
+        if whole and _title(c) == whole and c.get("w", 1) > 0 and c.get("h", 1) > 0 and not c.get("side")
+    ]
+    # One control with exactly this name. Never a caption, and never one
+    # behind an open menu or dialog that has something close to the name.
+    if (
+        len(named) == 1
+        and threshold <= 1
+        and named[0].get("role") in INTERACTIVE - STATIC_TEXT
+        and (named[0].get("layer") or not any(o.get("layer") and score_candidate(content, roles, o) for o in candidates))
+    ):
+        return named[0], 1.0
+    if ordinal is not None and not content and re.search(r"[^\w\s.,!?]", target):
+        # A role and a position alone cannot identify a symbol. Leave
+        # ordinal descriptions with unhandled labels to the next resolver.
+        return None
+    if ordinal is None:
+        literal = " ".join(unicodedata.normalize("NFC", target.casefold()).split())
+        generic = literal.removeprefix("the ")
+        phrase = generic
+        parts = phrase.split()
+        if len(parts) > 1 and parts[-1] in ROLE_WORDS:
+            phrase = " ".join(parts[:-1])
+        elif len(parts) > 1 and parts[0] in ROLE_WORDS:
+            phrase = " ".join(parts[1:])
+        # Do not send names recovered from stopwords or symbols through
+        # prefix scoring. "Open" must never select "Open All".
+        special = phrase in {"list", "dropdown", "combobox"} or generic in {"text field", "text box"}
+        if special or _NO_SPACES.search(literal) or (not content and phrase not in ROLE_WORDS):
+            return _literal_control(phrase, generic, roles, candidates, threshold)
     scored = [(score_candidate(content, roles, c), c) for c in candidates]
     scored = [(s, c) for s, c in scored if s > 0]
     best = max((s for s, _ in scored), default=0.0)
@@ -275,6 +350,8 @@ def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tup
     # results rather than the heading that also says "results"), then count
     # in reading order. Only what is on screen is counted.
     group = [(s, c) for s, c in scored if s >= best - 0.15 and not c.get("side")]
+    if not group:
+        return None
     counts: dict[str, int] = {}
     for _, c in group:
         counts[c.get("role", "")] = counts.get(c.get("role", ""), 0) + 1
@@ -282,8 +359,6 @@ def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tup
     group = sorted(
         (c for _, c in group if c.get("role", "") == role), key=lambda c: (round(c.get("y", 0) / 8), c.get("x", 0))
     )
-    if not group:
-        return None
     i = len(group) - 1 if ordinal == -1 else ordinal - 1
     if i >= len(group):
         return None
@@ -620,6 +695,99 @@ def rect_of(c: dict) -> tuple[int, int, int, int] | None:
     except (KeyError, TypeError, ValueError):
         return None
     return (x, y, w, h) if w > 0 and h > 0 else None
+
+
+def clear_point(
+    c: dict,
+    elements: list[dict] | None,
+    *,
+    min_side: int = 6,
+) -> tuple[int, int] | None:
+    """Click point for `c`: exact center when unobstructed, else the center of
+    the largest uncovered interior square (>= min_side px), or None when fully
+    covered by a higher-layer overlay or overlapping interactive sibling."""
+    r = rect_of(c)
+    if r is None:
+        return centre(c)
+    tx, ty, tw, th = r
+    cx, cy = int(tx + tw / 2), int(ty + th / 2)
+    if not elements:
+        return cx, cy
+
+    c_layer = bool(c.get("layer"))
+    c_name = " ".join(element_name(c).lower().split())
+    occluders: list[tuple[int, int, int, int]] = []
+    on_top: list[tuple[int, int, int, int]] = []
+    inside: list[tuple[int, int, int, int]] = []  # a row's own buttons: never moved onto
+    for o in elements:
+        if o is c or not isinstance(o, dict) or o.get("side"):
+            continue
+        or_ = rect_of(o)
+        if or_ is None or or_ == r:
+            continue
+        ox, oy, ow, oh = or_
+        if ox + ow <= tx or ox >= tx + tw or oy + oh <= ty or oy >= ty + th:
+            continue
+        o_layer = bool(o.get("layer"))
+        if o_layer and not c_layer:
+            occluders.append(or_)
+            on_top.append(or_)
+            continue
+        if o_layer != c_layer:
+            continue
+        role = o.get("role")
+        if role not in INTERACTIVE or role in STATIC_TEXT:
+            continue
+        if c_name and " ".join(element_name(o).lower().split()) == c_name:
+            continue
+        o_contains_c = ox <= tx and oy <= ty and ox + ow >= tx + tw and oy + oh >= ty + th
+        c_contains_o = tx <= ox and ty <= oy and tx + tw >= ox + ow and ty + th >= oy + oh
+        if c_contains_o:
+            inside.append(or_)
+        elif not o_contains_c:
+            occluders.append(or_)
+
+    if not occluders or not any(ox <= cx < ox + ow and oy <= cy < oy + oh for ox, oy, ow, oh in occluders):
+        return cx, cy
+
+    taken = occluders + inside
+    blocked = any(ox <= cx < ox + ow and oy <= cy < oy + oh for ox, oy, ow, oh in on_top)
+    fallback = None if blocked else (cx, cy)
+    if tw < min_side or th < min_side:
+        return fallback
+    step = 1 if tw * th <= 16384 else max(2, int(((tw * th) / 16384) ** 0.5) + 1)
+    cols = tw // step
+    rows = th // step
+    need = max(1, (min_side + step - 1) // step)
+    if cols < need or rows < need:
+        return fallback
+
+    prev = [0] * cols
+    best_side = 0
+    best_r = 0
+    best_c = 0
+    half = step // 2
+    for row in range(rows):
+        py = ty + row * step + half
+        cur = [0] * cols
+        for col in range(cols):
+            px = tx + col * step + half
+            if any(ox <= px < ox + ow and oy <= py < oy + oh for ox, oy, ow, oh in taken):
+                continue
+            val = 1 if row == 0 or col == 0 else 1 + min(prev[col], cur[col - 1], prev[col - 1])
+            cur[col] = val
+            if val > best_side:
+                best_side = val
+                best_r = row
+                best_c = col
+        prev = cur
+
+    if best_side < need:
+        return fallback
+    sq_x = tx + (best_c - best_side + 1) * step
+    sq_y = ty + (best_r - best_side + 1) * step
+    sq_px = best_side * step
+    return int(sq_x + sq_px // 2), int(sq_y + sq_px // 2)
 
 
 def _reading_order(c: dict) -> tuple[int, int]:
@@ -1011,9 +1179,11 @@ class Resolver:
         self.max_choices = max_choices
         self.stats = {"ax": 0, "ax_known": 0, "ax_choice": 0, "grounder": 0, "grounder_cache": 0, "miss": 0, "list": 0, "weak_tie": 0}
         self.screen = ScreenList()
-        # The newest elements an ax.query returned, and when (time.monotonic).
+        # The newest elements an ax.query returned, when (time.monotonic), and
+        # the ring's changed-frame count at that read.
         self._seen: list[dict] | None = None
         self._seen_t = -1e9
+        self._seen_changes = 0
         # What the newest answer that asked held out of view (LIST_OUT_OF_VIEW).
         self._hidden: list[dict] = []
         # Frame-scoped grounding cache: (sha256(frame.jpeg), {normalized_target: (x, y)}).
@@ -1022,6 +1192,7 @@ class Resolver:
     def _note(self, cands: list[dict] | None) -> None:
         if cands is not None:
             self._seen, self._seen_t = cands, time.monotonic()
+            self._seen_changes = self.ring.changes if self.ring is not None else 0
             if self.lists_out_of_view:
                 self._hidden = out_of_view(cands)
 
@@ -1078,7 +1249,16 @@ class Resolver:
             t = self.elements.latest
             if f is None or t.fits(f.width, f.height):
                 return list(t.elements.values())
-        if self._seen is None or (fresh_s is not None and time.monotonic() - self._seen_t > fresh_s):
+        return self._recent_query(fresh_s)
+
+    def _recent_query(self, fresh_s: float | None) -> list[dict] | None:
+        """Recheck a direct query without falling back to a pushed table."""
+        if self._seen is None:
+            return None
+        if fresh_s is not None and (
+            time.monotonic() - self._seen_t > fresh_s
+            or (self.ring is not None and self.ring.changes != self._seen_changes)
+        ):
             return None
         return self._seen
 
@@ -1097,10 +1277,25 @@ class Resolver:
             return known
         return await self.refresh()
 
-    def _found(self, c: dict, via: str, t0: float, score: float) -> Found:
+    def _found(
+        self, c: dict, via: str, t0: float, score: float, *, elements: list[dict] | None = None
+    ) -> Found:
+        pt = clear_point(c, elements) if elements and not c.get("side") else centre(c)
+        if pt is None:
+            return Found(
+                -1,
+                -1,
+                describe(c),
+                via,
+                (time.perf_counter() - t0) * 1000,
+                score,
+                c.get("role", ""),
+                rect_of(c),
+                error=f"{describe(c)} is covered by another control on screen",
+            )
         return Found(
-            int(c["x"] + c["w"] / 2),
-            int(c["y"] + c["h"] / 2),
+            pt[0],
+            pt[1],
             describe(c),
             via,
             (time.perf_counter() - t0) * 1000,
@@ -1205,7 +1400,7 @@ class Resolver:
                     weak = (c, s, "ax_known")
                 else:
                     self.stats["ax_known"] += 1
-                    return self._found(c, "ax", t0, s)
+                    return self._found(c, "ax", t0, s, elements=known)
         cands: list[dict] | None = None
         while weak is None and self.ax_query is not None:
             # A table can arrive while the client is answering ax.query.
@@ -1222,7 +1417,7 @@ class Resolver:
                     weak = (c, s, "ax")
                     break
                 self.stats["ax"] += 1
-                return self._found(c, "ax", t0, s)
+                return self._found(c, "ax", t0, s, elements=cands)
             if getattr(cands, "final", False):
                 break
             remaining = deadline - time.perf_counter()
@@ -1232,12 +1427,20 @@ class Resolver:
         # Here a miss is certain: the app's lists, before any model is asked.
         readable = cands is not None and not getattr(cands, "final", False)
         if virtual is not None and (weak is not None or readable):
+            changes = self.ring.changes if self.ring is not None else 0
             v = await virtual(target, weak[0] if weak is not None else None)
             if v is not None:
                 return v
+            # The lookup may have refreshed the cache after a frame change.
+            # Its miss cannot validate coordinates from the previous frame.
+            if weak is not None and self.ring is not None and self.ring.changes != changes:
+                return None
         if weak is not None:
             c, s, via = weak
-            same = tied_rows(target, c, (self.known() if via == "ax_known" else list(cands or [])))
+            current = self.known() if via == "ax_known" else self._recent_query(KNOWN_FRESH_S)
+            if current is None or (c not in current and c not in self.hidden()):
+                return None
+            same = tied_rows(target, c, current)
             if len(same) > 1:
                 # File Explorer, "file 075" with rows 127 to 141 showing
                 # and a lookup that gave nothing: the first of fifteen rows
@@ -1253,14 +1456,14 @@ class Resolver:
                 why += f" ({note})" if note else ""
                 return Found(-1, -1, target, "ax", (time.perf_counter() - t0) * 1000, error=why)
             self.stats[via] += 1
-            return self._found(c, "ax", t0, s)
+            return self._found(c, "ax", t0, s, elements=self.known() if via == "ax_known" else cands)
         # The choice question is over the window's elements; a final answer
         # holds none of them (only the taskbar's, already matched by name).
         if cands and self.chooser is not None and not getattr(cands, "final", False):
             c = await self._choose(target, cands)
             if c is not None:
                 self.stats["ax_choice"] += 1
-                return self._found(c, "ax+choice", t0, 0.8)
+                return self._found(c, "ax+choice", t0, 0.8, elements=cands)
         frame = self.frame()
         if self.grounder is not None and frame is not None:
             digest = hashlib.sha256(frame.jpeg).digest()

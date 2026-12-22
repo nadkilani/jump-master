@@ -2,11 +2,11 @@
 #
 #   ./pc/release.ps1 -Version 0.4.1 -UpdateKey D:\keys\freefall-update.pem -Thumbprint <40 hex>
 #
-# Signs JumpMaster.exe and freefall-windows.exe before they are packaged, signs the
-# MSI, verifies every signature with signtool and Get-AuthenticodeSignature, checks
-# that the copies inside the MSI and the portable zip are the signed ones, then signs
+# Signs JumpMaster.exe, freefall-windows.exe and JumpMasterPractice.exe before they are
+# packaged, signs the MSI, verifies every signature with signtool and
+# Get-AuthenticodeSignature, checks that the copies inside the MSI and the portable zip are the signed ones, then signs
 # the update manifest with the Ed25519 key and writes dist\release. It stops, with no
-# release, if any shipped binary is unsigned or a signature does not verify.
+# release, if any shipped .exe of ours is unsigned or a signature does not verify.
 #
 # The certificate is the one in the CurrentUser or LocalMachine store with this
 # thumbprint (-Thumbprint, or FREEFALL_SIGN_THUMBPRINT set by the release environment).
@@ -45,12 +45,17 @@ function Verify([string]$file){
     if($s.SignerCertificate.Thumbprint -ne $Thumbprint){throw "Signed by another certificate: $file"}
     if(!$s.TimeStamperCertificate){throw "Signature has no timestamp: $file"}
 }
+# Every .exe we ship under $root. The runtime folder is Python's, signed by python.org.
+function Get-OwnExe([string]$root){
+    Get-ChildItem -LiteralPath $root -Recurse -File -Filter *.exe |
+        Where-Object { $_.FullName.Substring($root.Length) -notmatch '[\\/]runtime[\\/]' }
+}
 
 if(Test-Path -LiteralPath dist\release){Remove-Item -LiteralPath dist\release -Recurse -Force}
 ./pc/engine.ps1
 ./pc/ui.ps1
 $stage="$PWD\dist\JumpMaster"
-$binaries=@('JumpMaster.exe','freefall-windows.exe')
+$binaries=@('JumpMaster.exe','freefall-windows.exe','JumpMasterPractice.exe')
 foreach($n in $binaries){ Sign "$stage\$n"; Verify "$stage\$n" }
 ./pc/package.ps1
 $msi="$PWD\dist\JumpMaster-Setup-x64.msi"
@@ -66,6 +71,8 @@ if($p.ExitCode){throw "MSI extraction failed ($($p.ExitCode))"}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::ExtractToDirectory("$PWD\dist\JumpMaster-Portable-x64.zip","$check\zip")
 foreach($where in 'msi','zip'){
+    # Every .exe of ours, not only the list: one that nobody added to $binaries fails here.
+    foreach($f in Get-OwnExe "$check\$where"){ Verify $f.FullName }
     foreach($n in $binaries){
         $found=@(Get-ChildItem "$check\$where" -Recurse -Filter $n)
         if($found.Count -ne 1){throw "$n is missing from the $where"}

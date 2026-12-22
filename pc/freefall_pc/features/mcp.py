@@ -330,24 +330,32 @@ async def host(stdin, emit=_emit):
             gw.close()
             done.set()
 
+    # The app may send close long before the pipe yields EOF. Serialize
+    # scheduling against host teardown so the reader cannot post to a
+    # closed event loop, even if it wakes as asyncio.run is returning.
+    dispatch = threading.Lock()
+
     def read():
         while True:
             try:
                 line = stdin.readline(LIMIT + 1)
             except (OSError, ValueError):
                 line = b""
-            if not line:
-                loop.call_soon_threadsafe(gw.close)
-                loop.call_soon_threadsafe(done.set)
-                return
-            loop.call_soon_threadsafe(on_line, line)
+            with dispatch:
+                if gw.closed:
+                    return
+                if not line:
+                    loop.call_soon_threadsafe(gw.close)
+                    return
+                loop.call_soon_threadsafe(on_line, line)
 
     threading.Thread(target=read, name="freefall-mcp-app", daemon=True).start()
     emit("mcp_ready", "", port=gw.port)
     try:
         await done.wait()
     finally:
-        gw.close()
+        with dispatch:
+            gw.close()
         remove_endpoint(setup["endpoint"])
     return gw
 

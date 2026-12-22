@@ -71,23 +71,29 @@ def csharp_literals(text):
             j, s = i + 2, []
             while True:
                 if text.startswith('""', j):
-                    s.append('"'); j += 2
+                    s.append('"')
+                    j += 2
                 elif text[j] == '"':
                     break
                 else:
-                    s.append(text[j]); j += 1
-            out.append("".join(s)); i = j + 1
+                    s.append(text[j])
+                    j += 1
+            out.append("".join(s))
+            i = j + 1
         elif c == '"':
             j, s = i + 1, []
             while text[j] != '"':
                 if text[j] == "\\":
                     s.append({"n": "\n", "t": "\t", "u": ""}.get(text[j + 1], text[j + 1]))
                     if text[j + 1] == "u":
-                        s[-1] = chr(int(text[j + 2:j + 6], 16)); j += 4
+                        s[-1] = chr(int(text[j + 2:j + 6], 16))
+                        j += 4
                     j += 2
                 else:
-                    s.append(text[j]); j += 1
-            out.append("".join(s)); i = j + 1
+                    s.append(text[j])
+                    j += 1
+            out.append("".join(s))
+            i = j + 1
         else:
             i += 1
     return out

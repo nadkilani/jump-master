@@ -161,6 +161,7 @@ async def session(req, ctx, cfg, stop):
         [nonce, owner_proof(token, OWNER_APP_ROLE, nonce), owner_proof(token, OWNER_BRAIN_ROLE, nonce)])
     child_env["FREEFALL_PC_TASK"] = req["task"]
     hub = Hub(cfg, owner_token=token)
+    hub.live_tools = ctx.state.get("live_tools", ())
     ctx.hub = hub
     memory = memory_text(ctx)
 

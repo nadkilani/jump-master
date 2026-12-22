@@ -12,6 +12,7 @@ from freefall.capture.ring import FrameRing
 from freefall.clock import SessionClock
 from freefall.live.agent import BARGED_IN, LiveAgent
 from freefall.live.base import LiveEvent
+from freefall.live.resolve import Resolver
 from freefall.live.fake import FakeLiveBackend
 from freefall.types import Frame
 
@@ -102,3 +103,89 @@ def test_a_finished_stop_stops_at_once_and_the_next_words_lift_it():
         assert not a.heard_stop
 
     asyncio.run(run())
+
+
+def test_tool_act_refuses_superseded_request_epoch_after_resolution():
+    a, ran, _ = agent()
+    a.user_inputs = 1
+
+    async def slow_resolve(line):
+        # A new user correction arrives while target resolution is in flight.
+        await a.request_text("Actually click Red")
+        return line, None
+
+    a._resolve_line = slow_resolve
+
+    result = asyncio.run(a.tool_act(['click @"Blue"']))
+    assert result == {"ok": False, "done": [], "error": BARGED_IN}
+    assert ran == []
+
+
+def test_tool_act_refuses_action_if_heard_stop_sets_during_resolution():
+    a, ran, _ = agent()
+
+    async def slow_resolve(line):
+        a.heard_stop = True
+        return line, None
+
+    a._resolve_line = slow_resolve
+
+    result = asyncio.run(a.tool_act(['click @"Save"']))
+    assert result["ok"] is False and "the user said stop" in result["error"]
+    assert ran == []
+
+
+def test_late_transcript_of_the_same_words_does_not_refuse_the_act():
+    # OpenAI sends the transcript after the call: it can open a new utterance.
+    a, ran, _ = agent()
+
+    async def slow_resolve(line):
+        await a._on_event(LiveEvent("transcript_in", text="Click save", final=True))
+        return line, None
+
+    a._resolve_line = slow_resolve
+    assert asyncio.run(a.tool_act(['click @"Save"']))["ok"] is True
+    assert ran == ['click @"Save"']
+
+
+def test_the_server_ending_its_own_voice_leaves_a_running_act_alone():
+    a, ran, _ = agent()
+
+    async def run():
+        await a._on_event(LiveEvent("activity", active=True))  # this service reports speech itself
+        await start_act(a)
+        await a._on_event(LiveEvent("interrupted"))
+        await asyncio.sleep(0.4)
+
+    asyncio.run(run())
+    assert 'click @"Save"' in ran
+    assert a._reply.await_args.args[1]["ok"] is True
+
+
+def test_interrupted_stops_the_act_when_the_service_never_reports_speech():
+    a, ran, _ = agent()
+
+    async def run():
+        await start_act(a)
+        await a._on_event(LiveEvent("interrupted"))
+        await asyncio.sleep(0.4)
+
+    asyncio.run(run())
+    assert 'click @"Save"' not in ran and len(ran) <= 2, ran
+    assert a._reply.await_args.args[1] == {"ok": False, "error": BARGED_IN}
+
+
+def test_a_control_named_by_role_is_refused_when_a_dialog_covers_it():
+    a, _, _ = agent()
+    save = {"role": "button", "title": "Save", "x": 100, "y": 95, "w": 100, "h": 30}
+    over = {"role": "button", "title": "Delete all", "x": 90, "y": 90, "w": 120, "h": 40, "layer": "dialog"}
+
+    async def query():
+        return [over, save]
+
+    async def run():
+        a.resolver = Resolver(query, None, lambda: None)
+        return await a._described("button 'Save'")
+
+    found, error = asyncio.run(run())
+    assert found is None and "covered" in error

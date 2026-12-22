@@ -259,8 +259,17 @@ partial class Desktop {
         deskNew=Ui.Plain("New task","Show the boxes again. The results stay until a different task starts or you clear the list",delegate{deskEditing=true;DesksShow();deskTask.Focus();});
         deskCopy=Ui.Plain("Copy results","Copy the results as a table",DesksCopy);
         deskClear=Ui.Plain("Clear list","Remove the desks that ended",DesksClear);
-        var actions=new StackPanel{Orientation=Orientation.Horizontal};
-        foreach(var b in new[]{deskStart,deskPlan,deskStopAll,deskSave,deskDeck,deskCopy,deskNew,deskClear})actions.Children.Add(b);
+        deskUpdate=Ui.Secondary("Create update","Save a workbook, slides and an email draft from the results",delegate{CreateDeskUpdate(null);});
+        deskUpdate.Margin=Theme.After;
+        deskCombine=Ui.Secondary("Combine","Compare research with a local table",ChooseCombinedSource);
+        deskCombine.Margin=Theme.After;
+        deskImport=Ui.Secondary("Create update","Choose a file or spreadsheet cells for your update",ShowUpdateSources);
+        deskImport.Margin=Theme.After;
+        editRecent=Ui.Secondary("Edit last update","Revise the last update in this chat",ReviseLastUpdate);
+        editRecent.Margin=Theme.After;
+        editRecent.Visibility=Show(recentUpdate!=null);
+        var actions=new WrapPanel();
+        foreach(var b in new[]{deskStart,deskPlan,deskImport,editRecent,deskStopAll,deskUpdate,deskCombine,deskSave,deskDeck,deskCopy,deskNew,deskClear})actions.Children.Add(b);
         DeskPlace(pane,actions,Theme.Above);
         deskReviewOnly=Ui.Toggle("Show only results to review");
         deskReviewOnly.Click+=delegate{DesksShow();};
@@ -272,7 +281,7 @@ partial class Desktop {
 
         deskRows=new WrapPanel{ItemWidth=Theme.DeskTileWidth};
         // The empty list says what desks are for.
-        deskEmpty=Ui.Note("You keep your screen, pointer and keyboard. What the desks find comes back as one table.");
+        deskEmpty=Ui.Note("Each update includes a workbook, slides and an email draft.");
         var list=new StackPanel();
         deskGrid=new Grid{Margin=Theme.Below};deskGridShape=null;
         list.Children.Add(deskEmpty);list.Children.Add(deskGrid);list.Children.Add(deskRows);
@@ -341,6 +350,8 @@ partial class Desktop {
         deskStopAll.Visibility=Show(busy);
         deskClosing.Visibility=Show(busy);
         deskSave.Visibility=deskDeck.Visibility=deskCopy.Visibility=Show(results);
+        deskImport.Visibility=Show(!busy && !done);
+        deskUpdate.Visibility=deskCombine.Visibility=Show(done);
         Ui.Role(deskSave,done?Ui.RolePrimary:Ui.RoleSecondary);
         deskNew.Visibility=Show(done);
         deskTry.Visibility=Show(!busy && desks.Count==0);
@@ -1439,7 +1450,7 @@ partial class Desktop {
                 DeskExpect(first.Task.Contains("presses: ") && first.Task.Contains(DeskSheet.SourceName+": the address"),"a desk that reports facts was not told the form of its answer");
                 DeskExpect(await DeskUntil(()=>first.Ended,180000),"a desk did not end: "+first.State+", "+first.Steps+" steps, "+first.Step);
                 DeskExpect(first.State==DeskFinished,"a desk did not finish: "+first.State+": "+first.Problem);
-                DeskExpect(server.Hits("/clicked")==1,"the desk's click did not reach its page: "+server.Hits("/clicked"));
+                DeskExpect(server.Hits("/clicked")==1,"the desk's click did not reach its page: "+server.Hits("/clicked")+" clicks, "+server.Hits("/page")+" page loads, "+first.Steps+" steps, last: "+first.Step);
                 DeskExpect(first.Result.Contains("counted to 1"),"the desk's result is not the model's answer: "+first.Result);
                 var counted=DeskTable();
                 DeskExpect(counted[0].SequenceEqual(new[]{"Item","presses","Source","Notes","Outcome"}) && counted[1][0]=="Desk "+first.Number && counted[1][1]=="counted to 1" &&

@@ -22,10 +22,14 @@ partial class Desktop {
     void CloseWatch(){if(watchWindow!=null)watchWindow.Close();}
 
     void AddWatchChoice(ContextMenu menu,string identity){
-        if(cfg.Vendor!=7)return;
-        var choice=new MenuItem{Header="Watch for a button",IsEnabled=CanWatch(identity)};
-        choice.Click+=delegate{OpenWatch(identity);};
-        menu.Items.Add(choice);
+        var report=new MenuItem{Header="Watch a report",IsEnabled=CanWatchReport()};
+        report.Click+=delegate{OpenReportWatch();};
+        menu.Items.Add(report);
+        if(cfg.Vendor==7){
+            var choice=new MenuItem{Header="Watch for a button",IsEnabled=CanWatch(identity)};
+            choice.Click+=delegate{OpenWatch(identity);};
+            menu.Items.Add(choice);
+        }
         menu.Items.Add(new Separator());
     }
     bool CanWatch(string id){
@@ -146,6 +150,16 @@ partial class Desktop {
            WatchMatches("0-0","Test",CancellationToken.None)!=-1 ||
            WatchMatches("0-0","Test",new CancellationToken(true))!=-1)
             throw new Exception("A watch accepted a missing app or ambiguous control");
+        int vendor=cfg.Vendor;
+        try{
+            foreach(int v in new[]{1,7}){
+                cfg.Vendor=v;
+                var menu=new ContextMenu();
+                AddWatchChoice(menu,"");
+                if(menu.Items.Count!=(v==7?3:2) || !(menu.Items[menu.Items.Count-1] is Separator))
+                    throw new Exception("The watch choices are not set apart from the apps");
+            }
+        }finally{cfg.Vendor=vendor;}
         return Task.FromResult(true);
     }
 }

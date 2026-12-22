@@ -1,0 +1,47 @@
+# The checks that need no Windows: lint, the Python suite, the worker tests that
+# are skipped on Windows, and the C# compile check. No secrets, no paid calls.
+name: linux
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint and schema
+            run: make tools-python ci-schema && .tools/venv/bin/ruff check .
+          - name: python
+            run: make ci-python
+          - name: desktop app
+            run: make venv && pc/check.sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      # Ubuntu 24.04 blocks the sandbox of the browser that the desk test starts.
+      - name: Let the test browser use its sandbox
+        if: matrix.name == 'desktop app'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Run
+        env:
+          RUN: ${{ matrix.run }}
+        run: bash -euo pipefail -c "$RUN"
