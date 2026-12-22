@@ -90,7 +90,7 @@ Both dates are at the top of `pc/engine.ps1`. The release notes state the versio
 
 ### What the move changed, 22 December 2026
 
-- **Archive.** `python-3.14.11-embed-amd64.zip` has SHA-256 `52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964`. It was computed from the download and matches the release page and the release's SPDX file. The Sigstore bundle verifies for the 3.14 release manager named on python.org (`hugo@python.org`, issuer `https://github.com/login/oauth`).
+- **Archive.** `python-3.14.11-embed-amd64.zip` has SHA-256 `52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964`. It was computed from the download and matches the release page and the release's SPDX file. The Sigstore bundle verifies for the 3.14 release manager named on python.org.
 - **Signers.** `clients/windows/packaging/build-msi.ps1` shares the lock, so it moved too. Its two new thumbprints were read from the certificates inside the archive: `08A33A287CA01E05C03351222BA1A5DDCC7B6AD5` for python.exe and the core files, `B1162FD41DE9094EABD2F80ECB50283B374443C4` for OpenSSL. libffi and the Microsoft runtime DLLs keep theirs. Nothing here runs that script.
 - **Wheels.** ONNX Runtime 1.23.2 has no 3.14 wheel, so 3.14 uses 1.24.1, the closest version that has one. It no longer needs `coloredlogs`, so `coloredlogs` and `humanfriendly` left the Windows lock. pip downloaded and verified all 44 wheels, and they satisfy every default Windows `Requires-Dist` entry. `websockets` 15.0.1 has no compiled 3.14 wheel, so its pure-Python wheel installs.
 - **Running from source.** Python 3.12 and 3.13 keep Runtime 1.23.2, the last with Intel Mac wheels. On 3.14, offline speech is pinned for Windows and Linux only. The macOS lock and DMG stay on 3.13.
