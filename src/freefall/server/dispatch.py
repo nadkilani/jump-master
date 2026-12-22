@@ -1,8 +1,10 @@
 """Per-run bridge from the streaming planner to an acknowledging client."""
 
 import base64
+import asyncio
 import math
 import re
+import time
 import uuid
 from contextlib import suppress
 from io import BytesIO
@@ -148,6 +150,7 @@ class WireGate(SafetyGate):
 
         self.held = session.held
         self.line = session.typed_line
+        self.asked_in = None  # the app in front when the person was asked about this line
 
     def reported_held(self) -> set[str]:
         """Keys the client says are down (client.state `held`), named as the
@@ -197,6 +200,7 @@ class WireGate(SafetyGate):
     async def ask(self, cmd, verdict):
         s = self.s
         key = uuid.uuid4().hex
+        self.asked_in = await self._app_in_front()
         await s.label("Waiting for you")
         # A floor on the target names what the line lands on: `press space
         # (button "Delete selected")`, `press #2 (button "OK" in dialog ...)`.
@@ -219,6 +223,20 @@ class WireGate(SafetyGate):
         )
         await s.label("Working")
         return approved is True
+
+    async def _app_in_front(self) -> str | None:
+        """On the whole desktop, the app the client reports in front, once a report
+        came after the last line that may have brought another one there. None when
+        a target app takes the input, or when it cannot be told."""
+        s = self.s
+        until = time.monotonic() + FRONT_WAIT_S
+        while not s.local and not s.target_app and isinstance(app := s.state.get("frontmost_bundle"), str):
+            if s.state_t >= s.focus_moved_t + FOCUS_REPORT_LAG_S:
+                return app
+            if time.monotonic() >= until or s.stopping:
+                break
+            await asyncio.sleep(0.05)
+        return None
 
     async def finalize(self, cmd, v):
         v = self.ordered_verdict(cmd, v)
@@ -463,6 +481,12 @@ FOCUS_REPORT_LAG_S = 0.2
 # How long a Space, Return or spaced text whose focus is unknown waits for the
 # client's next focus report before it asks (Brain._with_fresh_focus).
 FOCUS_WAIT_S = 3.0
+# How long a line the person was asked about waits for the app it was asked in to
+# be in front again (Jump Master's own window may be there for a moment).
+FRONT_WAIT_S = 2.0
+FRONT_CHANGED = "another app came to the front, so it was not sent"
+# In every mode, unlike RECOVERY_HINTS: the brain itself held the line back.
+FRONT_HINT = "look at the screenshot for the app in front now and decide again; the user is asked again if needed."
 
 
 def _cmd_serial(cmd_id) -> int:
@@ -544,6 +568,23 @@ class SessionBrain(Brain):
         if isinstance(self.executor, WireSink):
             self.executor.stopping = self._stopping
             self.executor.releasing = lambda: self._releasing
+
+    async def _still_in_front(self, cmd):
+        """On the whole desktop a line lands in the app in front, and the person may
+        have switched while the question was open: it is sent only to the app it was
+        asked in. An app nobody could name when it was asked is not checked."""
+        s = self.executor.s
+        if s.local:
+            return await super()._still_in_front(cmd)
+        asked, self.gate.asked_in = getattr(self.gate, "asked_in", None), None
+        if asked is None or cmd.verb in ("open", "release"):
+            return None
+        until = time.monotonic() + FRONT_WAIT_S
+        while s.state.get("frontmost_bundle") != asked and not self.executor.stopping():
+            if time.monotonic() >= until:
+                return FRONT_CHANGED
+            await asyncio.sleep(0.05)
+        return None
 
     def frontmost_app(self):
         """The client's last report (client.state); None in Private mode when
@@ -719,9 +760,13 @@ class SessionBrain(Brain):
             if error == "stale_target":
                 if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
                     self.killswitch.trigger(f"{stop_reason(cmd, timing.extra)} and no fresh frame arrived")
-            elif (hint := recoverable(error, s.mode)) and self._recoveries < MAX_RECOVERIES:
-                # The client refused the line and posted nothing: tell the
-                # planner why and let it try another way on the next turn.
+            elif (
+                hint := FRONT_HINT
+                if error == FRONT_CHANGED and s.sent_cmd_id != s.cmd_id
+                else recoverable(error, s.mode)
+            ) and self._recoveries < MAX_RECOVERIES:
+                # Nothing was posted: tell the planner why and let it try
+                # another way on the next turn.
                 self._recoveries += 1
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             else:
