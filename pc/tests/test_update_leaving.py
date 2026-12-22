@@ -23,6 +23,8 @@ def test_the_window_asks_and_a_cell_keeps_esc():
 
 def test_the_app_closes_and_locks_without_a_question():
     flow, live = source(FEATURES / "UpdateFlow.cs"), source(FEATURES / "LiveDraft.cs")
+    # Exit asks first; once the app is closing, nothing does.
+    assert "win.Closing+=(s,e)=>{if(updateEditor!=null && updateEditor.HoldsClose(win.Close))e.Cancel=true;};" in flow
     assert "closeWithApp=CloseNow;" in source(FEATURES / "UpdateEditor.cs")
     assert "updateEditor.CloseNow()" in method(flow, "ClearRecentUpdate")
     assert "liveDraftEditor.CloseNow()" in method(live, "CloseDraftEditor")

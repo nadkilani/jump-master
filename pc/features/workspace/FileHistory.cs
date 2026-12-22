@@ -101,6 +101,8 @@ static class LocalText {
             !String.Equals(name.ToString(),@"\\?\"+path,StringComparison.OrdinalIgnoreCase) ||
             !GetFileInformationByHandle(stream.SafeFileHandle,out info) || info.Links!=1)
             throw new IOException();
+        // OneDrive may have freed the space since the path was checked. Asked of the open file, before a byte is read.
+        if(ParallelReviewFileStamp.IsOnlineOnly(info.Attributes))throw new OnlineOnlyException();
         return String.Format("{0:X8}-{1:X8}-{2:X8}-{3:X8}-{4:X8}",info.Volume,info.IndexHigh,info.IndexLow,
             info.CreatedHigh,info.CreatedLow);
     }

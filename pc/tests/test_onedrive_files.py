@@ -24,3 +24,9 @@ def test_an_online_only_file_is_never_opened_and_says_what_to_do():
     text = source(FEATURES / "UpdateInput.cs")
     assert text.index("IsOnlineOnly(path)") < text.index("new FileStream(")
     assert "catch(OnlineOnlyException e){\n            candidate=null;return e.Message;" in source(FEATURES / "ReportWatch.cs")
+
+
+def test_a_file_whose_space_was_just_freed_is_refused_before_a_byte_is_read():
+    text = source(FEATURES / "workspace/FileHistory.cs")
+    opened = text[text.index("public static string Identity("):]
+    assert "IsOnlineOnly(info.Attributes)" in opened[: opened.index("return String.Format(")]

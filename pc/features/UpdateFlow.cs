@@ -21,6 +21,8 @@ partial class Desktop {
     int updateReviewVersion;
 
     void Init_RecentUpdate(){
+        // Exit takes an open update table along, so that table's question comes first.
+        win.Closing+=(s,e)=>{if(updateEditor!=null && updateEditor.HoldsClose(win.Close))e.Cancel=true;};
         HomeReset+=ClearRecentUpdate;
         ConversationCleared+=ClearRecentUpdate;
         ScopeChanged+=InvalidateUpdateReview;
