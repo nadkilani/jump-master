@@ -21,7 +21,7 @@ partial class Desktop {
         public DateTime CheckSince;
         public int Sights, Left, Given;       // looks in a row that say the same; seconds of its limit still to work, and as its task was told
         public TimeSpan WorkFrom;             // its clock when its task started or went on
-        public bool Looking;
+        public bool Looking, Called;          // a look is on its way; its choices were brought into view
         public bool Asked {get{return Check!=null && (State==DeskPausing || State==DeskYours);}}
     }
     const int DeskSightsNeeded=2;     // some of these pages go away by themselves within a second
@@ -34,7 +34,12 @@ partial class Desktop {
             // Nobody came. A person who has the page open is there.
             if(d.Check!=null && d.State==DeskYours && d.Takeover==null && (DateTime.UtcNow-d.CheckSince).TotalSeconds>=DeskPerson.WaitSeconds)
                 DeskEnd(d,DeskFailed,d.CheckGone?DeskPerson.NobodyBack(d.Check):d.CheckStays?DeskPerson.Left(d.Check):DeskPerson.NobodyCame(d.Check,d.CheckRefused));
-            else if((d.State==DeskWorking && d.Worker!=null) || (d.State==DeskYours && d.Check!=null))DeskLater(DeskLook(d));
+            else if(d.Check!=null && d.State==DeskYours && !d.Called){
+                // Its choices can be below the edge of the window. Once, and not away from another
+                // desk that waits: the person may be reading that one.
+                d.Called=true;
+                if(!desks.Any(o=>o!=d && o.Asked && o.Called))d.Actions.BringIntoView();
+            }else if((d.State==DeskWorking && d.Worker!=null) || (d.State==DeskYours && d.Check!=null))DeskLater(DeskLook(d));
         }
     }
     async Task DeskLook(Desk d){
@@ -100,7 +105,7 @@ partial class Desktop {
     void DeskCall(Desk d,bool seen,bool refused,bool held=false){
         if(d.State!=DeskWorking || d.Stopping || d.Taken || d.Link==null || !d.Link.Open)return;
         d.Check=DeskPerson.Site(d.Link.Address);d.CheckUrl=DeskPerson.Own(held?d.Opened:d.Step,d.Link.Address);
-        d.CheckSeen=seen;d.CheckRefused=refused;d.CheckGone=d.CheckStays=false;d.CheckSince=DateTime.UtcNow;d.Sights=0;
+        d.CheckSeen=seen;d.CheckRefused=refused;d.CheckGone=d.CheckStays=false;d.CheckSince=DateTime.UtcNow;d.Sights=0;d.Called=false;
         d.Left-=(int)Math.Ceiling((d.Clock.Elapsed-d.WorkFrom).TotalSeconds);
         d.ReviewId=d.QuestionId=null;d.CanAddTime=false;
         if(d.Left<DeskLeastSeconds){
