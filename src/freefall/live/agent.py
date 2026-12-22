@@ -1023,6 +1023,8 @@ class LiveAgent:
     ):
         self.s = session
         self.backend = backend
+        tools = getattr(session, "host_live_tools", ()) if getattr(session, "owner", False) is True else ()
+        self.host_tools = {spec.name: (spec, fn) for spec, fn in tools if spec.name not in TOOL_NAMES}
         self.resolver = resolver
         self.decider = decider
         self.crop_below = crop_below
@@ -1158,7 +1160,9 @@ class LiveAgent:
             from ..server.session import memory_hint
 
             prompt += "\n\n" + memory_hint(memory)
-        await self.backend.connect(prompt, live_tools(checks))
+        offered = live_tools(checks)
+        offered.extend(spec for spec, _ in self.host_tools.values())
+        await self.backend.connect(prompt, offered)
         self.metrics.started_t = self.s.clock.now()
         self.loops = [
             asyncio.create_task(self._events()),
@@ -1547,7 +1551,11 @@ class LiveAgent:
 
     async def _on_event(self, ev: LiveEvent) -> None:
         s = self.s
-        if ev.kind == "tool_call" and ":" in ev.name and ev.name.rsplit(":", 1)[1] in TOOL_NAMES:
+        if (
+            ev.kind == "tool_call"
+            and ":" in ev.name
+            and ev.name.rsplit(":", 1)[1] in TOOL_NAMES.union(getattr(self, "host_tools", ()))
+        ):
             # gemini-live-1 once named its call `ambiguous_agent_api:act`
             # (1 of about 40 calls) and got "unknown tool". The tool is `act`.
             ev = replace(ev, name=ev.name.rsplit(":", 1)[1])
@@ -1834,8 +1842,13 @@ class LiveAgent:
             "task": self.tool_task,
             "draw": self.tool_draw,
         }.get(ev.name)
+        host_tool = getattr(self, "host_tools", {}).get(ev.name)
         try:
-            result = await handler(**ev.args) if handler else {"ok": False, "error": f"unknown tool {ev.name}"}
+            if host_tool:
+                _, callback = host_tool
+                result = await callback(self, ev.args)
+            else:
+                result = await handler(**ev.args) if handler else {"ok": False, "error": f"unknown tool {ev.name}"}
         except asyncio.CancelledError:
             if ev.call_id in self._cancelled_calls:
                 self._cancelled_calls.discard(ev.call_id)
@@ -1862,10 +1875,12 @@ class LiveAgent:
             pass
         elif request is not None and (ev.name in ("act", "draw") or not request.acted):
             request.done_t, request.ok = done, bool(result.get("ok", True))
+        # An unsaved host proposal can contain a whole private document.
+        args = {} if host_tool else ev.args
         self.metrics.tool_calls.append(
-            {"t": t0, "done_t": done, "name": ev.name, "args": ev.args, "ok": bool(result.get("ok", True))}
+            {"t": t0, "done_t": done, "name": ev.name, "args": args, "ok": bool(result.get("ok", True))}
         )
-        row = {"t": round(t0, 3), "ms": round((done - t0) * 1000), "tool": ev.name, "args": ev.args, "result": result}
+        row = {"t": round(t0, 3), "ms": round((done - t0) * 1000), "tool": ev.name, "args": args, "result": result}
         if meant:
             row["meant"] = meant
         self.trace.append(row)

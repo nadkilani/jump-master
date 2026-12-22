@@ -6,7 +6,8 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 // Each job gets one JSON request over a pipe. No file arguments, shell,
-// credentials, desktop session, child tools or shared conversation.
+// credentials, desktop session or shared conversation. Only the explicit
+// notes mode needs access to the user's installed ChatGPT plan CLI.
 sealed class TextWorker {
     Process child;
     public bool Stopped {get;private set;}
@@ -16,16 +17,25 @@ sealed class TextWorker {
         catch(InvalidOperationException){}
         catch(System.ComponentModel.Win32Exception){}
     }
-    public async Task<string> Run(string runtime,object job,int milliseconds){
+    public Task<string> Run(string runtime,object job,int milliseconds){
+        return RunPipe(runtime,job,milliseconds,false);
+    }
+    public Task<string> RunNotes(string runtime,string notes){
+        return RunPipe(runtime,new {notes=notes},100000,true);
+    }
+    async Task<string> RunPipe(string runtime,object job,int milliseconds,bool notes){
         if(child!=null || Stopped)throw new InvalidOperationException();
         var json=new JavaScriptSerializer();
         var bytes=Encoding.UTF8.GetBytes(json.Serialize(job)+"\n");
-        var start=new ProcessStartInfo(Path.Combine(runtime,"python.exe"),@"-I -B freefall_pc\team_text.py"){
+        var start=new ProcessStartInfo(Path.Combine(runtime,"python.exe"),
+            notes?"-I -B bridge.py --notes":@"-I -B freefall_pc\team_text.py"){
             WorkingDirectory=runtime,UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
             StandardOutputEncoding=Encoding.UTF8};
         start.EnvironmentVariables.Clear();
         foreach(var name in new[]{"SystemRoot","WINDIR","TEMP","TMP"})
+            if(Environment.GetEnvironmentVariable(name)!=null)start.EnvironmentVariables[name]=Environment.GetEnvironmentVariable(name);
+        if(notes)foreach(var name in new[]{"USERPROFILE","LOCALAPPDATA","APPDATA","PATH","ProgramFiles","ProgramData"})
             if(Environment.GetEnvironmentVariable(name)!=null)start.EnvironmentVariables[name]=Environment.GetEnvironmentVariable(name);
         child=Process.Start(start);
         try{

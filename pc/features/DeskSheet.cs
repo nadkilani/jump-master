@@ -26,12 +26,19 @@ static class DeskSheet {
     }
     public sealed class Table {
         public string[] Columns=new string[0];
+        public string ItemHeading="Item";
+        public bool FromFile=false;
+        public string LocalOrigin="From the selected file";
+        // A local table and finished research combined (pc/features/UpdateCombine.cs). Review holds
+        // every figure the two give differently, in full: both are kept and nothing picks a winner.
+        public string CombinedFrom;
+        public readonly List<string> Review=new List<string>();
         public readonly List<Row> Rows=new List<Row>();
         // The table as rows of text, header first: what a spreadsheet gets.
         public List<string[]> Flat(){
             var rows=new List<string[]>();
             bool named=Columns.Length>0;
-            var head=new List<string>{"Item"};
+            var head=new List<string>{ItemHeading};
             if(named){head.AddRange(Columns);head.Add(SourceName);head.Add("Notes");}else head.Add("Result");
             head.Add("Outcome");
             rows.Add(head.ToArray());
@@ -313,8 +320,16 @@ static class DeskFiles {
     public static void SaveWorkbook(string path,string task,DeskSheet.Table table,DateTime when){
         var rows=table.Flat();
         var about=new List<string[]>{
-            new[]{"Task",task??""},new[]{"Made",when.ToString("yyyy-MM-dd HH:mm")},new[]{"By","Jump Master desks"},
-            new[]{"Rows",table.Rows.Count+" ("+table.Rows.Count(r=>r.Finished)+" finished)"},new[]{"Note",Caution}};
+            new[]{"Task",task??""},new[]{"Made",when.ToString("yyyy-MM-dd HH:mm")},new[]{"By",table.FromFile?"Jump Master":"Jump Master desks"},
+            new[]{"Rows",table.FromFile?table.Rows.Count.ToString():table.Rows.Count+" ("+table.Rows.Count(r=>r.Finished)+" finished)"},
+            new[]{"Note",table.FromFile?table.LocalOrigin+". Values are stored as text.":Caution}};
+        if(table.CombinedFrom!=null){
+            about[2][1]="Jump Master: "+table.CombinedFrom+" and browser research";
+            about[3][1]=table.Rows.Count.ToString();
+            about[4][1]="Values are stored as text and compared as written. "+Caution;
+            about.Add(new[]{"Review",table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+". Both are kept."});
+            foreach(var line in table.Review)about.Add(new[]{"",line});
+        }
         Write(path,delegate(Package file){
             var book=Add(file,"/xl/workbook.xml",SheetType+"sheet.main+xml",Head+"<workbook xmlns=\""+SheetMain+"\" xmlns:r=\""+Rel+"\">"+
                 "<bookViews><workbookView/></bookViews><sheets><sheet name=\"Comparison\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"About\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
@@ -397,7 +412,10 @@ static class DeskFiles {
             Box(2,"Title",Edge,1700000,wide,2300000,Para(Short(task,180),task!=null && task.Length>90?30:40,true,Ink))+
             Box(3,"Facts",Edge,4150000,wide,700000,Para(count+(finished<table.Rows.Count?", "+finished+" finished":"")+
                 (table.Columns.Length>0?". Compared: "+Short(String.Join(", ",table.Columns),140):""),18,false,Soft))+
-            Box(4,"Note",Edge,5650000,wide,700000,Para("Researched by Jump Master desks on "+when.ToString("yyyy-MM-dd")+". "+Caution,12,false,Soft))));
+            Box(4,"Note",Edge,5650000,wide,700000,Para(table.CombinedFrom!=null?"Combined from "+Short(table.CombinedFrom,60)+" and browser research on "+when.ToString("yyyy-MM-dd")+". "+
+                (table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+" and both are shown for review."):
+                table.FromFile?table.LocalOrigin+" · "+when.ToString("yyyy-MM-dd"):
+                "Researched by Jump Master desks on "+when.ToString("yyyy-MM-dd")+". "+Caution,12,false,Soft))));
         // The comparison: the item and up to TableColumns facts on a slide, TableRows rows on a slide.
         var groups=new List<int[]>();
         if(table.Columns.Length==0)groups.Add(new int[0]);
@@ -406,7 +424,7 @@ static class DeskFiles {
         foreach(var group in groups)
             for(int start=0;start<table.Rows.Count;start+=TableRows){
                 var rows=new List<string[]>();
-                rows.Add(new[]{"Item"}.Concat(group.Length==0?new[]{"Result"}:group.Select(c=>table.Columns[c])).ToArray());
+                rows.Add(new[]{table.ItemHeading}.Concat(group.Length==0?new[]{"Result"}:group.Select(c=>table.Columns[c])).ToArray());
                 foreach(var r in table.Rows.Skip(start).Take(TableRows))
                     rows.Add(new[]{Short(r.Item,60)}.Concat(group.Length==0?new[]{Short(r.Finished?r.Notes:(r.Outcome+". "+r.Notes).Trim(),300)}:
                         group.Select((c,n)=>Short(c<r.Cells.Length && r.Cells[c]!=""?r.Cells[c]:(r.Finished || n>0?"":r.Outcome),group.Length>3?90:140))).ToArray());
