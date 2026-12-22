@@ -116,6 +116,7 @@ boxes for you to read and change. No desk starts from a plan by itself.
 - To change a specific figure, try **In my last update change Website progress
   to 92 percent**. Review the old and new values, choose **Open editor**, then
   **Save revised update**. The same request works with the Hands Free wake phrase.
+  With the table already open, choose **Change value** to put it there.
 - Ask **What changed in my last update?** to see up to three edits from your
   most recent save in Desks. For example, Website progress went from 85% to 92%.
 - When research finishes, choose **More** then **Combine**. Use the last table from Excel

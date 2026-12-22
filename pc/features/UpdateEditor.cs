@@ -106,7 +106,7 @@ partial class Desktop {
 
         readonly Desktop owner;
         readonly string title;
-        readonly DeskSheet.Table research;
+        readonly DeskSheet.Table research, origin;
         readonly List<CellInput> inputs=new List<CellInput>();
         readonly TextBlock status;
         readonly Button saveButton, cancelButton;
@@ -116,9 +116,14 @@ partial class Desktop {
         public readonly Window Window;
 
         public bool Cleared {get{return working==null && inputs.Count==0;}}
+        public bool Saving {get{return saving;}}
+        public string Status {get{return status.Text;}}
+        public void Say(string text){status.Text=text;}
+        public bool Edits(DeskSheet.Table table){return origin==table;}
 
         public UpdateEditorDialog(Desktop host,string updateTitle,DeskSheet.Table source){
             owner=host;
+            origin=source;
             working=UpdateRevision.Clone(source);
             if(source==host.recentUpdate)research=host.recentResearch;
             title=UpdateRevision.DisplayTitle(updateTitle,working);
@@ -246,6 +251,13 @@ partial class Desktop {
             if(inputs.Count>0)inputs[0].Box.Focus();
         }
 
+        // The table as it stands in the window, with the edits not saved yet.
+        public DeskSheet.Table Current(){
+            var now=UpdateRevision.Clone(working);
+            foreach(var field in inputs)UpdateRevision.SetValue(now,field.Row,field.Column,field.Box.Text);
+            return now;
+        }
+
         // Keep the saved values in working so a proposed correction can be
         // changed or discarded before it becomes part of the edit summary.
         public void Prefill(DeskSheet.Table proposal){
@@ -294,8 +306,7 @@ partial class Desktop {
             foreach(var field in inputs)field.Box.IsEnabled=false;
             status.Text="Saving workbook, slides and email draft.";
 
-            var snapshot=UpdateRevision.Clone(working);
-            foreach(var field in inputs)UpdateRevision.SetValue(snapshot,field.Row,field.Column,field.Box.Text);
+            var snapshot=Current();
             string parent=owner.deskOutFolder??JumpMasterDocuments();
             string topic=title;
             try{
