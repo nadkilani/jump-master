@@ -56,6 +56,7 @@ partial class Desktop {
         if(webCard==null)return;
         var fit=TaskField.Visibility!=Visibility.Visible || paused?WebSearchFit.No:WebSearchFitOf(Prompt.Text);
         webCard.Visibility=Show(fit!=WebSearchFit.No);
+        ShowExamples();
         webNote.Text=fit==WebSearchFit.Yes?"Enter asks you first, then searches the web. Your apps are not used.":"This can be looked up on the web without your apps.";
         webGo.Visibility=Show(fit==WebSearchFit.Maybe);
         webScreen.Visibility=Show(fit==WebSearchFit.Yes);
@@ -188,10 +189,13 @@ partial class Desktop {
             Prompt.Text=WebCheckSentence;
             await Settle();
             DeskExpect(webCard.IsVisible && webScreen.IsVisible && !webGo.IsVisible && webNote.Text.StartsWith("Enter asks you first"),"a search does not say what Enter does");
+            DeskExpect(!TryBlock.IsVisible,"the examples stay under the line that offers a web search");
             await LookBoth("home-web-search",win,0,true,null);
             Prompt.Text="hotel in lisbon";
             await Settle();
             DeskExpect(webGo.IsVisible && !webScreen.IsVisible && !TryWebSearch(Prompt.Text),"an unsure sentence changes what Enter does, or is not offered");
+            Prompt.Clear();await Settle();
+            DeskExpect(TryBlock.IsVisible && !webCard.IsVisible,"the examples do not come back when the sentence is gone");
             cfg.Vendor=7;Prompt.Text=WebCheckSentence;
             DeskExpect(!TryWebSearch(Prompt.Text) && webGo.Visibility==Visibility.Visible,"Local commands lose their own Enter to a web search");
             // The button there says what is missing, starts nothing and keeps the sentence.
