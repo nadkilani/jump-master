@@ -37,6 +37,7 @@ from ..elements import (
     ElementTable,
 )
 from ..providers.base import Message
+from ..safety.gate import windows_app
 from ..types import Frame
 
 # The Mac client reports AX role names. The Rust clients (Windows, Linux) report
@@ -566,6 +567,11 @@ LIST_PARTIAL = (
     " (Only part of it: there is more than fits here. Scroll to read on, and never say from this list alone "
     "that something is missing or that a count is complete.)"
 )
+# Under the header when drawn_document says so; the picture goes out with it.
+LIST_DRAWN = (
+    "This list does not hold what is written in the document in front, only the controls around it: "
+    "read the document in the picture of the screen."
+)
 LIST_MAX_LINES = 150
 LIST_MAX_CHARS = 6000
 LIST_NAME_CHARS = PROMPT_VALUE_CHARS  # 60
@@ -934,6 +940,30 @@ def list_line(n: int, c: dict, side: str = "", page: bool = False) -> str:
     return line
 
 
+# Apps whose document a list cannot carry (process names, as gate.windows_app
+# spells them): Word gives the first 200 characters of its page, Excel's cells
+# come by name without their value, a slide's text by the name of its box.
+DRAWN_APPS = frozenset({"winword", "excel", "powerpnt"})
+# Google's editors draw the document on a canvas: the list holds the menus and
+# toolbar around it and none of its text. By the page's own title.
+_DRAWN_PAGE = re.compile(r"- Google (?:Docs|Sheets|Slides)$", re.I)
+
+
+def drawn_document(elements: list[dict], app: str | None) -> bool:
+    """The list shows the controls around a document but not what is in it:
+    the model needs the picture as well. An app or page that draws its
+    document (DRAWN_APPS, _DRAWN_PAGE), or any document whose text the client
+    cut. A page can only gain a picture by its title, never lose one."""
+    if windows_app(app) in DRAWN_APPS:
+        return True
+    return any(
+        isinstance(c, dict)
+        and element_role(c) == "document"
+        and (len(str(c.get("value") or "")) >= MAX_TEXT or bool(_DRAWN_PAGE.search(element_name(c).strip())))
+        for c in elements
+    )
+
+
 def repeats_address(c: dict, addresses: list[str]) -> bool:
     """A text line that is the address bar's address again (Firefox lists
     it beside the bar), whole or cut short: with the bar's value not listed
@@ -1035,7 +1065,9 @@ class ScreenList:
         """The numbered lines of a list text, by number."""
         return self._parse_lines(text)
 
-    def build(self, elements: list[dict], *, not_answering: bool = False) -> tuple[str, dict[int, ListEntry]]:
+    def build(
+        self, elements: list[dict], *, not_answering: bool = False, drawn: bool = False
+    ) -> tuple[str, dict[int, ListEntry]]:
         """The list text for these elements, and its entries by number.
         Numbers are reused for an element seen before (same role, name and
         occurrence); new ones count up. With LIST_OUT_OF_VIEW on, what an
@@ -1046,7 +1078,9 @@ class ScreenList:
         the taskbar alone; one line under the header says so, and the model
         waits instead of acting on the taskbar or calling a control gone.
         When the app has more than the list holds, the header line says so
-        (LIST_PARTIAL): the client's answer was full, or this list is."""
+        (LIST_PARTIAL): the client's answer was full, or this list is.
+        `drawn`: one line says the document in front is in the picture only
+        (drawn_document)."""
         lines: list[str] = []
         entries: dict[int, ListEntry] = {}
         size = len(LIST_HEADER) + len(LIST_PARTIAL)
@@ -1102,7 +1136,7 @@ class ScreenList:
             keep = {e.key for s in self.sent for e in s.entries.values()} | {e.key for e in entries.values()}
             self.numbers = {k: v for k, v in self.numbers.items() if k in keep}
         header = LIST_HEADER + LIST_PARTIAL if partial else LIST_HEADER
-        head = [header, FRONT_NOT_ANSWERING] if not_answering else [header]
+        head = [header, *([FRONT_NOT_ANSWERING] if not_answering else []), *([LIST_DRAWN] if drawn else [])]
         return "\n".join([*head, *(lines or [LIST_EMPTY])]), entries
 
     def format_update(self, full_text: str, entries: dict[int, ListEntry]) -> str:
