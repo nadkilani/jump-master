@@ -53,6 +53,7 @@ static class UpdateCombine {
                 }
                 Fits(row.Cells[c],CellChars,row.Item,columns[c]);
             }
+            table.Compared+=differ+agree;
             row.Source=Join(label,a,b,r=>r.Source);
             row.Notes=Join(label,a,b,r=>r.Notes);
             Fits(row.Item,ItemChars,row.Item,file.ItemHeading);
@@ -186,8 +187,9 @@ partial class Desktop {
         int both=table.Rows.Count(r=>!r.Outcome.StartsWith("Only in",StringComparison.Ordinal));
         stack.Children.Add(Ui.FactLine(table.CombinedFrom+" + "+UpdateCombine.Research,
             table.Rows.Count+(table.Rows.Count==1?" item":" items"),both+" in both",
-            table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")));
+            table.Compared==0?"nothing compared":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")));
         stack.Children.Add(Ui.Note(both==0?"No item is in both, so no figures were compared. Items are listed side by side.":
+            table.Compared==0?DeskSheet.Table.NothingCompared+" Check that the headings match and the cells are filled in.":
             table.Review.Count==0?"Every figure given by both matches as written.":
             "Both values are kept with their sources and flagged. Nothing is chosen for you."));
         if(table.Review.Count>0){

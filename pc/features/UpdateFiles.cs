@@ -88,7 +88,7 @@ static class UpdateFiles {
             table.Rows.Count+(table.Rows.Count==1?" item.":" items."));
         mail.AppendLine();
         if(table.Review.Count==0){
-            mail.AppendLine("No differences found among the figures available from both sources.");
+            mail.AppendLine(table.Compared==0?DeskSheet.Table.NothingCompared:"No differences found among the figures available from both sources.");
             foreach(var row in table.Rows.Take(4)){
                 var values=table.Columns.Zip(row.Cells,(c,v)=>String.IsNullOrWhiteSpace(v)?"":Line(c)+" "+Line(v))
                     .Where(x=>x!="").Take(3);

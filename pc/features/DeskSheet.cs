@@ -34,6 +34,9 @@ static class DeskSheet {
         // A local table and finished research combined (pc/features/UpdateCombine.cs). Review holds
         // every figure the two give differently, in full: both are kept and nothing picks a winner.
         public string CombinedFrom;
+        // How many figures both gave. With none there is nothing to agree or differ, and every file says so.
+        public int Compared;
+        public const string NothingCompared="No figures were compared: no item has the same fact from both sources.";
         public readonly List<string> Review=new List<string>();
         public readonly List<Row> Rows=new List<Row>();
         // The table as rows of text, header first: what a spreadsheet gets.
@@ -329,7 +332,7 @@ static class DeskFiles {
             about[2][1]="Jump Master: "+table.CombinedFrom+" and browser research";
             about[3][1]=table.Rows.Count.ToString();
             about[4][1]="Values are stored as text and compared as written. "+Caution;
-            about.Add(new[]{"Review",table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+". Both are kept."});
+            about.Add(new[]{"Review",table.Compared==0?DeskSheet.Table.NothingCompared:table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+". Both are kept."});
             foreach(var line in table.Review)about.Add(new[]{"",line});
         }
         int edited=table.Rows.Count(r=>r.Edited);
@@ -417,7 +420,7 @@ static class DeskFiles {
             Box(3,"Facts",Edge,4150000,wide,700000,Para(count+(finished<table.Rows.Count?", "+finished+" finished":"")+
                 (table.Columns.Length>0?". Compared: "+Short(String.Join(", ",table.Columns),140):""),18,false,Soft))+
             Box(4,"Note",Edge,5650000,wide,700000,Para(table.CombinedFrom!=null?"Combined from "+Short(table.CombinedFrom,60)+" and browser research on "+when.ToString("yyyy-MM-dd")+". "+
-                (table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+" and both are shown for review."):
+                (table.Compared==0?DeskSheet.Table.NothingCompared:table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+" and both are shown for review."):
                 table.FromFile?table.LocalOrigin+" · "+when.ToString("yyyy-MM-dd"):
                 "Researched by Jump Master desks on "+when.ToString("yyyy-MM-dd")+". "+Caution,12,false,Soft))));
         // The comparison: the item and up to TableColumns facts on a slide, TableRows rows on a slide.
