@@ -30,6 +30,7 @@ class Driver {
                     str(PC / "features/workspace/Lessons.cs"),
                     str(PC / "features/workspace/ProjectVault.cs"),
                     str(PC / "features/workspace/FileHistory.cs"),
+                    str(PC / "features/ParallelReviewWatcher.cs"),
                     str(PC / "features/workspace/Sources.cs"),
                     *(str(PC / "features/workspace" / f) for f in sources)],
                    check=True, timeout=30, cwd=tmp_path)

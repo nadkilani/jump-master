@@ -88,9 +88,10 @@ static class UpdateInput {
         foreach(string part in path.Substring(current.Length).Split('\\')){
             current=Path.Combine(current,part);
             var flags=File.GetAttributes(current);
-            if((flags&(FileAttributes.ReparsePoint|FileAttributes.Offline|FileAttributes.Device))!=0 ||
+            if(ParallelReviewFileStamp.IsLink(current) || (flags&FileAttributes.Device)!=0 ||
                 (current==path && (flags&FileAttributes.Directory)!=0))throw new InvalidDataException(LocalFile);
         }
+        if(ParallelReviewFileStamp.IsOnlineOnly(path))throw new InvalidDataException(OnlineOnlyException.Words);
         using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
             LocalText.Identity(file,path);
             try{return LocalText.Decode(LocalText.Bytes(file));}

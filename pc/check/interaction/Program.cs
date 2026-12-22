@@ -9,6 +9,7 @@ static partial class Program {
         CheckArrivals();
         CheckBudget();
         CheckSelection();
+        CheckCloud();
         CheckQuestions();
         CheckConversation();
         CheckQuantities();

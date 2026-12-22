@@ -22,6 +22,7 @@
     <Compile Include="../../features/workspace/QuantityTool.cs" />
     <Compile Include="../../features/workspace/PlainWriting.cs" />
     <Compile Include="../../features/workspace/TimeQuestion.cs" />
+    <Compile Include="../../features/ParallelReviewWatcher.cs" />
     <Compile Include="../../features/workspace/ChartSource.cs" />
   </ItemGroup>
 </Project>

@@ -74,6 +74,12 @@ sealed partial class Notebook {
     }
 }
 
+// Reading a file whose contents are only online would start a download.
+sealed class OnlineOnlyException:IOException {
+    public const string Words="This file is only online. Right-click it and choose: Always keep on this device.";
+    public OnlineOnlyException():base(Words){}
+}
+
 static class LocalText {
     const int MaxBytes=128003;
     static readonly UTF8Encoding Utf8=new UTF8Encoding(false,true);
@@ -103,7 +109,13 @@ static class LocalText {
     public static void ValidateReport(string path){
         var types=new[]{".xlsx",".csv"};
         ValidateLocal(path,true,types);
-        if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException();
+        OwnFile(path);
+    }
+    // The file itself, with its contents on this PC. Everything OneDrive syncs is a reparse point, so that
+    // alone is no reason to refuse it (ParallelReviewWatcher.cs).
+    static void OwnFile(string path){
+        if(ParallelReviewFileStamp.IsLink(path))throw new IOException();
+        if(ParallelReviewFileStamp.IsOnlineOnly(path))throw new OnlineOnlyException();
     }
     static void ValidatePath(string path,bool creating,bool page){
         ValidateLocal(path,creating,page?new[]{".html"}:new[]{".txt",".md"});
@@ -113,8 +125,9 @@ static class LocalText {
             path.IndexOf(':',2)>=0 || !String.Equals(Path.GetFullPath(path),path,StringComparison.Ordinal) ||
             !extensions.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase) ||
             new DriveInfo(Path.GetPathRoot(path)).DriveType!=DriveType.Fixed)throw new IOException();
-        for(string p=creating?Path.GetDirectoryName(path):path;p!=null;p=Path.GetDirectoryName(p))
-            if((File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)throw new IOException();
+        for(string p=Path.GetDirectoryName(path);p!=null;p=Path.GetDirectoryName(p))
+            if(ParallelReviewFileStamp.IsLink(p))throw new IOException();
+        if(!creating)OwnFile(path);
     }
     public static FileStream Open(string path,bool write,int limit=MaxBytes){
         ValidatePath(path,false);
