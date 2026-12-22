@@ -52,6 +52,7 @@ partial class Desktop {
         public int Vendor; public string Model="", Key="";
         public string Checker="";   // who else receives the desk's task and pictures to check its steps; "" when nobody off this PC does
         public Dictionary<string,object> Fields=new Dictionary<string,object>();
+        public string Instructions="";   // the custom instructions that go along: what is saved later reaches no desk that was agreed to before
     }
     partial class Desk {
         public int Number, Steps, Run;
@@ -122,7 +123,7 @@ partial class Desktop {
     Dictionary<string,object> deskModelFields=new Dictionary<string,object>();
     static readonly string[] DeskModelNames={"base_url","key_for","decider","decider_key","model_speed"};
     int deskNumber, deskLimit=1, deskSeconds=600, deskVendor;
-    string deskChecker="";
+    string deskChecker="", deskInstructions="";
 
     void Init_Desks(){
         deskFolder=Path.Combine(Folder,"desks");
@@ -280,7 +281,7 @@ partial class Desktop {
         // Under Create update while there are no desks, in a row of its own, so it is never cut in half.
         deskEmpty=Ui.Note("Each update includes a workbook, slides and an email draft.");
         DeskPlace(pane,deskEmpty,Theme.NoteGap);
-        deskClosing=Ui.Note("Esc twice or closing this window stops every desk. Minimise it to keep them working.");
+        deskClosing=Ui.Note(DeskClosingWords);
         DeskPlace(pane,deskClosing,Theme.NoteGap);
         deskProblemHost=new StackPanel();
         DeskPlace(pane,deskProblemHost,Theme.NoteGap);
@@ -341,6 +342,7 @@ partial class Desktop {
         deskStart.Focus();
     }
     // What to read when the desks have ended: how many finished, and what to do next.
+    const string DeskClosingWords="Esc twice or closing this window stops every desk. Minimise it to keep them working.";
     string DeskDoneWords(){
         var ended=desks.Where(d=>d.Ended && !d.Plan).ToList();
         int finished=ended.Count(d=>d.State==DeskFinished);
@@ -394,6 +396,7 @@ partial class Desktop {
         bool filter=offer && deskReviewOnly.IsChecked==true;
         foreach(var d in desks)if(d.Row!=null)d.Row.Visibility=Show(!filter || DeskNeedsReview(d));
         DeskGridShow(filter);
+        WebSearchWords(done);   // features/WebSearch.cs
     }
     // The table as it fills: a row for each desk, a column for each fact, then the source.
     // It is what the person reads before saving anything, so a desk that has not ended says so
@@ -627,9 +630,9 @@ partial class Desktop {
         if(review.ShowDialog()!=true){DeskSpareDrop();return;}
         DesksPlanBegin(goal,minutes*60);
     }
-    void DesksPlanBegin(string goal,int seconds){
+    void DesksPlanBegin(string goal,int seconds,bool pages=true){
         DesksReadyToRun(1,seconds);
-        var d=new Desk{Number=++deskNumber,Line="Plan",Task=DeskSheet.PlanTask(goal),Plan=true,Use=DeskBatchUse()};
+        var d=new Desk{Number=++deskNumber,Line="Plan",Task=DeskSheet.PlanTask(goal,pages),Plan=true,Use=DeskBatchUse()};
         desks.Add(d);
         if(deskRows!=null)deskRows.Children.Add(DeskRow(d));
         DesksPump();
@@ -653,7 +656,7 @@ partial class Desktop {
     void DesksReadyToRun(int atOnce,int seconds){
         deskEditing=false;
         var use=DeskUseNow();
-        deskVendor=use.Vendor;deskModel=use.Model;deskKey=use.Key;deskModelFields=use.Fields;deskChecker=use.Checker;
+        deskVendor=use.Vendor;deskModel=use.Model;deskKey=use.Key;deskModelFields=use.Fields;deskChecker=use.Checker;deskInstructions=use.Instructions;
         deskExe=DeskBrowser.Find();deskLimit=Math.Max(1,Math.Min(DeskRules.MostAtOnce,atOnce));deskSeconds=seconds;
     }
     void DesksBegin(string task,string[] lines,string[] columns,int atOnce,int seconds){
@@ -667,7 +670,7 @@ partial class Desktop {
         deskCols=columns;deskTopic=task;
         var use=DeskBatchUse();
         foreach(var line in lines.Length==0?new[]{""}:lines){
-            var d=new Desk{Number=++deskNumber,Line=line,Task=DeskSheet.TaskFor(task,line,columns),Use=use};
+            var d=new Desk{Number=++deskNumber,Line=line,Task=DeskSheet.TaskFor(task,line,columns)+deskOnlyLook,Use=use};
             desks.Add(d);
             if(deskRows!=null)deskRows.Children.Add(DeskRow(d));
         }
@@ -809,7 +812,7 @@ partial class Desktop {
     // ---- the desk's worker: one task, as App.cs runs the main one
     DeskModelUse DeskUseNow(){
         int v=cfg.Vendor;
-        return new DeskModelUse{Vendor=v,Model=RunModel(v),Key=RunKey(v),Checker=DeskCheckerName(),
+        return new DeskModelUse{Vendor=v,Model=RunModel(v),Key=RunKey(v),Checker=DeskCheckerName(),Instructions=cfg.Instructions??"",
             Fields=DeskFeatureFields(new RunPlan{Task="",Scope="Desk",App="",Identity="",Mode=2,Vendor=v})};
     }
     // Who else receives a desk's task and pictures to check its steps, as the start names them:
@@ -822,7 +825,7 @@ partial class Desktop {
     // The model the desks of the last start share. Each desk keeps it as its own, so a later
     // start with other settings changes nothing for a desk that is waiting or is run again.
     DeskModelUse DeskBatchUse(){
-        return new DeskModelUse{Vendor=deskVendor,Model=deskModel,Key=deskKey,Fields=deskModelFields,Checker=deskChecker};
+        return new DeskModelUse{Vendor=deskVendor,Model=deskModel,Key=deskKey,Fields=deskModelFields,Checker=deskChecker,Instructions=deskInstructions};
     }
     DeskModelUse DeskUseOf(Desk d){return d.Use??DeskBatchUse();}
     Dictionary<string,object> DeskRequest(Desk d,string context){
@@ -833,7 +836,8 @@ partial class Desktop {
             {"desk",new Dictionary<string,object>{{"endpoint",d.Browser.Endpoint}}}};
         // Of what the features add to a task's request, a desk takes the model's address,
         // the step check and the usage limit. The rest is about an app or the screen.
-        // The model's fields are the ones taken with the key; only what is left to use is read now.
+        // The model's fields and the custom instructions are the ones taken with the key; only what is left to use is read now.
+        fields["instructions"]=use.Instructions;
         foreach(var name in DeskModelNames)
             if(use.Fields.ContainsKey(name))fields[name]=use.Fields[name];
         var now=DeskFeatureFields(new RunPlan{Task=d.Task,Scope="Desk "+d.Number,App="",Identity="",Mode=2,Vendor=use.Vendor});
@@ -1101,6 +1105,7 @@ partial class Desktop {
         if(link!=null)link.Close();
         var browser=d.Browser;d.Browser=null;
         if(browser!=null)browser.Close();
+        if(d.Plan)WebSearchPlanned(d);   // a search asked for in one sentence goes on from its plan (features/WebSearch.cs)
         DeskShow(d);
         DesksPump();
         TestLogDesksEnded();   // the run's entry in the test log, once the last desk has ended (features/TestLog.cs)

@@ -10,6 +10,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use freefall_client_core::backend::{AxAction, Backends};
@@ -219,6 +220,8 @@ struct Running {
     child: Child,
     profile: PathBuf,
     endpoint: String,
+    /// Held until the browser has ended (`launch`).
+    _turn: MutexGuard<'static, ()>,
 }
 
 impl Drop for Running {
@@ -230,6 +233,10 @@ impl Drop for Running {
 }
 
 fn launch(browser: &PathBuf) -> Running {
+    // One browser at a time. On a Windows machine that has just started, four
+    // together left some without an answer for more than 20 seconds.
+    static TURN: Mutex<()> = Mutex::new(());
+    let turn = TURN.lock().unwrap_or_else(|failed| failed.into_inner());
     // One profile for each browser this file starts. Two with the same folder
     // would be one browser: the second start hands its page to the first and ends.
     static STARTED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -276,6 +283,7 @@ fn launch(browser: &PathBuf) -> Running {
         child,
         profile,
         endpoint,
+        _turn: turn,
     }
 }
 
