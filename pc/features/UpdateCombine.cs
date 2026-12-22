@@ -92,8 +92,8 @@ static class UpdateCombine {
         int at=Array.FindIndex(table.Columns,c=>Same(c,column));
         if(asked && at<0)return null;
         string value=at<0 || at>=row.Cells.Length?"":row.Cells[at].Trim();
-        // The desks are told to write "not found" rather than guess: that is no figure.
-        return value.Equals("not found",StringComparison.OrdinalIgnoreCase)?"":value;
+        // The desks are told to write "not found" rather than guess: that is no figure. In the person's file it is their word.
+        return !table.FromFile && value.Equals("not found",StringComparison.OrdinalIgnoreCase)?"":value;
     }
     // An item in both keeps each side's words under its name; an item from one side keeps them as they are.
     static string Join(string label,DeskSheet.Row a,DeskSheet.Row b,Func<DeskSheet.Row,string> part){
