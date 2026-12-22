@@ -20,6 +20,7 @@ import json
 import re
 import statistics
 import time
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from io import BytesIO
@@ -2541,7 +2542,8 @@ class LiveAgent:
             self.spoke_again += 1
             self.trace.append({"t": round(self.s.clock.now(), 3), "spoke_again": list(batch)})
             return {"ok": False, "done": done, "error": SPOKE_AGAIN}
-        async with self.act_lock:
+        ran: list[str] = []
+        async with self.act_lock, self._counted_if_cancelled(ran):
             if getattr(self, "heard_stop", False):
                 return {"ok": False, "done": done, "error": HEARD_STOP}
             if getattr(self, "typed_requests", 0) != request_epoch:
@@ -2630,7 +2632,6 @@ class LiveAgent:
                 reveal = {"reveal": True} if r is not None and r.lists_out_of_view else {}
                 frame_before = self.s.ring.newest()
                 seq_before = frame_before.seq if frame_before is not None else -1
-                ran: list[str] = []
                 ran_names: dict[str, str] = {}  # each place clicked: the name of what was there
                 # Text typed after a click on a listed field: checked against
                 # the field once the act has run (_not_shown).
@@ -2727,8 +2728,13 @@ class LiveAgent:
                             self._count_undoable(ran)
                             return {"ok": False, "done": done, "error": BARGED_IN}
                         self._line_request = request_epoch
+                        sent = getattr(self.s, "sent_cmd_id", None)
                         try:
                             out = await self.s.live_act([resolved])
+                        except asyncio.CancelledError:
+                            if getattr(self.s, "sent_cmd_id", None) != sent:
+                                ran.append(resolved)  # posted; only its answer was not waited for
+                            raise
                         finally:
                             self._line_request = None
                         status = out[-1] if out else "no result"
@@ -2878,6 +2884,16 @@ class LiveAgent:
             return
         if any(not _NAV_LINE.match(k) for k in act_key(ran)):
             self.acted_count = getattr(self, "acted_count", 0) + 1
+
+    @asynccontextmanager
+    async def _counted_if_cancelled(self, ran: list[str]):
+        """An act cancelled part way (the user talked over it, or a stop):
+        the lines that ran by then count for undo() like any others."""
+        try:
+            yield
+        except asyncio.CancelledError:
+            self._count_undoable(ran)
+            raise
 
     async def undo(self) -> dict[str, Any]:
         """Press the app's undo key (ctrl+z, cmd+z on macOS) once, for the
