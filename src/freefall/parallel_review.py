@@ -25,8 +25,11 @@ TOO_BIG = "Choose smaller files. Each file can have up to 3,000 lines and 256 KB
 BAD_TEXT = "Choose plain UTF-8 files."
 BAD_CSV = "Check the CSV headers, amounts in cents and TOTAL row."
 CONFLICT = "The amounts by account do not match. Check the ledger and summary."
+ONLINE_ONLY = "This file is only online. Right-click it and choose: Always keep on this device."
 FAILED = "Could not verify this comparison. Check the files and try again."
-MESSAGES = (INVALID, CHANGED, TOO_BIG, BAD_TEXT, BAD_CSV, CONFLICT)
+MESSAGES = (INVALID, CHANGED, TOO_BIG, BAD_TEXT, BAD_CSV, CONFLICT, ONLINE_ONLY)
+NAME_SURROGATE = 0x20000000  # set in the reparse tag of a symlink or junction
+NOT_ON_DISK = 0x00400000 | stat.FILE_ATTRIBUTE_OFFLINE  # reading would start a download
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,34 @@ def _device_name(part: str) -> bool:
     if hasattr(os.path, "isreserved"):
         return os.path.isreserved(part)
     return Path(part).is_reserved()
+
+
+def _reparse_tag(path: Path) -> int:
+    """The tag Windows keeps for path, or 0 when it cannot be read.
+
+    os.lstat follows a cloud file and then reports tag 0, so it cannot tell one from a failure.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.FindFirstFileW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.WIN32_FIND_DATAW)]
+    kernel32.FindFirstFileW.restype = wintypes.HANDLE
+    kernel32.FindClose.argtypes = [wintypes.HANDLE]
+    found = wintypes.WIN32_FIND_DATAW()
+    handle = kernel32.FindFirstFileW(str(path), ctypes.byref(found))
+    if handle in (None, wintypes.HANDLE(-1).value):
+        return 0
+    kernel32.FindClose(handle)
+    return found.dwReserved0 if found.dwFileAttributes & stat.FILE_ATTRIBUTE_REPARSE_POINT else 0
+
+
+def _is_link(path: Path, info: os.stat_result) -> bool:
+    """True for a symlink or junction, and when the tag cannot be read. OneDrive's own tags are not links."""
+    if not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        return stat.S_ISLNK(info.st_mode)
+    tag = _reparse_tag(path)
+    return not tag or bool(tag & NAME_SURROGATE)
 
 
 def _check_path(path: Path, suffix: str) -> None:
@@ -57,10 +88,12 @@ def _check_path(path: Path, suffix: str) -> None:
         raise WorkerFailed(INVALID)
     for part in (*reversed(path.parents), path):
         info = part.lstat()
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        if _is_link(part, info):
             raise WorkerFailed(INVALID)
     if not stat.S_ISREG(info.st_mode):
         raise WorkerFailed(INVALID)
+    if getattr(info, "st_file_attributes", 0) & NOT_ON_DISK:
+        raise WorkerFailed(ONLINE_ONLY)
     if info.st_size > INPUT_LIMIT:
         raise WorkerFailed(TOO_BIG)
 

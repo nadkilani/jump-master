@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -199,3 +200,64 @@ def test_reject_oversize_or_invalid_text(tmp_path, data):
     left, right = pair(tmp_path, "old", data)
     with pytest.raises(WorkerFailed):
         review.request(encode(left, right))
+
+
+def on_windows(monkeypatch, folder, attributes, tag):
+    """Report Windows attributes for folder and everything in it. The tag goes with a reparse point."""
+    lstat = review.Path.lstat
+
+    def fake(path):
+        info = lstat(path)
+        fields = {n: getattr(info, n) for n in ("st_mode", "st_dev", "st_ino", "st_size", "st_mtime_ns")}
+        inside = path == folder or folder in path.parents
+        return SimpleNamespace(**fields, st_file_attributes=attributes if inside else 0)
+
+    monkeypatch.setattr(review.Path, "lstat", fake)
+    monkeypatch.setattr(review, "_reparse_tag", lambda path: tag, raising=False)
+
+
+@pytest.mark.parametrize("tag", [0x9000001A, 0x9000601A, 0x9000F01A])
+def test_files_in_a_onedrive_folder_are_compared(tmp_path, monkeypatch, tag):
+    left, right = pair(tmp_path, "Monday", "Friday")
+    on_windows(monkeypatch, tmp_path, 0x400, tag)
+    assert "Friday" in review.request(encode(left, right))["review"]
+
+
+@pytest.mark.parametrize("tag", [0xA000000C, 0xA0000003, 0], ids=["symlink", "junction", "unreadable"])
+def test_links_and_unreadable_tags_are_refused(tmp_path, monkeypatch, tag):
+    left, right = pair(tmp_path, "Monday", "Friday")
+    on_windows(monkeypatch, tmp_path, 0x400, tag)
+    with pytest.raises(WorkerFailed, match="two different local files"):
+        review.request(encode(left, right))
+
+
+def test_a_symlink_is_refused(tmp_path):
+    left, right = pair(tmp_path, "Monday", "Friday")
+    link = tmp_path / "link.txt"
+    link.symlink_to(right)
+    with pytest.raises(WorkerFailed, match="two different local files"):
+        review.request(encode(left, link))
+
+
+@pytest.mark.parametrize("attributes", [0x400000, 0x1000, 0x400400])
+def test_online_only_files_are_never_opened(tmp_path, monkeypatch, attributes):
+    left, right = pair(tmp_path, "Monday", "Friday")
+    on_windows(monkeypatch, tmp_path, attributes, 0x9000601A)
+    monkeypatch.setattr(review.Path, "open", lambda *a: pytest.fail("opened an online-only file"))
+    with pytest.raises(WorkerFailed, match="Always keep on this device"):
+        review.request(encode(left, right))
+
+
+@pytest.mark.parametrize("attributes, handle, want", [(0x400, 7, 0x9000601A), (0x20, 7, 0), (0x400, None, 0)])
+def test_reparse_tag_comes_from_the_folder_entry(monkeypatch, attributes, handle, want):
+    import ctypes
+
+    def find(path, found):
+        found._obj.dwFileAttributes, found._obj.dwReserved0 = attributes, 0x9000601A
+        return handle
+
+    closed = []
+    kernel32 = SimpleNamespace(FindFirstFileW=find, FindClose=lambda h: closed.append(h))
+    monkeypatch.setattr(ctypes, "WinDLL", lambda name: kernel32, raising=False)
+    assert review._reparse_tag(review.Path("notes.txt")) == want
+    assert closed == ([handle] if handle else [])
