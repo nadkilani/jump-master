@@ -49,7 +49,14 @@ static class Program {
         Expect(DeskRules.Total(3,5,5)=="3 lines, 3 at a time, up to 5 minutes each.",DeskRules.Total(3,5,5));
         Expect(DeskRules.Total(40,1,15).EndsWith("up to 600 minutes."),DeskRules.Total(40,1,15));
         Expect(DeskRules.YourTurn("Desk 2")=="Your turn. Click and type in Desk 2." &&
-            DeskRules.BrowserClosed("Hooli")=="Hooli's browser closed. Run it again from its tile.","the next step in a desk's words");
+            DeskRules.BrowserClosed("Hooli")=="Hooli's browser closed. Run it again.","the next step in a desk's words");
+        // A desk that waits for the person says for what, and one that nobody answered says what was not done.
+        Expect(DeskRules.InRow(DeskRules.Ok).StartsWith("Waits for your OK. ") && DeskRules.InRow(DeskRules.Answer).StartsWith("Waits for your answer. "),"a row that waits");
+        Expect(DeskRules.Calls("Acme",DeskRules.Ok,0)=="Acme waits for your OK." && DeskRules.Calls("Acme",DeskRules.Ok,2)=="Acme and 2 more wait for you.","the line over the table");
+        Expect(DeskRules.NobodyAnswered("Press \"Buy\"?",45)=="Nobody answered in 45 seconds, so this step was not done: Press \"Buy\". Run it again." &&
+            DeskRules.NobodyAnswered(null,45)=="Nobody answered in 45 seconds, so this step was not done. Run it again.","a step nobody answered for");
+        Expect(DeskRules.Plain("Stopped after 15 turns without finishing")==DeskRules.StepsOutWords && DeskRules.Plain("Stopped after 1 turn without finishing")==DeskRules.StepsOutWords &&
+            !DeskRules.StepsOutWords.Contains("turn") && DeskRules.Plain("task stopped")=="task stopped" && DeskRules.Plain(null)==null,"the brain's turns in the window's words");
         // A step that failed on the way to an answer is the model's to get past (seen with a real
         // model: a press refused as stale while the page loaded, then the answer). It ends a desk
         // only when no answer came.

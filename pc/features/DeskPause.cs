@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Windows;
 
 // A desk whose page asks for a check that a person is there (pc/DESKS.md). While desks work the app
 // looks at their pages once a second (DeskPerson.cs). A desk that meets such a check stops its task,
@@ -21,7 +22,7 @@ partial class Desktop {
         public DateTime CheckSince;
         public int Sights, Left, Given;       // looks in a row that say the same; seconds of its limit still to work, and as its task was told
         public TimeSpan WorkFrom;             // its clock when its task started or went on
-        public bool Looking, Called;          // a look is on its way; its choices were brought into view
+        public bool Looking, Called;          // a look is on its way; the person was brought to its choices
         public bool Asked {get{return Check!=null && (State==DeskPausing || State==DeskYours);}}
     }
     const int DeskSightsNeeded=2;     // some of these pages go away by themselves within a second
@@ -34,13 +35,58 @@ partial class Desktop {
             // Nobody came. A person who has the page open is there.
             if(d.Check!=null && d.State==DeskYours && d.Takeover==null && (DateTime.UtcNow-d.CheckSince).TotalSeconds>=DeskPerson.WaitSeconds)
                 DeskEnd(d,DeskFailed,d.CheckGone?DeskPerson.NobodyBack(d.Check):d.CheckStays?DeskPerson.Left(d.Check):DeskPerson.NobodyCame(d.Check,d.CheckRefused));
-            else if(d.Check!=null && d.State==DeskYours && !d.Called){
-                // Its choices can be below the edge of the window. Once, and not away from another
-                // desk that waits: the person may be reading that one.
-                d.Called=true;
-                if(!desks.Any(o=>o!=d && o.Asked && o.Called))d.Actions.BringIntoView();
-            }else if((d.State==DeskWorking && d.Worker!=null) || (d.State==DeskYours && d.Check!=null))DeskLater(DeskLook(d));
+            else if((d.State==DeskWorking && d.Worker!=null) || (d.State==DeskYours && d.Check!=null))DeskLater(DeskLook(d));
         }
+        DesksCall();
+    }
+    // ---- a desk calls the person: at a site's check, before a step that asks first, and with a question
+    // What the desk waits for from the person ("your OK"), or null.
+    static string DeskNeeds(Desk d){
+        if(d.State==DeskYours)return d.Check!=null && !d.Stopping?"you":null;
+        if(d.State!=DeskWorking || d.Stopping)return null;
+        return d.ReviewId!=null?DeskRules.Ok:d.QuestionId!=null?DeskRules.Answer:null;
+    }
+    bool deskMoved;   // the window went to a desk's choices by itself, and goes back to the table when all have ended
+    // Once a second. A desk's choices can be below the edge of the window, so the window goes to them,
+    // once, and not away from another desk that waits: the person may be reading that one. When that one
+    // has its answer, the next is shown. The taskbar button calls for as long as a desk waits where the
+    // person does not see its choices.
+    void DesksCall(){
+        foreach(var d in desks)if(DeskNeeds(d)==null)d.Called=false;
+        var waits=desks.Where(d=>DeskNeeds(d)!=null).ToList();
+        if(deskWindow==null || deskList==null)return;
+        if(!waits.Any(d=>d.Called) && waits.Count>0){
+            var next=waits[0];
+            next.Called=deskMoved=true;
+            DeskBring(next);
+        }
+        DeskSignal(waits.Any(d=>!DeskChoicesSeen(d)));
+    }
+    // The question with its buttons, or the buttons alone where both do not fit.
+    void DeskBring(Desk d){
+        if(d.Actions==null || !d.Actions.IsVisible)return;
+        deskList.UpdateLayout();
+        double above=d.Ask.IsVisible?d.Actions.TranslatePoint(new Point(0,0),d.Ask).Y:0;
+        above=Math.Max(0,Math.Min(above,deskList.ViewportHeight-d.Actions.ActualHeight));
+        d.Actions.BringIntoView(new Rect(0,-above,d.Actions.ActualWidth,above+d.Actions.ActualHeight));
+    }
+    // Whether the person has the desk's choices in front of them: its page is open, or they are in view.
+    bool DeskChoicesSeen(Desk d){
+        if(d.Takeover!=null)return true;
+        return deskWindow!=null && deskWindow.IsActive && DeskInView(d);
+    }
+    bool DeskInView(Desk d){
+        if(d.Actions==null || !d.Actions.IsVisible)return false;
+        double end=d.Actions.TranslatePoint(new Point(0,d.Actions.ActualHeight),deskList).Y;
+        return end>0 && end<=deskList.ViewportHeight+1;
+    }
+    // The window's taskbar button says that a desk waits, without taking the keyboard.
+    void DeskSignal(bool on){
+        if(deskWindow.TaskbarItemInfo==null){
+            if(!on)return;
+            deskWindow.TaskbarItemInfo=new System.Windows.Shell.TaskbarItemInfo{ProgressValue=1};
+        }
+        deskWindow.TaskbarItemInfo.ProgressState=on?System.Windows.Shell.TaskbarItemProgressState.Paused:System.Windows.Shell.TaskbarItemProgressState.None;
     }
     async Task DeskLook(Desk d){
         var link=d.Link;
@@ -117,7 +163,6 @@ partial class Desktop {
         d.Clock.Stop();
         d.Taken=true;
         if(d.Worker!=null){d.State=DeskPausing;DeskStopWorker(d);}
-        DeskAlert();
         DeskShow(d);DesksShow();
     }
     // The person hands back a desk that had met a check. The page is looked at once more, and where it

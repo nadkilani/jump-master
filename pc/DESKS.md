@@ -96,8 +96,8 @@ boxes for you to read and change. No desk starts from a plan by itself.
   there: a box to tick, a puzzle, press and hold. The app looks at each working desk's page once
   a second and knows such a check by the words on a short page, the frames of the common check
   services and how the site answered (403, 429 and a few more). The desk stops, keeps its page,
-  and its row and tile say which site asks. The taskbar button calls you once if the window is
-  behind. You have two ways on, and the app picks neither. **Open in my browser** opens the page
+  and its row and tile say which site asks. The window goes to its buttons, and the taskbar
+  button calls you while they are not in front of you. You have two ways on, and the app picks neither. **Open in my browser** opens the page
   the desk had asked for in your own browser, ends the desk, and nothing automated follows.
   **Take over** gives you the page: do the check, and once it is gone and you have pressed
   nothing for 3 seconds the desk goes on by itself in the same browser, with its steps and the
@@ -121,9 +121,13 @@ boxes for you to read and change. No desk starts from a plan by itself.
 - A desk looks and does not buy: it is told never to book, reserve, hold, order or pay. A step
   that pays asks you first, whatever the desk was told.
 - A desk whose browser closes says so by its name and what to do: "Hooli's browser closed.
-  Run it again from its tile."
+  Run it again."
 - A step that sends, deletes, pays or types into a password field asks first in the desk's
-  row and waits 45 seconds. No answer is a no.
+  tile and waits 45 seconds. No answer is a no, and the row then says which step was not done.
+- A desk that waits for your OK or your answer is called for like one at a site's check: the
+  line over the table names it ("Acme waits for your OK"), its row says so, and the window goes
+  to its question once, unless another desk waits in front of you.
+- A desk that did not finish has **Run again** beside its name in the table, and on its tile.
 - **Create update** turns finished research into an Excel workbook, PowerPoint slides
   and an email draft. It opens the new folder under Documents → Jump Master.
   Read and edit Draft.txt before copying it into your mail app. Nothing is sent.
@@ -176,7 +180,7 @@ boxes for you to read and change. No desk starts from a plan by itself.
 - More lines for the same task join the table. A different task starts a table of its own.
 - A result that nothing checked is marked as the model's report.
 - A desk ends at its time limit or after 3 model turns for each minute of that limit (30
-  turns in 10 minutes), whichever comes first. Its row says which.
+  turns in 10 minutes), whichever comes first. Its row says which (the turns as "steps").
 
 ## One sentence from the home screen
 

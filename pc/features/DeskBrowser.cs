@@ -75,7 +75,26 @@ static class DeskRules {
     // A desk the person holds, and a desk whose browser went away: what to do next, by its name.
     public static string YourTurn(string desk){return "Your turn. Click and type in "+desk+".";}
     public const string ClosedWords="The desk's browser closed.";   // what the link says when the browser goes
-    public static string BrowserClosed(string name){return name+"'s browser closed. Run it again from its tile.";}
+    public static string BrowserClosed(string name){return name+"'s browser closed. Run it again.";}
+    // A desk that asks first, or asks something: whose turn it is, on its tile, in its row and over the table.
+    public const string Ok="your OK", Answer="your answer";
+    public static string InRow(string need){return "Waits for "+need+(need==Ok?". Allow or decline the step on its tile.":". Write it on its tile.");}
+    // The line over the table while desks wait: the first by name, then how many more. `need` is what the first
+    // waits for ("your OK"), or "you" at a site's check.
+    public static string Calls(string name,string need,int more){
+        return name+(more==0?" waits for "+need:" and "+more+" more wait for you")+".";
+    }
+    // The worker's words for a step it did not run after its question (freefall_pc/features/review.py). The
+    // same words end a step the person declined, so the app says which it was.
+    public const string NotRun="Review cancelled or expired. The action was declined.";
+    public static string NobodyAnswered(string step,int seconds){
+        step=(step??"").Trim().TrimEnd('.','?',':');
+        return "Nobody answered in "+seconds+" seconds, so this step was not done"+(step==""?"":": "+step)+". Run it again.";
+    }
+    // The brain counts turns, which the window shows nowhere: the desk used up the steps it may take.
+    static readonly Regex turnsOut=new Regex("^Stopped after [0-9]+ turns? without finishing$");
+    public const string StepsOutWords="It used all the steps it may take before it had an answer. Run it again, or ask it for less.";
+    public static string Plain(string problem){return turnsOut.IsMatch(problem??"")?StepsOutWords:problem;}
 
     // The browser's command line. Headless: a real window takes the foreground and stops
     // painting when it is minimised or off screen (measured on a Windows runner, pc/DESKS.md).
