@@ -22,7 +22,36 @@ static class UpdateInput {
         catch(IOException){throw new InvalidDataException("Close the file and choose a local copy you can read.");}
 
         if(DeskFiles.Clean(text)!=text)throw new InvalidDataException("Remove control characters and save as UTF-8.");
-        return Build(text,path.EndsWith(".tsv",StringComparison.OrdinalIgnoreCase)?'\t':',',"Imported from a local file");
+        return FromFile(text,path.EndsWith(".tsv",StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static DeskSheet.Table FromFile(string text,bool tsv){
+        return Build(text,Separator(text,tsv),"Imported from a local file");
+    }
+
+    // Excel writes CSV with semicolons where a comma is the decimal mark. The headings say which mark parts
+    // the columns: the only one they use, or the only one with no space after it while every other has one
+    // ("Region;Revenue, EUR"). A wrong guess would move figures between columns, so anything else is refused.
+    static char Separator(string text,bool tsv){
+        const string marks=",;\t";
+        int[] tight=new int[marks.Length], spaced=new int[marks.Length];
+        bool quoted=false;
+        for(int i=0;i<text.Length;i++){
+            if(text[i]=='"')quoted=!quoted;
+            if(quoted)continue;
+            if(text[i]=='\r' || text[i]=='\n')break;
+            int mark=marks.IndexOf(text[i]);
+            if(mark<0)continue;
+            if(i+1<text.Length && Char.IsSeparator(text[i+1]))spaced[mark]++;
+            else tight[mark]++;
+        }
+        var used=Enumerable.Range(0,marks.Length).Where(m=>tight[m]+spaced[m]>0).ToList();
+        if(used.Count==0 || (tsv && used.Contains(2)))return tsv?'\t':',';
+        if(used.Count==1)return marks[used[0]];
+        var plain=used.Where(m=>spaced[m]==0).ToList();
+        if(plain.Count==1 && used.All(m=>m==plain[0] || tight[m]==0))return marks[plain[0]];
+        throw new InvalidDataException("The headings mix commas, semicolons or tabs, so the columns are not clear. "+
+            "Put quotation marks around each heading and cell that contains one, or save the table as TSV.");
     }
 
     public static DeskSheet.Table LoadPasted(string text){
@@ -59,7 +88,8 @@ static class UpdateInput {
         for(int r=1;r<rows.Count;r++){
             var fields=rows[r];
             if(fields.Length!=header.Length)
-                throw new InvalidDataException("Row "+(r+1)+" needs "+header.Length+" columns to match the header.");
+                throw new InvalidDataException("Row "+(r+1)+" needs "+header.Length+" columns to match the header."+
+                    (separator==';'?" The headings use semicolons between columns.":""));
             if(String.IsNullOrWhiteSpace(fields[0]))
                 throw new InvalidDataException("Add an item in the first column of row "+(r+1)+".");
             // Keep each value whole on the item's detail slide.
