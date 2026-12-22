@@ -59,7 +59,7 @@ partial class Desktop {
     StackPanel QuestionPanel(Window page){
         var panel=new StackPanel{Margin=Theme.WindowPad};
         panel.Children.Add(Ui.Text("Ask on this PC",Theme.Heading,Token.Ink));
-        panel.Children.Add(Ui.Note("Use a sample, point to a selection or paste your own material. No model key needed."));
+        panel.Children.Add(Ui.Note("It takes only questions worded like the samples below, about a sample or your own text. No model key needed."));
         var field=Ui.TextField("Your question",181);
         var source=Ui.TextArea("Optional source text or rows",12001);
         source.AcceptsTab=false;
@@ -194,7 +194,7 @@ partial class Desktop {
             page.Content=QuestionPanel(page);
             page.Show();Snapshot("ask-on-this-pc",page);
             // The field sits 12 below the note, and the two other ways to ask 12 below it, side by side.
-            ExpectRowGap(TextIn(page,t=>t.StartsWith("Use a sample")),TextIn(page,t=>t=="What would you like to try?"),"What would you like to try?");
+            ExpectRowGap(TextIn(page,t=>t.StartsWith("It takes only questions worded like the samples below")),TextIn(page,t=>t=="What would you like to try?"),"What would you like to try?");
             ExpectRowGap(ButtonIn(page,"Try"),ButtonIn(page,"Ask a local model"),"Ask a local model");
             ExpectBeside(ButtonIn(page,"Ask a local model"),ButtonIn(page,"Point to a selection"),"Point to a selection");
             // An expander's heading is drawn in the text colour in both palettes, not the Windows default.

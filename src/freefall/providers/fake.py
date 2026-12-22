@@ -17,11 +17,11 @@ def _demo_script(frame: Frame | None = None) -> str:
     if frame is not None and (x >= frame.width or y >= frame.height):
         x, y = frame.width // 2, frame.height // 2
     return (
-        'say "This is a dry run. I plan every click and key, and post nothing."\n'
+        'say "This is a demo. I show my steps, but click and type nothing."\n'
         f"move {x} {y}\n"
         f"click {x} {y}\n"
         'type "hello from Jump Master"\n'
-        'done "dry run finished, nothing was sent to your apps"\n'
+        'done "the demo is over, nothing was clicked or typed"\n'
     )
 
 
