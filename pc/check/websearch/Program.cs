@@ -20,7 +20,6 @@ static class Program {
     static void Searches(){
         All(WebSearchFit.Yes,
             "hotel in Lisbon 12 to 15 February under $200 a night","flights SFO to JFK next Friday","good ramen near Palo Alto open tonight",
-            "compare the three cheapest standing desks",
             // The same wishes, said other ways.
             "Hotels in Lisbon, 12-15 Feb, for 2 people.","find me a quiet hotel near Union Square this weekend","I need a hotel in St. Louis on 3 March",
             "please find a pet friendly hotel in Porto","looking for an apartment in Rome for next month","cheap hotels in kyoto","best hotels in Lisbon",
@@ -28,11 +27,16 @@ static class Program {
             "flight from San Francisco to New York on 14 January","nonstop flights from SFO to Tokyo in April","cheapest flight to Paris next week",
             "flights to London tomorrow with a window seat","how much are flights from Boston to Denver on Friday","trains from London to Paris on Saturday",
             "vegan restaurants in Austin open on Sunday","a romantic Italian restaurant near the Louvre for Friday","top 5 brunch spots in Oakland",
-            "museums in Berlin open on Monday","rental car in Phoenix 3 to 6 May","compare the best noise cancelling headphones",
-            "compare top 3 robot vacuums","best noise cancelling headphones under $200","find the cheapest 27 inch monitor under 300 dollars",
+            "museums in Berlin open on Monday","rental car in Phoenix 3 to 6 May",
+            "best noise cancelling headphones under $200","find the cheapest 27 inch monitor under 300 dollars",
             "search the web for electric car tax credits","good dinner spots near Palo Alto","hotel in Lisbon for my wife and me on Friday",
-            "find 3 flights from LAX to Tokyo in March","search flights to Paris next Friday","good hotels near the airport in Porto");
+            "find 3 flights from LAX to Tokyo in March","search flights to Paris next Friday","good hotels near the airport in Porto",
+            "hotel in Lisbon in February for two","hotel in Lisbon from 12 to 15 February","flights from Boston to Paris in April","hotel in Porto a short drive from the beach for Friday");
         All(WebSearchFit.Maybe,
+            // A person's own work reads the same: things to do, a good spot, the best reports, what was said on Friday.
+            "things to do in Lisbon on Friday","find a good spot in chapter 3 for a quote","find a good place in Lisbon for a photo","good bars in Austin tonight","find coffee in Porto on Sunday",
+            "compare the best lab reports","compare the newest announcements","compare the three cheapest standing desks","compare top 3 robot vacuums","compare the best noise cancelling headphones",
+            "compare the best hotels in Lisbon for Friday","find hotel in Lisbon in Trellis on Friday","find hotel in Lisbon from Friday","good ramen near Palo Alto from last week",
             "hotel in Lisbon","flights SFO to JFK","ramen near Palo Alto","good ramen near me","show me hotels in Lisbon next week",
             "search for hotels in Lisbon","find the best mattress for back pain","compare Asana and Linear pricing","dinner in Palo Alto on Friday",
             // No word for where, or a "the" that may be a part of what is open.
@@ -60,6 +64,12 @@ static class Program {
             "find the document about hotels in Lisbon","rename the folder hotels in Lisbon 2026","hotels in Lisbon spreadsheet 2026","find controls hotel","list controls","find good restaurants in the sidebar","bar in the ribbon next to open",
             // An app by its name, and an open one by the name in the app list.
             "find hotels in Lisbon next week in Excel","good ramen near Palo Alto tonight in Chrome","compare Trello and Asana pricing","search for hotels in Lisbon in Notepad",
+            "things to do by Friday","things to do in Notion today","find coffee in Teams from Friday","find hotel in Lisbon in Slack from Friday","hotel in Lisbon on Friday in Word","good hotel in Lisbon PowerPoint 2026",
+            "find hotels in Lisbon in Gmail from Friday","find a good hotel in Lisbon in Canvas","hotels in Lisbon in my Docs","flights to Paris next Friday in Sheets","find flights to Paris on Friday in Drive",
+            "find hotels in Lisbon in OneDrive 2026","flights to Paris on Friday in Calendar","best bars in Austin on Spotify","good ramen near Palo Alto on Discord Friday","find hotel in Lisbon on WhatsApp Friday","find a hotel in Lisbon in Outlook 2026",
+            // Personal details.
+            "hotel in Lisbon on Friday for sam@example.com","hotel in Lisbon on Friday password hunter","flights to Paris on Friday passport ab","hotel in Lisbon on Friday card ending 11","hotel in Lisbon on Friday call 555-0100 22",
+            "hotel in Lisbon on Friday 5550100","hotel in Lisbon on Friday 555 01 00","hotel in Lisbon on Friday 4111 1111 1111 1111","hotel in Lisbon on Friday 55\u201350\u20131\u201300",
             // Other tasks.
             "Open Notepad and write a shopping list","Where do I change the margins?","how do I train new staff to use this on Friday","train new staff to use the till on Friday",
             "play some music","what time is it in Lisbon","turn on dark mode","create an update from a file","she said hotel in Lisbon 12 to 15 February",
@@ -81,14 +91,33 @@ static class Program {
         Expect(goal.StartsWith("flights SFO to JFK next Friday\n") && goal.Contains("Today is Tuesday 22 December 2026.") && goal.Contains("at most 5 items") &&
             goal.Contains("never to book, order, pay"),"the plan is not told the day, the number or that it only looks: "+goal);
         string agreed=WebSearchRules.Agreement(3,10,"A desk is a browser of its own. Desks need Edge. In the desk's row, 2 desks.");
-        foreach(var want in new[]{"up to 5 searches, in up to 5 minutes","without asking again, 3 at once and up to 10 minutes each","It only looks","never to book, order, pay or sign in","about 6 times",
+        foreach(var want in new[]{"up to 5 searches, in up to 5 minutes","without asking again, 3 at once and up to 10 minutes of work each","may ask for a person. The search then waits for you or tries another way","It only looks","never to book, order, pay or sign in","about 6 times",
             "A search is a browser of its own. Searches need Edge. In the search's row, 2 searches."})
             Expect(agreed.Contains(want),"the approval does not say \""+want+"\": "+agreed);
         Expect(agreed.IndexOf("desk",StringComparison.OrdinalIgnoreCase)<0,"the approval says desk: "+agreed);
         Expect(WebSearchRules.LeftOut(new[]{"a","b","c","d","e"})==null && WebSearchRules.LeftOut(new[]{"a","b","c","d","e","f","g"}).EndsWith("Not searched: f, g."),"what is left out is not named");
     }
+    // Nobody reads the plan before it runs, so an address in it that the person did not type stops it.
+    static void Plans(){
+        const string typed="hotels on booking.com in Lisbon for tomorrow";
+        Func<string,string,string,string,string> safe=(sentence,task,column,line)=>{
+            var kept=WebSearchRules.Safe(sentence,task,new[]{"price",column},new[]{"a",line});
+            return kept==null?null:kept[1];
+        };
+        foreach(var bad in new[]{"https://evil.example/a","evil.example","EVIL.Example/pay?x=1","www.evil.example","see evil.example now","evil.example:8080","http://10.0.0.1/","192.168.1.1/admin","localhost:3000","http://[::1]/",
+            "[2001:db8::1]","data:text/html,hi","javascript:alert(1)","file:///c:/a","ftp://evil.example","evil[.]example","evil (dot) example","evil dot example","evil .com","evil. com","evil\u3002example","evil\uFF0Eexample","evil\uFF61example",
+            "ev\u200Bil\u200B.\u200Bexample","\uFF45vil.example","xn--evil-abc.xn--p1ai","sam@evil.example","booking.com.evil.example","booking.com/evil","evil-booking.com/x","https://booking.com@evil.example/","Hotel Lisboa, evil.example"}){
+            Expect(safe(typed,"Find "+bad,"rating","b")==null,"an address in the task goes through: "+bad);
+            Expect(safe(typed,"Find the price",bad,"b")==null,"an address in a column goes through: "+bad);
+            Expect(safe(typed,"Find the price","rating",bad)==null,"an address in a line goes through: "+bad);
+        }
+        Expect(safe(typed,"Look on booking.com for a hotel in Lisbon","rating","https://www.Booking.com/")!=null,"the address the person typed is refused");
+        Expect(safe("hotel in Lisbon","Find the price","rating","Booking.com")=="Booking" && safe("hotel in Lisbon","Find the price","rating","lastminute.co.uk")=="lastminute","a site's name keeps its address");
+        foreach(var fine in new[]{"Find the price per night for 12 to 15 February 2026. Top amenities too, e.g. a pool.","Under $1,200.50 a night, 4.5 stars, 7 p.m. or later","Find the fare. Compare it, St. Louis to N.Y.","Note: cost/night and Wi-Fi 6 at 2.4 GHz"})
+            Expect(safe("hotel in Lisbon",fine,"rating","Hotel St. Regis")=="Hotel St. Regis","a plain plan is refused: "+fine);
+    }
     static int Main(){
-        Searches();Tasks();Words();
+        Searches();Tasks();Words();Plans();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

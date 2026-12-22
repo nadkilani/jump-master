@@ -264,7 +264,9 @@ approvals. Picked: a sentence that is surely a search makes Enter ask to search 
 under the box says so before Enter is pressed, with "Do it on screen instead" beside it. An unsure
 one leaves Enter alone and shows a "Search the web" button. Nothing shows otherwise. Rejected: a
 permanent search button on home (one more thing to read each time) and asking a model what the
-sentence is (it would be sent somewhere before the person agreed).
+sentence is (it would be sent somewhere before the person agreed). Nobody reads the plan before it
+runs, so it is made without opening a page, and a plan with a web address the person did not type
+waits to be read.
 
 **19 December 2026. Fields get an edge.** Fields and menus were drawn with `Line`, the rule
 colour: in dark look B the paste box was `#221E18` on `#1A1712` with a 1.45 to 1 border, a hole
