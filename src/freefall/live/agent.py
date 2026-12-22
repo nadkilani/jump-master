@@ -1767,13 +1767,8 @@ class LiveAgent:
                 await self._barge_in()
             await s.emit("live.activity", who="user", active=ev.active)
         elif ev.kind == "interrupted":
-            # Discard the partial reply and stop running tool calls before
-            # either turn_complete or the next reply arrives.
+            # Discard the partial reply before either turn_complete or the next reply arrives.
             self._drop_voice(talking=True)
-            for cid, task in list(self._tool_tasks.items()):
-                if not task.done():
-                    self._barged.add(cid)
-                    task.cancel()
             self.agent_text = ""
             self._turn_calls = 0
             self.playing_until = NOT_PLAYING

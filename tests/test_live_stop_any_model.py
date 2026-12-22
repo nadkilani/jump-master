@@ -104,20 +104,6 @@ def test_a_finished_stop_stops_at_once_and_the_next_words_lift_it():
     asyncio.run(run())
 
 
-def test_server_interrupted_event_cancels_running_act_before_next_line():
-    a, ran, _ = agent()
-
-    async def run():
-        await start_act(a)
-        await a._on_event(LiveEvent("interrupted"))
-        await asyncio.sleep(0.4)
-
-    asyncio.run(run())
-    assert 'click @"Save"' not in ran and len(ran) <= 2, ran
-    result = a._reply.await_args.args[1]
-    assert result == {"ok": False, "error": BARGED_IN}
-
-
 def test_tool_act_refuses_superseded_request_epoch_after_resolution():
     a, ran, _ = agent()
     a.user_inputs = 1
@@ -159,3 +145,16 @@ def test_late_transcript_of_the_same_words_does_not_refuse_the_act():
     a._resolve_line = slow_resolve
     assert asyncio.run(a.tool_act(['click @"Save"']))["ok"] is True
     assert ran == ['click @"Save"']
+
+
+def test_the_server_ending_its_own_voice_leaves_a_running_act_alone():
+    a, ran, _ = agent()
+
+    async def run():
+        await start_act(a)
+        await a._on_event(LiveEvent("interrupted"))
+        await asyncio.sleep(0.4)
+
+    asyncio.run(run())
+    assert 'click @"Save"' in ran
+    assert a._reply.await_args.args[1]["ok"] is True
