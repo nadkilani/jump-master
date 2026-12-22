@@ -189,3 +189,26 @@ def test_the_page_names_tasks_that_moved_against_a_baseline():
     page = score.render(now, then)
     assert "w1 0/2 → 2/2" in page
     assert "w2" not in page.split("moved by a third or more:")[1].split("\n")[0]
+
+
+def test_an_unknown_task_id_stops_the_run_and_spaces_do_not_matter(capsys):
+    with pytest.raises(SystemExit, match="No such task: n99"):
+        run.main(["--list", "--tasks", "n1,n99"])
+    run.main(["--list", "--tasks", "n1, w4"])
+    assert [line.split()[0] for line in capsys.readouterr().out.splitlines()] == ["n1", "w4"]
+
+
+def test_comparing_with_the_file_this_run_replaces_still_has_its_numbers(tmp_path, monkeypatch):
+    (tmp_path / "stage" / "runtime").mkdir(parents=True)
+    (tmp_path / "stage" / "runtime" / "bridge.py").write_text("")
+    old = tmp_path / "results.jsonl"
+    old.write_text(json.dumps(runs(("n1", False, None, 0.01))[0] | {"commit": "older"}) + "\n")
+    monkeypatch.setenv("REALPC_GEMINI_KEY", "not-a-key")
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(run, "one_run", lambda task, n, *a: runs((task.id, True, 1.0, 0.01))[0])
+    run.main(
+        ["--stage", str(tmp_path / "stage"), "--out", str(tmp_path), "--compare", str(old), "--runs=1", "--tasks=n1"]
+    )
+    page = (tmp_path / "SCORECARD.md").read_text(encoding="utf-8")
+    assert "| baseline older | 0 of 1 (0%)" in page
+    assert [r["right"] for r in score.load(old)] == [True]
