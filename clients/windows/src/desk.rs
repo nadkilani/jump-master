@@ -23,6 +23,8 @@
 //!   has no address bar and no tabs: `open "https://..."` goes to a page,
 //!   alt+left and alt+right go back and forward, and a page that opens a new
 //!   tab is followed into it.
+//! - a page that asks for a check that a person is there gets no input: each
+//!   event asks the page first ([`Browser::input`]). The check is the person's.
 //! - a page's own prompts never hold the desk: an alert is closed, a
 //!   question is answered no, and a download is refused.
 //!
@@ -57,6 +59,8 @@ const HANDSHAKE_WAIT: Duration = Duration::from_secs(60);
 // One read of the browser's socket while nothing is being waited for.
 const READ_WAIT: Duration = Duration::from_millis(200);
 const LOAD_WAIT: Duration = Duration::from_secs(12);
+// How long a page that may be about to ask for a person is waited for before it gets input.
+const PERSON_WAIT: Duration = Duration::from_millis(2500);
 const MASK_PAD: f64 = 4.0;
 const WORLD_NAME: &str = "jump-master-desk";
 
@@ -93,6 +97,8 @@ pub struct Browser {
     /// The desk's worlds the browser listed while one was being made:
     /// number, name across processes, frame.
     listed: Vec<(i64, String, String)>,
+    /// The page that was given the time to become a check and did not.
+    waited: Option<String>,
     /// What happened that the run's log should say: a prompt closed, a tab followed.
     pub notes: Vec<String>,
 }
@@ -121,6 +127,7 @@ impl Browser {
             closed: false,
             world: None,
             listed: Vec::new(),
+            waited: None,
             notes: Vec::new(),
         };
         b.browser_call("Target.setDiscoverTargets", json!({ "discover": true }))?;
@@ -407,8 +414,60 @@ impl Browser {
         Err("the page refused a read".into())
     }
 
-    /// Go to a link and wait, for a bounded time, until the page has its content.
+    /// Input for the page, sent only when the page is no check for a person. The page is asked right
+    /// before each event, so a check that came up inside an open page, or between two events of one
+    /// line, gets none. Nothing is sent while that cannot be told.
+    fn input(&mut self, method: &str, params: Value) -> Result<(), String> {
+        let place = params["x"].as_f64().zip(params["y"].as_f64());
+        // Passing over a check's own box on a form, scrolling there or tabbing on answers nothing.
+        let passes = matches!(params["type"].as_str(), Some("mouseMoved" | "mouseWheel")) || params["code"] == "Tab";
+        self.for_the_desk(place, !passes)?;
+        self.call(method, params).map(|_| ())
+    }
+
+    /// Err when input at this place, or at the focus, belongs to the person at a check.
+    fn for_the_desk(&mut self, place: Option<(f64, f64)>, answers: bool) -> Result<(), String> {
+        let script = match place {
+            Some((x, y)) => format!("({PERSON})({x},{y})"),
+            None => format!("({PERSON})()"),
+        };
+        let until = Instant::now() + PERSON_WAIT;
+        loop {
+            let read = self.eval(&script);
+            let said = read.as_ref().ok().and_then(Value::as_str).unwrap_or("");
+            let parts: Vec<&str> = said.split(' ').collect();
+            if let [kind, page, _, _, _, hit, site, _] = parts[..] {
+                let asks = || {
+                    Err(format!(
+                        "person_check: {} asks for a check that you are a person",
+                        if site == "-" { "this page" } else { site }
+                    ))
+                };
+                if hit == "1" && answers {
+                    return asks();
+                }
+                match kind {
+                    "0" => return Ok(()),
+                    "1" => return asks(),
+                    // Still loading, or it says what such a page says: a check's frame may be on its way.
+                    _ if self.waited.as_deref() == Some(page) => return Ok(()),
+                    _ if Instant::now() > until => {
+                        self.waited = Some(page.to_string());
+                        return Ok(());
+                    }
+                    _ => {}
+                }
+            } else if self.closed || Instant::now() > until {
+                return Err(read.err().unwrap_or_else(|| "the desk's page could not be read".into()));
+            }
+            std::thread::sleep(Duration::from_millis(60));
+        }
+    }
+
+    /// Go to a link and wait, for a bounded time, until the page has its content. Not from a check for
+    /// a person: leaving it for another page would be the model getting past it.
     pub fn navigate(&mut self, url: &str) -> Result<(), String> {
+        self.for_the_desk(None, false)?;
         let r = self.call("Page.navigate", json!({ "url": url }))?;
         if let Some(e) = r["errorText"].as_str().filter(|e| !e.is_empty()) {
             return Err(format!("open_failed: the page did not open ({e})"));
@@ -713,6 +772,168 @@ return JSON.stringify({nodes:nodes,dialogs:dialogs,text:text.slice(0,TEXT_LIMIT)
 
 const PAGE_HELPERS: &str = page_helpers!();
 
+/// Whether the page is a site's check that a person is there, and whether a
+/// place on it (or the focus) is such a check's own box. The app looks at the
+/// page with the same script and says what it returns
+/// (pc/features/DeskPerson.cs); pc/tests/test_desk.py holds the two together.
+const PERSON: &str = r#"function(x,y){
+var d=document,W=innerWidth,H=innerHeight,n=performance.getEntriesByType('navigation')[0],status=n&&n.responseStatus||0;
+var SERVICE=/(^|\.)(captcha-delivery\.com|hcaptcha\.com|arkoselabs\.com|funcaptcha\.com|geetest\.com|awswaf\.com|challenges\.cloudflare\.com)$/;
+// What such a page says. PLAINLY is said by nothing else on so short a page.
+var PLAINLY=/\b(?:verif(?:y|ying)|confirm|make sure|prove|show us|check(?:ing)? (?:if|that|whether))\b[^.\n?]{0,40}\byou(?:\W?re| are)\b[^.\n?]{0,30}\b(?:human|real user|real person|robot|bot)\b(?!\s*\?)|\bchecking your browser\b|\b(?:complete|solve|pass) (?:the|this|a) captcha\b|\bi\W?m not a robot\b|\bunusual (?:traffic|activity) (?:coming )?from (?:your|this) (?:computer|network|device|connection|ip|browser)\b/i;
+var TYPE=/\b(?:type|enter|retype) (?:the|all the|these) (?:characters|letters|words|numbers|digits|text|code)\b[^.\n]{0,40}\b(?:you see|shown|image|picture)\b/i;
+var ASKS=/\bare you (?:an? )?(?:human|robot|bot|real person)\b|\bhuman or (?:a )?(?:ro)?bot\b|\bbot or not\b|\bnot a (?:ro)?bot\b|\bdetected (?:some )?unusual (?:traffic|activity)\b|\bpress (?:and|&) hold\b|^\s*just a moment\b|\b(?:complete|solve|pass) (?:the|this|a) (?:security check|challenge)\b|\benable javascript and cookies to continue\b/i;
+function up(e){
+  if(e.parentElement)return e.parentElement;
+  var r=e.getRootNode();
+  if(r.host)return r.host;
+  try{return r.defaultView&&r.defaultView.frameElement;}catch(z){return null;}
+}
+// The element at a point of the view, through open shadow roots and frames of the same site.
+function at(px,py){
+  var e=d.elementFromPoint(px,py);
+  for(var i=0;i<20&&e;i++){
+    var s=e.shadowRoot&&e.shadowRoot.elementFromPoint(px,py),f=null;
+    if(s&&s!==e&&s.getRootNode()===e.shadowRoot){e=s;continue;}
+    try{f=e.tagName==='IFRAME'?e.contentDocument:null;}catch(z){}
+    if(!f)break;
+    var b=e.getBoundingClientRect();px-=b.left+e.clientLeft;py-=b.top+e.clientTop;
+    s=f.elementFromPoint(px,py);
+    if(!s)break;
+    e=s;
+  }
+  return e;
+}
+// A frame of another site, which cannot be read from here. One that only shows something is known by its address:
+// a PDF, a map, a video, a document in a viewer.
+var SHOWS=/\.pdf$|^[^\/]*\.google\.[a-z.]+\/maps\b|^(?:maps|docs|drive)\.google\.com\/|^(?:www\.)?openstreetmap\.org\/export\/|^(?:www\.)?bing\.com\/maps\/|^view\.officeapps\.live\.com\/|^(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/|^player\.vimeo\.com\//i;
+function source(e){try{return new URL(e.src||e.data||'',d.baseURI);}catch(z){return null;}}
+function foreign(e){
+  var u=source(e),f=null;
+  if(!/^(IFRAME|FRAME|OBJECT|EMBED)$/.test(e.tagName)||/^(image|video|audio)\//.test(e.type||''))return false;
+  try{f=e.contentDocument;}catch(z){}
+  return !f?/^I?FRAME$/.test(e.tagName)||!!(e.data||e.src):f.URL==='about:blank'&&!!u&&/^http/.test(u.protocol)&&u.origin!==location.origin;
+}
+function shows(e){var u=source(e);return e.type==='application/pdf'||!!u&&SHOWS.test(u.hostname+u.pathname);}
+// The box of a check service that is known by the field it puts its answer in, whatever holds it is called.
+function holder(e){
+  if(e.closest('.grecaptcha-badge'))return null;
+  function box(p){
+    var b=p.getBoundingClientRect();
+    return b.width>=40&&b.height>=16?b.height<=200&&(p.innerText||'').trim().length<100&&
+      ![].some.call(p.querySelectorAll('input,textarea,select,button'),function(o){return o!==e&&o.type!=='hidden'&&!ANSWER.test(o.name);}):null;
+  }
+  for(var p=up(e),i=0;p&&i<4&&!/^(FORM|BODY|HTML)$/.test(p.tagName);p=up(p),i++){
+    var is=box(p);
+    if(is)return p;
+    if(is===false)break;
+  }
+  for(var s=e.previousElementSibling;s;s=s.previousElementSibling)if(box(s)!==null)return box(s)&&!s.firstElementChild&&!(s.innerText||'').trim()?s:null;
+  return null;
+}
+var ANSWER=/^(cf-turnstile|g-recaptcha|h-captcha)-response$/,boxes=[];
+function service(e){
+  if(boxes.indexOf(e)>=0)return true;
+  if(e.tagName!=='IFRAME')return e.id==='px-captcha'||e.id==='challenge-form'||e.id==='challenge-stage'||/(^|\s)geetest_/.test(e.getAttribute('class')||'');
+  var u;try{u=new URL(e.src);}catch(z){return false;}
+  return (SERVICE.test(u.hostname)||(/(^|\.)(google\.com|recaptcha\.net)$/.test(u.hostname)&&u.pathname.indexOf('/recaptcha/')===0))&&!e.closest('.grecaptcha-badge');
+}
+// 0 not seen by the person, 1 a box on the page, 2 what the page is about: over most of it, or a puzzle that is open.
+function seen(e,ox,oy){
+  var b=e.getBoundingClientRect(),over=false;
+  if(b.width<40||b.height<16||getComputedStyle(e).visibility!=='visible')return 0;
+  for(var p=e;p;p=up(p))if(parseFloat(getComputedStyle(p).opacity)<0.1)return 0;
+  var l=Math.max(0,b.left+ox),t=Math.max(0,b.top+oy),w=Math.min(W,b.right+ox)-l,h=Math.min(H,b.bottom+oy)-t;
+  if(w<=0||h<=0)return 1;
+  [[0.5,0.5],[0.25,0.25],[0.75,0.75],[0.25,0.75],[0.75,0.25]].forEach(function(q){
+    for(var g=at(l+w*q[0],t+h*q[1]);g&&!over;g=up(g))over=g===e;
+  });
+  return !over?0:e.id==='px-captcha'||w*h>=W*H/2||(/^(IFRAME|FRAME|OBJECT|EMBED)$/.test(e.tagName)&&w>=250&&h>=300)?2:1;
+}
+// A field for a code or a password: its own names say so. A postcode or a promo code is none.
+function secret(e){
+  if(e.type==='password'||e.autocomplete==='one-time-code'||(e.maxLength===1&&/^(text|tel|number)$/.test(e.type)))return true;
+  var said=[e.name,e.id,e.placeholder,e.getAttribute('aria-label'),e.labels&&e.labels[0]&&e.labels[0].innerText].join(' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ');
+  return /\b(?:code|otp|pin|passcode|password|verification)\b/i.test(said)&&!/\b(?:post|postal|zip|promo|promotional|promotion|discount|coupon|voucher|gift|area|country|airport|iata|dial|group|corporate|rate)\b/i.test(said);
+}
+function text1(e){return e.tagName==='INPUT'&&/^(text|tel|number|search)$/.test(e.type);}
+// other: the largest frame that cannot be read, 1 one that shows something, 2 a small one, 3 one that is most of the page.
+var frame=0,other=0,fields=0,plain=0,code=0,count=0,parts=[];
+function walk(root,ox,oy){
+  parts.push(root);
+  var all=root.querySelectorAll('*');
+  for(var i=0;i<all.length&&count<40000;i++){
+    var e=all[i],b=null,f=null;count++;
+    if(e.shadowRoot)walk(e.shadowRoot,ox,oy);
+    if(service(e)){frame=Math.max(frame,seen(e,ox,oy));continue;}
+    if(ANSWER.test(e.name||'')){
+      f=holder(e);
+      if(f&&boxes.indexOf(f)<0){boxes.push(f);frame=Math.max(frame,seen(f,ox,oy));}
+      continue;
+    }
+    if(foreign(e)){f=seen(e,ox,oy);other=Math.max(other,f&&shows(e)?1:f&&f+1);continue;}
+    if(e.tagName==='IFRAME'){
+      try{f=e.contentDocument;}catch(z){}
+      b=e.getBoundingClientRect();
+      if(f&&f.body&&b.width>=40&&b.height>=16)walk(f,ox+b.left+e.clientLeft,oy+b.top+e.clientTop);
+      continue;
+    }
+    if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)&&!/^(hidden|submit|button|image|reset|checkbox|radio)$/.test(e.type)){
+      b=e.getBoundingClientRect();
+      if(b.width<10||b.height<10||getComputedStyle(e).visibility!=='visible')continue;
+      if(secret(e))code=1;
+      if(b.width>=40&&b.height>=16){fields++;if(text1(e))plain++;}
+    }
+  }
+}
+walk(d,0,0);
+var blocked=status===403||status===429||status===503,odd=(status===202||status===405)&&!fields,text='',length=1000000;
+if(count<=3000||frame||other===3||blocked){
+  parts.forEach(function(r){
+    if(r.body)text+=(r.body.innerText||'')+'\n';
+    else if(r.children)[].forEach.call(r.children,function(c){if(!/^(STYLE|SCRIPT|TEMPLATE)$/.test(c.tagName))text+=(c.innerText||'')+'\n';});
+  });
+  text=text.trim();length=text.length;
+}
+// A check laid over a page that was open already.
+function laid(){
+  for(var p=at(W/2,H/2),i=0;p&&i<60;p=up(p),i++){
+    if(p.tagName==='BODY'||p.tagName==='HTML')continue;
+    var b=p.getBoundingClientRect(),s=getComputedStyle(p).position;
+    if(s!=='fixed'&&p.tagName!=='DIALOG'&&!/^(alert)?dialog$/.test(p.getAttribute('role')||'')&&!(s==='absolute'&&b.width*b.height>=W*H/2))continue;
+    var said=p.innerText||'';
+    if(said.length>=600||!(PLAINLY.test(said)||TYPE.test(said)))continue;
+    var own=p.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not([type=button]):not([type=submit]),textarea:not([name$=-response]),select');
+    if(!own.length||(own.length===1&&text1(own[0])))return true;
+  }
+  return false;
+}
+// One text field is the check's own where the page says so. A page needs a moment before it is known to be all there is.
+var first=d.title+'\n'+text.slice(0,1500),kind=0,bare=!fields||(fields===1&&plain===1),settled=performance.now()>=2000;
+if(frame===2||laid())kind=1;
+else if(length<200&&fields<2&&other===3&&!blocked&&!odd)kind=settled?1:3;
+else if(length<1500&&(bare||blocked||(fields<3&&TYPE.test(first)))){
+  var asks=PLAINLY.test(first)||ASKS.test(d.title)||ASKS.test(text.slice(0,1500));
+  if((asks&&(frame||blocked||odd))||((frame||other)&&(blocked||odd)))kind=1;
+  else if(length<600&&(TYPE.test(first)||PLAINLY.test(first)))kind=1;
+  else if(!fields&&length<600&&status===405)kind=1;
+  else if(!fields&&length<600&&(status===403||status===429))kind=2;
+  else if(!fields&&length<200&&frame)kind=settled?1:3;
+  else if(!fields&&(asks||(odd&&length<600)))kind=3;
+}
+if(kind!==1&&(d.readyState==='loading'||(blocked&&d.readyState!=='complete')))kind=3;
+var e=null,hit=0;
+if(x!==undefined)e=at(x,y);
+else for(e=d.activeElement;e;){
+  var inner=null;
+  try{inner=e.shadowRoot?e.shadowRoot.activeElement:e.tagName==='IFRAME'&&e.contentDocument?e.contentDocument.activeElement:null;}catch(z){}
+  if(!inner)break;
+  e=inner;
+}
+for(;e;e=up(e))if(service(e)||(!/^(BUTTON|INPUT)$/.test(e.tagName)&&e.matches('.cf-turnstile,.g-recaptcha,.h-captcha')))hit=1;
+return [kind,performance.timeOrigin,d.readyState,length,fields,hit,location.hostname||'-',code].join(' ');
+}"#;
+
 /// Password fields that show on the page now, `[x, y, w, h]` in page pixels:
 /// what a frame cuts off is left out, and a frame drawn at another size is
 /// covered whole when a password field is anywhere in it.
@@ -966,6 +1187,7 @@ impl Accessibility for DeskAx {
                 Ok("ax-press")
             }
             AxAction::Focus => {
+                b.for_the_desk(Some((x, y)), true)?;
                 let done = b.eval(&format!(
                     "(function(){{{PAGE_HELPERS} var el=editor(deepAt({x},{y}));if(!el||!el.focus)return false;el.focus();return true;}})()"
                 ))?;
@@ -978,6 +1200,7 @@ impl Accessibility for DeskAx {
                 // As on Windows: the text goes after what the field holds. In
                 // formatted text the point falls on a paragraph or a bold word:
                 // the text goes to the end of the whole editor, not of that part.
+                b.for_the_desk(Some((x, y)), true)?;
                 let ready = b.eval(&format!(
                     "(function(){{{PAGE_HELPERS} var el=editor(deepAt({x},{y}));if(!el)return 'gone';\
                      var kind=el.tagName==='INPUT'?(el.type||'text').toLowerCase():'';\
@@ -996,7 +1219,7 @@ impl Accessibility for DeskAx {
                     Some("gone") => return Err("stale_target".into()),
                     _ => return Err("bad_command: element takes no text".into()),
                 }
-                b.call("Input.insertText", json!({ "text": text }))?;
+                b.input("Input.insertText", json!({ "text": text }))?;
                 Ok("ax-insert")
             }
         }
@@ -1181,11 +1404,10 @@ fn mouse(
     modifiers: u8,
 ) -> Result<(), String> {
     let (x, y) = at;
-    b.call(
+    b.input(
         "Input.dispatchMouseEvent",
         json!({ "type": kind, "x": x, "y": y, "button": button, "buttons": buttons, "clickCount": count, "modifiers": modifiers }),
     )
-    .map(|_| ())
 }
 
 fn click(b: &mut Browser, x: f64, y: f64, button: Button, count: u32, modifiers: u8) -> Result<(), String> {
@@ -1221,6 +1443,7 @@ impl DeskInput {
         }
         // The view has no browser buttons: back and forward are the page's history.
         if down && self.modifiers == 1 && matches!(def.vk, 37 | 39) {
+            b.for_the_desk(None, false)?;
             b.eval(if def.vk == 37 {
                 "history.back(),1"
             } else {
@@ -1251,7 +1474,7 @@ impl DeskInput {
         if let Some(t) = text {
             params["text"] = json!(t);
         }
-        b.call("Input.dispatchKeyEvent", params)?;
+        b.input("Input.dispatchKeyEvent", params)?;
         let name = name.to_ascii_lowercase();
         if down {
             if !self.keys.contains(&name) {
@@ -1330,7 +1553,7 @@ impl Input for DeskInput {
                 PlannedEvent::Scroll { dx, dy } => {
                     // The same sign as everywhere: dy > 0 moves down the page, in page pixels.
                     let clamp = |v: i64| v.clamp(-20_000, 20_000);
-                    b.call(
+                    b.input(
                         "Input.dispatchMouseEvent",
                         json!({ "type": "mouseWheel", "x": self.at.0, "y": self.at.1, "deltaX": clamp(*dx), "deltaY": clamp(*dy), "modifiers": self.modifiers }),
                     )?;
@@ -1343,7 +1566,7 @@ impl Input for DeskInput {
                     for ch in text.replace("\r\n", "\n").chars() {
                         if matches!(ch, '\n' | '\r' | '\t') {
                             if !run.is_empty() {
-                                b.call("Input.insertText", json!({ "text": std::mem::take(&mut run) }))?;
+                                b.input("Input.insertText", json!({ "text": std::mem::take(&mut run) }))?;
                             }
                             let name = if ch == '\t' { "tab" } else { "return" };
                             self.key(&mut b, name, true)?;
@@ -1353,7 +1576,7 @@ impl Input for DeskInput {
                         }
                     }
                     if !run.is_empty() {
-                        b.call("Input.insertText", json!({ "text": run }))?;
+                        b.input("Input.insertText", json!({ "text": run }))?;
                     }
                 }
                 PlannedEvent::Sleep { ms } => std::thread::sleep(Duration::from_millis(*ms)),

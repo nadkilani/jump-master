@@ -277,6 +277,11 @@ static class DeskProof {
         var has=two.Length>1?two[1].Split('&'):new string[0];
         return one.Length<2 || two[0]!=one[0] || one[1].Split('&').All(has.Contains);
     }
+    // Whether two addresses are of one site.
+    public static bool SameSite(string one,string other){
+        string a=Address(one), b=Address(other);
+        return a!="" && b!="" && a.Split('/','?')[0]==b.Split('/','?')[0];
+    }
     // A path or a query in its one spelling: a letter, a digit or one of - . _ ~ is written
     // plain, a space in a query is %20, a letter beyond ASCII is escaped, and every other escaped byte stays escaped, so
     // "%26" in one address is never the "&" of another.

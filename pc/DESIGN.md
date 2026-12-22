@@ -253,6 +253,12 @@ The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
 
+**22 December 2026. A desk at a check for a person.** Picked: two bordered buttons side by side,
+Open in my browser and Take over, with the same weight, since a site's terms may not allow the second
+and the choice is the person's; Hand back and Close desk as text. One line says that some sites
+do not allow automated tools. The table's row names the site and points to the tile. Not seen on
+Windows yet.
+
 **22 December 2026. Finished desks.** Seven buttons stood in one row when the desks had ended.
 Picked: Open spreadsheet (filled), Create update, and More, a menu like the app's others that
 holds Open presentation, Copy results, Combine, Edit last update, New task and Clear list. Clear
