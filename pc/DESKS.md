@@ -127,7 +127,8 @@ boxes for you to read and change. No desk starts from a plan by itself.
 - **Create update** turns finished research into an Excel workbook, PowerPoint slides
   and an email draft. It opens the new folder under Documents → Jump Master.
   Read and edit Draft.txt before copying it into your mail app. Nothing is sent.
-- With **ChatGPT plan** selected, choose **Create update** then **From notes**.
+- With **ChatGPT plan** selected, choose **Create update from a file or
+  notes** then **From notes**.
   Type, paste or choose **Dictate** to add a short note using Windows English
   speech recognition. Repeat to add another. Check the words and choose
   **Draft update**. Only those notes go to
@@ -139,7 +140,7 @@ boxes for you to read and change. No desk starts from a plan by itself.
   When Live proposes a draft, stop the session and choose **Review live draft**.
   Check the figures, edit any cells and choose **Save update** or **Discard**.
   Only the latest proposal is kept. Starting another task clears it.
-- Already have the data? Choose **Create update** then **From a CSV or TSV file** in Desks. Pick a local
+- Already have the data? Choose **Create update from a file or notes** then **From a CSV or TSV file** in Desks. Pick a local
   UTF-8 CSV or TSV with headings, up to 20 rows and 32,000 characters. Put the item
   name first, followed by one to six facts. You can add Source and Notes columns.
   For a project update, try Project, Owner, Progress and Next step. This path works

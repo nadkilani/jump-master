@@ -217,7 +217,7 @@ Choose Excel in **Local commands** and switch to Background or Drive. Type **“
 
 The practice window is **JumpMasterPractice.exe**, which comes with the installer and the portable ZIP.
 
-In the offline demo, leave the draft empty and choose **Try real controls**. Confirm to save Local commands and Guide as your defaults. You can change them in Settings. If you already use Local commands, choose **Open practice window**. Jump Master selects the sample process and fills in the first request. You still choose when to run it. Keep the sample visible beside Jump Master.
+In the offline demo, or with Local commands, leave the draft empty and choose **Open practice window**. In the demo, confirm to save Local commands and Guide as your defaults. You can change them in Settings. Jump Master selects the sample process and fills in the first request. You still choose when to run it. Keep the sample visible beside Jump Master.
 
 | Try this in Jump Master | What to look for |
 |---|---|
