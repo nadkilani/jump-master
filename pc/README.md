@@ -148,8 +148,7 @@ With Outlook, Thunderbird or the browser your mail is open in chosen as the app 
 
 - It only reads. No mail is opened, marked, moved or sent. Only what the list itself shows is read: usually the sender, the subject and the first words. Older mails and the rest of a long mail are not, and the window says how many messages were read. When the screen does not look like a mail list (an open mail, a calendar, contacts), nothing is sent and Jump Master says so.
 - The words of the list go to the model service you chose, once, without a picture. You are asked before the first time. Some keys and passwords are recognised and taken out first, but a password in a sentence, a PIN or a one-time code is not, and it is sent with the other words of the list. **Local commands** cannot do this.
-- The model only chooses the messages. It can miss one or choose wrongly, so check the mail itself.
-- The list is not saved. It is gone when you close its window, and it closes when a task or Live shares a whole screen.
+- The model only chooses the messages. It can miss one or choose wrongly, so check the mail itself. The list is not saved. It is gone when you close its window, and it closes when a task or Live shares a whole screen.
 
 ## Marks and pinned answers
 

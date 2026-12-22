@@ -11,7 +11,6 @@ client (a failed command, a capture note) and exit 1 the way `--live` does
 when the connection is lost.
 STANDIN_ELEMENTS: a JSON list of elements (n, role, title, x, y, w, h in the
 64 x 40 frame) pushed as an `ax.elements` table with every frame.
-STANDIN_FRAME: the frame size those elements are in, like 1200x800.
 STANDIN_TASK=1: an ordinary task instead of Live: ask for it, and end when it has.
 STANDIN_FRONT: the program in front, in a `client.state` with every frame.
 """
@@ -29,7 +28,6 @@ HEADER = struct.Struct(">BdI")
 args = sys.argv[1:]
 log = open(os.environ["STANDIN_LOG"], "a", encoding="utf-8", buffering=1)
 elements = json.loads(os.environ.get("STANDIN_ELEMENTS") or "null")
-size = [int(v) for v in os.environ.get("STANDIN_FRAME", "64x40").split("x")]
 
 
 def note(**item):
@@ -42,7 +40,7 @@ def flag(name):
 
 def jpeg(n):
     out = io.BytesIO()
-    Image.new("RGB", tuple(size), (n * 37 % 256, 80, 120)).save(out, "JPEG")
+    Image.new("RGB", (64, 40), (n * 37 % 256, 80, 120)).save(out, "JPEG")
     return out.getvalue()
 
 
@@ -65,9 +63,9 @@ with connect(flag("--brain"), max_size=8 << 20, proxy=None) as ws:
         if time.monotonic() - last_frame > 0.3:
             seq += 1
             ws.send(HEADER.pack(1, time.time(), seq) + jpeg(seq))
-            send(ws, "media.frame.meta", seq=seq, display=1, scale=1.0, width=size[0], height=size[1])
+            send(ws, "media.frame.meta", seq=seq, display=1, scale=1.0, width=64, height=40)
             if elements is not None:  # the window in front's elements, as --desktop pushes them
-                send(ws, "ax.elements", table="stand-in", frame_seq=seq, frame=size, elements=elements)
+                send(ws, "ax.elements", table="stand-in", frame_seq=seq, frame=[64, 40], elements=elements)
             if os.environ.get("STANDIN_FRONT"):
                 send(ws, "client.state", held=[], pointer=[1, 1], frontmost_bundle=os.environ["STANDIN_FRONT"])
             last_frame = time.monotonic()

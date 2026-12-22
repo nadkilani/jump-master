@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-enum MailFit { No, Yes, Share }   // Share: the words are about mail, and no app that can show mail is chosen
+enum MailFit { No, Yes, Share }   // Share: the words are about mail, and what is chosen shows none
 
 // What needs an answer in the mail: the words that ask for it, and what the window (MailAnswers.cs) says about
 // what was read and what was not. No window and no state, so pc/check/websearch runs it on any OS.
@@ -27,13 +27,17 @@ static class MailRules {
     static readonly Regex Open=new Regex(@"\A(?:please )?(?:what|who) (?:needs|is waiting for) (?:an? (?:answer|reply|response)|answering|(?:a )?replying to)(?: from me)?(?: today| now)?(?: please)?[.!?]?\z",Plain);
     static readonly Regex Page=new Regex(@"\A(?:\(\d+\+?\) )?(?:inbox|e?-?mail)(?: \([\d,.]+\))? [-|\u2013\u2014] .*\b(?:gmail|outlook|mail)\b",Plain);
 
+    // Classic Outlook names the open folder: "Tasks - ada@example.com - Outlook".
+    static readonly Regex Elsewhere=new Regex(@"\A(?:calendar|contacts|people|tasks|to-?do|notes|journal|rss)\b.* - outlook\z",Plain);
+
     // app: the process name of the chosen app; null with none chosen, "" for a whole screen. title: of its window.
     public static MailFit Fit(string text,string app,string title){
         string clean=String.Join(" ",(text??"").Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
         if(clean.Length>120)return MailFit.No;
         bool named=Mail.IsMatch(clean) && Asks.IsMatch(clean) && Wants.IsMatch(clean) && !Other.IsMatch(clean);
         if(!named && !Open.IsMatch(clean))return MailFit.No;
-        if(Apps.Contains((app??"").ToLowerInvariant()) || (Browsers.Contains((app??"").ToLowerInvariant()) && (named || Page.IsMatch(title??""))))return MailFit.Yes;
+        if(Apps.Contains((app??"").ToLowerInvariant()))return Elsewhere.IsMatch(title??"")?MailFit.Share:MailFit.Yes;
+        if(Browsers.Contains((app??"").ToLowerInvariant()) && (named || Page.IsMatch(title??"")))return MailFit.Yes;
         return named?MailFit.Share:MailFit.No;
     }
 
@@ -48,7 +52,6 @@ static class MailRules {
     }
     // With no row to show. Only a full reading may say that nothing was found, and then only as an opinion.
     public static string None(int read,bool full){
-        return !full?"No message to show, but not everything could be checked.":
-            read==1?"This message does not seem to ask for an answer.":"None of these "+read+" messages seems to ask for an answer.";
+        return !full?"No message to show, but not everything could be checked.":read==1?"This message does not seem to ask for an answer.":"None of these "+read+" messages seems to ask for an answer.";
     }
 }

@@ -42,11 +42,9 @@ ask nothing. When no message asks for an answer, write {"answer": []}."""
 
 
 def check(value, req):
-    if value is not True:
-        raise ValueError("The mail list could not be read. Try again.")
     if not req.get("app") or req.get("vendor") in ("fake", "controls"):
         raise ValueError("Share the app your mail is open in, and choose a model in Settings.")
-    if req.get("mode") not in ("dry-run", "guide") or set(req) - FIELDS:
+    if value is not True or req.get("mode") not in ("dry-run", "guide") or set(req) - FIELDS:
         raise ValueError("Reading the mail list only reads. Start it by itself.")
 
 
@@ -206,7 +204,7 @@ _FOLDERS = {"mail", "email", "inbox", "all mail", "junk email", "spam", "archive
 # Pages of a mail service, or beside one, that hold no list of mail to answer.
 _NOT_MAIL = re.compile(r"\b(?:calendar|contacts?|people|directory|to[- ]?do|tasks?|planner|notes|files|drive|settings|options|preferences|"
                        r"rules|help|support|sign[- ]?(?:in|up|out)|log[- ]?(?:in|on|out)|accounts?|password|chats?|spaces|teams|meet|"
-                       r"feeds?|news|events?|groups?|sent|drafts?|outbox|scheduled|compose)\b", re.I)
+                       r"journal|rss|feeds?|news|events?|groups?|sent|drafts?|outbox|scheduled|compose)\b", re.I)
 
 
 def page(title):
@@ -236,11 +234,20 @@ _OTHER_ROW = re.compile(r"\b\d{1,2}(?::\d\d(?: ?[ap]m)?| ?[ap]m) ?(?:to|until|-)
                         r"\b\d+ ?(?:min|minutes|hours?)\b(?! ago)|\bto: ", re.I)
 _OTHER_START = re.compile(r"to\b|draft\b|[\w -]+\.(?:pdf|docx?|xlsx?|pptx?|txt|csv|zip|png|jpe?g)\b|"
                           r"[^\W\d_][\w.'-]*(?: [^\W\d_][\w.'-]*){0,2}(?<!\bre)(?<!\bfw)(?<!\bfwd)(?<!\bfrom)(?<!\bsubject): ", re.I)
+# Classic Outlook names the fields in every row. These three together make it a mail, unless it lies in a folder of another
+# kind. A row with other fields and not all three is a task, an appointment, a contact, a note or a mail that was sent.
+_MAIL_ROW = {"From", "Subject", "Received"}
+_FIELD = re.compile(r"(?:^|, )(From|Subject|Received|To|Sent|Task Subject|Due Date|Start|Start Date|Start Time|End|Location|Duration|Status|Entry Type|"
+                    r"Full Name|File As|Company|Job Title|Modified|Created|Categories|Recurrence|Contacts|In Folder)(?=:? [^,])")
 _FOLDER_ROW = re.compile(r"(?:inbox|drafts|sent|archive|junk|deleted items|trash|spam|starred)\b", re.I)
 
 
 def is_mail(texts):
-    """Do most rows say when they came, as a contact, a setting or a task does not, and few look like another list's?"""
+    """Do most rows say when they came, few look like another list's, and none name the fields of another kind?"""
+    for t in texts:
+        fields, folder = set(_FIELD.findall(t)), re.search(r", In Folder:? ([^,]+)", t)
+        if (folder and _NOT_MAIL.search(folder[1])) or (len(fields) > 1 and fields - _MAIL_ROW and not fields >= _MAIL_ROW):
+            return False
     came = sum(any(not _PLANNED.search(t[:m.start()]) for m in _CAME.finditer(t)) for t in texts)
     # A row that begins with a time is an entry of a calendar, unless its sender is known.
     other = sum(bool(_OTHER_ROW.search(t) or any(_OTHER_START.match(t, at) for at in beginnings(t))
@@ -249,6 +256,9 @@ def is_mail(texts):
 
 
 def shows_mail(app, elements):
+    # Classic Outlook's window says what kind of folder is open: "Tasks - ada@example.com - Outlook".
+    if any(el.get("role") in ("window", "text") and re.search(r" - Outlook$", _name(el)) and page(_name(el)) is False for el in elements):
+        return False
     titles = [_name(el) for el in elements if el.get("role") == "document"]
     said = {page(t) for t in titles}   # the new Outlook is a page itself, and says what it shows
     return True in said or (app in MAIL_APPS and False not in said and not (app == "olk" and any(titles)))
@@ -261,11 +271,8 @@ def beside(elements, count):
     return folders and not answers if count == 1 else folders or not answers
 
 
-# ---- the answer
-
 def chosen(reply, count):
-    """(the numbers of the messages in the model's order, how many it named that are not in the list), or None
-    when the reply holds no {"answer": [...]}. Nothing else in it is used."""
+    """(the model's numbers in its order, how many are not in the list), or None with no {"answer": [...]} in the reply."""
     at = reply.find("{")
     while at >= 0:
         try:
@@ -294,7 +301,7 @@ class Reader:
         """(what is wrong in words, the messages, whether part of the screen is missing)."""
         data = self.table or {}
         elements = [e for e in data.get("elements") or [] if isinstance(e, dict)]
-        app = re.sub(r"\.exe$", "", (self.ctx.request.get("app") or "").strip().lower())
+        app = (self.ctx.request.get("app") or "").strip().lower().removesuffix(".exe")
         if not shows_mail(app, elements):
             return "No mail was found in the shared app. Nothing was sent.", [], True
         found, partial, listed = messages_in(elements)
@@ -337,8 +344,7 @@ class Reader:
         inner = getattr(model, "_inner", model)
         if hasattr(inner, "offers_commands"):
             inner.offers_commands = False   # the ChatGPT plan: words only
-        listed = json.dumps([{"n": i, "text": m} for i, m in enumerate(messages, 1)], ensure_ascii=False)
-        reply = ""
+        reply, listed = "", json.dumps([{"n": i, "text": m} for i, m in enumerate(messages, 1)], ensure_ascii=False)
         try:
             async for delta in model.request([Message("system", ASK), Message("user", listed)], max_tokens=2000):
                 reply += str(delta)

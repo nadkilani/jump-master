@@ -99,19 +99,26 @@ def test_the_sender_is_shown_only_when_the_row_itself_says_it(own, inside, who):
 
 SCREENS = {
     "contacts": ["Jane Doe jane@example.com Finance department", "Omar Reyes omar@example.com Law department"],
+    # classic Outlook, whose rows name their fields
+    "a task folder": ["Task Subject Send the plan, Due Date Mon 12/21, Modified Mon 9:00, In Folder Tasks", "Task Subject Call Omar, Modified Tue 9:00, In Folder Tasks"],
+    "a search": ["From Jane Doe, Subject Room, Received Mon 9:00, Size 9 KB", "From Omar, Subject Plan, Received Mon 8:00", "Full Name Jane Doe, Company School, Modified Mon 9:00"],
+    "notes": ["Subject what to bring, Modified Mon 9:00, Categories none", "Subject who comes, Modified Tue 9:00, Categories none"],
+    "a feed": ["From Paper Weekly, Subject Notebooks, Received Mon 9:00, In Folder RSS Feeds", "From The Post, Subject Pens, Received Tue 9:00, In Folder RSS Feeds"],
     "tasks": ["Send the plan to Jane Doe, due Friday, not completed", "Call Omar about the draft, due tomorrow"],
     "chats": ["Jane Doe: see you at the offsite 3:04 PM", "Omar Reyes: thank you for the draft Monday"],
-    "agenda": ["9:00 AM Planning with Jane Doe in room 4", "12:30 PM Lunch with Omar at the usual place"],
-    "calendar": ["Planning with Jane Doe, 9:00 AM to 10:00 AM", "Lunch with Omar Reyes, 12:00 to 13:00"],
+    "agenda": ["9:00 AM Planning with Jane Doe", "12:30 PM Lunch with Omar Reyes"], "calendar": ["Planning, 9:00 AM to 10:00 AM, Jane Doe", "Lunch with Omar, 12:00 to 13:00"],
     "files": ["plan for the offsite.pdf, Jane Doe, Dec 21", "draft contract.docx, Omar Reyes, Dec 20"],
     "sent mail": ["To: Jane Doe Room for the offsite 3:04 PM", "To Omar Reyes Draft Yesterday my comments"],
-    "settings": ["Notifications for new mail are on", "Signature is added to new messages"], "an open mail": [JANE], "a thread": ["Jane Doe 3:04 PM to me Hi Sam, can you confirm?", "Jane Doe 4:10 PM to me Hi Sam, any news?"]}
+    "settings": ["Notifications for new mail are on", "Signature is added to new messages"], "an open mail": [JANE],
+    "a thread": ["Jane Doe 3:04 PM to me Hi Sam, can you confirm?", "Jane Doe 4:10 PM to me Hi Sam, any news?"]}
 
 
 def test_a_screen_that_is_no_mail_list_sends_nothing():
     for name, texts in SCREENS.items():
         line, event, sent = read([FOLDER] + [REPLY] * (len(texts) == 1) + rows(texts))
         assert sent is None and event is None and line == 'done "No mail list was found. Open your inbox. Nothing was sent."\n', name
+    assert not any(read([el("text", f"{kind} - ada@example.com - Outlook")] + rows([JANE, OMAR]), "outlook")[2] for kind in ("Tasks", "To-Do List", "Journal", "RSS Feeds"))
+    assert read([el("text", "Inbox - ada@example.com - Outlook")] + rows([f"From {n}, Subject Plan, Received Mon 9:00, Status none" for n in ("Jane", "Omar")]), "outlook")[2]
     assert not any(read(*t)[2] for t in ([[REPLY] + rows([JANE, OMAR])], [[]], [rows([JANE, OMAR]), "explorer"]))
 
 
@@ -189,17 +196,14 @@ def test_the_window_asks_for_what_the_worker_takes_and_promises_no_more():
 @pytest.mark.skipif(sys.platform == "win32", reason="the stand-in client is a script")
 @pytest.mark.parametrize("fails", [False, True])
 def test_the_whole_way_sends_one_request_and_nothing_else(bridge, tmp_path, fails):
-    env = {"STANDIN_LOG": str(tmp_path / "log"), "STANDIN_FRAME": "1200x800", "STANDIN_TASK": "1",
+    env = {"STANDIN_LOG": str(tmp_path / "log"), "STANDIN_TASK": "1",
            "STANDIN_ELEMENTS": json.dumps([dict(e, n=i) for i, e in enumerate(rows([JANE, OMAR + " password: tulip-raven-77", PRIZE]), 1)])}
-    echo = (400, {"error": {"message": "Bad input: can you confirm the room by Friday 5 pm"}})
-    with MockModel(plan=[] if fails else ['{"answer": [1]}\nclick 10 10\ntype "yes"\n'], error=echo) as m:
+    with MockModel(plan=[] if fails else ['{"answer": [1]}\nclick 10 10\ntype "yes"\n'], error=(400, {"error": {"message": "Bad input: " + JANE}})) as m:
         w = bridge.start(client=script_client(tmp_path, STANDIN.read_text(encoding="utf-8")), env=env, base_url=m.url, identity=f"{os.getpid()}-1", **BASE)
         code, sent = w.finish(), [json.dumps(r["body"]) for r in m.requests]
     assert len(sent) == 1 and "[redacted]" in sent[0] and "Draft contract" in sent[0] and not re.search('"tools"|image|tulip', sent[0])
     lists = [e for e in w.events if e["kind"] == "mail_answers"]
     rest = json.dumps([e for e in w.events if e["kind"] != "mail_answers"]) + w.stderr
     assert not re.search("confirm|Jane|Omar|tulip|Prize", rest) and w.kinds().count("step") == 0
-    if fails:
-        assert code == 1 and not lists and "refused the request" in " ".join(w.texts("error"))
-        return
-    assert code == 0 and w.commands() == ['done "Read 3 messages in the mail list."'] and [e["rows"] for e in lists] == [[dict(who="", text=JANE)]]
+    assert code == fails and bool(lists) is not fails and ("refused the request" in " ".join(w.texts("error"))) is fails
+    assert fails or w.commands() == ['done "Read 3 messages in the mail list."'] and [e["rows"] for e in lists] == [[dict(who="", text=JANE)]]

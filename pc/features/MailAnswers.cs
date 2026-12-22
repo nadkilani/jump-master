@@ -31,8 +31,7 @@ partial class Desktop {
     }
     // The title of the chosen app's window: in a browser, that of the page in front.
     string MailTitle(int index){
-        int pid;
-        if(index<=0 || index>=identities.Count || !Int32.TryParse(identities[index].Split('-')[0],out pid))return "";
+        int pid;if(index<=0 || index>=identities.Count || !Int32.TryParse(identities[index].Split('-')[0],out pid))return "";
         try{using(var p=Process.GetProcessById(pid))return p.MainWindowTitle??"";}catch(Exception){return "";}
     }
     void MailClose(){if(mailWindow!=null)mailWindow.Close();}
@@ -47,7 +46,7 @@ partial class Desktop {
         int index=Scope.SelectedIndex;
         var fit=MailRules.Fit(task,index<0?null:ScreenAt(index)?"":VideoApp(),MailTitle(index));
         if(fit==MailFit.No || RoutineRules.Match(task,routineList.Select(r=>SavedOf(r.Name,PlanOf(r))))!=null)return false;
-        if(fit==MailFit.Share)Add("Issue","Share Outlook, or the browser your mail is open in, then ask again.");
+        if(fit==MailFit.Share)Add("Issue","Open your inbox in Outlook or a browser, share that app, then ask again.");
         else if(cfg.Vendor==7)Add("Issue","Reading mail needs a model. Choose one in Settings, then ask again.");
         else MailRun(index);
         return true;
@@ -126,7 +125,6 @@ partial class Desktop {
             MailFields(fields);
             string sent=String.Join(" ",fields.OrderBy(f=>f.Key,StringComparer.Ordinal).Select(f=>f.Key+"="+f.Value));
             if(sent!="context= instructions= mail_answers=True task=What needs an answer vendor=openai")throw new Exception("A mail request carries more than the mail: "+sent);
-
             mailFrom="Outlook";mailBy="OpenAI";
             await show("{\"who\":\"Jane\",\"text\":\"Jane: 3:04 PM, can you confirm the room? (cut)\"},{\"who\":\"\",\"text\":\"Please sign at https://sign.example.test today\"}",
                 ",\"partial\":true,\"dropped\":1,\"unclear\":false,\"aimed\":true");
@@ -147,8 +145,7 @@ partial class Desktop {
             Scope.SelectedIndex=0;HideMail(new RunPlan{Vendor=1});
             if(!kept || mailWindow!=null)throw new Exception("The mail list closed for a task in one app, or stayed on a shared screen");
         }finally{
-            MailClose();Theme.Use(palette);
-            mailFrom=from;mailBy=by;cfg.Vendor=vendor;Scope.SelectedIndex=scope;
+            MailClose();Theme.Use(palette);mailFrom=from;mailBy=by;cfg.Vendor=vendor;Scope.SelectedIndex=scope;
             while(Scope.Items.Count>items)Scope.Items.RemoveAt(Scope.Items.Count-1);
             while(identities.Count>ids)identities.RemoveAt(identities.Count-1);
             cfg.ScopeIdentity=identity;Prompt.Clear();Back();

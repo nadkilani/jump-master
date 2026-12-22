@@ -254,9 +254,8 @@ The first page remains visible when text spills over. Save stays disabled.
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
 
 **22 December 2026. What needs an answer.** Picked: one list in the style of Due this week, opened
-by asking and with no menu entry. A row is the line of the mail list itself; the model only picks
-them. What could not be read stands above. Rejected: the model's own words for what is wanted and by
-when, which cannot be checked, and a button that answers the mail. Not seen on a real mailbox yet.
+by asking. A row is the line of the mail list itself; what could not be read stands above. Rejected:
+the model's own words for a row, which cannot be checked, and an answer button. Not seen on a real mailbox yet.
 
 **22 December 2026. Due this week on the home screen.** Picked: with a calendar link saved, one
 quiet line under the task field, in the place of the second example, so the window keeps its
