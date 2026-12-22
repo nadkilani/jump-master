@@ -126,8 +126,21 @@ def test_return_with_unknown_focus_still_asks(monkeypatch):
     assert "press return" not in ran
 
 
-def test_a_send_word_in_the_task_still_makes_the_offline_check_ask_at_the_click(monkeypatch):
+def test_a_send_word_in_the_task_asks_at_the_return_not_at_the_click_into_the_box(monkeypatch):
+    """The box says what it is, so going into it and writing run. What sends asks (tests/test_gate_task_words.py)."""
     ran, asked = run(monkeypatch, [MESSAGE, SEND], CLICK_THEN_RETURN, task="Reply to Bob: on my way", decider="local")
+    assert ran[:2] == ["click 20 78", 'type "on my way"'] and "press return" not in ran
+    assert asked and asked[0][0] == 2 and asked[0][1].startswith("press return")
+
+
+def test_a_send_word_in_the_task_still_asks_at_a_click_on_something_unnamed(monkeypatch):
+    ran, asked = run(
+        monkeypatch,
+        [dict(MESSAGE, title="", label=""), SEND],
+        CLICK_THEN_RETURN,
+        task="Reply to Bob: on my way",
+        decider="local",
+    )
     assert asked == [(0, "click 20 78")] and ran == []
 
 
