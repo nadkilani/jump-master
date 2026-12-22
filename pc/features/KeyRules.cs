@@ -1,0 +1,34 @@
+using System;
+
+// What is decided about a service key before anything is sent or saved. Pure: no window,
+// no network and no file, so it also runs on Linux (pc/check/keys, pc/tests/test_key_rules.py).
+// The first screen (FirstKey.cs) and Settings (Settings.cs) ask here. Numbers are the
+// services' places in App.cs Names. No text made here holds any part of a key.
+static class KeyRules {
+    const int Gemini=3;
+
+    // Unambiguous API key prefixes: pasting a key for another service switches to it
+    // automatically instead of failing with a 401 on the user's first task.
+    // Bare "sk-" is intentionally not matched (shared by DeepSeek and custom servers).
+    public static int Vendor(string raw){
+        string k=(raw??"").Trim();
+        if(k.Length<20)return -1;
+        if(k.StartsWith("AIza",StringComparison.Ordinal) && k.Length>=30)return 3;        // Google Gemini
+        if(k.StartsWith("AQ.",StringComparison.Ordinal))return 3;                         // Google Gemini, keys made since 28 May 2026
+        if(k.StartsWith("sk-ant-",StringComparison.Ordinal))return 2;                     // Anthropic
+        if(k.StartsWith("sk-or-v1-",StringComparison.Ordinal))return 4;                   // OpenRouter
+        if(k.StartsWith("sk-proj-",StringComparison.Ordinal) || k.StartsWith("sk-svcacct-",StringComparison.Ordinal))return 1; // OpenAI
+        if(k.StartsWith("vck_",StringComparison.Ordinal))return 9;                        // Vercel AI Gateway
+        return -1;
+    }
+    // The key names a service, and it is not Gemini: the first screen must not send it to Google.
+    public static bool ForAnother(string key){
+        int v=Vendor(key);
+        return v>0 && v!=Gemini;
+    }
+    // Why the first screen does not send this key to Google, or null when it may. A shape
+    // nobody knows may: only Google can say whether it is a Gemini key.
+    public static string NotForGoogle(string key,string[] names){
+        return ForAnother(key)?"This key is for "+names[Vendor(key)]+", not Google Gemini. It was not sent. To add it, press the link below: Use another service.":null;
+    }
+}

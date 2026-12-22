@@ -18,21 +18,6 @@ partial class Desktop {
 
     bool syncingVendor;
 
-    // Unambiguous API key prefixes: pasting a key for another service switches to it
-    // automatically instead of failing with a 401 on the user's first task.
-    // Bare "sk-" is intentionally not matched (shared by DeepSeek and custom servers).
-    static int DetectKeyVendor(string raw){
-        string k=(raw??"").Trim();
-        if(k.Length<20)return -1;
-        if(k.StartsWith("AIza",StringComparison.Ordinal) && k.Length>=30)return 3;        // Google Gemini
-        if(k.StartsWith("AQ.",StringComparison.Ordinal))return 3;                         // Google Gemini, keys made since 28 May 2026
-        if(k.StartsWith("sk-ant-",StringComparison.Ordinal))return 2;                     // Anthropic
-        if(k.StartsWith("sk-or-v1-",StringComparison.Ordinal))return 4;                   // OpenRouter
-        if(k.StartsWith("sk-proj-",StringComparison.Ordinal) || k.StartsWith("sk-svcacct-",StringComparison.Ordinal))return 1; // OpenAI
-        if(k.StartsWith("vck_",StringComparison.Ordinal))return 9;                        // Vercel AI Gateway
-        return -1;
-    }
-
     void CoreSettings(){
         AddSettingsSection("Model",100,delegate{
             Vendor=Ui.Choice("Model service",Names);
@@ -44,7 +29,7 @@ partial class Desktop {
                 int v=Vendor.SelectedIndex;
                 if(v==10)return; // Custom server may legitimately use any provider key
                 string pasted=Secret.Password;
-                int detected=DetectKeyVendor(pasted);
+                int detected=KeyRules.Vendor(pasted);
                 if(detected>0 && detected!=v){
                     syncingVendor=true;
                     try{

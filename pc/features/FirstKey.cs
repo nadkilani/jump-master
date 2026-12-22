@@ -114,12 +114,23 @@ partial class Desktop {
             }
             // A whole key arriving at once is a paste: it is checked without another press.
             if(FirstKeyRules.LooksLikeKey(KeyBox.Password))CheckKey(KeyBox.Password);
-            else if(FirstKeyRules.WorthChecking(KeyBox.Password))SayKey("Press Enter to check this key.",false);
+            else if(FirstKeyRules.WorthChecking(KeyBox.Password)){
+                string why=KeyRules.NotForGoogle(KeyBox.Password,Names);
+                SayKey(why??"Press Enter to check this key.",why!=null);
+            }
         };
         KeyBox.KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e){
             if(e.Key!=System.Windows.Input.Key.Enter)return;
             e.Handled=true;
             if(FirstKeyRules.WorthChecking(KeyBox.Password)){keyTried="";CheckKey(KeyBox.Password);}
+        };
+        // Use another service (App.cs opened Settings just now): a key for another service goes
+        // along, and the key field in Settings selects its service.
+        TrySecond.Click+=delegate{
+            string key=KeyBox.Password;
+            if(Prefs.Visibility!=Visibility.Visible || !KeyRules.ForAnother(key))return;
+            KeyBox.Clear();
+            Secret.Password=key;
         };
         // Back from the browser with a key copied: it is read and checked, once.
         win.Activated+=delegate{if(keyAsked)TakeCopiedKey();};
@@ -201,6 +212,9 @@ partial class Desktop {
     async void CheckKey(string key){
         key=(key??"").Trim();
         if(keyChecking || key=="" || key==keyTried)return;
+        // Another service's key never goes to Google. It stays in the field.
+        string why=KeyRules.NotForGoogle(key,Names);
+        if(why!=null){SayKey(why,true);KeyBox.Focus();return;}
         var attempt=keyAttempt=new System.Threading.CancellationTokenSource();
         keyChecking=true;keyTried=key;
         ShowHome();
@@ -306,6 +320,17 @@ partial class Desktop {
             // The same refused key still on the clipboard is not checked again.
             TakeCopiedKey();
             if(asked.Count!=1)throw new Exception("First key: a refused key was checked twice");
+
+            // A key for another service: nothing is sent, it is said, and Use another service takes it along.
+            string other="sk-"+"proj-"+new string('x',40);
+            copied=other;
+            PasteKey();
+            if(asked.Count!=1 || keyChecking || KeyBox.Password!=other || !KeyStatus.Text.StartsWith("This key is for OpenAI, not Google Gemini."))
+                throw new Exception("First key: another service's key was sent to Google, or not named: "+asked.Count+" checks");
+            TrySecond.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if(!Prefs.IsVisible || Vendor.SelectedIndex!=1 || Secret.Password!=other || KeyBox.Password!="")
+                throw new Exception("First key: Use another service did not take the pasted key along");
+            ReturnHome();
 
             // A late success must never save a key or reset new settings.
             var normalCheck=keyCheck;
