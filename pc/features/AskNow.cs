@@ -83,7 +83,7 @@ partial class Desktop {
         DockPanel.SetDock(voice.Button,Dock.Right);
         line.Children.Add(go);line.Children.Add(voice.Button);line.Children.Add(field);
         panel.Children.Add(Ui.Field("What would you like to try?",line));
-        panel.Children.Add(Ui.Secondary("Ask in your words","Review a question for a local model",delegate{
+        panel.Children.Add(Ui.Secondary("Ask a local model","Review a question for a local model",delegate{
             if(picker.Busy || sessionLocked || voice.Running)return;
             string text=source.Text;
             var selected=picker.Selection;
