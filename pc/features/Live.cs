@@ -163,10 +163,10 @@ partial class Desktop {
             liveKeyWhy.Visibility=Visibility.Collapsed;
         },delegate(Profile p){
             p.LiveProvider=Math.Max(0,liveProviderBox.SelectedIndex);
-            p.LiveKey=liveKeyBox.Password.Trim();
+            p.LiveKey=KeyRules.Clean(liveKeyBox.Password);
             p.LiveSpeak=liveSpeakBox.IsChecked==true;
             p.LiveVisualChanges=liveVisualBox.IsChecked==true;
-        },null);
+        },delegate{return KeyRules.Plain(KeyRules.Clean(liveKeyBox.Password))?null:SettingProblem(liveKeyBox,KeyRules.NotPlain);});
         // When a turn ends and who may talk over whom: behind More settings (SettingsMore.cs).
         // After Live voice in order, so the service is loaded before the turn choice reads it.
         AddSettingsSection("Live voice timing",141,delegate{

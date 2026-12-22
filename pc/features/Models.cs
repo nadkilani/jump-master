@@ -38,7 +38,8 @@ partial class Desktop {
     };
     static readonly string[] CatalogVendors={"","","","","openrouter","","","","","vercel","",""};
 
-    string VendorNote(int v){
+    string VendorNote(int v){return (unsaved==null?"":unsaved.TasksNote(Names))+ServiceNote(v);}
+    string ServiceNote(int v){
         if(v==0)return "Offline demo runs a fixed example on a simulated screen, with no key or network.";
         if(v==7)return "Local commands read the app you choose on this PC, with no model or network.";
         if(v==VendorOllama || v==VendorLmStudio)return "Start your model on this PC, then enter its exact name above.";
@@ -78,6 +79,7 @@ partial class Desktop {
             address.TextChanged+=delegate{
                 // A key belongs to the address it was saved for: a new address starts with no key.
                 int v=Vendor.SelectedIndex;
+                if(!loadingAddress && unsaved!=null)unsaved.Addresses[v]=address.Text;
                 if(!loadingAddress && v==VendorCustom && Normal(address.Text)!=Normal(cfg.KeyAddresses[v]))Secret.Clear();
             };
             addressRow=Ui.Field("Server address",address);
@@ -90,21 +92,18 @@ partial class Desktop {
             return s;
         },delegate(Profile p){ShowModelRows();},
         delegate(Profile p){
-            int v=Vendor.SelectedIndex;
-            if(v<0)return;
-            string url=TakesAddress(v)?Normal(address.Text):"";
-            p.Addresses[v]=url;
-            // The key typed now is for the address typed now; no key, no address.
-            p.KeyAddresses[v]=TakesKey(v) && !String.IsNullOrEmpty(p.Keys[v])?url:"";
+            foreach(int v in unsaved.ToSave()){
+                string url=TakesAddress(v)?Normal(unsaved.Addresses[v]):"";
+                p.Addresses[v]=url;
+                // The key typed now is for the address typed now; no key, no address.
+                p.KeyAddresses[v]=TakesKey(v) && !String.IsNullOrEmpty(p.Keys[v])?url:"";
+            }
         },delegate{
-            int v=Vendor.SelectedIndex;
-            if(!TakesAddress(v))return null;
-            string url=Normal(address.Text);
-            if(url=="")return v==VendorCustom?SettingProblem(address,"Enter the server address."):null;
-            Uri u;
-            if(!Uri.TryCreate(url,UriKind.Absolute,out u) || (u.Scheme!="https" && u.Scheme!="http") || u.UserInfo!="" || u.Query!="" || u.Fragment!="")
-                return SettingProblem(address,"Enter the server address as https://host/v1, or http://127.0.0.1:port/v1 on this PC.");
-            if(u.Scheme=="http" && !u.IsLoopback)return SettingProblem(address,"Use https:// for a server on another computer.");
+            if(unsaved==null)return null;   // Settings is closed: nothing was typed
+            foreach(int v in unsaved.ToSave()){
+                string problem=AddressProblem(v,Normal(unsaved.Addresses[v]));
+                if(problem!=null)return ServiceProblem(v,address,problem);
+            }
             return null;
         });
         AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> request){
@@ -127,11 +126,20 @@ partial class Desktop {
             return u.IsLoopback?"The model runs on this PC at "+host+".":"The model runs at "+host+".";
         });
     }
+    static string AddressProblem(int v,string url){
+        if(!TakesAddress(v))return null;
+        if(url=="")return v==VendorCustom?"Enter the server address.":null;
+        Uri u;
+        if(!Uri.TryCreate(url,UriKind.Absolute,out u) || (u.Scheme!="https" && u.Scheme!="http") || u.UserInfo!="" || u.Query!="" || u.Fragment!="")
+            return "Enter the server address as https://host/v1, or http://127.0.0.1:port/v1 on this PC.";
+        if(u.Scheme=="http" && !u.IsLoopback)return "Use https:// for a server on another computer.";
+        return null;
+    }
     void ShowModelRows(){
         int v=Vendor.SelectedIndex;
         if(v<0 || address==null)return;
         loadingAddress=true;
-        try{address.Text=cfg.Addresses[v]??"";}finally{loadingAddress=false;}
+        try{address.Text=(unsaved==null?cfg.Addresses[v]:unsaved.Addresses[v])??"";}finally{loadingAddress=false;}
         addressRow.Visibility=Show(TakesAddress(v));
         pickRow.Visibility=Show(Suggestions.ContainsKey(v) || CatalogVendors[v]!="");
     }
@@ -238,6 +246,42 @@ partial class Desktop {
         if(addressRow.Visibility==Visibility.Visible || pickRow.Visibility!=Visibility.Visible)throw new Exception("Anthropic rows failed");
         Vendor.SelectedIndex=cfg.Vendor;
         Back();
+        // Two keys in one visit: both are saved, each at its service, and none is kept after Settings closes.
+        Edit();
+        string first="sk-"+"proj-"+new string('x',40), second="AI"+"za"+new string('x',35);
+        Vendor.SelectedIndex=VendorCustom;Model.Text="m";address.Text="https://gw.example.com/v1";Secret.Password="made-up";
+        Vendor.SelectedIndex=1;Secret.Password=first;
+        Vendor.SelectedIndex=3;Secret.Password=second;
+        if(ValidateSettings()!=null)throw new Exception("Two keys in one visit refused: "+ValidateSettings());
+        var next=json.Deserialize<Profile>(json.Serialize(cfg));
+        SaveSettings(next);
+        if(next.Vendor!=3 || next.Keys[1]!=first || next.Keys[3]!=second)throw new Exception("Two keys in one visit: one was lost");
+        if(next.Keys[VendorCustom]!="made-up" || next.Addresses[VendorCustom]!="https://gw.example.com/v1" || next.KeyAddresses[VendorCustom]!="https://gw.example.com/v1")
+            throw new Exception("The custom server's key was saved without its address");
+        // Save stops at a service with no model name. Its fields are shown; tasks keep the chosen service.
+        Vendor.SelectedIndex=9;Model.Text="";Secret.Password="vck"+"_"+new string('x',40);
+        Vendor.SelectedIndex=3;
+        string why=ValidateSettings();
+        if(why==null || Vendor.SelectedIndex!=9 || !why.Contains(Names[9]))throw new Exception("Save did not show the service with no model name: "+why);
+        Model.Text="m";
+        if(ValidateSettings()!=null)throw new Exception("Two services refused: "+ValidateSettings());
+        SaveSettings(next);
+        if(next.Vendor!=3 || next.Models[9]!="m")throw new Exception("Save changed the service for tasks to "+Names[next.Vendor]);
+        // It is not a dead end: the note says which service tasks will use, and the button takes the shown one.
+        if(!Privacy.Text.StartsWith("Your tasks will use "+Names[3]) || useShown.Visibility!=Visibility.Visible)throw new Exception("Nothing says which service tasks will use: "+Privacy.Text);
+        useShown.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        SaveSettings(next);
+        if(next.Vendor!=9 || Privacy.Text.StartsWith("Your tasks") || useShown.Visibility==Visibility.Visible || Model.Text!="m")throw new Exception("The shown service could not be used for tasks");
+        liveKeyBox.Password="made-up";
+        Vendor.SelectedIndex=1;
+        if(unsaved.Chosen!=1)throw new Exception("A service picked after that was not used");
+        if(Secret.Password!=first)throw new Exception("An unsaved key was gone after switching the service");
+        ReturnHome();
+        if(unsaved!=null || Secret.Password!="" || liveKeyBox.Password!="")throw new Exception("An unsaved key stayed in memory after a cancel");
+        Edit();
+        Vendor.SelectedIndex=1;
+        if(Secret.Password!=(cfg.Keys[1]??""))throw new Exception("Cancel kept a key");
+        ReturnHome();
         await Task.Yield();
     }
 }
