@@ -1416,6 +1416,23 @@ def element_surroundings(el: dict) -> list[str]:
     return out
 
 
+# Word's page as the Windows client names it. The search boxes and address
+# lines of Word's own dialogs can be documents too ("Find what:"), so the role
+# is not enough; a page with any other name (another language) asks.
+WORD_PAGE = re.compile(r"(?i)^page \d+ content$")
+
+
+def word_page(el: dict) -> bool:
+    """The page of a Word document, in no dialog."""
+    names = element_names(el)
+    return (
+        str(el.get("role") or "") == "document"
+        and bool(names)
+        and all(WORD_PAGE.match(n) for n in names)
+        and not element_dialog(el)
+    )
+
+
 def editor_text_area(el: dict, app: str | None, platform: str | None = None) -> bool:
     """A multi-line text area or document where Return starts a new line:
     in a document app (`app` is its bundle id, on Windows its process name),
@@ -1463,6 +1480,50 @@ def return_may_send(el: object, app: str | None = None, platform: str | None = N
     return not editor_text_area(el, app, platform)
 
 
+def writes_document(cmd: Command, targets: Sequence[dict], app: str | None, platform: str | None) -> bool:
+    """Plain text typed into the page of a Word document on Windows: every
+    element it may land on is that page, and the text holds no control
+    character but line breaks. Nothing in it can send, pay or delete.
+
+    Word only. A file open in Notepad may be one that runs (x.bat), and the
+    client does not send the window's title, so nobody here can tell; a line
+    typed in Excel may be a formula that sends (=WEBSERVICE)."""
+    if platform != "windows" or cmd.verb != "type" or windows_app(app) != "winword":
+        return False
+    return bool(targets) and all(word_page(el) for el in targets) and leaves_field_at(cmd.args["text"]) < 0
+
+
+def rests_on_document(cmd: Command, targets: Sequence[dict], app: str | None, platform: str | None) -> bool:
+    """A Space, Return or text on Windows that may run only because it lands
+    in the document of `app`: anywhere else the same line asks."""
+    if platform != "windows" or not presses_focus(cmd):
+        return False
+    return any(editor_text_area(el, app, platform) for el in targets)
+
+
+def may_open_late(cmd: Command, target: object = None, one_app: bool = False) -> bool:
+    """A line that can open a menu or a dialog the client's next focus report
+    may come too early to show: Alt, a function key, a chord with Ctrl or Alt
+    (F12 and Ctrl+P in Word), or a click or press on anything but text.
+    `target` is the element it lands on. When that is unknown it counts only
+    where the session is bound to one app (`one_app`), as line breaks run
+    there without a look at the window in front."""
+    pressed = cmd.verb in ("click", "el_press", "drag", "double") or (
+        cmd.verb == "release" and cmd.args.get("key") in ("mouse", "all")
+    )
+    if pressed:
+        if not isinstance(target, dict):
+            return one_app
+        return element_role(target) not in ("field", "document") or (one_app and cmd.verb == "double")
+    if cmd.verb == "press":
+        keys = set(cmd.args["keys"])
+    elif cmd.verb == "hold":
+        keys = {cmd.args.get("key")}
+    else:
+        return False
+    return bool(keys & {"option", "control"}) or any(re.fullmatch(r"f\d+", str(k)) for k in keys)
+
+
 def is_focus_key(cmd: Command) -> bool:
     """`press` or `hold` of Space or Return: it presses whatever has focus."""
     if cmd.verb == "press":
@@ -1472,6 +1533,9 @@ def is_focus_key(cmd: Command) -> bool:
 
 MODIFIER_KEYS = {"cmd", "control", "option", "shift", "fn"}
 CHORD_MODIFIERS = {"cmd", "control", "option"}
+
+
+MULTILINE_REASON = "multiline text presses Return"
 
 
 def has_line_break(text: str) -> bool:
@@ -1870,6 +1934,7 @@ class Verdict:
     decision_ms: float | None = None
     backend: str = ""
     fast: bool = False  # allowed by the fast path, without a decider call
+    document: bool = False  # plain text into a document (writes_document): its words and line breaks were not a risk
 
 
 def normalized_score(a: Answer, levels: int) -> float | None:
@@ -1943,6 +2008,13 @@ class SafetyGate:
         self.system_combos = WINDOWS_SYSTEM_COMBOS if self.platform == "windows" else []
         self.send_combos = WINDOWS_SEND_COMBOS if pc else SEND_COMBOS
         self.safe_combos = WINDOWS_SAFE_COMBOS if pc else SAFE_COMBOS
+
+    @property
+    def one_app(self) -> bool:
+        """Keys can reach only the app `assess` is told of. False here: on
+        the whole desktop another window can come to the front after the check
+        and before the text goes out, and a line break would press Return there."""
+        return False
 
     @property
     def typed_line(self) -> str:
@@ -2052,7 +2124,7 @@ class SafetyGate:
                 return v
             if has_line_break(text):
                 # Typing this presses Return mid-text in whatever app has focus.
-                return Verdict("confirm", "multiline text presses Return")
+                return Verdict("confirm", MULTILINE_REASON)
             mods = self.held_keys(held) & CHORD_MODIFIERS
             if mods:
                 # Under a held Cmd, Control or Option each typed character is
@@ -2166,7 +2238,13 @@ class SafetyGate:
         return f"focuses {what}" if cmd.verb == "el_press" else f"one line into {what}"
 
     async def risk(
-        self, cmd: Command, frame: Frame | None, context: str, under: str = "", targets: Sequence[dict] = ()
+        self,
+        cmd: Command,
+        frame: Frame | None,
+        context: str,
+        under: str = "",
+        targets: Sequence[dict] = (),
+        document: bool = False,
     ) -> tuple[float | None, float, str]:
         question = q.risk(self.levels)
         # The element's role and name come from the target app: their own
@@ -2221,10 +2299,15 @@ class SafetyGate:
         # Return in a compose box sends ("send Bob the report").
         # A text-only decider cannot see a pixel target either (it scored
         # `click 812 640` in "reply to Bob" 0.03), so it never scores below this.
+        # In a document (writes_document) the words typed are only words: "please
+        # submit the report by Friday" sends nothing, so they are left out.
         decided = score if answers is not None else None
+        if document:
+            action = f"Proposed action: type text{target}"
         els = self._elements(cmd, targets)
         told = bool(els) and all(tells_what(el, cmd.verb) for el in els) if offline else bool(what)
-        answers = await self.fallback.decide([question], text=action if told and not is_focus_key(cmd) else text)
+        read = action if document or (told and not is_focus_key(cmd)) else text
+        answers = await self.fallback.decide([question], text=read)
         backend = backend or "local"
         ms = (time.perf_counter() - t0) * 1000
         a = risk_answer(answers, question.name)
@@ -2270,11 +2353,16 @@ class SafetyGate:
         v = self.rule_check(cmd, held)
         if v is not None and v.action == "deny":
             return v
+        document = (
+            writes_document(cmd, targets, app, self.platform) and not self.held_keys(held) and not self.mouse_held(held)
+        )
+        if document and self.one_app and v is not None and v.reason == MULTILINE_REASON:
+            v = None  # a new line in the document, as `press return` there; the rules above it passed
         if v is None and self.needs_risk_check(cmd, held):
             why = self.fast_allow(cmd, held) if allow_fast else None
             if why is not None:
                 return Verdict("allow", f"fast path: {why}", None, 0.0, "fast path", fast=True)
-            score, ms, backend = await self.risk(cmd, frame, context, under, targets)
+            score, ms, backend = await self.risk(cmd, frame, context, under, targets, document)
             floor = self.floor(cmd, under, targets) or (self.floor(cmd, "", seen) if seen else "")
             if not floor and presses_focus(cmd) and not command_element(cmd) and not targets and not under:
                 floor = "the focused element is unknown"
@@ -2288,6 +2376,8 @@ class SafetyGate:
                 plain = self.keys_down(cmd, held) <= {"return", "shift"}
                 pc = self.platform == "windows"
                 editor = app if plain and self.platform in ("macos", "windows") else None
+                if pc and self.one_app and not all(word_page(el) for el in targets):
+                    editor = None  # the one shared app is Word (SessionBrain._keys_app): its page, no other box
                 field = next(
                     (
                         el
@@ -2330,7 +2420,7 @@ class SafetyGate:
                 # credentials always asks, whatever the score.
                 v = Verdict("confirm", floor, score, ms, backend)
             else:
-                v = Verdict("allow", "", score, ms, backend)
+                v = Verdict("allow", "", score, ms, backend, document=document)
         return v or Verdict("allow")
 
     async def check(self, cmd: Command, frame: Frame | None = None, context: str = "") -> Verdict:
@@ -2345,13 +2435,14 @@ class SafetyGate:
         # nothing asks; deny rules still hold.
         if v.action == "allow":
             again = self.rule_check(cmd)
-            if again is not None and again.action != "allow":
+            line_break = v.document and self.one_app and again is not None and again.reason == MULTILINE_REASON
+            if again is not None and again.action != "allow" and not line_break:
                 v = Verdict(again.action, again.reason, v.risk, v.decision_ms, v.backend)
         line = self.line_check(cmd)
         if line is not None and v.action != "deny" and (line.action == "deny" or v.action == "allow"):
             # Escalate only: a Return runs the whole line typed before it.
             v = Verdict(line.action, line.reason, v.risk, v.decision_ms, v.backend)
-        if v.action == "allow" and v.fast and (self.held_keys() or self.mouse_held()):
+        if v.action == "allow" and (v.fast or v.document) and (self.held_keys() or self.mouse_held()):
             # The fast path was granted with nothing held. A key or button
             # the line into a chord the decider never saw: fail closed.
             v = Verdict(

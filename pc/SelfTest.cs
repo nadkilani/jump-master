@@ -124,7 +124,7 @@ partial class Desktop {
 
         // The single-use review of one action (Session.cs): one filled button, and declining closes it.
         var region=json.Deserialize<Dictionary<string,object>>("{\"region\":[110.0,120.0,440.0,200.0]}");
-        ReviewAction("Fixture","Send draft\n\nVisible fields\nrecipient@example.test","test",(System.Collections.IList)region["region"]);
+        ReviewAction("Fixture","Send draft\n\nVisible fields\nTo: recipient@example.test","test",(System.Collections.IList)region["region"]);
         await Settle();
         string reviewName=Theme.Look+"-"+Theme.Current.Name+"-review";
         Snapshot(reviewName,actionReview);
@@ -133,7 +133,7 @@ partial class Desktop {
         if(FindAll<Button>(actionReview).Single(b=>b.IsDefault).Content as string!="Decline")throw new Exception("Enter does not decline a review");
         // The heading is the step as a question; the fields stay under it; the note says what doing nothing does.
         var reviewTexts=FindAll<TextBlock>(actionReview).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
-        if(!reviewTexts.Contains("Send draft?") || !reviewTexts.Contains("Visible fields\nrecipient@example.test") ||
+        if(!reviewTexts.Contains("Send draft?") || !reviewTexts.Contains("Visible fields\nTo: recipient@example.test") ||
            !reviewTexts.Any(t=>t.EndsWith("If you do nothing, this is declined in "+ReviewSeconds+" seconds.")) ||
            FindAll<Button>(actionReview).Count(b=>b.IsVisible)!=3 ||
            new[]{"Stop task","Decline","Allow once"}.Any(label=>!reviewTexts.Contains(label)))
@@ -170,10 +170,10 @@ partial class Desktop {
             if(!cancelled || Busy)throw new Exception("Stop failed");
             await Run();
             if(!finished || failed)throw new Exception("Demo failed after a stop");
-            // Done goes back to the first screen.
+            // Add your key goes back to the first screen.
             Go.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Settle();
-            if(!KeyBlock.IsVisible || GoText.Text!="Get a free key" || activity)throw new Exception("Done after the demo did not go back to the first screen");
+            if(!KeyBlock.IsVisible || GoText.Text!="Get a free key" || activity)throw new Exception("Add your key after the demo did not go back to the first screen");
             await LookPillStates();
         }else{
             var pending=Run();
@@ -208,10 +208,10 @@ partial class Desktop {
     }
 
     // A finished demo replaces the key screen: its heading, button and field are gone, the
-    // task field too (Done is the next step), and the activity reads from its first rows:
+    // task field too (adding a key is the next step), and the activity reads from its first rows:
     // at least the first two are whole inside the visible part of the list.
     void DemoResultShown(){
-        if(KeyBlock.IsVisible || Headline.Text!="Demo finished" || GoText.Text!="Done" || !Scroll.IsVisible || Clear.IsVisible)
+        if(KeyBlock.IsVisible || Headline.Text!="Demo finished" || GoText.Text!="Add your key" || !Scroll.IsVisible || Clear.IsVisible)
             throw new Exception("home-done: the key screen stays above the demo's result ("+Headline.Text+", "+GoText.Text+")");
         if(TaskField.Visibility==Visibility.Visible)throw new Exception("home-done: the task field is shown under the demo's result");
         win.UpdateLayout();

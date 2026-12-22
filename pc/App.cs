@@ -269,7 +269,7 @@ partial class Desktop {
     }
     bool OfflineStart{get{return Demo && !LiveReady && !liveOn && !livePending;}}
     // A demo run from the first screen: while it runs and after it ends, its result takes
-    // the key screen's place until Done (NewChat) or Back.
+    // the key screen's place until Add your key (NewChat) or Back.
     bool demoRan;
     // A task that is not the demo or Live ended: its outcome in one line is the heading
     // (features/TaskReport.cs, OutcomeHeading) until the activity is cleared or a task starts.
@@ -290,7 +290,7 @@ partial class Desktop {
     // colour. Nothing else does. (`live` is the hands-free session, HandsFree.cs.)
     bool taskLive, activity;
     // "Clear activity" is there only when there is activity and nothing runs. After the demo
-    // Done does the same.
+    // Add your key does the same.
     void ShowClear(){Clear.Visibility=Show(activity && !taskLive && !liveOn && !livePending && !DemoDone);ShowLinks();}
     // The row of links under the activity: there when one of its links is, never during Live.
     void ShowLinks(){
@@ -367,7 +367,7 @@ partial class Desktop {
         // except while the demo runs and after it, when its result replaces the key screen.
         bool keyFirst=OfflineStart && !task && !demoDone;
         // Nothing can be typed while a task runs (Prompt is disabled; changes go through the
-        // companion, a question has its own box), and after the demo Done is the next step: the
+        // companion, a question has its own box), and after the demo adding a key is the next step: the
         // field gives its room to the activity then. It stays while paused, where the draft waits.
         bool running=task && !paused;
         TaskField.Visibility=Show(!liveNow && !keyFirst && !running && !demoDone);
@@ -383,8 +383,8 @@ partial class Desktop {
         // Before you start the buttons sit under the heading; during Live, under the activity.
         Grid.SetRow(StartRow,liveNow?6:2);
         StartRow.Margin=liveNow?Theme.LiveStartGap:Theme.StartGap;
-        GoText.Text=stop?"Stop":demoDone?"Done":keyChecking?"Stop check":OfflineStart?"Get a free key":LiveReady?"Start Live":"Set up Live";
-        Go.ToolTip=demoDone?"Clear the demo and go back to adding a key":OfflineStart && !stop && !keyChecking?"Open Google AI Studio in your browser":GoText.Text;
+        GoText.Text=stop?"Stop":demoDone?"Add your key":keyChecking?"Stop check":OfflineStart?"Get a free key":LiveReady?"Start Live":"Set up Live";
+        Go.ToolTip=demoDone?"Clear the demo and add a Gemini key":OfflineStart && !stop && !keyChecking?"Open Google AI Studio in your browser":GoText.Text;
         GoGlyph.Visibility=Show(!stop && !OfflineStart);
         Go.Padding=stop?Theme.LargeTextPad:Theme.LargePad;
         Ui.Role(Go,stop?Ui.RoleLive:Ui.RolePrimary);

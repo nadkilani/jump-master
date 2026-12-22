@@ -5,7 +5,8 @@ Drive, with or without Live), this worker does not pass `confirm.request` to
 the native client (which declines every one). It waits for the next
 accessibility table (at most 4 s with a shared app, 1 s on a display or the
 whole desktop), sends the UI a `review`
-event with the step, up to five visible non-secret field values and the
+event with the step, up to five visible non-secret fields by name with their
+values, what of them is missing (review_text), and the
 screen region (none when the app is minimized, off screen or on another
 display: the UI then shows the review by its own window) and the destination
 when the step or a visible field names one, and waits up to 45 s for the
@@ -30,6 +31,7 @@ still has to come back alone with the same id, and goes out without
 import asyncio
 import re
 import secrets
+import unicodedata
 
 from freefall_pc import events, hooks
 
@@ -88,29 +90,198 @@ async def ask(ctx, summary, region, where=None):
 
 
 def _state(ctx):
-    return ctx.state.setdefault("review", {"latest": None, "elements": [], "reviewed": {},
+    return ctx.state.setdefault("review", {"latest": None, "elements": [], "partial": False, "reviewed": {},
                                            "fresh": asyncio.Event()})
 
 
+def _clean(text):
+    """One line, so what an app puts in a field cannot look like another field, and without the control and
+    format characters (Cc, Cf: right-to-left overrides, zero-width ones), which change what a person reads."""
+    text = " ".join(str(text).split())
+    return " ".join("".join(c for c in text if unicodedata.category(c) not in ("Cc", "Cf", "Cs")).split())
+
+
+def _raw_name(el):
+    return " ".join(str(el.get(k) or "") for k in ("label", "title", "placeholder"))
+
+
 def _name(el):
-    return " ".join(str(el.get(k) or "") for k in ("label", "title", "placeholder")).strip()
+    return _clean(_raw_name(el))
+
+
+def _private(el):
+    """A field held back: marked secure, or named like a secret as written or as read."""
+    return el.get("role") == "field" and bool(
+        el.get("secure") or (el.get("value") and (SECRET.search(_name(el)) or SECRET.search(_raw_name(el)))))
 
 
 def _shown(el):
     """A field whose value the review may show: not secure, not named like a secret."""
-    return (el.get("role") == "field" and el.get("value") and not el.get("secure")
-            and not SECRET.search(_name(el)))
+    return el.get("role") == "field" and el.get("value") and not _private(el)
+
+
+MOST_FIELDS = 5   # the fields a review shows; the rest are counted
+NAME_CHARS = 60
+VALUE_CHARS = 140
+RECIPIENT_CHARS = 36  # the least a recipient is shortened to, so that its domain still shows
+DESK_CHARS = 600  # the most a desk's tile shows (pc/features/DeskBrowser.cs ReviewChars)
+UNREAD = "The fields could not be read in time."
+PARTIAL = "There may be more fields than Jump Master could read."
+
+
+def _units(text):
+    """Its length as the app counts it: some characters are two."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _short(text, most):
+    text = _clean(text)
+    return text if _units(text) <= most else \
+        text.encode("utf-16-le")[:most * 2].decode("utf-16-le", "ignore").rstrip() + " (cut)"
+
+
+def _middle(text, most):
+    """A long step loses its middle: what it does comes first and what it does it to last."""
+    if _units(text) <= most:
+        return text
+    raw, end = text.encode("utf-16-le"), most // 3
+    return (raw[:(most - end) * 2].decode("utf-16-le", "ignore").rstrip() + " (cut) "
+            + raw[-end * 2:].decode("utf-16-le", "ignore").lstrip())
+
+
+# A field that says who receives: shown before the others. Then any other with an address in it.
+RECIPIENT = re.compile(r"^\W*(to|cc|bcc|cci|recipients?|send to|an|à|para|destinataires?|destinatarios?|empfänger)\b", re.I)
+ADDRESS = re.compile(r'(?<![^\s@,;<>()"])[^\s@,;<>()"]+@[^\s@,;<>()"]+')
+
+
+def _rank(el):
+    if RECIPIENT.match(unicodedata.normalize("NFC", _name(el))):
+        return 0
+    return 1 if ADDRESS.search(_clean(el["value"])) else 2
+
+
+def _end(text, most):
+    return text.encode("utf-16-le")[-most * 2:].decode("utf-16-le", "ignore")
+
+
+def _address(address, most):
+    """An address too long to show loses its middle: the domain says where it goes, so its end stays."""
+    if _units(address) <= most:
+        return address
+    local, domain = address.rsplit("@", 1)
+    head = most - _units(" (cut) @" + domain)
+    if head < 1:
+        return "(cut) " + _end(domain, most - 6)
+    return local.encode("utf-16-le")[:head * 2].decode("utf-16-le", "ignore") + " (cut) @" + domain
+
+
+def _read(text, recipient=False):
+    """A field's value as one line, and as recipients when it is a list of them (else none)."""
+    text = _clean(text)
+    if "@" not in text:
+        return text, []
+    parts = [p.strip() for p in re.findall(r'(?:"[^"]*"|[^",;]|")+', text) if p.strip()]
+    found = [ADDRESS.findall(p) for p in parts]
+    # A recipient field, only addresses, or a list whose every part ends with one ("Ann" <ann@x.example>).
+    listed = not re.search(r"\w", ADDRESS.sub("", text)) or len(parts) > 1 and all(
+        f and p.rstrip("<>()., ").endswith(f[-1]) for f, p in zip(found, parts))
+    if any(found) and (recipient or listed):
+        return text, [a for f, p in zip(found, parts) for a in f or [_short(p, 30)]]
+    return text, []
+
+
+def _fit(value, most):
+    """What _read gave, in at most `most` characters and " (cut)". Recipients stay whole and the rest are
+    counted; other text is never cut inside an address."""
+    text, items = value
+    if _units(text) <= most:
+        return text
+    if items:
+        best = ""
+        for n in range(1, len(items) + 1):
+            whole = ", ".join(items[:n])
+            if _units(whole) > most + 6:
+                break
+            out = whole + (f" and {len(items) - n} more" if n < len(items) else " (cut)")
+            if _units(out) <= most + 6:
+                best = out
+        if best:
+            return best
+        rest = f" and {len(items) - 1} more" if len(items) > 1 else ""
+        first = items[0] if ADDRESS.search(items[0]) else next(i for i in items if ADDRESS.search(i))
+        return _address(first, most + 6 - _units(rest)) + rest
+    kept = text.encode("utf-16-le")[:most * 2].decode("utf-16-le", "ignore")
+    for a in ADDRESS.finditer(text, 0, len(kept) + 1000):
+        if a.start() < len(kept) < a.end():
+            if not text[:a.start()].strip():
+                return _address(a[0], most) + " (cut)"
+            kept = text[:a.start()]
+    return kept.rstrip() + " (cut)"
+
+
+def tile_shows(text, where):
+    """Whether these lines hold the destination whole: as a field's value, or quoted in the step.
+    The app asks the same (pc/features/DeskBrowser.cs, Review) and puts it first when they do not."""
+    value = where.split(" · ", 1)[-1]
+    return f'"{value}"' in text or any(line.endswith(": " + value) for line in text.split("\n"))
+
+
+def desk_text(step, elements, missing="", where=None):
+    """The review for a desk's tile: all of it, and the destination over it when it is not in it."""
+    text = review_text(step, elements, missing, DESK_CHARS)
+    if where and not tile_shows(text, where):
+        text = review_text(step, elements, missing, DESK_CHARS - _units(where) - 1)
+    return text
+
+
+def review_text(step, elements, missing="", most=None):
+    """What the review shows: the step, its visible fields one per line as "Name: value", and what is
+    missing: those past MOST_FIELDS (counted in the heading), private ones (counted, never named) and
+    `missing`. Recipients come first. With `most`, the other values are shortened alike, then the step and the
+    names, then recipients, until all of it fits; last, fewer fields are shown and more counted."""
+    shown = sorted((el for el in elements if _shown(el)), key=_rank)
+    held = sum(1 for el in elements if _private(el))
+    notes = [f"{held} field{'s are' if held > 1 else ' is'} not shown because {'they look' if held > 1 else 'it looks'}"
+             " private."] if held else []
+    notes += [missing] if missing else []
+
+    rows = [(_name(el) or "Field with no name", _read(el["value"], not _rank(el)), _rank(el)) for el in shown[:MOST_FIELDS]]
+
+    def text(fields, step_most, name_most, value_most, recipient_most):
+        more = len(shown) - fields
+        lines = [_clean(step) if step_most is None else _middle(_clean(step), step_most)]
+        if shown or notes:
+            lines.append("")
+        if shown:
+            lines.append("Visible fields" + (f" ({fields} shown, and {more} more)" if more > 0 else ""))
+        for name, value, rank in rows[:fields]:
+            lines.append(_short(name, name_most) + ": " + _fit(value, recipient_most if rank < 2 else value_most))
+        return "\n".join(lines + notes)
+
+    out = text(MOST_FIELDS, None, NAME_CHARS, VALUE_CHARS, VALUE_CHARS)
+    if most is None or _units(out) <= most:
+        return out
+    tries = [(MOST_FIELDS, step_most, name_most, value_most, VALUE_CHARS)
+             for step_most, name_most, least in ((240, NAME_CHARS, 40), (120, NAME_CHARS, 40), (120, 20, 20))
+             for value_most in range(VALUE_CHARS, least - 1, -5)]
+    tries += [(MOST_FIELDS, 60, 20, 20, n) for n in range(VALUE_CHARS, RECIPIENT_CHARS - 1, -4)]
+    tries += [(n, 60, 20, 20, RECIPIENT_CHARS) for n in range(MOST_FIELDS - 1, 0, -1)]
+    for one in tries:
+        out = text(*one)
+        if _units(out) <= most:
+            return out
+    return out
 
 
 def destination(elements, summary=""):
     """Where the step goes, when the step or a visible field names it ("To · bob@example.com"), else None."""
-    opened = re.match(r'open "([^"]{1,200})"', summary)
+    opened = re.match(r'open "([^"]{1,200})"', _clean(summary))
     if opened:
         return "Opens · " + opened[1]
     for el in elements:
         name = _name(el)
         if _shown(el) and DESTINATION.match(name):
-            return (name[:40] + " · " + str(el["value"])[:140]).strip()
+            return (name[:40] + " · " + _fit(_read(el["value"], not _rank(el)), VALUE_CHARS)).strip()
     return None
 
 
@@ -151,6 +322,8 @@ def observe(ctx, event):
     s["latest"] = data.get("frame_seq")
     if "elements" in data and data["elements"] is not None:
         s["elements"] = data["elements"]
+        # The client lists 150 controls at most, and says when it could not read the window in front.
+        s["partial"] = data.get("truncated") is True or bool(data.get("front_unread"))
     s["fresh"].set()
 
 
@@ -176,22 +349,24 @@ async def review(ctx, event):
             try:
                 await asyncio.wait_for(s["fresh"].wait(), FRESH_S if bound else FRESH_WHOLE_S)
                 seq, elements = s["latest"], s["elements"]
+                missing = PARTIAL if s["partial"] else ""
             except asyncio.TimeoutError:
                 if bound:
                     raise
                 # No app to re-read: ask with what is known, never with an
                 # older table's field values (they may show another screen).
-                seq, elements = None, []
+                seq, elements, missing = None, [], UNREAD
             # No region (minimized, off screen, another display, or no app to
             # sit beside): the UI shows the review by its own window instead.
             # Same token and expiry.
             region = _region(frames.get(seq)) if bound else None
-            fields = [str(el["value"])[:140] for el in elements if _shown(el)]
-            summary = data["summary"]
-            if fields:
-                summary += "\n\nVisible fields\n" + "\n".join(fields[:5])
-            if len(summary) <= 4000 and data.get("cmd_id"):
-                approved = await ask(ctx, summary, region, destination(elements, data["summary"]))
+            # Too long for the window is a decline, on a desk too, where less of it is shown.
+            whole = review_text(data["summary"], elements, missing)
+            where = destination(elements, data["summary"])
+            summary = desk_text(data["summary"], elements, missing, where) \
+                if isinstance(ctx.request.get("desk"), dict) else whole
+            if max(len(whole), len(data["summary"])) <= 4000 and data.get("cmd_id"):
+                approved = await ask(ctx, summary, region, where)
                 if approved:
                     # None: comes back alone with this id, sent without reviewed_seq.
                     s["reviewed"][data["cmd_id"]] = seq if bound else None
