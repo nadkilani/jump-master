@@ -1462,6 +1462,21 @@ def return_may_send(el: object, app: str | None = None, platform: str | None = N
     return not editor_text_area(el, app, platform)
 
 
+def writes_document(cmd: Command, targets: Sequence[dict], app: str | None, platform: str | None) -> bool:
+    """Plain text typed into the document of a Windows document app (Word,
+    Notepad; never a code editor): every element it may land on is one
+    editor_text_area accepts, in no dialog, and the text holds no control
+    character but line breaks. Nothing in it can send, pay or delete."""
+    if platform != "windows" or cmd.verb not in TEXT_VERBS or windows_app(app) not in WINDOWS_DOCUMENT_APPS:
+        return False
+    els = SafetyGate._elements(cmd, targets)
+    return (
+        bool(els)
+        and all(editor_text_area(el, app, platform) and not element_dialog(el) for el in els)
+        and leaves_field_at(cmd.args["text"]) < 0
+    )
+
+
 def is_focus_key(cmd: Command) -> bool:
     """`press` or `hold` of Space or Return: it presses whatever has focus."""
     if cmd.verb == "press":
@@ -1471,6 +1486,9 @@ def is_focus_key(cmd: Command) -> bool:
 
 MODIFIER_KEYS = {"cmd", "control", "option", "shift", "fn"}
 CHORD_MODIFIERS = {"cmd", "control", "option"}
+
+
+MULTILINE_REASON = "multiline text presses Return"
 
 
 def has_line_break(text: str) -> bool:
@@ -1798,6 +1816,7 @@ class Verdict:
     decision_ms: float | None = None
     backend: str = ""
     fast: bool = False  # allowed by the fast path, without a decider call
+    document: bool = False  # plain text into a document (writes_document): its words and line breaks were not a risk
 
 
 def normalized_score(a: Answer, levels: int) -> float | None:
@@ -1871,6 +1890,13 @@ class SafetyGate:
         self.system_combos = WINDOWS_SYSTEM_COMBOS if self.platform == "windows" else []
         self.send_combos = WINDOWS_SEND_COMBOS if pc else SEND_COMBOS
         self.safe_combos = WINDOWS_SAFE_COMBOS if pc else SAFE_COMBOS
+
+    @property
+    def one_app(self) -> bool:
+        """Input can reach only the app `assess` is told of. False here: on
+        the whole desktop another window can come to the front after the check
+        and before the text goes out, and a line break would press Return there."""
+        return False
 
     @property
     def typed_line(self) -> str:
@@ -1980,7 +2006,7 @@ class SafetyGate:
                 return v
             if has_line_break(text):
                 # Typing this presses Return mid-text in whatever app has focus.
-                return Verdict("confirm", "multiline text presses Return")
+                return Verdict("confirm", MULTILINE_REASON)
             mods = self.held_keys(held) & CHORD_MODIFIERS
             if mods:
                 # Under a held Cmd, Control or Option each typed character is
@@ -2094,7 +2120,13 @@ class SafetyGate:
         return f"focuses {what}" if cmd.verb == "el_press" else f"one line into {what}"
 
     async def risk(
-        self, cmd: Command, frame: Frame | None, context: str, under: str = "", targets: Sequence[dict] = ()
+        self,
+        cmd: Command,
+        frame: Frame | None,
+        context: str,
+        under: str = "",
+        targets: Sequence[dict] = (),
+        document: bool = False,
     ) -> tuple[float | None, float, str]:
         question = q.risk(self.levels)
         # The element's role and name come from the target app: their own
@@ -2107,7 +2139,9 @@ class SafetyGate:
         t0 = time.perf_counter()
         answers = None
         backend = ""
-        if self.decider is not None:
+        # The offline words read no screen, so in a document they read only what
+        # the line does (below), also when they are the session's own decider.
+        if self.decider is not None and not (document and getattr(self.decider, "name", "") == LocalDecider.name):
             try:
                 # asyncio.timeout, not wait_for: a turn the brain cancels must
                 # stay cancelled on Python 3.11 (tests/test_no_wait_for.py).
@@ -2144,7 +2178,11 @@ class SafetyGate:
         # Return in a compose box sends ("send Bob the report").
         # A text-only decider cannot see a pixel target either (it scored
         # `click 812 640` in "reply to Bob" 0.03), so it never scores below this.
+        # In a document (writes_document) the words typed are only words: "please
+        # submit the report by Friday" sends nothing, so they are left out.
         decided = score if answers is not None else None
+        if document:
+            action = f"Proposed action: type text{target}"
         answers = await self.fallback.decide([question], text=text if not what or is_focus_key(cmd) else action)
         backend = backend or "local"
         ms = (time.perf_counter() - t0) * 1000
@@ -2191,11 +2229,16 @@ class SafetyGate:
         v = self.rule_check(cmd, held)
         if v is not None and v.action == "deny":
             return v
+        document = (
+            writes_document(cmd, targets, app, self.platform) and not self.held_keys(held) and not self.mouse_held(held)
+        )
+        if document and self.one_app and v is not None and v.reason == MULTILINE_REASON:
+            v = None  # a new line in the document, as `press return` there; the rules above it passed
         if v is None and self.needs_risk_check(cmd, held):
             why = self.fast_allow(cmd, held) if allow_fast else None
             if why is not None:
                 return Verdict("allow", f"fast path: {why}", None, 0.0, "fast path", fast=True)
-            score, ms, backend = await self.risk(cmd, frame, context, under, targets)
+            score, ms, backend = await self.risk(cmd, frame, context, under, targets, document)
             floor = self.floor(cmd, under, targets) or (self.floor(cmd, "", seen) if seen else "")
             if not floor and presses_focus(cmd) and not command_element(cmd) and not targets and not under:
                 floor = "the focused element is unknown"
@@ -2251,7 +2294,7 @@ class SafetyGate:
                 # credentials always asks, whatever the score.
                 v = Verdict("confirm", floor, score, ms, backend)
             else:
-                v = Verdict("allow", "", score, ms, backend)
+                v = Verdict("allow", "", score, ms, backend, document=document)
         return v or Verdict("allow")
 
     async def check(self, cmd: Command, frame: Frame | None = None, context: str = "") -> Verdict:
@@ -2266,13 +2309,14 @@ class SafetyGate:
         # nothing asks; deny rules still hold.
         if v.action == "allow":
             again = self.rule_check(cmd)
-            if again is not None and again.action != "allow":
+            line_break = v.document and self.one_app and again is not None and again.reason == MULTILINE_REASON
+            if again is not None and again.action != "allow" and not line_break:
                 v = Verdict(again.action, again.reason, v.risk, v.decision_ms, v.backend)
         line = self.line_check(cmd)
         if line is not None and v.action != "deny" and (line.action == "deny" or v.action == "allow"):
             # Escalate only: a Return runs the whole line typed before it.
             v = Verdict(line.action, line.reason, v.risk, v.decision_ms, v.backend)
-        if v.action == "allow" and v.fast and (self.held_keys() or self.mouse_held()):
+        if v.action == "allow" and (v.fast or v.document) and (self.held_keys() or self.mouse_held()):
             # The fast path was granted with nothing held. A key or button
             # the line into a chord the decider never saw: fail closed.
             v = Verdict(

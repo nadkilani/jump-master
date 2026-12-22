@@ -52,6 +52,7 @@ from ..safety.gate import (
     CHORD_MODIFIERS,
     FOCUS_KEYS,
     MODIFIER_KEYS,
+    MULTILINE_REASON,
     TEXT_VERBS,
     SafetyGate,
     Verdict,
@@ -1063,7 +1064,11 @@ class Brain:
         a Notepad document then runs; one in a chat composer, a form or a
         password field still asks. No report in time: it asks as before."""
         wait = self.focus_wait_s()
-        if v.action != "confirm" or v.reason != "the focused element is unknown" or wait <= 0:
+        unknown = v.reason == "the focused element is unknown" or (
+            # A line break asks before the focus is looked at (rule_check).
+            v.reason == MULTILINE_REASON and not (plan and plan["targets"])
+        )
+        if v.action != "confirm" or not unknown or wait <= 0:
             return v
         if not presses_focus(cmd) or self._stopping():
             return v

@@ -152,6 +152,10 @@ class WireGate(SafetyGate):
         self.line = session.typed_line
         self.asked_in = None  # the app in front when the person was asked about this line
 
+    @property
+    def one_app(self) -> bool:
+        return bool(self.s.target_app) and not self.s.local
+
     def reported_held(self) -> set[str]:
         """Keys the client says are down (client.state `held`), named as the
         gate names them (mouse_left is the mouse). The Windows and Linux
