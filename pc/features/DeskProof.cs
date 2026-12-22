@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 static class DeskProof {
     public const int PageChars=600000;   // the most of a page's text that is read
@@ -22,6 +23,7 @@ static class DeskProof {
     public const string NotOpenedWords="Its source is not a page this desk had open";
     public static string FoundWords(int values){return values==1?"1 value found on its source page":values+" values found on its source page";}
     public static string MissingWords(IEnumerable<string> names){return "Not on its source page as written: "+String.Join(", ",names);}
+    public static string DoubtfulWords(IEnumerable<string> names){return "Its source page may say otherwise: "+String.Join(", ",names);}
 
     // Words that say nothing a page could confirm.
     static readonly string[] Small={"the","and","for","with","from","per","each","about","around","over","under","than","that","this","its","are","was",
@@ -48,6 +50,20 @@ static class DeskProof {
     // Signs that stay with their number.
     const string Money="$\u20AC\u00A3\u00A5\u20B9";
     static bool Sign(char c){return c=='%' || Money.IndexOf(c)>=0;}
+    // A dash that stands between two things, as in "Premium - $12" and "$10 - $20": a space after
+    // it, and text before it on its line. One that begins a line or a table's cell, or follows
+    // a colon, an opening bracket, a bar or a currency sign, may be a loss and keeps its sign.
+    // So does a true minus.
+    static bool Between(string text,int at){
+        if(text[at]!='-' || at+1>=text.Length || (text[at+1]!=' ' && text[at+1]!='\u00A0'))return false;
+        int before=at-1;
+        while(before>=0 && (text[before]==' ' || text[before]=='\u00A0'))before--;
+        if(before<0 || "\t\r\n:(=,;|".IndexOf(text[before])>=0)return false;
+        if(Money.IndexOf(text[before])<0)return true;
+        // "12 \u20AC - 20 \u20AC" is a range. "Net $ - 80" is a loss.
+        do before--;while(before>=0 && (text[before]==' ' || text[before]=='\u00A0'));
+        return before>=0 && Char.IsDigit(text[before]);
+    }
     // Text as it is compared: lower case, every mark a space, and a number's digits together:
     // "10,639,726" is 10639726, "10.6" stays 10.6 and "12,50" is 12.50. A currency or per cent
     // sign stays with its number however the two are spaced ("$12", "$ 12", "12 %"), and a word
@@ -59,7 +75,7 @@ static class DeskProof {
             char c=text[i];
             char last=b.Length>0?b[b.Length-1]:' ';
             // Keep a loss distinct from a gain. The dash in 10-12 is a range.
-            if((c=='-' || c=='\u2212' || c=='+') && (i==0 || !Char.IsLetterOrDigit(text[i-1]))){
+            if((c=='-' || c=='\u2212' || c=='+') && (i==0 || !Char.IsLetterOrDigit(text[i-1])) && !Between(text,i)){
                 int n=i+1;
                 while(n<text.Length && (text[n]==' ' || text[n]=='\u00A0'))n++;
                 char currency=n<text.Length && Money.IndexOf(text[n])>=0?text[n]:'\0';
@@ -108,34 +124,105 @@ static class DeskProof {
         foreach(char c in flat)if(!Sign(c))b.Append(c);
         return b.ToString();
     }
+    // Digits a model grouped with ordinary spaces: "10 639 726". And the places in a number where
+    // such spaces stand.
+    static readonly Regex Spaced=new Regex(@"(?<![\w.,]|[0-9] )[1-9][0-9]{0,2}(?: [0-9]{3})+(?! ?[0-9])",RegexOptions.CultureInvariant),
+        Thousands=new Regex(@"(?<=[0-9])(?<!\.[0-9]*)(?=(?:[0-9]{3})+(?![0-9]))",RegexOptions.CultureInvariant);
+    // A name's number and an amount with its unit, which read as one: "iPhone 15 256 GB".
+    static readonly Regex Named=new Regex(@"(\p{L}{3,} [0-9]{1,3}) ([0-9]{3} ?\p{L}+)",RegexOptions.CultureInvariant);
+    // Words that may deny what stands with them. "No free plan" and "Free plan" are opposites, and
+    // so is a page's "Free plan" with "No" in the next cell. Which words a no reaches cannot be
+    // told for sure, so a value that stands only beside one is neither found nor missing.
+    const string Denies=@"(?:\b(?:no|not|none|nor|neither|never|without|cannot|unavailable|non)\b|n['\u2019]t\b)";
+    // Where one thing said ends and the next begins. Not inside a number.
+    const string Break=@"(?:(?<![0-9])[,.:;]|[,.:;](?![0-9])|[!?()\[\]|\t\r\n\u2014]|(?<=\S[ \u00A0])[-\u2013](?=\s))";
+    const string Charges="cards?|contracts?|commitments?|obligations?|fees?";
+    const RegexOptions Plain=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+    static readonly Regex Denial=new Regex(Denies,Plain), Breaks=new Regex(Break,Plain),
+        // A stop before a small letter is an abbreviation's more often than a sentence's.
+        Sentence=new Regex(@"(?<=[.!?;])\s+(?![\p{Ll}\s])|[\r\n]+",RegexOptions.CultureInvariant),
+        // "Free plan available, no credit card required": a price page's closing aside says nothing of
+        // what is before it, unless the value is about the card, the contract or the fee.
+        About=new Regex(@"\b(?:"+Charges+@")\b",Plain),
+        Aside=new Regex(@"(?:[,(]|\s[-\u2013]|\u2014|\swith\b)\s*no\s+(?:(?:credit|payment|long-term|annual|hidden|set-?up|sign-?up|extra)\s+)*(?:"+Charges+
+            @")(?:\s+(?:is\s+|are\s+)?(?:required|needed|necessary))?[\s).!]*\z",Plain),
+        // A line that answers the one above it with a no.
+        BareDenial=new Regex(@"\A\W*(?:(?:no|none|never|not\s+\w+)\W*\z|(?:no\s+longer|unavailable|not\s+(?:yet|currently|available|included|offered|supported|provided|possible))\b)",Plain),
+        Affirms=new Regex(@"\A\W*yes\b",Plain);
+    // Text as Flat compares it, with its breaks kept, so that "SSO: No" and the "Free plan"
+    // under it never read as "no free plan".
+    static string Said(string text){return " "+String.Join(" | ",Breaks.Split(text).Select(Flat).Where(s=>s!=""))+" ";}
+    // A page's text without the sentences and table rows that hold a no, and without a line or a
+    // question that the next one answers with a no.
+    static string Clear(string text,bool asides){
+        var said=Sentence.Split(text).Where(s=>s.Trim()!="").ToArray();
+        return String.Join("\n",said.Where((s,i)=>!Denial.IsMatch(asides?Aside.Replace(s,""):s) &&
+            (i+1==said.Length || !(BareDenial.IsMatch(said[i+1]) || (s.TrimEnd().EndsWith("?",StringComparison.Ordinal) && Denial.IsMatch(said[i+1]) && !Affirms.IsMatch(said[i+1]))))));
+    }
+    // A page as values are looked for in it: whole, without what stands beside a no, and as said.
+    // Each is made once, when the first value needs it.
+    public sealed class Page {
+        public readonly string Whole;
+        readonly Lazy<string> clear, aside, said;
+        public Page(string text){
+            Whole=Wide(text);
+            clear=new Lazy<string>(()=>Wide(Clear(text,false)));aside=new Lazy<string>(()=>Wide(Clear(text,true)));said=new Lazy<string>(()=>Said(text));
+        }
+        static string Wide(string text){return " "+Flat(text)+" ";}
+        public string Undenied(string value){return About.IsMatch(value)?clear.Value:aside.Value;}
+        public bool Says(string value){return said.Value.IndexOf(Said(value),StringComparison.Ordinal)>=0;}
+    }
+    public enum Mark {Nothing,Missing,Doubtful,Found}
+    // What a page says of a reported value. Doubtful: it is there, but beside a no, or the value holds a
+    // no that the page does not say in the same words. The person looks. Nothing: nothing to look for.
+    public static Mark Look(string value,Page page){
+        bool? on=OnPage(value,page.Whole);
+        bool denies=on!=null && Denial.IsMatch(value);
+        if(denies && page.Says(value))return Mark.Found;
+        if(on!=true)return on==null?Mark.Nothing:Mark.Missing;
+        if(denies)return Mark.Doubtful;
+        // Said as a whole only beside a no: then its words here and there on the page do not make up for it.
+        string rest=page.Undenied(value), whole=" "+Flat(value)+" ";
+        bool only=page.Whole.IndexOf(whole,StringComparison.Ordinal)>=0 && rest.IndexOf(whole,StringComparison.Ordinal)<0;
+        return !only && OnPage(value,rest)==true?Mark.Found:Mark.Doubtful;
+    }
     // Whether a reported value is in a page's text (given as Flat, with a space at each end):
     // the value as a whole; or, when it holds numbers, every one of them (the words around a
     // number are the model's own: "$12 per user per month" for a page's "$12 user / mo"); or,
     // when it holds none, every word of it that says something. An amount given with a sign
     // ("$15", "20%") is found only with that sign; a number given bare is found with or
-    // without one. null when there is nothing to look for: an empty value, "not found", a bare
-    // yes or no.
+    // without one, and digits grouped with spaces are one number. null when there is nothing to
+    // look for: an empty value, "not found", a bare yes or no.
     public static bool? OnPage(string value,string page){
-        string v=Flat(value);
+        string joined=Spaced.Replace(value??"",m=>m.Value.Replace(' ','\u00A0')), v=Flat(joined);
         var words=v.Split(' ').Where(w=>w.Any(Char.IsDigit) || (w.Length>=3 && !Small.Contains(w))).Distinct().ToArray();
         if(words.Length==0)return null;
         string bare=Bare(page);
-        Func<string,bool> on=w=>(w.Any(Sign)?page:bare).IndexOf(" "+w+" ",StringComparison.Ordinal)>=0;
+        Func<string,bool> has=w=>(w.Any(Sign)?page:bare).IndexOf(" "+w+" ",StringComparison.Ordinal)>=0;
+        // A page's own spaces are not joined, so digits grouped with them are looked for as written too.
+        Func<string,bool> on=w=>has(w) || (joined!=value && has(Thousands.Replace(w," ")));
         if(on(v))return true;
         var numbers=words.Where(w=>w.Any(Char.IsDigit)).ToArray();
-        return (numbers.Length>0?numbers:words).All(on);
+        if((numbers.Length>0?numbers:words).All(on))return true;
+        // That digits joined by a space are one number is a guess. They are two where the page has the
+        // first with the name before it and the second with the unit after it, each as written.
+        var named=joined==value?Match.Empty:Named.Match(value);
+        return named.Success && !Small.Contains(named.Value.Split(' ')[0].ToLowerInvariant()) && has(Flat(named.Groups[1].Value)) && has(Flat(named.Groups[2].Value)) &&
+            Flat(value).Split(' ').Where(w=>w.Any(Char.IsDigit)).All(has);
     }
     // What to say of a row whose source page was read. null when no value could be looked for.
     public static string Words(string[] names,string[] cells,string pageText){
-        string page=" "+Flat(pageText)+" ";
-        var missing=new List<string>();
+        var page=new Page(pageText??"");
+        List<string> missing=new List<string>(), doubtful=new List<string>();
         int found=0;
         for(int i=0;i<names.Length && i<cells.Length;i++){
-            bool? on=OnPage(cells[i],page);
-            if(on==true)found++;
-            else if(on==false)missing.Add(names[i]);
+            var mark=Look(cells[i],page);
+            if(mark==Mark.Found)found++;
+            else if(mark==Mark.Missing)missing.Add(names[i]);
+            else if(mark==Mark.Doubtful)doubtful.Add(names[i]);
         }
-        return missing.Count>0?MissingWords(missing):found>0?FoundWords(found):null;
+        string words=String.Join(". ",new[]{missing.Count>0?MissingWords(missing):"",doubtful.Count>0?DoubtfulWords(doubtful):""}.Where(s=>s!=""));
+        return words!=""?words:found>0?FoundWords(found):null;
     }
     // The web address in a Source cell, as written. "" when there is none.
     public static string Link(string source){

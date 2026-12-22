@@ -18,6 +18,14 @@ static partial class Program {
         Expect(new QuantityTool("3 4").Parse("Explore numbers"));
         Expect(QuestionWords.StartingPreview("calculate #1 * #2 with #1 = 150",""));
         Expect(!QuestionWords.StartingPreview("calculate #1 * #3",""));
+        // Digits grouped with spaces may be one number or two. Neither is guessed.
+        foreach(string unsure in new[]{"Expect 1 200 guests at 18 per ticket.","10 000 visitors, 25 euros","5 100 g packs at 3 each","5 100g packs at 3 each","Pay $1 200 for 3 of 4","Sold 1\u00A0234\u202F567 of 9 or 8"}){
+            string reason="";
+            try{new QuantityTool(unsure);}catch(FormatException problem){reason=problem.Message;}
+            Expect(reason.Contains("without spaces") && QuantityTool.Material(unsure)==unsure);
+        }
+        foreach(string apart in new[]{"3 40 and 5 6000","2026-09-12 120 guests at 18","Q1 200 users and 7","At 12:30 200 guests, 18 each","1.5 200 7","12\t200","2026 100 and 7"})
+            Expect(new QuantityTool(apart).Names.Length>=2);
         var free=new QuantityTool("0 tickets at 18 each");
         Expect(free.Parse("Explore numbers") && free.Set("5","18.025") && free.Equation(true)=="5 × 18.025 = 90.125");
         foreach(var invalid in new[]{"-1","five","1,000","1000000000","0.00001","9\n"})
