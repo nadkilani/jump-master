@@ -145,6 +145,7 @@ def test_a_two_step_replay_presses_each_control_exactly_once(tmp_path, monkeypat
 
 def test_a_saved_windows_search_types_the_new_word(tmp_path, monkeypatch):
     as_brain_host(monkeypatch, "windows")
+    monkeypatch.setattr("freefall.server.routines.STEP_WAIT_S", 0.3)
 
     async def run():
         monkeypatch.setattr("test_routines.App", PcApp)
