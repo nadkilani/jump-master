@@ -130,6 +130,35 @@ def test_the_list_is_capped_in_lines_and_characters():
     assert len(entries) == LIST_MAX_LINES == 150
 
 
+def test_the_header_says_when_the_app_has_more_than_the_list_holds():
+    """25 mails of six controls each fill the client's 150 rows: later mails and
+    every line of preview text are left out, and the model must know it."""
+    from freefall.live import resolve
+
+    names = ("Select", "Not starred", "Mail {}", "Archive", "Delete", "Snooze")
+    mails = [el("link", n.format(r), 10 + 90 * i, 150 + 26 * r) for r in range(30) for i, n in enumerate(names)]
+    text, _ = ScreenList().build(mails[: resolve.MAX_ELEMENTS])  # what a client sends at most
+    assert text.splitlines()[0] == LIST_HEADER + resolve.LIST_PARTIAL
+    # Cut by this list's own size, with fewer elements than the client's most.
+    text, entries = ScreenList().build([el("text", f"{i} " + "word " * 40, 10, 10 + 20 * i) for i in range(60)])
+    assert len(entries) < 60 and len(text) <= LIST_MAX_CHARS
+    assert text.splitlines()[0] == LIST_HEADER + resolve.LIST_PARTIAL
+    # Everything listed: the header reads as before.
+    assert ScreenList().build(mails[:140])[0].splitlines()[0] == LIST_HEADER
+
+
+def test_a_text_the_client_cut_is_marked_as_cut():
+    """The Windows client ends a value at 200 characters without a word: a
+    page of a document read as if those 200 were all of it."""
+    from freefall.live import resolve
+
+    page = ("It was a bright cold day in April. " * 40)[: resolve.MAX_TEXT]
+    text, _ = ScreenList().build([el("document", "Essay", 10, 10, value=page)])
+    assert text.endswith(resolve.LIST_CUT_MARK + '"')
+    short, _ = ScreenList().build([el("document", "Essay", 10, 10, value=page[:150])])
+    assert resolve.LIST_CUT_MARK not in short
+
+
 def test_an_element_keeps_its_number_while_it_stays_on_screen():
     screen = ScreenList()
     _, first = screen.build([SEND, CANCEL])

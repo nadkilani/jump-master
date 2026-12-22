@@ -12,6 +12,7 @@ front. The scripted fake backend, no network."""
 import asyncio
 from io import BytesIO
 
+import pytest
 from PIL import Image
 
 from freefall.live import agent as agent_mod
@@ -156,6 +157,72 @@ def test_a_frame_goes_when_the_list_has_nothing_to_show(monkeypatch):
         try:
             _, sent = await frames_sent_after(s)
             assert sent, "with no list the model gets the picture"
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
+def item(role, title, y, **extra):
+    return dict(role=role, title=title, x=10, y=y, w=300, h=20, **extra)
+
+
+CHROME = [item("menuitem", "File", 100), item("button", "Bold (Ctrl+B)", 130)]
+LONG = ("It was a bright cold day in April. " * 40)[: resolve.MAX_TEXT]
+
+
+@pytest.mark.parametrize(
+    "app,elements,drawn",
+    [
+        ("chrome", [item("document", "Essay draft - Google Docs", 80), *CHROME], True),
+        ("msedge", [item("document", "Budget - Google Sheets", 80), *CHROME], True),
+        ("msedge", [item("document", "Pitch - Google Slides", 80), *CHROME], True),
+        ("winword", [item("document", "Essay.docx", 80, value="Short."), *CHROME], True),
+        ("EXCEL.EXE", [item("cell", "B7", 80), *CHROME], True),
+        ("notepad", [item("document", "Text editor", 80, value=LONG)], True),
+        ("notepad", [item("document", "Text editor", 80, value="milk")], False),
+        # Mail and a course page are text the list holds, also one that names a document.
+        ("chrome", [item("document", "Essay - Google Docs - sam@example.com - Gmail", 80), *CHROME], False),
+        ("chrome", [item("document", "Assignments", 80), item("link", "Essay - Google Docs", 120)], False),
+    ],
+)
+def test_a_document_the_list_cannot_hold_comes_with_its_picture(monkeypatch, app, elements, drawn):
+    """Google's editors and Office gave the model a toolbar and no word of the
+    document, and the picture was held back because a list had gone out."""
+    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", False)
+
+    async def run():
+        s, _ = local_session()
+        s.state["frontmost_bundle"] = app
+
+        async def query(**_):
+            return elements
+
+        s.ax_query = query
+        try:
+            agent, sent = await frames_sent_after(s)
+            assert bool(sent) is drawn
+            assert (resolve.LIST_DRAWN in agent.resolver.screen.last_text) is drawn
+            assert agent.metrics.lists_sent, "the list goes out either way"
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_the_picture_follows_when_the_app_is_named_after_its_frame(monkeypatch):
+    """Word came to the front, its frame was held back for the list, and only
+    then did the client say which app it is: no other frame need come."""
+    monkeypatch.setattr(resolve, "LIVE_FRAMES_WITH_LIST", False)
+
+    async def run():
+        s, _ = local_session()
+        try:
+            agent, sent = await frames_sent_after(s, ("red",))
+            assert sent == [] and agent.metrics.frames_withheld >= 1
+            s.state["frontmost_bundle"] = "winword"
+            await asyncio.sleep(2.2)
+            assert sent == [2]
         finally:
             await s.live_stop()
 
