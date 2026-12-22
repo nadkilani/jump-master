@@ -307,6 +307,44 @@ def test_a_step_that_may_have_been_posted_is_never_sent_again(tmp_path, monkeypa
             client.after = lambda c: c.frame(EXPORT, SAVE)
             assert (await client.ask("run weekly report"))["state"] == "stopped"
             assert client.lines == ["press #4"]
+            assert client.data("error")[-1]["message"] == (
+                "Task stopped: routine step 1 of 2 was sent, but the app did not confirm it, "
+                'so it may have run (button "Export")'
+            )
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "mode,error,posted",
+    [
+        ("background", "no_frame_mapping", False),
+        ("drive", "off_target_app", False),
+        ("drive", "element_disabled: Export", False),
+        ("drive", "off_target_window: another window came to the front while typing", True),
+        ("drive", "bad_command: interrupted by the user", True),
+    ],
+)
+def test_a_refusal_that_posted_nothing_does_not_say_it_may_have_run(tmp_path, monkeypatch, mode, error, posted):
+    async def run():
+        async with _background(tmp_path, monkeypatch) as client:
+            if mode == "drive":
+                client.session.consent, client.session.modes, client.session.mode = True, {"drive"}, "drive"
+                client.session.cfg.provider = "openrouter:test/planner"  # the demo model never drives
+                monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")  # not a real key; no planner is built
+            await _registered(client, dict(two_steps().payload(), target="FixtureApp"))
+            client.frame(EXPORT, SAVE)
+            client.reply = {"ok": False, "error": error}
+            assert (await client.ask("run weekly report"))["state"] == "stopped"
+            assert client.lines == ["press #4"]
+            what = (
+                "sent, but the app did not confirm it, so it may have run"
+                if posted
+                else "not sent: the app changed or the step was refused"
+            )
+            assert client.data("error")[-1]["message"] == (
+                f'Task stopped: routine step 1 of 2 was {what} (button "Export")'
+            )
 
     asyncio.run(run())
 

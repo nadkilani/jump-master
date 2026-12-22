@@ -201,6 +201,17 @@ static class Program {
             "routine "+c[0]+": "+(m==null?"null":got+"/"+m.Request+"/"+m.Unused+"/"+m.Missing));
         if(m!=null)Console.WriteLine("routine: "+m.Request);
     }
+    // What the app sends of the saved routines when Live starts; the worker's own check reads each line.
+    static void LiveRoutines(){
+        var plan="{\"request\":\"export the weekly report\",\"target\":\"notepad\",\"steps\":[{\"action\":\"press\",\"role\":\"button\",\"label\":\"Export\"}]}";
+        var saved=new[]{new[]{"Weekly report","notepad",plan},new[]{"Mail Ana","mail",plan.Replace("notepad","mail")}};
+        Func<string,object> read=s=>System.Text.Json.JsonDocument.Parse(s).RootElement;
+        Func<string,string,string> sent=(app,hide)=>System.Text.Json.JsonSerializer.Serialize(RoutineRules.ForLive(saved,app,a=>a==hide,read));
+        Expect(sent("calc","")=="[]","Live was sent a routine of another app");
+        Console.WriteLine("live notepad: "+sent("notepad",""));
+        Console.WriteLine("live whole: "+sent("",""));
+        Console.WriteLine("live hidden: "+sent("","mail"));
+    }
     static void Routines(){
         foreach(var c in Same)Check(Person,c);
         // A blank at the end: more words there are a longer value, unless they turn the task.
@@ -259,8 +270,9 @@ static class Program {
         Expect(same(Saved("Own","export the monthly report"))==null && same(Saved("Own","export the weekly report for June"))==null,"other words can be saved");
         Expect(RoutineRules.SameWords(Person[0],new[]{Saved("Zoe","search for Zoe in customers")}).Name=="Zoe","the new one would answer to the saved words");
         // After a problem the words come back, except when Enter would repeat finished steps.
-        Expect(!RoutineRules.Refill(true,2,"press #4"),"a routine stopped part way does not refill the field");
-        Expect(RoutineRules.Refill(true,2,"") && RoutineRules.Refill(true,0,"press #4") && RoutineRules.Refill(false,2,"press #4"),"any other problem refills it");
+        Expect(!RoutineRules.Refill(true,2,"press #4",""),"a routine stopped part way does not refill the field");
+        Expect(!RoutineRules.Refill(true,2,"","Task stopped: it was sent, so it may have run. Look in the app."),"nor does one whose first step may have run");
+        Expect(RoutineRules.Refill(true,2,"",null) && RoutineRules.Refill(true,0,"press #4","") && RoutineRules.Refill(false,2,"press #4",""),"any other problem refills it");
         Check(new[]{Person[0],Short[0]},new[]{"search for Ben in customers","exact","search for Ben in customers",""});
         // A plan that points at no word is never matched.
         Check(new[]{Saved("Broken","search for Ana",4)},new[]{"search for Ana",null});
@@ -285,6 +297,7 @@ static class Program {
         Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         Rules();
         Routines();
+        LiveRoutines();
         if(failures>0){Console.WriteLine(failures+" of "+checks+" checks failed");return 1;}
         Console.WriteLine("follow-up rules: "+checks+" checks passed");
         return 0;

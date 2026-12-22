@@ -503,6 +503,13 @@ def recoverable(error, mode):
     return RECOVERY_HINTS.get(error.split(":")[0].strip())
 
 
+def unposted(error) -> bool:
+    """Whether this client refusal says for certain, in any mode, that nothing was
+    posted. Not `off_target_window` or `bad_command`: both can end a line half typed."""
+    code = error.split(":")[0].strip() if isinstance(error, str) else ""
+    return code in RECOVERY_HINTS or code == "no_frame_mapping"
+
+
 _ERROR_CODE = re.compile(r"^([a-z][a-z0-9_]{0,63}):")
 
 
@@ -556,6 +563,7 @@ class SessionBrain(Brain):
     _recoveries = 0
     stops_on_refused_line = False  # _dispatch below stops or recovers on each line
     state_hint_index: int | None = None
+    in_place = None  # a routine's own check that its app takes the input, read right before each line is sent
 
     def turn_hints(self) -> list[str]:
         hints = self.hints.copy()
@@ -577,10 +585,11 @@ class SessionBrain(Brain):
         if s.local:
             return await super()._still_in_front(cmd)
         asked, self.gate.asked_in = getattr(self.gate, "asked_in", None), None
-        if asked is None or cmd.verb in ("open", "release"):
+        in_place = self.in_place or (lambda: asked is None or s.state.get("frontmost_bundle") == asked)
+        if cmd.verb in ("open", "release"):
             return None
         until = time.monotonic() + FRONT_WAIT_S
-        while s.state.get("frontmost_bundle") != asked and not self.executor.stopping():
+        while not in_place() and not self.executor.stopping():
             if time.monotonic() >= until:
                 return FRONT_CHANGED
             await asyncio.sleep(0.05)

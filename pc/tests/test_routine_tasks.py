@@ -212,7 +212,16 @@ def test_the_window_wires_the_safe_button_and_the_empty_field_after_a_part_way_s
     assert re.findall(r"(\w+)\.IsDefault=([^;]+);", question) == [("cancel", "true")]
     assert re.findall(r"(\S+)\.Focus\(\)", question) == ["dialog.Loaded+=delegate{cancel"]
     refills = [s for s in (pc / "App.cs").read_text(encoding="utf-8").splitlines() if "Prompt.Text=task" in s]
-    assert len(refills) == 1 and "RoutineRules.Refill(RoutineRuns(plan),plan.Mode,completed)" in refills[0]
+    assert len(refills) == 1 and "RoutineRules.Refill(RoutineRuns(plan),plan.Mode,completed,lastError)" in refills[0]
+
+
+def test_a_step_that_may_have_run_sends_the_person_to_the_app_first():
+    stop = ('Task stopped: routine step 1 of 2 was sent, but the app did not confirm it, '
+            'so it may have run (button "Export")')
+    ctx = Ctx(**run_fields())
+    said = routines.say_what_next(ctx, {"data": {"message": stop}})["data"]["message"]
+    assert said == stop + ". Look in the app before you ask for the rest."  # RoutineRules.Refill reads these words
+    assert ctx.state["problem_said"] is True
 
 
 def test_only_a_routine_says_what_to_do_after_a_missing_control():
