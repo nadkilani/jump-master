@@ -16,10 +16,9 @@ replays input). The request is approved like any task. The worker hands the
 brain only that routine (`routines.set`) and marks the request `routine_only`,
 so the brain never plans it as a prompt. Each step goes through the same
 safety gate, confirmations and Stop as a model's line, and the brain checks
-the control again on a fresh screen before acting. As in the original
-(`routine_handoff` on), at the first step whose control no longer matches
-the planner takes the rest of the routine from the screen; its steps go
-through the same gate.
+the control again on a fresh screen before acting. At the first step whose
+control no longer matches the routine stops and says which one; no model
+takes over (`routine_handoff` off), because the approval says it stops there.
 
 Event (worker to UI): `routine_offer`, text = the task, `plan` (the portable
 steps), `steps` (one readable line each), `app`.
@@ -71,9 +70,9 @@ def recording(ctx):
 
 @hooks.on_config
 def handoff(cfg, req):
-    # As the brain's default (the original): at a control that no longer
-    # matches, the planner takes the rest of the routine from the screen.
-    cfg.routine_handoff = True
+    # The brain's default hands the rest to the planner. The approval and the
+    # guide promise a stop at the first control that changed, so stop there.
+    cfg.routine_handoff = False
 
 
 @hooks.on_start
@@ -96,6 +95,20 @@ def only_the_routine(ctx, event):
         event["data"]["routine_only"] = True
         return event
     return None
+
+
+@hooks.on_brain_message("error")
+def say_what_next(ctx, event):
+    # The brain names the step and the control (freefall.server.routines.mismatch).
+    data = event.get("data")
+    if not running(ctx) or not isinstance(data, dict) or "no longer matches the app" not in str(data.get("message")):
+        return None
+    data["message"] += "."
+    if ctx.request.get("mode") == "dry-run":
+        data["message"] += " A dry run presses nothing, so a control that appears after an earlier step is not there."
+    data["message"] += " You can ask for the rest as an ordinary task."
+    ctx.state["problem_said"] = True  # the client's own "task stopped" would cover this line in the companion
+    return event
 
 
 def readable(step):

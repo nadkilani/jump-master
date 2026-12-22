@@ -52,18 +52,19 @@ def test_a_background_task_in_one_app_records_and_a_dry_run_does_not(bridge, tmp
 
 
 @posix
-def test_running_a_routine_hands_the_brain_only_that_routine_and_the_planner_takes_a_missing_control(bridge, tmp_path):
+def test_running_a_routine_hands_the_brain_only_that_routine_and_stops_at_a_missing_control(bridge, tmp_path):
     w = bridge.start(client=fake_client(bridge, tmp_path), **run_fields())
     w.finish()
     # routines.set goes to the brain from the worker (not hooked, so not traced);
     # the brain took it: a routine_only request it did not know would be refused.
     asked = w.trace("to_brain", "input.text.append")
     assert asked and asked[0]["data"] == {"text": "run Weekly report", "routine_only": True}
-    # The fake app has no Export button. As in the original, the planner takes the
-    # rest from the screen (here the local-commands planner, which finds no such
-    # control and says so): nothing is pressed and the task does not fail on it.
-    assert not [line for line in w.commands() if line.split(" ", 1)[0] not in ("say", "done")], w.commands()
-    assert not any("no longer matches" in p for p in w.texts("error")), w.events
+    # The fake app has no Export button: the routine stops there, names it and says
+    # what to do, once. No planner writes a line, not even a `say`.
+    assert w.commands() == []
+    [problem] = w.texts("error")
+    assert 'step 1 of 2 no longer matches the app (button "Export"); nothing was done.' in problem, w.events
+    assert problem.endswith("You can ask for the rest as an ordinary task.") and "dry run" not in problem
     assert "routine_offer" not in w.kinds()
 
 
@@ -164,8 +165,17 @@ def test_a_routine_run_sends_routines_set_and_marks_the_request():
     assert ctx.events == []
 
 
-def test_the_planner_takes_over_at_a_changed_control_as_in_the_original():
+def test_a_changed_control_stops_the_routine_instead_of_the_planner_taking_over():
     from freefall.config import Config
-    cfg = Config(routine_handoff=False)
+    cfg = Config()
+    assert cfg.routine_handoff is True  # the brain's default for its other clients
     routines.handoff(cfg, {})
-    assert cfg.routine_handoff is True and Config().routine_handoff is True
+    assert cfg.routine_handoff is False
+
+
+def test_only_a_routine_says_what_to_do_after_a_missing_control():
+    stop = "Task stopped: routine step 2 of 2 no longer matches the app; 1 of 2 steps ran"
+    dry = Ctx(task="run Weekly report", routine=ROUTINE, mode="dry-run")
+    assert "A dry run presses nothing" in routines.say_what_next(dry, {"data": {"message": stop}})["data"]["message"]
+    assert routines.say_what_next(dry, {"data": {"message": "Task stopped"}}) is None
+    assert routines.say_what_next(Ctx(), {"data": {"message": stop}}) is None
