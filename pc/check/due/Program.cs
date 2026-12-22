@@ -271,9 +271,16 @@ static class Program {
             Expect((DueLinkRules.Problem(bad)??"").StartsWith("This is not a calendar link") && !DueLinkRules.Problem(bad).Contains(secret),"not a link: "+bad.Substring(0,Math.Min(40,bad.Length)));
     }
 
+    static void Words(){
+        foreach(string words in new[]{"what is due this week","What\u2019s due this week?","whats due","  show me  what's due tomorrow ","due today","What do I have due this week","What homework is due next?"})
+            Expect(DueCommand.Matches(words),"asks for the list: "+words);
+        foreach(string words in new[]{null,"","due","what is due in this document","write what is due this week","what is this week","overdue today","what is due to change",new string(' ',300)+"due today"})
+            Expect(!DueCommand.Matches(words),"an ordinary task: "+words);
+    }
+
     static int Main(){
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
-        Canvas();Others();Kinds();Lasting();Repeats();Slowly();Hostile();Link();
+        Canvas();Others();Kinds();Lasting();Repeats();Slowly();Hostile();Link();Words();
         if(failures>0)return 1;
         Console.WriteLine("due: "+checks+" checks passed");
         return 0;

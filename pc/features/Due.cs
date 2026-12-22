@@ -8,13 +8,13 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 
-// Due this week, a window over the Workspace's Today page: the list read from the person's own
-// calendar link (DueLink.cs keeps the link, CalendarFeed.cs reads what it answers). The list is
-// held in memory only, so removing the link or closing the app ends it. Nothing here goes to a
-// model or to the worker's tasks.
+// Due this week, opened from the home screen (DueHome.cs) or the Workspace's Today page: the list
+// read from the person's own calendar link (DueLink.cs keeps the link, CalendarFeed.cs reads what
+// it answers). The list is held in memory only, so removing the link or closing the app ends it.
+// Nothing here goes to a model or to the worker's tasks.
 partial class Desktop {
     CalendarFeed dueFeed;
-    DateTime dueRead;   // the last good read
+    DateTime dueRead, dueTried;   // the last good read, and the last try
     string dueProblem;
     bool dueReading;
     // Stand-ins for the self-test, which has no network, no browser and one fixed day.
@@ -50,7 +50,7 @@ partial class Desktop {
     async Task ReadDue(){
         string link=DueLinkNow;
         if(dueReading || closing || link=="")return;
-        dueReading=true;
+        dueReading=true;dueTried=dueNow();
         ShowDue();
         CalendarFeed feed=null;string problem=null;
         try{
@@ -75,9 +75,20 @@ partial class Desktop {
     }
 
     // ---- the window
-    // owner: the window that waits for this one.
+    // owner: the window that waits for this one (the Workspace's Today page), or null.
     void OpenDue(Window owner){
+        if(owner==null && dueWindow!=null){
+            if(dueWindow.WindowState==WindowState.Minimized)dueWindow.WindowState=WindowState.Normal;
+            dueWindow.Activate();
+            var again=ReadDue();
+            return;
+        }
         var view=DueWindow();
+        if(owner==null){
+            view.Show();
+            var first=ReadDue();
+            return;
+        }
         view.Owner=owner;view.ShowInTaskbar=false;view.WindowStartupLocation=WindowStartupLocation.CenterOwner;
         var read=ReadDue();
         view.ShowDialog();
@@ -148,6 +159,7 @@ partial class Desktop {
 
     // Everything that shows the list, from what is known now.
     void ShowDue(){
+        ShowDueHome();
         if(dueWindow==null)return;
         bool linked=DueLinkNow!="";
         dueSetup.Visibility=Show(!linked);

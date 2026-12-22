@@ -253,6 +253,11 @@ The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
 
+**22 December 2026. Due this week on the home screen.** Picked: with a calendar link saved, one
+quiet line under the task field, in the place of the second example, so the window keeps its
+height; with no link, nothing. When something on the calendar could not be read, the line says
+"At least". Rejected: a count alone, which sounds complete when it is not. Not seen on a real PC yet.
+
 **22 December 2026. Due this week.** Picked: one list with no headings and no filters. Each row
 says the day and the time first, because that is what the list is for, and calls only what the
 course calls due "due". The link is pasted and removed in the same window, with no second field in

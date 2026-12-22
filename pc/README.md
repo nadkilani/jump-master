@@ -131,14 +131,15 @@ Jump Master listens only on this PC (127.0.0.1), with a new random key each time
 
 ## Due this week
 
-Jump Master can list what is due in the next seven days, read from the calendar link of Canvas. In Canvas, open **Calendar**, choose **Calendar Feed** and copy the link. In Jump Master, open **Workspace, Today, Due this week**, paste the link and press **Show what is due**. No model and no key are needed.
+Jump Master can list what is due in the next seven days, read from the calendar link of Canvas. In Canvas, open **Calendar**, choose **Calendar Feed** and copy the link. In Jump Master, open **Workspace, Today, Due this week**, paste the link and press **Show what is due**. After that, `what is due this week` typed on the home screen opens the list too. No model and no key are needed.
 
 - Each item says its day, its time and its course. An item with no time is due that day: Canvas sends work due at 11:59 pm without a time. Times are in your PC's time zone. **Open** shows the item in your browser.
+- With a link saved, the home screen has one line, such as "3 due this week. Next: Problem set 4, tomorrow", in place of the second example. When some items could not be read, it says so.
 - The course site decides what its calendar holds. Work without a due date is not in it, and the list does not know what you have handed in. What the calendar does not call an assignment or due is shown as an event.
-- Events that repeat are not followed. Only the first date can show, and the list says so. When a site sends each date as an item of its own, all of them show.
-- The calendar is read when the list opens. If a read fails, the list says why and when it was last read. It is not kept when Jump Master closes.
+- Events that repeat weekly are followed. Of any other repeating event only the first date can show, and the list says so.
+- The calendar is read when the list opens and every 30 minutes while Jump Master runs. If a read fails, the list says why and when it was last read. It is not kept when Jump Master closes.
 - Anyone with the link can read your calendar. It is encrypted on this PC with your keys and is sent to no one but its own site. Nothing on the list goes to a model: its window is left out of screen captures and closes when a task or Live shares a whole screen. **Remove link** deletes the link and the list. The link itself goes on working until the site gives you a new one.
-- The https link of another calendar, such as the secret iCal address in Google Calendar, works too. A time in a zone your PC does not know by name is shown as written and marked **time zone not known**.
+- The https link of another calendar, such as the secret iCal address in Google Calendar, works too. Times are read with the time zones the calendar describes. A time in a zone that neither it nor your PC describes is shown as written and marked **time zone not known**.
 - A link to an address inside a private network is not read, and neither is one that only works through a proxy.
 
 ## Marks and pinned answers

@@ -345,6 +345,7 @@ partial class Desktop {
         bool hot=taskLive || liveNow;
         LiveMeter.Visibility=Show(liveOn && !liveMuted);
         ShowPracticeButton();
+        ShowDueHome();   // features/DueHome.cs
         bool demoDone=DemoDone;
         Headline.Text=liveNow?liveWord:Busy && cancelled?(paused?"Pausing":"Stopping"):paused?"Paused":task?(OfflineStart?"Running demo":"Working"):
             demoDone?(cancelled?"Demo stopped":failed?"Demo did not finish":"Demo finished"):
@@ -708,6 +709,7 @@ partial class Desktop {
         if(task.Equals("clear annotations",StringComparison.OrdinalIgnoreCase) ||
            task.Equals("clear drawings",StringComparison.OrdinalIgnoreCase)){ClearMark();Prompt.Clear();return;}
         if(!liveRun && !reviewPointer && !fromPause && TryUpdateCommand(task,false))return;
+        if(!liveRun && !reviewPointer && !resume && TryDueCommand(task))return;
         int index=Scope.SelectedIndex;
         // A Live key alone starts Live: the model service the request names (features/Live.cs).
         int vendor=liveRun?LivePlanner():cfg.Vendor;
