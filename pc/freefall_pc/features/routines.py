@@ -11,7 +11,7 @@ the person saves it, and only the UI stores it (on this PC).
 
 Running. The request field `routine` ({"name", "plan"}) runs one saved
 routine as a new task: the task text must be "run <name>", also when the person
-asked in the saved words with a new one in a blank (then `plan.request` holds the
+asked in the saved words and chose Run it (then `plan.request` holds the
 new word and the brain reads it from there); the app must be the app it was recorded in, and the mode Background or Dry run (Guide never
 replays input). The request is approved like any task. The worker hands the
 brain only that routine (`routines.set`) and marks the request `routine_only`,
@@ -24,6 +24,8 @@ takes over (`routine_handoff` off), because the approval says it stops there.
 Event (worker to UI): `routine_offer`, text = the task, `plan` (the portable
 steps), `steps` (one readable line each), `app`.
 """
+import re
+
 from freefall.server.routines import catalog
 
 from freefall_pc import hooks
@@ -107,15 +109,24 @@ def say_what_next(ctx, event):
     data = event.get("data")
     if not running(ctx) or not isinstance(data, dict) or "no longer matches the app" not in str(data.get("message")):
         return None
+    ran = re.search(r"; (\d+) of \d+ steps ran$", data["message"])
     data["message"] += "."
     if ctx.request.get("mode") == "dry-run":
+        ran = None
         data["message"] += " A dry run presses nothing, so a control that appears after an earlier step is not there."
-    data["message"] += " You can ask for the rest as an ordinary task."
+    if ran:
+        # The whole request again would repeat these.
+        plan = ctx.request["routine"]["plan"]
+        done = [readable(s, plan["request"]) for s in plan["steps"][: int(ran[1])]]
+        data["message"] += " Already done: " + "; ".join(done) + ". Ask only for what is left."
+    else:
+        data["message"] += " You can ask for it in your own words as an ordinary task."
     ctx.state["problem_said"] = True  # the client's own "task stopped" would cover this line in the companion
     return event
 
 
-def readable(step):
+def readable(step, request=None):
+    """The step as one line. With `request`, the word it types instead of the word's position."""
     label = '"' + step["label"] + '"' if step.get("label") else ""
     role = step.get("role", "")
     if step["action"] == "press":
@@ -123,7 +134,8 @@ def readable(step):
     if step["action"] == "focus":
         return " ".join(filter(None, ["Go to", role, label]))
     if step["action"] == "type":
-        return " ".join(filter(None, ["Type word", str(step.get("word")), "of the task into", role, label]))
+        word = f"word {step.get('word')} of the task" if request is None else f'"{request.split()[step["word"] - 1]}"'
+        return " ".join(filter(None, ["Type", word, "into", role, label]))
     return "A step Jump Master cannot repeat"
 
 

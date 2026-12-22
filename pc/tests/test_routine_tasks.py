@@ -64,7 +64,7 @@ def test_running_a_routine_hands_the_brain_only_that_routine_and_stops_at_a_miss
     assert w.commands() == []
     [problem] = w.texts("error")
     assert 'step 1 of 2 no longer matches the app (button "Export"); nothing was done.' in problem, w.events
-    assert problem.endswith("You can ask for the rest as an ordinary task.") and "dry run" not in problem
+    assert problem.endswith("You can ask for it in your own words as an ordinary task.") and "dry run" not in problem
     assert "routine_offer" not in w.kinds()
 
 
@@ -192,9 +192,20 @@ def test_a_changed_control_stops_the_routine_instead_of_the_planner_taking_over(
     assert cfg.routine_handoff is False
 
 
+def test_after_a_stop_part_way_the_advice_names_what_ran_and_never_the_whole_task_again():
+    stop = 'Task stopped: routine step 3 of 3 no longer matches the app (button "Open"); 2 of 3 steps ran'
+    req = typing("search for Ben")
+    steps = req["routine"]["plan"]["steps"]
+    steps[:] = [PLAN["steps"][0], steps[0], dict(action="press", role="button", label="Open")]
+    said = routines.say_what_next(Ctx(**req), {"data": {"message": stop}})["data"]["message"]
+    assert said == stop + ('. Already done: Press button "Export"; Type "Ben" into AXSearchField "Search". '
+                           "Ask only for what is left.")
+
+
 def test_only_a_routine_says_what_to_do_after_a_missing_control():
     stop = "Task stopped: routine step 2 of 2 no longer matches the app; 1 of 2 steps ran"
     dry = Ctx(task="run Weekly report", routine=ROUTINE, mode="dry-run")
-    assert "A dry run presses nothing" in routines.say_what_next(dry, {"data": {"message": stop}})["data"]["message"]
+    said = routines.say_what_next(dry, {"data": {"message": stop}})["data"]["message"]
+    assert "A dry run presses nothing" in said and "Already done" not in said
     assert routines.say_what_next(dry, {"data": {"message": "Task stopped"}}) is None
     assert routines.say_what_next(Ctx(), {"data": {"message": stop}}) is None
