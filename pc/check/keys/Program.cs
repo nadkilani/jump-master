@@ -1,4 +1,7 @@
 using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
 
 // Scripted cases for the key rules (pc/features/KeyRules.cs). C# 5, like the app. The
 // arguments are the service names from App.cs, in order, so a moved name fails here.
@@ -111,6 +114,39 @@ static class Program {
         Expect(ModelTestRules.Note(-1,names)=="","no service chosen");
     }
 
+    // A disk with no room left, as Linux can play it: this process may not write past `most` bytes of a file.
+    [StructLayout(LayoutKind.Sequential)] struct Limit {public ulong Now, Most;}
+    [DllImport("libc",SetLastError=true)] static extern int setrlimit(int what,ref Limit limit);
+    [DllImport("libc")] static extern IntPtr signal(int number,IntPtr handler);
+    static void NoRoomPast(ulong most){
+        signal(25,new IntPtr(1));   // SIGXFSZ ignored: the write fails with an error, as on a full disk
+        var limit=new Limit{Now=most,Most=UInt64.MaxValue};
+        if(setrlimit(1,ref limit)!=0)throw new InvalidOperationException("setrlimit "+Marshal.GetLastWin32Error());
+    }
+    static void AFailedSaveKeepsTheOldFile(){
+        string folder=Path.Combine(Path.GetTempPath(),"jm-keys-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try{
+            string path=Path.Combine(folder,"settings.dat");
+            byte[] first=Enumerable.Repeat((byte)1,5000).ToArray(), second=Enumerable.Repeat((byte)2,9000).ToArray();
+            SettingsFile.Write(path,first);
+            Expect(File.ReadAllBytes(path).SequenceEqual(first),"the first save");
+            SettingsFile.Write(path,second);
+            Expect(File.ReadAllBytes(path).SequenceEqual(second) && Directory.GetFiles(folder).Length==1,"a save over an old file, with nothing left beside it");
+            bool failed=false;
+            NoRoomPast(4096);
+            try{SettingsFile.Write(path,first);}catch(Exception){failed=true;}finally{NoRoomPast(UInt64.MaxValue);}
+            Expect(failed,"a full disk is reported");
+            Expect(File.ReadAllBytes(path).SequenceEqual(second),"a full disk keeps the old settings");
+            Expect(Directory.GetFiles(folder).Length==1,"a full disk leaves no file behind");
+            // The new file cannot take the place: a folder has that name.
+            string taken=Path.Combine(folder,"taken");Directory.CreateDirectory(taken);
+            failed=false;
+            try{SettingsFile.Write(taken,first);}catch(IOException){failed=true;}
+            Expect(failed && Directory.GetFiles(folder).Length==1,"a file that cannot take its place is removed");
+        }finally{Directory.Delete(folder,true);}
+    }
+
     static int Main(string[] args){
         names=args;
         OtherServices();
@@ -119,6 +155,7 @@ static class Program {
         SaveKeepsTheChosenService();
         NotSaved();
         ModelTest();
+        if(RuntimeInformation.IsOSPlatform(OSPlatform.Linux))AFailedSaveKeepsTheOldFile();
         if(failures>0)return 1;
         Console.WriteLine("key rules: "+checks+" checks passed");
         return 0;

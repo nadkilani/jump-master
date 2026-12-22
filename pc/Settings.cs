@@ -92,21 +92,13 @@ partial class Desktop {
     // shown about sharing. Not in the self-test, which never touches settings.dat.
     bool SaveProfile(){
         if(testing)return true;
-        string temp=FileName+"."+Guid.NewGuid().ToString("N");
-        string backup=temp+".previous";
-        try{
-            Directory.CreateDirectory(Folder);
-            File.WriteAllBytes(temp,ProtectedData.Protect(Encoding.UTF8.GetBytes(json.Serialize(cfg)),null,DataProtectionScope.CurrentUser));
-            if(File.Exists(FileName)){
-                File.Replace(temp,FileName,backup);
-                try{File.Delete(backup);}catch(IOException){}catch(UnauthorizedAccessException){}
-            }else File.Move(temp,FileName);
-            return true;
-        }catch(Exception e){
-            try{if(!File.Exists(FileName) && File.Exists(backup))File.Move(backup,FileName);}catch(Exception){}
-            Add("Issue","Could not save settings. "+e.Message);return false;
-        }
-        finally{try{if(File.Exists(temp))File.Delete(temp);}catch(Exception){}}
+        try{WriteProfile(cfg);return true;}
+        catch(Exception e){Add("Issue","Could not save settings. "+e.Message);return false;}
+    }
+    // Protected by Windows for this user before anything reaches the disk.
+    void WriteProfile(Profile p){
+        Directory.CreateDirectory(Folder);
+        SettingsFile.Write(FileName,ProtectedData.Protect(Encoding.UTF8.GetBytes(json.Serialize(p)),null,DataProtectionScope.CurrentUser));
     }
     void Edit(){
         if(Busy || paused)return;
@@ -141,8 +133,7 @@ partial class Desktop {
             if(!ReadyToStore())return;
             var next=json.Deserialize<Profile>(json.Serialize(cfg));
             SaveSettings(next);
-            Directory.CreateDirectory(Folder);
-            File.WriteAllBytes(FileName,ProtectedData.Protect(Encoding.UTF8.GetBytes(json.Serialize(next)),null,DataProtectionScope.CurrentUser));
+            WriteProfile(next);
             if(!DesktopPreview)SaveStartup();
             cfg=next; ReturnHome(); RegisterTalk();
             Raise(SettingsSaved);
