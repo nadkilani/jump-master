@@ -378,7 +378,7 @@ partial class Desktop {
         deskTask.IsEnabled=deskLines.IsEnabled=deskColumns.IsEnabled=deskCount.IsEnabled=deskMinutes.IsEnabled=!busy;
         deskEmpty.Visibility=Show(desks.Count==0);
         int review=desks.Count(DeskNeedsReview);
-        bool offer=done && review>0;
+        bool offer=done && review>0 && desks.Any(d=>!d.Plan && !DeskNeedsReview(d));   // only when it would hide something
         if(!offer)deskReviewOnly.IsChecked=false;
         deskReviewOnly.Visibility=Show(offer);
         deskReviewOnly.Content="Show only results to review ("+review+"). Copies and files include all results.";
@@ -1896,6 +1896,7 @@ partial class Desktop {
                 var item=DeskMoreItem(tucked[0]);
                 DeskExpect(item!=null && item.IsEnabled && System.Windows.Automation.AutomationProperties.GetName(item)==tucked[1],"More lost "+tucked[0]+", or its accessible name");
             }
+            DeskExpect(desks.Where(d=>!d.Plan).All(DeskNeedsReview) && !deskReviewOnly.IsVisible,"a table that is all to review offers to hide the rest");
             await LookBoth("desks-done",deskWindow,0,true,null);
             string savedProof=done.Proof;
             done.Proof=DeskProof.FoundWords(1);
