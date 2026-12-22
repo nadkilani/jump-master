@@ -88,6 +88,13 @@ static class Program {
         Expect(DeskRules.Tabbed(table.Take(3))=="Desk\tResult\r\n1\t'=SUM(1,2)\r\n2\tsaid \"hi\" then left","the pasted table");
         Expect(DeskRules.ProfileName(Guid.NewGuid().ToString("N")) && !DeskRules.ProfileName("..") && !DeskRules.ProfileName("Default") && !DeskRules.ProfileName(null),"a profile's folder name");
         Expect(!DeskBrowser.Remove(Path.Combine(Path.GetTempPath(),"not-a-desk")),"only a profile folder is deleted");
+        // A process of the browser that ends last writes its folder again after it was deleted.
+        string late=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(late);
+        var removed=Task.Run(()=>DeskBrowser.Remove(late));
+        for(int i=0;i<400 && Directory.Exists(late);i++)Thread.Sleep(5);
+        Directory.CreateDirectory(Path.Combine(late,"Default"));
+        Expect(removed.Result && !Directory.Exists(late),"a profile that comes back is deleted again");
         var args=DeskRules.BrowserArgs("/tmp/p");
         Expect(args.Contains("--headless=new") && args.Contains("--remote-debugging-port=0") && args.Contains("\"--user-data-dir=/tmp/p\"") &&
             !args.Any(a=>a.Contains("remote-allow-origins") || a.Contains("remote-debugging-address")),"the browser's command line");

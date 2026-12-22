@@ -2,16 +2,38 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..commands import MUTATING, Command, command_element, element_dialog, element_name, parse_line, quote
+from ..commands import (
+    MUTATING,
+    Command,
+    command_element,
+    element_dialog,
+    element_name,
+    element_names,
+    parse_line,
+    quote,
+)
 from ..decide.local import readings
 from ..elements import ACTIONABLE, ElementTable
 from ..redact import redact
-from ..safety.gate import SENSITIVE_FIELD, SafetyGate, fast_name_ok
+from ..safety.gate import (
+    SENSITIVE_FIELD,
+    WINDOWS_SEARCH_NAME,
+    SafetyGate,
+    fast_name_ok,
+    search_or_address_field,
+    windows_search_field,
+)
 
 MAX_STEPS = 40
+# A Windows box whose name starts like a search but that also opens an address, starts a
+# conversation or asks an assistant ("Search or start a new chat"): typing there is not just a search.
+NOT_JUST_SEARCH = re.compile(
+    r"\b(or|and|url|address|chat|message|reply|comment|post|send|compose|write|new|start|ask|run|command)\b", re.I
+)
 
 
 class RoutineError(ValueError):
@@ -35,7 +57,26 @@ def _public_line(value: Any, limit: int) -> bool:
 def _search_field(el: dict) -> bool:
     # Unknown focus, a dialog, or a credential-like alias rules out recording
     # the whole task, including its request. Check again against the live field.
-    return SafetyGate.fast_field(el) and (el["role"] == "AXSearchField" or "search" in element_name(el).casefold())
+    if SafetyGate.fast_field(el):
+        return el["role"] == "AXSearchField" or "search" in element_name(el).casefold()
+    return _windows_search_box(el)
+
+
+def _windows_search_box(el: dict) -> bool:
+    """The gate's Windows search box (UI Automation has no search role), narrowed: its name says
+    search, because a step keeps only role and name. No address bar, nothing in a dialog, and no text
+    in it: `type #N` adds to what a box holds."""
+    if not windows_search_field(el) or search_or_address_field(el) or element_dialog(el):
+        return False
+    if not WINDOWS_SEARCH_NAME.match(element_name(el)) or str(el.get("value") or "").strip():
+        return False
+    ident = str(el.get("id") or "").strip()
+    names = [n for n in element_names(el) if n != ident]
+    # An id is often only a number, which says nothing. Its words may run together (searchPinBox).
+    words = " ".join(re.findall(r"[A-Z]?[a-z]+|[A-Z]+|[^\W\d_]+", ident))
+    if words and not fast_name_ok(words):
+        return False
+    return all(fast_name_ok(n) and not NOT_JUST_SEARCH.search(n) for n in names)
 
 
 def _word(request: str, index: int | None) -> str:

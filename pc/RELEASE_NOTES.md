@@ -16,7 +16,7 @@ In Desks, choose **Show only results to review** to find missing sources, incomp
 
 ## Bundled Python
 
-This release includes Python 3.13.17, the last 3.13 version python.org built for Windows, on 21 October 2026. Later 3.13 security fixes come as source code only and end in October 2029, so this copy doesn’t receive them. A move to a newer Python is planned.
+This release includes Python 3.14.11, up from 3.13.17. Python 3.13 no longer gets security updates built for Windows. python.org plans Windows builds of 3.14 until October 2027 and security fixes until October 2030.
 
 ## Download
 
