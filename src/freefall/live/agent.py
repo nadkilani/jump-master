@@ -352,8 +352,15 @@ _ESCAPED_ONLY = re.compile(r'''^(\s*type\s+)\\"(.*)\\"\s*$''', re.S)
 _TYPE_LINES = re.compile(r"""^\s*type\s+(["'])(?:\\.|(?!\1)[^\\])*\1\s*$""", re.S)
 
 
+_BREAK = re.compile(r"(?<!\\)(\\*)(?:\r\n|\r|\n)")
+
+
 def _type_on_one_line(line: str) -> str:
-    return re.sub(r"\r\n|\r|\n", r"\\n", line.strip()) if _TYPE_LINES.match(line) else line
+    # A backslash right before the break is one the user wants typed (a shell
+    # line that goes on): it is escaped, or it would escape the \n after it.
+    if not _TYPE_LINES.match(line):
+        return line
+    return _BREAK.sub(lambda m: m[1] + "\\" * (len(m[1]) % 2) + r"\n", line.strip())
 
 
 def _unescape(m: re.Match) -> str:
