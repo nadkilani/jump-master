@@ -35,10 +35,18 @@ static class DeskRules {
     }
     // A step that asks first, as its tile shows it. Its lines stay lines: one field must not read as several.
     public const int ReviewChars=600;   // the worker fits what it asks into this (review.py, DESK_CHARS)
-    public static string Review(string text){
+    // Where the step goes ("To · bob@example.com") stands over them, whole, when they do not hold it (tile_shows there).
+    public static string Review(string text,string where){
         var lines=(text??"").Replace("\r","").Split('\n').Select(l=>String.Join(" ",l.Split((char[])null,StringSplitOptions.RemoveEmptyEntries)));
         text=String.Join("\n",lines).Trim();
-        return text.Length<=ReviewChars?text:text.Substring(0,ReviewChars).TrimEnd()+"\n(cut)";
+        string first="";
+        if(!String.IsNullOrEmpty(where)){
+            int dot=where.IndexOf(" \u00B7 ",StringComparison.Ordinal);
+            string value=dot<0?where:where.Substring(dot+3);
+            if(!text.Contains("\""+value+"\"") && !text.Split('\n').Any(l=>l.EndsWith(": "+value,StringComparison.Ordinal)))first=where+"\n";
+        }
+        int most=Math.Max(0,ReviewChars-first.Length);
+        return first+(text.Length<=most?text:text.Substring(0,most).TrimEnd()+"\n(cut)");
     }
     public static string TaskFor(string task,string line){
         task=(task??"").Trim();

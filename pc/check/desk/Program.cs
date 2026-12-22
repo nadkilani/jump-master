@@ -44,8 +44,12 @@ static class Program {
         Expect(DeskRules.Problem("Find it",new[]{new string('x',DeskRules.LineChars+1)})!=null,"a long line");
         Expect(DeskRules.Problem(new string('x',DeskRules.TaskChars+1),new string[0])!=null,"a long task");
         // A step that asks first keeps its lines, and a cut is said on a line of its own.
-        Expect(DeskRules.Review(" press  #2\r\n\r\nVisible fields\nTo:  Ann \n")=="press #2\n\nVisible fields\nTo: Ann","the lines of a review: "+DeskRules.Review(" press  #2\r\n\r\nVisible fields\nTo:  Ann \n"));
-        Expect(DeskRules.Review(new string('x',601))==new string('x',600)+"\n(cut)" && DeskRules.Review(new string('x',600)).Length==600 && DeskRules.Review(null)=="","a long review");
+        Expect(DeskRules.Review(" press  #2\r\n\r\nVisible fields\nTo:  Ann \n",null)=="press #2\n\nVisible fields\nTo: Ann","the lines of a review: "+DeskRules.Review(" press  #2\r\n\r\nVisible fields\nTo:  Ann \n",null));
+        Expect(DeskRules.Review(new string('x',601),null)==new string('x',600)+"\n(cut)" && DeskRules.Review(new string('x',600),"").Length==600 && DeskRules.Review(null,null)=="","a long review");
+        // The destination first, unless a field or the step holds it whole.
+        Expect(DeskRules.Review("press #2\n\nVisible fields\nTo: a@b.example","To \u00B7 a@b.example").StartsWith("press #2") && DeskRules.Review("open \"https://a.example\"","Opens \u00B7 https://a.example").StartsWith("open"),"a destination that shows is not said twice");
+        Expect(DeskRules.Review("press #2\nTo: a@b.example.evil","To \u00B7 a@b.example")=="To \u00B7 a@b.example\npress #2\nTo: a@b.example.evil" &&
+            DeskRules.Review(new string('x',600),"To \u00B7 y").StartsWith("To \u00B7 y\nxxx") && DeskRules.Review(new string('x',600),"To \u00B7 y").Length==600+"\n(cut)".Length,"a destination that does not show comes first");
         // The line above Start desks: rounds of desks at once, each up to its minutes.
         Expect(DeskRules.Total(5,3,10)=="5 lines, 3 at a time, up to 10 minutes each. This can take up to 20 minutes.",DeskRules.Total(5,3,10));
         Expect(DeskRules.Total(0,3,10)=="1 desk, up to 10 minutes." && DeskRules.Total(1,5,30)=="1 desk, up to 30 minutes.",DeskRules.Total(0,3,10));

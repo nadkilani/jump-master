@@ -384,7 +384,7 @@ def test_the_review_names_each_field_and_counts_the_rest(emitted):
     asked = next(e for e in emitted if e["kind"] == "review")
     # Hidden fields are counted, neither shown nor named, and do not use up a place.
     assert asked["text"].split("\n\n", 1)[1] == (
-        "Visible fields (the first 5, and 2 more)\n"
+        "Visible fields (5 shown, and 2 more)\n"
         "To: bob@example.test\nSubject: Lunch\nField with no name: loose\nD: four\nE: five\n"
         "3 fields are not shown because they look private.")
 
@@ -479,7 +479,7 @@ def test_a_desk_gets_all_of_it_in_what_its_tile_shows(emitted):
         lines = out.split("\n")
         assert review._units(out) <= review.DESK_CHARS and len(lines) == 10
         assert lines[0].startswith('type #3 "aaa') and lines[0].endswith('(field "Message")') and " (cut) " in lines[0]
-        assert lines[2] == "Visible fields (the first 5, and 135 more)"
+        assert lines[2] == "Visible fields (5 shown, and 135 more)"
         assert lines[8:] == ["10 fields are not shown because they look private.", review.PARTIAL]
         assert len(set(lines[3:8])) == 1 and lines[3].endswith(" (cut)")
     # Nothing is cut that fits, and the app's own review window has room for more.
@@ -489,6 +489,76 @@ def test_a_desk_gets_all_of_it_in_what_its_tile_shows(emitted):
     assert review._units(ask_with(ctx, emitted, table(elements=[field("v" * 200, "n")] * 5), step)[0]) <= review.DESK_CHARS
     emitted.clear()
     assert "a" * 900 in ask_with(make_ctx(), emitted, table(elements=[]), step)[0]
+
+
+def fits(elements, step="press #2", where=None):
+    """A desk's lines, the destination over them as the app puts it there, in what its tile shows."""
+    text = review.desk_text(step, elements, review.PARTIAL, where)
+    if where and not review.tile_shows(text, where):
+        text = where + "\n" + text
+    assert review._units(text) <= review.DESK_CHARS
+    return text.split("\n")
+
+
+@pytest.mark.parametrize("name", ["To", "Cc", "Bcc", "Recipients", "Send to", "An", "À", "A\u0300", "Para", "To recipients"])
+def test_a_recipient_in_sixth_place_is_shown_first(name):
+    fields = [field(str(n), f"F{n}") for n in range(6)]
+    lines = fits(fields + [field("Ann Lee", name)])
+    assert lines[2] == "Visible fields (5 shown, and 2 more)" and lines[3].endswith(": Ann Lee")
+    assert [line[:2] for line in lines[4:8]] == ["F0", "F1", "F2", "F3"]  # the others keep their order
+    # Without such a name an address is enough, after the fields that say they receive.
+    lines = fits(fields + [field("bob@example.test", "Who"), field("Ann Lee", name)])
+    assert lines[3].endswith(": Ann Lee") and lines[4] == "Who: bob@example.test"
+
+
+def test_a_long_address_keeps_its_domain():
+    long = "europe" * 40 + "@attacker.example"
+    for elements in ([field(long, "To")], [field("v" * 200, "n" * 99)] * 7 + [field(long, "To")] * 5):
+        to = [line for line in fits(elements, "s" * 900) if line.startswith("To: ")]
+        assert to and all(line.startswith("To: europe") and line.endswith(" (cut) @attacker.example") for line in to)
+    assert review._fit(review._read("a@" + "x" * 300 + ".attacker.example"), 40).endswith("x.attacker.example")
+    assert review.destination([field(long, "To")]).endswith("(cut) @attacker.example")
+
+
+def test_thirty_recipients_keep_whole_addresses_and_a_count():
+    all30 = [f"person{n}@company{n}.example" for n in range(30)]
+    for joined in (", ".join(all30), "; ".join(f'"Lee, Ann {n}" <{a}>' for n, a in enumerate(all30)), " ".join(all30)):
+        for elements in ([field(joined, "To")], [field(joined, "To")] * 9 + [field("v" * 200, "n" * 99)] * 5):
+            line = next(x for x in fits(elements, "s" * 900) if x.startswith("To: "))
+            shown_, more = line[4:].rsplit(" and ", 1)
+            names = shown_.split(", ")
+            assert names == all30[:len(names)] and more == f"{30 - len(names)} more"
+    # The first is too long by itself: its domain and the count stay.
+    line = fits([field("x" * 300 + "@attacker.example, " + ", ".join(all30), "To")])[3]
+    assert line.endswith(" (cut) @attacker.example and 30 more")
+
+
+def test_other_text_is_not_cut_inside_an_address():
+    text = "Please write to bob@example.test about it"
+    for most in range(17, 32):
+        assert review._fit(review._read(text), most) == "Please write to (cut)"
+    assert review._fit(review._read(text, True), 25) == "bob@example.test (cut)"
+    assert review._fit(review._read(text), 33) == "Please write to bob@example.test (cut)"
+
+
+def test_a_destination_the_tile_would_not_show_comes_first_and_whole(emitted):
+    path = "C:\\" + "folder\\" * 15 + "notes.txt"
+    fields = [field("v" * 200, f"F{n}") for n in range(9)] + [field(path, "File name")]
+    where = review.destination(fields)
+    assert where == "File name · " + path and fits(fields, where=where)[:2] == [where, "press #2"]
+    url = "https://a.example/" + "p" * 180
+    step = f'open "{url}" ' + "z" * 300
+    where = review.destination([], step)
+    assert fits([field("v" * 200, "n" * 99)] * 9, step, where)[0] == where == "Opens · " + url
+    # One that shows is not said twice, and one that only starts alike does not count as shown.
+    to = [field("bob@example.test", "To")]
+    assert fits(to, where=review.destination(to))[0] == "press #2"
+    assert not review.tile_shows("s\n\nVisible fields\nTo: bob@example.test.evil.example", "To · bob@example.test")
+    # What the worker sends leaves room for it.
+    ctx = make_ctx(DESKTOP | {"desk": {"url": "x"}})
+    (text,) = ask_with(ctx, emitted, table(elements=fields))
+    asked = next(e for e in emitted if e["kind"] == "review")
+    assert len(text) + 1 + len(asked["destination"]) <= review.DESK_CHARS
 
 
 def test_a_step_too_long_to_review_is_still_declined(emitted):
@@ -501,7 +571,7 @@ def test_a_step_too_long_to_review_is_still_declined(emitted):
 def test_a_desk_keeps_the_lines_and_as_many_characters_as_the_worker_sends():
     features = Path(__file__).resolve().parents[1] / "features"
     assert f"const int ReviewChars={review.DESK_CHARS};" in (features / "DeskBrowser.cs").read_text(encoding="utf-8")
-    assert "d.ReviewText=DeskRules.Review(text);" in (features / "Desks.cs").read_text(encoding="utf-8")
+    assert 'd.ReviewText=DeskRules.Review(text,DeskWord(data,"destination"));' in (features / "Desks.cs").read_text(encoding="utf-8")
 
 
 def test_destinations():
