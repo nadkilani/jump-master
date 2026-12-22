@@ -127,6 +127,11 @@ static class Program {
             }
         };
         var named=new[]{
+            "Which emails are still open for me to answer?","What do I have to do about my emails today?","Does any email need my attention?","Any mail waiting?","Is anyone in my inbox expecting an answer?",
+            "Which of the emails on screen need an answer?","What needs a reply in this inbox?","Please go through my mail and tell me who is waiting for an answer","Can you see which emails I still need to answer?",
+            "Pull up the emails that need a reply","What in my mail is urgent","Who am I keeping waiting in my inbox?","I need the list of emails that need answers","Could you check whether any emails need a reply?",
+            "What should I answer first in my inbox?","Which emails have questions for me?","Emails needing my answer","Are there any unanswered mails left?","Help me see which emails need answering","Find the emails I still need to answer",
+            "Which mail needs an answer the soonest?","Who's waiting on me in Outlook?","What did I miss by email since yesterday?","Show me what needs a reply in my Outlook inbox",
             "Which of my emails should I respond to first?","Is there any mail I still have to reply to?","Who emailed me and is still waiting?","Do I need to answer anything in my inbox?","What emails did I forget to answer?",
             "Look through my mail and find what I need to reply to","Any mail that needs a response today?","Did I forget to reply to someone in Outlook?","Which mails are waiting on my answer","Tell me what's important in my inbox right now",
             "Are there any emails that need me to do something?","What's urgent in Gmail?","Who wants something from me in my inbox?","I've been away, what did I miss in my email?","Emails to answer","What did I miss in Outlook while I was out?",
@@ -148,6 +153,11 @@ static class Program {
             "what in Gmail needs my attention","are any emails overdue for a response","emails that need answering","see if any mails need a reply","is anyone waiting for an email back from me"};
         var open=new[]{"what needs an answer","What needs an answer?","  what  needs a reply today ","who needs an answer","what needs answering please","Who is waiting for a reply from me?","who is waiting for an answer"};
         var others=new[]{
+            "Which email client is the best for urgent work","What do I need to do to add a mailbox in Outlook","Show me how to see unanswered emails","Is there a way to answer mails faster in Gmail","Do I need to restart Outlook",
+            "Can you respond to the urgent mails for me","Check the attachment in the important mail","Go to Gmail and reply to the pending ones","What does Omar want in his email","Who is waiting for the elevator","Tell Jane I missed her email",
+            "Please find Omar's email and answer it","Reschedule the meeting in Outlook with Jane","Is my mail important to them","What are the urgent care hours in my email","Star the emails that need a reply",
+            "Move the emails that need a reply to a folder","Put the unanswered emails in a list in Word","Remind me to check my inbox for urgent mail at 5","Which emails need a reply, and answer them for me",
+            "Look at my inbox and tell Omar what is urgent","Let me know in Teams which emails need an answer","What is new in the latest version of Outlook","Do my important emails sync to my phone",
             "Reply to the important email from my boss","Open the email that needs a reply","Which emails need a reply? Draft them","Get back to Jane by email","Find the missing attachment in my email",
             "Tell Omar by email that the meeting is important","Show me the inbox","List my emails","Add an important flag to my last email","Check my email settings","Do I have Outlook installed","What is my email signature",
             "Give me the email address of someone who can answer","Write down which emails need an answer in Notepad","Who invented email","What does an important email look like","Is there an answer key in the document",

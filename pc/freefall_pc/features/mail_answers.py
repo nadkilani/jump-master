@@ -94,7 +94,7 @@ _DAYS = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day"
 _HEADING = re.compile(r"(?:(?:expanded|collapsed|group(?: header| by)?|date)[\s:,]+)*(?:today|yesterday|tomorrow|" + _DAYS + r"|"
                       r"(?:earlier |later )?(?:this|last|next) (?:week|month|year)|(?:two|three) weeks ago|older|earlier|later|pinned|"
                       r"unread|flagged|no date|(?:january|february|march|april|may|june|july|august|september|october|november|"
-                      r"december)(?: \d{4})?|\d{4})(?:[\s,:(]+\d+(?: (?:items?|messages?|unread))?\)?)?(?:[\s,]+(?:expanded|collapsed))?", re.I)
+                      r"december)(?: \d{4})?|\d{4})(?:[\s,:(]+\d+(?: (?:items?|messages?|unread)(?:\(s\))?)?\)?)?(?:[\s,]+(?:expanded|collapsed))?", re.I)
 # An entry of a calendar says when it begins and ends.
 _EVENT = re.compile(r"\b\d{1,2}(?::\d\d(?: ?[ap]m)?| ?[ap]m) ?(?:to|until|-) ?\d{1,2}(?::\d\d| ?[ap]m)|\ball[- ]day\b", re.I)
 
@@ -197,14 +197,17 @@ def _message(r, items):
             lines.append([i])
     parts = [i for line in lines for i in sorted(line, key=lambda i: i["box"][0])]
     own = r["text"]
-    more = [] if len(own) >= 20 else [i for i in parts if i["text"] not in own]
+    whole = len(own) >= 20 and not any(i["text"] == own for i in parts)   # not only its subject or its address
+    more = [] if whole else [i for i in parts if i["text"] not in own]
     if more:
         for a in more:
             if any(a is not b and _shared(a, b, 0) > 3 and _shared(a, b, 1) > 0.5 * min(a["box"][3], b["box"][3]) for b in more):
                 return None
         pieces = ([own] if own else []) + [i["text"] for i in more]
         text = Mail(" \u00b7 ".join(pieces)[:MAX_MESSAGE])
-        text.sender = _first_name(pieces) if len(pieces) > 1 else ""
+        # A short name may be the sender or the subject: it has to be what stands first in the row too.
+        first = _first_name([i["text"] for i in parts])
+        text.sender = first if len(parts) > 1 and first in (_first_name(pieces), person(own)) else ""
         text.sender_first = False
         return text
     text = Mail(own)
@@ -370,11 +373,18 @@ _RISKY = re.compile(r"\b(password|passcode|pin|code|bank|account|wire|transfer|p
 _ASKS = re.compile(r"\?|\b(?:please|pls|plz|kindly|can (?:you|we|i)|could|would you|would like|will you|shall (?:we|i)|let (?:me|us|him|her|them) know|needs?|needed|want|wants|"
                    r"waiting|awaiting|wait for|confirm\w*|send|reply|respond|response|answer|rsvp|review|sign|approve\w*|approval|check|tell|give|share|fill|submit|"
                    r"return|bring|choose|pick|decide|register|complete|update me|remind\w*|must|should|have to|has to|asap|urgent\w*|due|deadline|required|"
-                   r"action|call|what|when|where|which|who|how|are you|do you|did you|is it|is there|any (?:chance|news|thoughts|update)|your (?:thoughts|input|"
+                   r"action|call|wonder\w*|are you|do you|did you|is it|is there|any (?:chance|news|thoughts|update)|your (?:thoughts|input|"
                    r"feedback|comments|view|decision)|look forward to|hear from you|get back to|finish|provide|pay)\b", re.I)
 _NO_ANSWER = re.compile(r"\b(?:no (?:need|action|reply|response|answer|further action)|(?:do not|don't|need not|not) (?:need to|have to|reply|respond|answer|"
-                        r"require|necessary|needed|required)|nothing (?:to do|needed|is needed|for you to do)|(?:just )?for your information|fyi only)\b", re.I)
+                        r"require|necessary|needed|required)|nothing (?:to do|needed|is needed|for you to do)|(?:just )?for your information|fyi only|"
+                        r"ignore (?:this|these|the|all|any|previous)|offer ends|save \d+ ?%|\d+ ?% off)(?!\w)", re.I)
+# What the sender will do, or did: "I will send it on Friday" asks for nothing, and Friday is not for you.
+_MINE = re.compile(r"(?<!shall )(?<!should )(?<!can )(?<!could )(?<!may )(?<!do )(?<!if )\b(?:i|we)(?:'ll|'ve|'m|'re| will| have| had| am| are)(?! (?:\w+ )?(?:need|want|expect|require|wait|ask|hop|look|have to|wonder|not )) \w+(?: \w+)?", re.I)
 _ENGLISH = re.compile(r"\b(?:the|to|you|is|for|and|your|our|are|we|this|that|with|have|my|from|until|off|by)\b", re.I)
+
+
+# Words for giving an answer, whatever the mail is about.
+_SAYING = re.compile(r"repl(?:y|ies)|answers?|respon(?:d|se)|confirm|tell|give|send|whether|know|with|about|your|them|their|they|when|what|which|that|back|sender", re.I)
 
 
 def _fold(text):
@@ -419,6 +429,8 @@ def deadline(said, text, quote):
     cue = _CUE.search(before)
     loose = re.match(_LOOSE + r"(?!\w)", when[0], re.I) and not re.search(r"(?<!\w)" + _SURE + r"(?!\w)", when[0], re.I)
     arrived = came and came.start() == when.start()
+    if any(m.end() <= when.start() and not _ASKS.search(_fold(text), m.end(), when.start()) for m in _MINE.finditer(_fold(text), low, high)):
+        return ""
     if (not cue and (loose or arrived)) or _NOT_DUE.search(before) or denied(text, low, high) is not None or len(when[0]) > 40:
         return ""
     return when[0].rstrip(" ,")
@@ -468,7 +480,9 @@ def borne_out(wants, text, by):
     price that the mail does not have?"""
     said, words = _fold(text), set(re.findall(r"\w+", _fold(text)))
     names = re.findall(r"(?<=[\w,'] )[A-Z][\w'-]+", wants)
-    return not (_ADDRESS.search(wants) or set(re.findall(r"\d+", wants)) - set(re.findall(r"\d+", text))
+    things = {w for w in re.findall(r"[^\W\d_]{4,}", _fold(wants)) if w not in _SMALL and not _SAYING.fullmatch(w)}
+    return not (len(things) >= 2 and not any(w[:4] in said for w in things) and _ENGLISH.search(text)
+                or _ADDRESS.search(wants) or set(re.findall(r"\d+", wants)) - set(re.findall(r"\d+", text))
                 or any(_fold(when[0]) not in _fold(by) for when in _WHEN.finditer(wants))
                 or any(_fold(name) not in words and _fold(name) not in said for name in names)
                 or any(step[0].lower() not in said for step in _RISKY.finditer(wants)))
@@ -489,7 +503,8 @@ def checked(item, messages):
         return None   # the mail itself says that it wants none
     by = deadline(item.get("by"), text, quote)
     # The words quoted must ask for something themselves (a "?" may stand right after them), or say by when.
-    if not by and not _ASKS.search(_fold(text), body(text, quote), min(quote[1] + 1, len(text))) and _ENGLISH.search(text):
+    asked = _MINE.sub(lambda m: " " * len(m[0]), _fold(text))
+    if not by and not _ASKS.search(asked, body(text, quote), min(quote[1] + 1, len(text))) and _ENGLISH.search(text):
         return None
     # A "not" just before the words stays with them: "no need to reply" does not ask for a reply.
     no = denied(text, low, quote[0])

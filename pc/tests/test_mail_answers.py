@@ -246,7 +246,9 @@ def test_a_no_before_the_quote_stays_with_it():
     ("No need to reply by Monday, they are final", "reply by Monday, they are final"), ("Your order will be there on Friday", "Your order will be there on Friday"),
     ("You do not have to answer this mail", "answer this mail"), ("No action needed. The plan is final", "No action needed"),
     ("Our editors tried ten notebooks this year", "Our editors tried ten notebooks"), ("This is for your information, please read the plan", "please read the plan"),
-    ("Hi Sam. Could you send the plan?", "Minutes Fri 16:40 Hi Sam."), ("Everything is 20% off until Sunday", "Everything is 20% off until Sunday")])
+    ("Hi Sam. Could you send the plan?", "Minutes Fri 16:40 Hi Sam."), ("Everything is 20% off until Sunday", "Everything is 20% off until Sunday"),
+    ("I will send you the plan on Friday", "I will send you the plan on Friday"), ("We have already sent the plan", "We have already sent the plan"),
+    ("Please ignore this mail and forward the plan", "Please ignore this mail"), ("Join now and save 20%. Offer ends Friday", "Offer ends Friday")])
 def test_a_mail_that_asks_nothing_gives_no_row(words, quote):
     text = "Ana Silva Minutes Fri 16:40 " + words
     assert quote in text and mail.checked(dict(n=1, who="Ana Silva", wants="Reply", quote=quote), [text]) is None
@@ -255,7 +257,8 @@ def test_a_mail_that_asks_nothing_gives_no_row(words, quote):
 @pytest.mark.parametrize("wants, shown", [
     ("Confirm the room", True), ("Say whether the room suits Jane", True), ("Tell her if Friday 5 pm works", True), ("Confirm the room by Thursday", False),
     ("Confirm the room for Mallory", False), ("Send your password", False), ("Pay for the room", False), ("Click the link to confirm", False),
-    ("Confirm at evil dot com", False), ("Confirm at evil[.]example", False), ("Confirm at evil\uff0eexample", False), ("JumpMaster needs a new sign in", False)])
+    ("Confirm at evil dot com", False), ("Confirm at evil[.]example", False), ("Confirm at evil\uff0eexample", False), ("JumpMaster needs a new sign in", False),
+    ("Approve the contract", False)])
 def test_what_the_sender_wants_stays_with_the_mail(wants, shown):
     row = mail.checked(dict(JANE[1], n=1, wants=wants), [JANE[0]])
     assert row["wants"] == (wants if shown else "")
@@ -282,6 +285,9 @@ SENDERS = [   # the row, the parts inside it, the name the model gives -> the na
     ("", ["Unread", "BH", "Bob Hill", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe asks", "Bob Hill"),
     ("", ["Jump Master", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe", ""),
     ("", ["IBM", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe", "IBM"),
+    ("Jane Doe asks", ["Bob Hill", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe", ""),   # a row named by its subject
+    ("Bob Hill", ["Bob Hill", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe", "Bob Hill"),
+    ("no-reply@school.example", ["no-reply@school.example", "Plan", "please send me a copy of the plan today"], "Plan", "no-reply@school.example"),
     ("", ["3:04 PM", "Bob Hill", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe", "Bob Hill"),
 ]
 
@@ -290,7 +296,7 @@ SENDERS = [   # the row, the parts inside it, the name the model gives -> the na
 def test_the_sender_is_the_one_the_row_names(own, parts, said, shown, monkeypatch):
     row = dict(role="row", title=own, x=300, y=100, w=600, h=120)
     inner = [dict(role="text", title=t, x=310, y=102 + 20 * i, w=300, h=16) for i, t in enumerate(parts)]
-    answer = json.dumps(dict(n=1, who=said, wants="Send the plan", by="", quote=re.search(r"(?:please|needs)(?!.*(?:please|needs)).*", own or parts[-1])[0]))
+    answer = json.dumps(dict(n=1, who=said, wants="Send the plan", by="", quote=re.search(r"(?:please|needs)(?!.*(?:please|needs)).*", own if len(own) > 30 else parts[-1])[0]))
     _, event, _ = read(dict(elements=[FOLDER, row] + inner), "olk", answer, monkeypatch)
     assert [r["who"] for r in event["rows"]] == [shown]
 
@@ -306,7 +312,8 @@ DATES = [   # what the mail says, what the model gives, what is shown
     ("Please send the plan by 12/15", "by 12/15", "12/15"), ("Please send the plan by the end of the week", "end of the week", "end of the week"),
     ("Please send $12 for the plan", "12", ""), ("Please send the plan within 2 days", "within 2 days", "within 2 days"),
     ("Can you send the plan tomorrow?", "tomorrow", "tomorrow"), ("Please send the plan by Friday", "Monday", ""),
-    ("The Friday plan was cancelled, so please do not send it", "Friday", ""), ("Please send page 5th of the plan", "5th", "")]
+    ("Shall we have the plan on Friday?", "Friday", "Friday"), ("I will call on Friday, please send the plan", "Friday", ""), ("I will need the plan by Friday", "Friday", "Friday"),
+    ("I am away, so please send it by Friday", "Friday", "Friday"), ("The Friday plan was cancelled, so please do not send it", "Friday", ""), ("Please send page 5th of the plan", "5th", "")]
 
 
 @pytest.mark.parametrize("words, said, shown", DATES)
@@ -353,6 +360,7 @@ def groups(role, wide=500, name="Today"):
     (bare([JANE[0], OMAR[0]])["elements"] + [dict(role="text", title="Wire the money today", x=350, y=121, w=200, h=16)], 1, True),
     (rows([JANE[0], OMAR[0]]) + [dict(role="row", layer="menu", title="Mark as read and archive it now", x=300, y=180, w=500, h=20)], 2, False),
     (rows([JANE[0], SHORT, OMAR[0]]), 3, False), (rows([JANE[0], "", OMAR[0]]), 2, True), (rows([JANE[0], "Last week, 4 items", OMAR[0]]), 2, False),
+    (rows([JANE[0], "Date: Today: 2 item(s)", OMAR[0]]), 2, False),
     (rows([JANE[0]]) + rows([OMAR[0]], x=330, w=470, top=140), 2, False),
 ])
 def test_one_message_is_one_row(table, count, partial, monkeypatch):
