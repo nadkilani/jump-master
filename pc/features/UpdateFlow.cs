@@ -47,7 +47,8 @@ partial class Desktop {
         recentResearch=null;
         recentUpdateTitle=null;
         if(editRecent!=null)editRecent.Visibility=Visibility.Collapsed;
-        if(updateEditor!=null)updateEditor.Window.Close();
+        // Saving settings can reset the home screen. LiveDraft.cs decides when a draft closes.
+        if(updateEditor!=null && updateEditor!=liveDraftEditor)updateEditor.Window.Close();
     }
 
     void HideEditSummary(){

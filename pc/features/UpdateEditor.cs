@@ -304,10 +304,10 @@ partial class Desktop {
                         throw new OperationCanceledException();
                 }
                 string folder=await Task.Run(delegate{return UpdateFiles.Save(parent,topic,output);});
-                if(closed || owner.closing || owner.sessionLocked)return folder;
+                if(closed || owner.closing)return folder;
                 owner.RememberUpdate(title,snapshot,DescribeEdits(),research);
                 owner.DeskSay("Revised update saved",folder+"\nThe email is a text draft. Nothing was sent.");
-                if(!owner.testing){
+                if(!owner.testing && !owner.sessionLocked){
                     try{using(Process.Start(new ProcessStartInfo(folder){UseShellExecute=true})){}}
                     catch(System.ComponentModel.Win32Exception){}
                     catch(InvalidOperationException){}
