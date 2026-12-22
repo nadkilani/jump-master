@@ -91,6 +91,13 @@ static class Program {
         Expect(u.Problem(vercel,"Enter the model name.",names)=="Enter the model name. This is for Vercel AI Gateway. Your tasks will use Google Gemini.","a problem at another service");
         u.Shown=vercel;u.Selected(vercel);
         Expect(u.Chosen==gemini && u.ToSave()[0]==gemini && u.ToSave().Contains(vercel),"tasks keep the chosen service");
+        // Not a dead end: the note names both, and the shown one can be taken although the list is on it already.
+        string note=u.TasksNote(names);
+        Expect(note.Contains("Your tasks will use Google Gemini.") && note.Contains("To use Vercel AI Gateway"),"the note while they differ");
+        u.Selected(vercel);
+        Expect(u.Chosen==gemini && u.TasksNote(names)!="","the list alone cannot say it");
+        u.UseShown();
+        Expect(u.Chosen==vercel && u.ToSave()[0]==vercel && u.TasksNote(names)=="","the shown service taken, and the note gone");
         u.Selected(openAi);
         Expect(u.Chosen==openAi,"another service picked afterwards");
         u.Selected(vercel);

@@ -38,7 +38,8 @@ partial class Desktop {
     };
     static readonly string[] CatalogVendors={"","","","","openrouter","","","","","vercel","",""};
 
-    string VendorNote(int v){
+    string VendorNote(int v){return (unsaved==null?"":unsaved.TasksNote(Names))+ServiceNote(v);}
+    string ServiceNote(int v){
         if(v==0)return "Offline demo runs a fixed example on a simulated screen, with no key or network.";
         if(v==7)return "Local commands read the app you choose on this PC, with no model or network.";
         if(v==VendorOllama || v==VendorLmStudio)return "Start your model on this PC, then enter its exact name above.";
@@ -266,6 +267,11 @@ partial class Desktop {
         if(ValidateSettings()!=null)throw new Exception("Two services refused: "+ValidateSettings());
         SaveSettings(next);
         if(next.Vendor!=3 || next.Models[9]!="m")throw new Exception("Save changed the service for tasks to "+Names[next.Vendor]);
+        // It is not a dead end: the note says which service tasks will use, and the button takes the shown one.
+        if(!Privacy.Text.StartsWith("Your tasks will use "+Names[3]) || useShown.Visibility!=Visibility.Visible)throw new Exception("Nothing says which service tasks will use: "+Privacy.Text);
+        useShown.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        SaveSettings(next);
+        if(next.Vendor!=9 || Privacy.Text.StartsWith("Your tasks") || useShown.Visibility==Visibility.Visible || Model.Text!="m")throw new Exception("The shown service could not be used for tasks");
         liveKeyBox.Password="made-up";
         Vendor.SelectedIndex=1;
         if(unsaved.Chosen!=1)throw new Exception("A service picked after that was not used");

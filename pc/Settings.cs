@@ -13,6 +13,7 @@ partial class Desktop {
     TextBox Model, Instructions;
     PasswordBox Secret;
     TextBlock Privacy;
+    Button useShown;   // seen only while Save shows another service than the one for tasks
     FrameworkElement modelField,keyField;
     CheckBox Speak, Marks, Startup;
 
@@ -46,13 +47,16 @@ partial class Desktop {
                 }
             };
             Privacy=Ui.Note("");
+            useShown=Ui.Secondary("Use this service","Use this service for tasks",delegate{unsaved.UseShown();ClearProblem();SelectVendor();});
+            useShown.HorizontalAlignment=HorizontalAlignment.Left;
+            useShown.Visibility=Visibility.Collapsed;
             modelField=Ui.Field("Model name",Model);
             keyField=Ui.Field("Key",Secret);
             // Save, Cancel and Esc all close Settings. Not IsVisibleChanged: that also fires when
             // the window is minimized to the tray, with Settings still open.
             System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty,typeof(UIElement))
                 .AddValueChanged(Prefs,delegate{if(Prefs.Visibility!=Visibility.Visible){unsaved=null;liveKeyBox.Clear();}});
-            return Ui.Rows(Ui.Field("Model service",Vendor),modelField,keyField,Privacy);
+            return Ui.Rows(Ui.Field("Model service",Vendor),modelField,keyField,Privacy,useShown);
         },delegate(Profile p){
             unsaved=new UnsavedServices(p.Vendor,p.Models,p.Keys,p.Addresses);
             Vendor.SelectedIndex=p.Vendor; SelectVendor();
@@ -126,6 +130,7 @@ partial class Desktop {
             Model.IsEnabled=v!=0 && v!=7; Secret.IsEnabled=TakesKey(v);
             modelField.Visibility=Show(Model.IsEnabled);keyField.Visibility=Show(Secret.IsEnabled);
             Privacy.Text=VendorNote(v);
+            useShown.Visibility=Show(unsaved!=null && unsaved.Chosen!=unsaved.Shown);
         }finally{syncingVendor=wasSyncing;}
     }
     void Store(){

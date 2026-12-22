@@ -107,6 +107,12 @@ class UnsavedServices {
         if(v!=Shown)Chosen=v;
         Shown=v;
     }
+    // While they differ: which service tasks will use, and how to use the shown one. "" otherwise.
+    public string TasksNote(string[] names){
+        return Chosen==Shown?"":"Your tasks will use "+names[Chosen]+". To use "+names[Shown]+" for them, press the button below. ";
+    }
+    // The person takes the shown service for tasks: it is in the list already, so the list cannot say it.
+    public void UseShown(){Chosen=Shown;}
     // A problem at a service that is not the chosen one names it, and says which one tasks will use.
     public string Problem(int v,string message,string[] names){
         return v==Chosen?message:message+" This is for "+names[v]+". Your tasks will use "+names[Chosen]+".";
