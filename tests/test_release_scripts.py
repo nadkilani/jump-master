@@ -41,13 +41,34 @@ def test_the_release_checks_every_exe_but_the_bundled_pythons(tmp_path):
 
 
 @needs_pwsh
-@pytest.mark.parametrize("today,stops", [("2029-09-30", False), ("2029-10-01", True)])
+@pytest.mark.parametrize("today,stops", [("2030-09-30", False), ("2030-10-01", True)])
 def test_the_engine_build_stops_once_its_python_is_out_of_support(tmp_path, today, stops):
     check = ENGINE[ENGINE.index("$python=") : ENGINE.index("if (Test-Path")]
     done = pwsh(f"function Get-Date {{ [datetime]'{today}' }}\n{check}\nWrite-Output 'goes on'", tmp_path)
     assert ("goes on" in done.stdout) is not stops, done.stderr
     assert (done.returncode != 0) is stops
     assert ("is out of support" in done.stderr) is stops
+
+
+@needs_pwsh
+@pytest.mark.parametrize("today,warns", [("2027-10-04", False), ("2027-10-05", True)])
+def test_the_engine_build_warns_once_windows_builds_of_its_python_end(tmp_path, today, warns):
+    check = ENGINE[ENGINE.index("$python=") : ENGINE.index("if (Test-Path")]
+    done = pwsh(f"function Get-Date {{ [datetime]'{today}' }}\n{check}\nWrite-Output 'goes on'", tmp_path)
+    assert done.returncode == 0 and "goes on" in done.stdout, done.stderr
+    assert ("last Windows build" in done.stdout + done.stderr) is warns
+
+
+def test_the_engine_and_the_msi_bundle_the_same_python():
+    """The two builds share scripts/brain-lock-windows.txt. A stale python3XX._pth name would leave
+    the runtime on python.org's own path file, without site-packages."""
+    version = re.search(r"\$python='([\d.]+)'", ENGINE).group(1)
+    sha = re.search(r"\$pythonHash='([0-9A-F]{64})'", ENGINE).group(1)
+    minor = ".".join(version.split(".")[:2])
+    assert set(re.findall(r"python(3\d\d)\b", ENGINE)) == {minor.replace(".", "")}
+    assert f"'--python-version','{minor}'" in ENGINE
+    msi = (ROOT / "clients/windows/packaging/build-msi.ps1").read_text(encoding="utf-8")
+    assert f'$PythonVersion = "{version}"' in msi and f'$PythonSha256 = "{sha.lower()}"' in msi
 
 
 def test_the_release_notes_state_the_bundled_python():
