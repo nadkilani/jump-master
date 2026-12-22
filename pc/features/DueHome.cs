@@ -91,6 +91,14 @@ partial class Desktop {
             if(!dueHome.IsVisible || dueHomeText.Text!="2 due this week. Next: problem set 4, tomorrow at "+at)throw new Exception("The home line is: "+dueHomeText.Text);
             if(TrySecond.IsVisible || GapBelow(TryFirst,Foot)<room-2)throw new Exception("The home line pushes the examples into the footer: "+GapBelow(TryFirst,Foot)+", was "+room);
             Snapshot(Theme.Look+"-"+Theme.Current.Name+"-home-due");
+            // With a web search offered as well, both stand above the footer.
+            int vendor=cfg.Vendor;string address=cfg.Addresses[VendorCustom],model=cfg.Models[VendorCustom];
+            try{
+                cfg.Vendor=VendorCustom;cfg.Addresses[VendorCustom]="http://127.0.0.1:9/v1";cfg.Models[VendorCustom]="m";
+                Prompt.Text=WebCheckSentence;await Settle();
+                if(!webCard.IsVisible || !dueHome.IsVisible || GapBelow(webCard,Foot)<0)throw new Exception("What is due and a web search do not fit on the home screen: "+GapBelow(webCard,Foot));
+            }finally{cfg.Vendor=vendor;cfg.Addresses[VendorCustom]=address;cfg.Models[VendorCustom]=model;Prompt.Clear();}
+            await Settle();
             // Asked again, the window that is open reads again.
             var open=dueWindow;OpenDue(null);await read();
             if(dueWindow!=open || asked!=2)throw new Exception("A second window opened, or nothing was read");
