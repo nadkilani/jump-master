@@ -6,6 +6,7 @@ real child process speaking the app-server protocol over stdio).
 """
 
 import asyncio
+import contextlib
 import json
 import os
 import stat
@@ -532,48 +533,34 @@ def test_tool_call_lines_stream_out_and_codex_gets_an_answer():
 
 
 CALL = {"callId": "c", "tool": "freefall_commands", "arguments": {"lines": ["press cmd+t"]}}
+CALLS = {
+    "the call": [{"id": 7, **note("item/tool/call", **CALL)}],
+    "its start": [note("item/started", item={"type": "dynamicToolCall", "id": "c", "tool": "freefall_commands"})],
+    "no call": [],
+}
 
 
-@pytest.mark.parametrize(
-    "message",
-    [
-        {"id": 7, **note("item/tool/call", **CALL)},
-        note("item/started", item={"type": "dynamicToolCall", "id": "c", "tool": "freefall_commands"}),
-    ],
-    ids=["the call", "its start"],
-)
-def test_a_request_for_words_only_has_no_tool_and_refuses_a_call(message):
+@pytest.mark.parametrize("calls", CALLS.values(), ids=CALLS)
+def test_a_request_for_words_only_has_no_tool_and_refuses_a_call(calls):
     """Each of the two ways a tool call arrives ends the request at once, with none of its lines."""
 
     async def turn(t):
-        await t.from_codex.put(message)
+        for message in calls:
+            await t.from_codex.put(message)
         await t.from_codex.put(note("item/agentMessage/delta", itemId="a", delta="Two rows."))
         await t.from_codex.put(note("turn/completed", turn={"id": "U", "status": "completed"}))
 
     async def consume(p):
-        p.offers_commands = False
-        chunks = []
-        with pytest.raises(ProviderError, match="does not allow"):
+        p.offers_commands, chunks = False, []
+        with pytest.raises(ProviderError, match="does not allow") if calls else contextlib.nullcontext():
             async for chunk in p.stream(MSGS):
                 chunks.append(chunk)
         return chunks
 
     chunks, t = run_memory(turn, consume)
-    assert chunks == []
+    assert chunks == ([] if calls else ["Two rows.\n"])
     start = next(m for m in t.sent if m.get("method") == "thread/start")["params"]
     assert start["dynamicTools"] == [] and "freefall_commands" not in json.dumps(start)
-
-
-def test_words_only_gives_the_words():
-    async def turn(t):
-        await t.from_codex.put(note("item/agentMessage/delta", itemId="a", delta="Two rows."))
-        await t.from_codex.put(note("turn/completed", turn={"id": "U", "status": "completed"}))
-
-    async def consume(p):
-        p.offers_commands = False
-        return [c async for c in p.stream(MSGS)]
-
-    assert run_memory(turn, consume)[0] == ["Two rows.\n"]
 
 
 def test_a_cancelled_request_is_cancelled_at_every_loop_step():

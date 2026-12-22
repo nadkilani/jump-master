@@ -144,12 +144,12 @@ Jump Master can list what is due in the next seven days, read from the calendar 
 
 ## What needs an answer
 
-With Outlook, Thunderbird or the browser your mail is open in chosen as the app and your inbox in view, type `what needs an answer`, `which emails need a reply`, `what did I miss in my mail` or a question like them that names your mail or inbox. Jump Master reads the mail list on the screen and shows who wants what, by when if the mail says so, and the words it was read from.
+With Outlook, Thunderbird or the browser your mail is open in chosen as the app and your inbox in view, type `what needs an answer`, `which emails need a reply`, `what did I miss in my mail` or a question like them that names your mail or inbox. Jump Master reads the mail list on the screen and shows the messages that seem to ask you for an answer, most pressing first, each in the words of the list.
 
 - It only reads. No mail is opened, marked, moved or sent. Only what the list itself shows is read: usually the sender, the subject and the first words. Older mails and the rest of a long mail are not, and the window says how many messages were read. When the screen does not look like a mail list (an open mail, a calendar, contacts), nothing is sent and Jump Master says so.
 - The words of the list go to the model service you chose, once, without a picture. You are asked before the first time. Some keys and passwords are recognised and taken out first, but a password in a sentence, a PIN or a one-time code is not, and it is sent with the other words of the list. **Local commands** cannot do this.
-- A row whose quoted words are not in the mail is left out, and the window says so. The sender is read from the row, and "Sender not clear" stands there when it cannot be told. The model can still miss a message or read one wrongly, so check the mail itself.
-- Locking the PC stops the reading. The list is not saved. It is gone when you close its window, and it closes when a task or Live shares a whole screen.
+- The model only chooses the messages. It can miss one or choose wrongly, so check the mail itself.
+- The list is not saved. It is gone when you close its window, and it closes when a task or Live shares a whole screen.
 
 ## Marks and pinned answers
 

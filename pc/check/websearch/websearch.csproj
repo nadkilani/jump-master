@@ -1,5 +1,4 @@
-<!-- Which sentences are a search of the web (pc/features/WebSearchRules.cs), and which ask what
-     needs an answer in the mail (MailRules.cs), on any OS: the
+<!-- Which sentences are a search of the web (pc/features/WebSearchRules.cs) or ask about the mail (MailRules.cs), on any OS: the
      same C# 5 source the app compiles, built for .NET 8 with the scripted cases in Program.cs.
      pc/tests/test_web_search.py builds and runs it. -->
 <Project Sdk="Microsoft.NET.Sdk">
