@@ -1,12 +1,24 @@
 Jump Master 0.5.20 for Windows 11 x64
 
+## Search the web from the home screen
+
+Type what you want looked up on the home screen, such as “hotel in Lisbon 12 to 15 February under $200 a night”. You see what will be shared first. Once you say yes, up to five browsers search side by side and fill in one table, with the page each answer came from.
+
+**Desks** now starts with examples for hotels, restaurants and flights. It never books or pays. When a site asks for a check that you’re a person, the desk stops and calls you: do the check yourself and hand it back, or open the site in your own browser. Some sites don’t allow automated tools, so look at a site’s terms if you use it often.
+
+## See what is due this week
+
+Copy the calendar link from Canvas into **Workspace, Today, Due this week**. From then on the home screen says what’s due next. No AI service is involved, and the link stays encrypted on your PC. The list doesn’t know what you’ve handed in.
+
 ## It asks before it sends, pays or deletes
 
-With the whole desktop shared, Jump Master could press Send, Pay or Delete in Live, or in a typed Drive task, without asking first. It now asks. It also asks before Order, Subscribe, Empty Recycle Bin, Restart and Shut down. If you switch to another app while it is asking, the step isn’t sent there. We recommend updating if you share your whole desktop.
+With the whole desktop shared, Jump Master could press Send, Pay or Delete in Live, or in a typed Drive task, without asking first. It now asks. It also asks before Order, Subscribe, booking a table or a room, handing in coursework, starting a timed test, making a link public, Empty Recycle Bin, Restart and Shut down. If you switch to another app while it is asking, the step isn’t sent there. We recommend updating if you share your whole desktop.
+
+It also asks less where nothing is at stake. A task that says “reply” or “submit” no longer asks at every step, and with Word as the shared app, typing a paragraph no longer asks.
 
 ## Teach it a task once
 
-After a Background task in one app, choose **Save as routine**. Next time, ask in your own words: “search for Ben in customers” finds the routine you saved as “search for Ana in customers”. You see every step first, and nothing runs until you say so. A routine stops where the app has changed and tells you which step.
+After a Background task in one app, choose **Save as routine**. Next time, ask in your own words: “search for Ben in customers” finds the routine you saved as “search for Ana in customers”. You see every step first, and nothing runs until you say so. A routine stops where the app has changed and tells you which step. Routines suit short tasks that search and open things. Most tasks that fill in a form can’t be saved yet.
 
 In Live, say “run my weekly report”. A card shows the steps, and **Allow once** starts them.
 
@@ -19,6 +31,8 @@ In Live, say “run my weekly report”. A card shows the steps, and **Allow onc
 ## Live follows you more closely
 
 A new request stops the one that’s running before its next step. Undo now counts actions you interrupted.
+
+Live now sees documents in Word, Excel, PowerPoint and Google’s editors as a picture, which goes to the AI service you chose. When it could read only part of a long list, such as your inbox, it knows that.
 
 ## More careful research
 
