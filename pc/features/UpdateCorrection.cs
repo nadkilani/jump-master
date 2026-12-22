@@ -549,7 +549,7 @@ partial class Desktop {
         int version=updateReviewVersion;
         var resolved=UpdateCorrection.Resolve(text,table);
         if(!resolved.Ok){
-            DeskSay("Check the change",resolved.Error);
+            DeskSay(resolved.Error);
             return;
         }
 
