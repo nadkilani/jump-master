@@ -1,11 +1,10 @@
 # Releasing Jump Master
 
-A release is three signed binaries (JumpMaster.exe, freefall-windows.exe, the MSI), the
-portable zip, SHA256SUMS.txt, and an update manifest signed with the update key. The
+A release is four signed files (JumpMaster.exe, freefall-windows.exe, JumpMasterPractice.exe,
+the MSI), the portable zip, SHA256SUMS.txt, and an update manifest signed with the update key. The
 ordinary build (`pc/package.ps1`, the Windows CI) stays unsigned. Only `pc/release.ps1`
-signs, and it stops with no release if anything is unsigned or does not verify.
-JumpMasterPractice.exe, the practice window, ships in the MSI and the zip but is not
-in the signed list yet.
+signs, and it stops with no release if any .exe of ours in the MSI or the zip is unsigned
+or does not verify. The bundled Python under `runtime` keeps python.org's own signatures.
 
 Until the two things below exist, the app's update check says "Updates are not set up
 in this build" and offers nothing. That is on purpose.
@@ -48,7 +47,7 @@ in this build" and offers nothing. That is on purpose.
 
        ./pc/release.ps1 -Version 0.5.0 -UpdateKey D:\keys\freefall-update.pem -Thumbprint <thumbprint>
 
-   (`FREEFALL_SIGN_THUMBPRINT` may give the thumbprint instead.) It builds, signs the two
+   (`FREEFALL_SIGN_THUMBPRINT` may give the thumbprint instead.) It builds, signs the three
    executables before they are packaged, builds the MSI and zip, signs the MSI, checks
    with `signtool verify /pa` and `Get-AuthenticodeSignature` that every signature is
    valid, timestamped and from this certificate, checks that the copies inside the MSI
@@ -58,7 +57,7 @@ in this build" and offers nothing. That is on purpose.
    prerelease) and upload every file in `dist\release`, unchanged:
    `JumpMaster-Setup-x64.msi`, `JumpMaster-Portable-x64.zip`, `SHA256SUMS.txt`,
    `freefall-update.json`, `freefall-update.json.sig`.
-5. From another PC, run `signtool verify /pa` on the downloaded MSI and on both
+5. From another PC, run `signtool verify /pa` on the downloaded MSI and on the three
    executables in the portable zip, and check SHA256SUMS.txt.
 
 ## Install, upgrade and uninstall on a clean Windows 11 machine
