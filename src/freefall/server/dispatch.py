@@ -853,7 +853,8 @@ class SessionBrain(Brain):
 
     async def raw(self, lines, rects=None, table=None):
         """Run direct command lines. `rects`: line index -> (x, y, w, h), the
-        rectangle of the element a `step` line points at, in frame pixels."""
+        rectangle of the element a `step` line points at, in frame pixels.
+        `named_target` (Brain), when set, is what the one line clicks."""
         frame = self.ring.newest()
         if not frame or not lines:
             raise ValueError("need a frame and at least one command")
@@ -885,6 +886,8 @@ class SessionBrain(Brain):
                         # client pushed, not the one the batch started with.
                         newest = self.ring.newest() or frame
                         self.table = await self.elements.wait_for(newest.seq, frame.width, frame.height)
+                    else:
+                        await self._read_gate_table(self.ring.newest() or frame)
                     t = self.clock.now()
                     await self._dispatch(cmd, ActionTiming(1, i, cmd.raw, frame.t, t, t, t, t), frame)
                     last = self.timings[-1].extra

@@ -485,6 +485,7 @@ class Brain:
         user_idle: Callable[[], float] | None = None,
         pointer=None,
         elements=None,
+        gate_elements=None,
         app_notes=None,
         front_app: FrontApp | None = None,
         frames_held: Callable[[], tuple[str, float] | None] | None = None,
@@ -523,6 +524,12 @@ class Brain:
         # None = no tables here, coordinates only.
         self.elements = elements
         self.table = None  # the table shown to the model this turn
+        # Tables the model is not shown, for the safety gate alone: the whole
+        # desktop, where a click is a pixel click (`_seen`). `named_target`:
+        # the control a direct pixel click was looked up as (Live).
+        self.gate_elements = gate_elements
+        self.gate_table = None
+        self.named_target: dict | None = None
         # Where the pointer and keyboard focus will be once the lines assessed
         # so far have run (safety gate targets, `_plan`), and where the
         # held mouse button went down.
@@ -956,7 +963,31 @@ class Brain:
 
     def _hit(self, x: int, y: int) -> dict | None:
         """The smallest element of this turn's table under a point, or None."""
-        table = self.table
+        return self._hit_in(self.table, x, y)
+
+    async def _read_gate_table(self, frame: Frame) -> None:
+        """Take the newest table for the gate. The wait is short: an older
+        one still names nearly every control, and this runs before each line."""
+        if self.gate_elements is not None:
+            self.gate_table = await self.gate_elements.wait_for(frame.seq, frame.width, frame.height, timeout=0.1)
+
+    def _seen(self, cmd: Command) -> list[dict]:
+        """What a pixel click, a drop or the mouse button lands on, as far as
+        anything but the planner's own table can tell (gate.assess `seen`)."""
+        v, a = cmd.verb, cmd.args
+        if v in ("click", "double") and "x" in a:
+            at = (a["x"], a["y"])
+        elif v == "drag":
+            at = (a["x2"], a["y2"])
+        elif v in ("hold", "release") and a.get("key") in ("mouse", "all"):
+            at = self._pointer_at
+        else:
+            return []
+        hit = self._hit_in(self.gate_table, *at) if at is not None and self.table is None else None
+        return [el for el in (hit, self.named_target) if el]
+
+    @staticmethod
+    def _hit_in(table, x: int, y: int) -> dict | None:
         if table is None:
             return None
         hits = [
@@ -1076,6 +1107,7 @@ class Brain:
         this one may have sent keys elsewhere (`keeps_app`); then None for the
         rest of the turn."""
         v, a = cmd.verb, cmd.args
+        seen = self._seen(cmd)
         held = frozenset(self._planned_held)
         app, focus_before = self._plan_app, self._focus
         out: list[dict | None] = []
@@ -1136,7 +1168,8 @@ class Brain:
             hit = None
         if not keeps_app(cmd, hit, focus_before, held, self.clicks_keep_app()):
             self._plan_app = None
-        return {"targets": targets, "held": held, "app": app}
+        plan = {"targets": targets, "held": held, "app": app}
+        return plan | {"seen": seen} if seen else plan
 
     async def _let_go_before_exit(self, why: str) -> None:
         """A run is ending (done, early done, max turns, timeout, an
@@ -2030,6 +2063,7 @@ class Brain:
         # after the frame); none when the client sends no tables or its newest
         # one is for another frame size.
         self.table = await self.elements.wait_for(frame.seq, frame.width, frame.height) if self.elements else None
+        await self._read_gate_table(frame)
         # A new turn: lines that move focus have run, and client_focus() reads
         # their time against the client's reports instead.
         self._client_stale = False

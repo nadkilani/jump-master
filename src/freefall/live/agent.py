@@ -410,6 +410,19 @@ def _target_name(found: list[Found | None]) -> str:
     return rn[1].strip() if rn is not None else ""
 
 
+def _gate_target(found: list[Found | None]) -> dict | None:
+    """What a pointer line was looked up as, for the safety gate: the control
+    it lands on (a drag: the one it drops on), or the words the model described
+    it with when only a picture showed it."""
+    last = found[-1] if found else None
+    if last is None or not last.label:
+        return None
+    # resolve.describe() does not escape a quote: button 'Don't Save'.
+    m = re.fullmatch(r"(\S+) '(.*)'", last.label, re.S)
+    role, name = m.groups() if m else role_and_name(last.label) or (last.role or "control", last.label)
+    return {"role": role, "title": name.strip()}
+
+
 def same_named_target(a: str, b: str) -> bool:
     """Whether two element names refer to the same named control: identical
     words, or one (at least two words) is a leading prefix of the other.
@@ -1147,6 +1160,7 @@ class LiveAgent:
         # Set by a spoken "stop" until the user speaks again: the agent's
         # voice is dropped and its tool calls (duplex ones come late) refused.
         self.heard_stop = False
+        self.line_target: dict | None = None  # what the act line now in live_act clicks (_gate_target)
         self.checks = True  # set in start(): whether `check` is offered (answers_checks)
         # Per stream ("audio", "frame"): since when every send has failed.
         self._failing_since: dict[str, float] = {}
@@ -2693,7 +2707,11 @@ class LiveAgent:
                         if getattr(self, "typed_requests", 0) != request_epoch:
                             self._count_undoable(ran)
                             return {"ok": False, "done": done, "error": BARGED_IN}
-                        out = await self.s.live_act([resolved])
+                        self.line_target = _gate_target(self._resolved_targets)
+                        try:
+                            out = await self.s.live_act([resolved])
+                        finally:
+                            self.line_target = None
                         status = out[-1] if out else "no result"
                         if not status.rstrip().endswith("(error: stale_target)") or attempt == STALE_RETRIES:
                             break
