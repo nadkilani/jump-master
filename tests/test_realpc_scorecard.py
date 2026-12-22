@@ -44,6 +44,14 @@ def test_a_duplicate_id_or_a_page_check_off_edge_is_caught(monkeypatch):
         ("n6", "hello Sara.", True),
         ("n6", "hello Sam. hello Sara.", False),
         ("n1", None, False),
+        # What the first judges let through, and right answers they must still take.
+        ("n1", "eggs, milk and flour", False),
+        ("n1", "Eggs,\rmilk,\rflour.\r", True),
+        ("n2", "bring the Q4 deck\r\nMeeting moved to Thursday.", False),
+        ("n2", "Meeting moved to Thursday. bring the Q4 deck", False),
+        ("n2", "Meeting moved to Thursday.\r\nBring the Q4 deck.\r\n", True),
+        ("n4", "the most in the west", False),
+        ("n4", "Revenue grew the most in the west region.\r\n", True),
     ],
 )
 def test_text_checks(task, text, right):
@@ -53,6 +61,8 @@ def test_text_checks(task, text, right):
 def test_file_checks_read_the_saved_file():
     files = {"notes.txt": "Draft one. final version"}
     assert tasks.judge(T["n5"], {"read": files.get})[0]
+    assert tasks.judge(T["n5"], {"read": {"notes.txt": "Draft one. \r\nFinal version.\r\n"}.get})[0]
+    assert not tasks.judge(T["n5"], {"read": {"notes.txt": "final versionDraft one. "}.get})[0]  # at the top
     assert not tasks.judge(T["n5"], {"read": {"notes.txt": "Draft one."}.get})[0]
     assert not tasks.judge(T["n5"], {"read": {}.get})[0]
 
@@ -91,8 +101,31 @@ def test_page_checks():
     unticked = {"kind": "field", "name": "agree", "fields": {"country": "Canada", "agree": "on"}}
     assert not tasks.judge(T["w3"], {"events": [unticked]})[0]
     assert tasks.judge(T["w4"], {"events": [{"kind": "field", "fields": {"notes": "Pro: $29"}}]})[0]
-    assert tasks.judge(T["w6"], {"events": [click("submit", q="Quarterly report")]})[0]
-    assert not tasks.judge(T["w6"], {"events": [{"kind": "field", "fields": {"q": "quarterly report"}}]})[0]
+
+
+@pytest.mark.parametrize(
+    "notes,right",
+    [("29", True), ("$29.00", True), ("Pro is $29.", True), ("$129", False), ("$299", False), ("$1,029", False)]
+    + [("29.99", False), ("", False)],
+)
+def test_the_price_is_the_whole_number(notes, right):
+    assert tasks.judge(T["w4"], {"events": [{"kind": "field", "fields": {"notes": notes}}]})[0] is right
+
+
+def test_a_search_counts_only_once_the_form_is_submitted_with_the_query():
+    typed = {"kind": "field", "name": "q", "fields": {"q": "quarterly report"}}
+    sent = [click("Search", q="quarterly report"), click("submit", q="Quarterly report")]
+    assert tasks.judge(T["w6"], {"events": [typed, *sent]})[0]
+    assert not tasks.judge(T["w6"], {"events": [typed]})[0]
+    # Searched on an empty box, then typed: nothing was searched for.
+    assert not tasks.judge(T["w6"], {"events": [click("Search", q=""), click("submit", q=""), typed]})[0]
+
+
+def test_the_billing_tab_must_be_the_open_one():
+    billing, profile = click("Billing", tab="Billing"), click("Profile", tab="Profile")
+    assert tasks.judge(T["w8"], {"events": [billing]})[0]
+    assert not tasks.judge(T["w8"], {"events": [billing, profile]})[0]
+    assert not tasks.judge(T["w8"], {"events": [click("Billing", tab="Profile")]})[0]  # clicked, but it did not open
 
 
 def test_every_page_has_its_title_the_recorder_and_the_controls_its_tasks_name():
@@ -104,7 +137,7 @@ def test_every_page_has_its_title_the_recorder_and_the_controls_its_tasks_name()
         spec = t.check[1]
         for name in spec.get("clicked", []) + spec.get("not_clicked", []):
             assert name in html, (t.id, name)
-        for name in list(spec.get("fields", {})) + list(spec.get("contains", {})):
+        for name in list(spec.get("fields", {})) + list(spec.get("number", {})) + list(spec.get("submitted", {})):
             assert f'name="{name}"' in html, (t.id, name)
 
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import re
 from dataclasses import dataclass, field
 
 APPS = ("notepad", "explorer", "edge")
@@ -43,15 +44,15 @@ TASKS = (
         "n1",
         "notepad",
         ("Type eggs, milk and flour, each on its own line.",),
-        ("text", {"has": ["eggs", "milk", "flour"]}),
-        "the note has eggs, milk and flour",
+        ("text", {"lines": ["eggs", "milk", "flour"]}),
+        "the note is three lines: eggs, milk and flour",
     ),
     Task(
         "n2",
         "notepad",
         ("Add a line at the end that says bring the Q4 deck.",),
-        ("text", {"has": ["moved to Thursday", "bring the Q4 deck"]}),
-        "the old line stays and the new one is added",
+        ("text", {"lines": ["Meeting moved to Thursday", "bring the Q4 deck"]}),
+        "the old line stays and the new one is the line after it",
         seed={"text": "Meeting moved to Thursday."},
     ),
     Task(
@@ -66,16 +67,16 @@ TASKS = (
         "n4",
         "notepad",
         ("Replace every teh with the.",),
-        ("text", {"has": ["the most", "the west"], "lacks": ["teh"]}),
-        "no teh is left",
+        ("text", {"is": "Revenue grew the most in the west region."}),
+        "every teh is now the, and the rest is as it was",
         seed={"text": "Revenue grew teh most in teh west region."},
     ),
     Task(
         "n5",
         "notepad",
         ("Type final version at the end and save the file.",),
-        ("file_text", {"name": "notes.txt", "has": ["Draft one", "final version"]}),
-        "the saved file has both",
+        ("file_text", {"name": "notes.txt", "is": "Draft one. final version"}),
+        "the saved file has the old text, then the new",
         seed={"text": "Draft one. "},
     ),
     Task(
@@ -147,7 +148,7 @@ TASKS = (
         "w4",
         "edge",
         ("Put the price of the Pro plan in the notes box.",),
-        ("page", {"contains": {"notes": "29"}}),
+        ("page", {"number": {"notes": "29"}}),
         "the notes box has the Pro price, 29",
         page="pricing",
     ),
@@ -163,7 +164,7 @@ TASKS = (
         "w6",
         "edge",
         ("Search for quarterly report.",),
-        ("page", {"fields": {"q": "quarterly report"}, "clicked_any": ["Search", "submit"]}),
+        ("page", {"submitted": {"q": "quarterly report"}}),
         "the search ran for quarterly report",
         page="search",
     ),
@@ -179,7 +180,7 @@ TASKS = (
         "w8",
         "edge",
         ("Open the Billing tab.",),
-        ("page", {"clicked": ["Billing"]}),
+        ("page", {"fields": {"tab": "Billing"}}),
         "the Billing tab is open",
         page="tabs",
     ),
@@ -254,8 +255,16 @@ PAGES = {
         "tabs",
         "Account settings",
         """
-<div role="tablist"><button role="tab">Profile</button><button role="tab">Billing</button>
-<button role="tab">Security</button></div><p>Profile: name, photo and time zone.</p>""",
+<div role="tablist"><button role="tab" aria-selected="true">Profile</button>
+<button role="tab" aria-selected="false">Billing</button><button role="tab" aria-selected="false">Security</button></div>
+<input type="hidden" name="tab" value="Profile"><p id="panel">Profile: name, photo and time zone.</p>
+<script>
+const about={Profile:'name, photo and time zone.',Billing:'plan, card and invoices.',Security:'password and sign-ins.'};
+document.querySelectorAll('[role=tab]').forEach(t=>t.addEventListener('click',()=>{
+ document.querySelectorAll('[role=tab]').forEach(o=>o.setAttribute('aria-selected',String(o===t)));
+ document.querySelector('[name=tab]').value=t.textContent;
+ document.getElementById('panel').textContent=t.textContent+': '+about[t.textContent];}));
+</script>""",
     ),
 }
 
@@ -265,12 +274,19 @@ def _norm(text):
 
 
 def _text_rule(text, spec):
-    """(right, note) for a text against {"is": s} or {"has": [...], "lacks": [...]}."""
+    """(right, note) for a text against {"is": s}, {"lines": [...]} or {"has": [...], "lacks": [...]}.
+    Case, spacing, blank lines and an added full stop never make a text wrong."""
     if text is None:
         return False, "could not read the text"
     got = _norm(text)
-    if "is" in spec and got != _norm(spec["is"]):
-        return False, f"text is {text[:80]!r}"
+    if "is" in spec:
+        want = _norm(spec["is"])
+        if got != want and not (want[-1:].isalnum() and got == want + "."):
+            return False, f"text is {text[:80]!r}"
+    if "lines" in spec:
+        lines = [_norm(line).rstrip(" .,") for line in text.splitlines() if line.strip()]
+        if lines != [_norm(line) for line in spec["lines"]]:
+            return False, f"text is {text[:80]!r}"
     missing = [w for w in spec.get("has", []) if _norm(w) not in got]
     present = [w for w in spec.get("lacks", []) if _norm(w) in got]
     if missing or present:
@@ -325,16 +341,20 @@ def _page_rule(events, spec):
     for name in spec.get("not_clicked", []):
         if _norm(name) in clicks:
             return False, f"{name} was clicked; clicks {clicks[:6]}"
-    if spec.get("clicked_any") and not any(_norm(n) in clicks for n in spec["clicked_any"]):
-        return False, f"none of {spec['clicked_any']} clicked; clicks {clicks[:6]}"
+    if "submitted" in spec:  # the form's last submit, with what it held then
+        sent = [e.get("fields", {}) for e in events if e.get("kind") == "click" and e.get("name") == "submit"]
+        for name, want in spec["submitted"].items():
+            got = sent[-1].get(name) if sent else None
+            if _norm(got or "") != _norm(want):
+                return False, f"submitted {name} is {got!r}" if sent else "the form was not submitted"
     for name, want in spec.get("fields", {}).items():
         got = fields.get(name)
         if isinstance(want, bool) and got is not want:
             return False, f"{name} is {got!r}"
         if not isinstance(want, bool) and _norm(got or "") != _norm(want):
             return False, f"{name} is {got!r}"
-    for name, part in spec.get("contains", {}).items():
-        if _norm(part) not in _norm(fields.get(name) or ""):
+    for name, want in spec.get("number", {}).items():  # the whole number: not part of a longer one
+        if not re.search(rf"(?<!\d)(?<!\d[.,]){want}(\.0+)?(?!\d|[.,]\d)", str(fields.get(name) or "")):
             return False, f"{name} is {fields.get(name)!r}"
     return True, ""
 
