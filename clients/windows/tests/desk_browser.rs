@@ -10,6 +10,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use freefall_client_core::backend::{AxAction, Backends};
@@ -118,6 +119,8 @@ Europe.<br>Second line.</p>
 <p style="display:none">Hidden by display</p>
 <p style="visibility:hidden">Hidden by visibility</p>
 <p aria-hidden="true">Hidden from readers</p>
+<p>Example Inn <span role="img" aria-label="4.6 out of 5 stars"><span aria-hidden="true">4.6/5</span></span><i aria-hidden="true">star_icon</i></p>
+<div aria-hidden="true"><b>$54</b> <span>3-star hotel</span></div>
 <p><label>Password <input type=password value="hunter2"></label></p>
 <p><label>Name <input value="typed value"></label> <textarea>draft words</textarea></p>
 <p><select><option>Red</option><option selected>Green</option></select></p>
@@ -126,10 +129,26 @@ Europe.<br>Second line.</p>
 <iframe src="/inner-text" style="width:400px;height:60px;border:0"></iframe>
 <script>var never='script words';
 document.getElementById('host').attachShadow({mode:'open'}).innerHTML='<p>Shadow words</p>';</script>
-<div style="height:2400px"></div>
+<div aria-hidden="true" style="height:2400px"><p>7 rooms</p></div>
 <p>The price is 12 USD</p>
 </body>"#;
 const INNER_TEXT: &str = "<!doctype html><meta charset=utf-8><body style=\"margin:0\"><p>Frame words</p>";
+
+/// A made-up check for a person, over the page or not, and what of the desk's input reaches the page.
+const ASKED: &str = r#"<!doctype html><meta charset=utf-8><title>Rates</title><body style="margin:0"><h1>Rates</h1>
+<input id=name style="position:absolute;left:100px;top:200px;width:300px;height:40px">
+<button id=go style="position:absolute;left:100px;top:100px;width:200px;height:60px">Show</button>
+<div style="position:absolute;left:100px;top:300px;width:300px;height:80px"><iframe src="https://www.google.com/recaptcha/api2/anchor?k=x" width=300 height=74></iframe></div>
+<div id=w style="position:absolute;left:100px;top:450px;width:300px;height:65px"></div>
+<div class="geetest_slider" style="position:absolute;left:100px;top:550px;width:300px;height:60px;background:#ddd"></div>
+<script>
+var h=document.createElement('div');h.attachShadow({mode:'closed'}).innerHTML='<div style="height:65px;background:#ccc"></div>';
+h.insertAdjacentHTML('beforeend','<input type=hidden name=cf-turnstile-response>');w.append(h);
+window.got=[];
+['mousemove','mousedown','mouseup','wheel','keydown','keyup','input'].forEach(function(k){addEventListener(k,function(){got.push(k);document.documentElement.dataset.got=got.join(' ');},true);});
+function ask(){got.push('ASKED');document.documentElement.dataset.got=got.join(' ');var s=document.createElement('section');s.id='check';s.style='position:fixed;inset:0;background:#fff';
+s.innerHTML='<p>Verify that you are a human</p><button>I am here</button>';document.body.append(s);}
+</script>"#;
 
 fn serve() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -154,6 +173,7 @@ fn serve() -> u16 {
                     Some("/small") => SMALL,
                     Some("/edit") => EDIT,
                     Some("/many") => MANY,
+                    Some("/asked") => ASKED,
                     Some("/text") => TEXT,
                     Some("/inner-text") => INNER_TEXT,
                     _ => HOME,
@@ -201,6 +221,8 @@ struct Running {
     child: Child,
     profile: PathBuf,
     endpoint: String,
+    /// Held until the browser has ended (`launch`).
+    _turn: MutexGuard<'static, ()>,
 }
 
 impl Drop for Running {
@@ -212,6 +234,10 @@ impl Drop for Running {
 }
 
 fn launch(browser: &PathBuf) -> Running {
+    // One browser at a time. On a Windows machine that has just started, four
+    // together left some without an answer for more than 20 seconds.
+    static TURN: Mutex<()> = Mutex::new(());
+    let turn = TURN.lock().unwrap_or_else(|failed| failed.into_inner());
     // One profile for each browser this file starts. Two with the same folder
     // would be one browser: the second start hands its page to the first and ends.
     static STARTED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -258,6 +284,7 @@ fn launch(browser: &PathBuf) -> Running {
         child,
         profile,
         endpoint,
+        _turn: turn,
     }
 }
 
@@ -835,7 +862,14 @@ fn a_desk_reads_the_text_of_its_page_from_the_top_of_the_view() {
         ],
         "{text}"
     );
-    for shown in ["Password", "Name", "Shadow words", "Frame words", "The price is 12 USD"] {
+    for shown in [
+        "Password",
+        "Name",
+        "4.6/5",
+        "Shadow words",
+        "Frame words",
+        "The price is 12 USD",
+    ] {
         assert!(text.contains(shown), "{shown:?} in {text}");
     }
     for never in [
@@ -847,9 +881,65 @@ fn a_desk_reads_the_text_of_its_page_from_the_top_of_the_view() {
         "notes in an editor",
         "script words",
         "Hidden",
+        "7 rooms",
+        "$54",
+        "3-star",
+        "star_icon",
     ] {
         assert!(!text.contains(never), "{never:?} in {text}");
     }
+    // Figures the page draws and hides from screen readers. A rating is read only when it is one, whole and in
+    // sight; a price never is, since what is left of it can be another number.
+    let slides = |hidden: &str| {
+        format!(
+            "<div style='width:300px;overflow:hidden;position:relative'><div style='width:600px;transform:translateX(-300px)'>\
+             <div style='float:left;width:300px'><b aria-hidden=true>{hidden}</b></div><div style='float:left;width:300px'>Casa Azul</div></div></div>"
+        )
+    };
+    for (page, want) in [
+        // A price for screen readers, and the same one drawn in parts.
+        (
+            "<p>Lamp <span><span style='position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)'>$12.99</span>\
+             <span aria-hidden=true><sup>$</sup><span>12</span><sup>99</sup></span></span></p>"
+                .to_string(),
+            "Lamp\n$12.99",
+        ),
+        ("<p>Chair $49<sup aria-hidden=true>95</sup></p>".to_string(), "Chair $49"),
+        ("<p>Desk $<b aria-hidden=true>4.5</b></p>".to_string(), "Desk $"),
+        ("<p>Rug <b aria-hidden=true>4.5</b><b>99 USD</b></p>".to_string(), "Rug 99 USD"),
+        (slides("$54"), "Casa Azul"),
+        (slides("4.1"), "Casa Azul"),
+        (
+            "<div style='position:relative'><p>Casa Azul</p><b aria-hidden=true style='position:absolute;top:0;left:0'>3.9</b>\
+             <p style='position:absolute;top:0;left:0;margin:0;width:200px;height:40px;background:#fff'></p></div>"
+                .to_string(),
+            "Casa Azul",
+        ),
+        (
+            "<p>Inn <span style='position:absolute;clip:rect(0,0,0,0)'>4.6 out of 5</span><b aria-hidden=true>4.6</b></p>".to_string(),
+            "Inn\n4.6 out of 5",
+        ),
+        ("<p>Inn <b aria-hidden=true style='opacity:0'>4.6</b></p>".to_string(), "Inn"),
+        (
+            "<p>Inn <span role=img aria-label='4.6 stars'><b aria-hidden=true>4.6</b></span>(294)</p>".to_string(),
+            "Inn 4.6 (294)",
+        ),
+        (
+            "<div style='position:relative'>Inn <b aria-hidden=true>4.6</b><a href='/' style='position:absolute;inset:0'></a></div>".to_string(),
+            "Inn 4.6",
+        ),
+        (
+            "<div style='height:1500px'></div><p>Inn <b aria-hidden=true>4.6</b></p>".to_string(),
+            "Inn 4.6",
+        ),
+    ] {
+        d.look
+            .eval(&format!("document.body.innerHTML={},1", json!(page)))
+            .unwrap();
+        d.table();
+        assert_eq!(d.b.ax.page_text().as_deref(), Some(want), "{page}");
+    }
+    d.open(&format!("http://127.0.0.1:{port}/text"), "Portugal");
     // Typed into a field: still not in the text.
     d.look
         .eval("document.querySelector('input:not([type])').value='Ada typed'")
@@ -869,4 +959,139 @@ fn a_desk_reads_the_text_of_its_page_from_the_top_of_the_view() {
             .is_err()
     );
     assert_eq!(d.b.ax.page_text(), None);
+}
+
+#[test]
+fn no_input_of_a_desk_reaches_a_check_for_a_person() {
+    let Some(browser) = find_browser() else {
+        assert!(
+            std::env::var("FREEFALL_DESK_E2E").is_err(),
+            "FREEFALL_DESK_E2E is set and no browser was found"
+        );
+        eprintln!("no Edge or Chromium found: the desk test did not run");
+        return;
+    };
+    let port = serve();
+    let running = launch(&browser);
+    let url = format!("http://127.0.0.1:{port}/asked");
+    let mut d = Desk::at(&running);
+    d.open(&url, "Rates");
+    // The desk's own world has the page's elements and not its functions, so the page is worked through them.
+    let got = |d: &mut Desk| -> String {
+        std::thread::sleep(Duration::from_millis(150));
+        let read = d.look.eval("document.documentElement.dataset.got||''").unwrap();
+        read.as_str().unwrap().to_string()
+    };
+    let held = |r: Result<&'static str, String>, what: &str| {
+        let why = r.expect_err(what);
+        assert_eq!(
+            why, "person_check: 127.0.0.1 asks for a check that you are a person",
+            "{what}"
+        );
+    };
+    let at = |x: f64, y: f64| PlannedEvent::MouseMove { x, y };
+    let down = || PlannedEvent::MouseDown { button: Button::Left };
+    let up = || PlannedEvent::MouseUp { button: Button::Left };
+    let typed = || PlannedEvent::Unicode { text: "Ada".into() };
+
+    // The form works. The boxes on it are a check's own, one known by its frame, one, closed to
+    // scripts, by the field for its answer and one by its class: a pointer may pass, a press may not.
+    let owner = d.owner;
+    d.b.input
+        .post(
+            &[at(200.0, 220.0), down(), up(), typed()],
+            Mode::Background,
+            Some(owner),
+        )
+        .unwrap();
+    for y in [340.0, 480.0, 580.0] {
+        d.b.input.post(&[at(200.0, y)], Mode::Background, Some(owner)).unwrap();
+        held(
+            d.b.input.post(&[down(), up()], Mode::Background, Some(owner)),
+            "a press on a check's box",
+        );
+        d.b.input.release_all().unwrap();
+    }
+    let before = got(&mut d);
+    assert!(before.ends_with("input") || before.ends_with("mousemove"), "{before}");
+    assert_eq!(before.matches("mousedown").count(), 1, "{before}");
+
+    // One that comes up between two events of a line, and every kind of input after it.
+    d.look
+        .eval("var s=document.createElement('script');s.textContent=\"go.addEventListener('mousedown',ask)\";document.body.append(s),1")
+        .unwrap();
+    held(
+        d.b.input.post(
+            &[at(200.0, 130.0), down(), at(240.0, 130.0), up()],
+            Mode::Background,
+            Some(owner),
+        ),
+        "a drag that a check came up in",
+    );
+    for (what, events) in [
+        ("a move", vec![at(300.0, 300.0)]),
+        ("a press", vec![down()]),
+        ("a scroll", vec![PlannedEvent::Scroll { dx: 0, dy: 700 }]),
+        ("text", vec![typed()]),
+        ("a key", vec![PlannedEvent::KeyDown { key: "down".into() }]),
+        ("Tab", vec![PlannedEvent::KeyDown { key: "tab".into() }]),
+    ] {
+        held(d.b.input.post(&events, Mode::Background, Some(owner)), what);
+        d.b.input.release_all().unwrap();
+    }
+    let button = d.find("button", "I am here");
+    held(d.b.ax.act(owner, &button, &AxAction::Press), "a press by its number");
+    held(d.b.ax.act(owner, &button, &AxAction::Focus), "a focus by its number");
+    let after = got(&mut d);
+    assert!(after.ends_with("ASKED"), "something reached the check: {after}");
+
+    // Leaving a check for another page is getting past it, by its address or through the history.
+    let link = OpenTarget::Link {
+        url: format!("http://127.0.0.1:{port}/"),
+    };
+    held(d.b.input.open(&link, false), "an address opened at a check");
+    for arrow in ["left", "right"] {
+        let keys = ["alt", arrow].map(|key| PlannedEvent::KeyDown { key: key.into() });
+        held(d.b.input.post(&keys, Mode::Background, Some(owner)), arrow);
+        d.b.input.release_all().unwrap();
+    }
+    assert_eq!(d.look.eval("document.title").unwrap(), "Rates");
+
+    // The check is held however long it stands. The person's own way on is a page that is none.
+    std::thread::sleep(Duration::from_millis(2600));
+    held(
+        d.b.input.post(&[at(220.0, 700.0)], Mode::Background, Some(owner)),
+        "a check that stands",
+    );
+    d.look.eval("document.getElementById('check').remove(),1").unwrap();
+    d.b.input
+        .post(&[at(210.0, 700.0)], Mode::Background, Some(owner))
+        .unwrap();
+
+    // Alt goes down on the open page, and the check is up when the arrow follows.
+    let key = |key: &str| PlannedEvent::KeyDown { key: key.into() };
+    d.b.input.post(&[key("alt")], Mode::Background, Some(owner)).unwrap();
+    d.look
+        .eval("var s=document.createElement('script');s.textContent='ask()';document.body.append(s),1")
+        .unwrap();
+    held(
+        d.b.input.post(&[key("left")], Mode::Background, Some(owner)),
+        "back in the history from a check",
+    );
+    d.b.input.release_all().unwrap();
+    d.look.eval("document.getElementById('check').remove(),1").unwrap();
+
+    // A page that says it and gets the check's frame a moment later.
+    d.open(&url, "Rates");
+    d.look
+        .eval(
+            "document.title='One moment';document.body.innerHTML='<h1>Rates</h1><p>Press and hold</p>';\
+             setTimeout(function(){document.body.insertAdjacentHTML('beforeend','<div id=px-captcha style=\"width:300px;height:60px\">Hold</div>')},700),1",
+        )
+        .unwrap();
+    held(
+        d.b.input
+            .post(&[at(100.0, 100.0), down(), up()], Mode::Background, Some(owner)),
+        "a press before the check's frame was there",
+    );
 }

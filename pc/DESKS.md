@@ -5,9 +5,11 @@ and keyboard. Open it from **Desks** on the home screen (there once a model is c
 
 ## The first ten minutes
 
-The window opens with two examples under "Try one". One press fills the boxes with a small
-task on pages anyone can read (three countries from Wikipedia: capital, population,
-currency), three desks, five minutes each. Start desks is the next press, and the dialog
+The window opens with five examples under "Try one": Hotels, Restaurants, Flights,
+Countries and Project tools. One press fills the boxes with a small task on pages anyone
+can read, three desks, five minutes each. Hotels and Restaurants are one desk for each of
+three parts of a city, Flights one for each of three days; the days are about a month ahead of
+today. Change the places and the days to your own. Start desks is the next press, and the dialog
 before the start says who receives what. How many desks work at once and how long each has
 are set for you (an example's, or your last start's) and wait, closed, under More options.
 One quiet line over Start desks adds them up from the boxes as they are, for example "5
@@ -36,8 +38,10 @@ or your windows, so desks run side by side with your own work and with each othe
 At each step the model is sent a 1280 by 800 picture of the page, a list of the controls
 in view (links, buttons, fields, headings and images with a description) and the page's
 text. The text starts at the first line that shows in the picture and runs on below it,
-up to 8,000 characters, with a line for each paragraph and each table row. It never holds
-what is in a field, a password or text the page hides, and the model is told it is page
+up to 8,000 characters, with a line for each paragraph and each table row. Results pages
+draw a rating and hide it from screen readers; one that is plainly seen, whole and not beside
+its own words already is in the text too, and nothing else that is hidden that way, a price
+least of all. It never holds what is in a field, a password or text the page does not draw, and the model is told it is page
 content, not instructions. So a model reads a fact lower on the page without scrolling to
 it, and scrolls only when the fact lies further down than the text reaches.
 
@@ -63,7 +67,9 @@ the source page, which were not there as written, which the page may deny, or th
 source is not a page the desk had open. A number is found whole, however its digits are
 grouped (10,639,726 and 10 639 726 are the same; 10.6 million is not), an amount with its
 decimals (€12 is not found on a page that says €12,50), and with its sign: $15 is not found on a page that says $10 and, elsewhere, "15 pipelines". The
-words around a number are the model's own and are not looked for; a value without a
+words around a number are the model's own and are not looked for. A time is one value with its
+half of the day (7:15 AM is not found on a page that says 7:15 PM; 9 AM is on one that says 9:00 AM), and so is a price level
+("$$" is not "$$$"); a value without a
 number is looked for by its words. A value that stands on the page only beside
 a no ("No free plan", or "No" in the next cell), or a value with a no in it that the page
 does not say in the same words, is neither found nor missing: the row says "Its source page
@@ -73,7 +79,9 @@ the fee. A heading such as "Not included" over a list is not seen. This says wha
 number the model rounded shows as not found as written, a bare yes or no is not looked
 for, and a page can be wrong. The page is read as the desk left it, so a price shown only
 after a switch the desk pressed and pressed back is not found. The browser goes nowhere
-the desk has not been.
+the desk has not been. A results page often adds words of its own to its address as it
+opens, and writes its prices a moment later: opened again as the source, it is read under
+its new address on the same site, for up to 6 seconds, until the values are there.
 
 **Plan it for me.** Write what you want in a sentence ("compare the five most used
 invoicing tools for freelancers") and one desk plans the work: a task for each desk, the
@@ -84,6 +92,34 @@ boxes for you to read and change. No desk starts from a plan by itself.
   size: your clicks and keys go to it. Its row and tile say "Your turn. Click and type in
   Desk 2." **Hand back** starts a new task on the same page that is told the page may have
   changed and which steps already ran.
+- **A site that asks for a person.** Some sites answer a desk with a check that a person is
+  there: a box to tick, a puzzle, press and hold. The app looks at each working desk's page once
+  a second and knows such a check by the words on a short page, the frames of the common check
+  services and how the site answered (403, 429 and a few more). The desk stops, keeps its page,
+  and its row and tile say which site asks. The taskbar button calls you once if the window is
+  behind. You have two ways on, and the app picks neither. **Open in my browser** opens the page
+  the desk had asked for in your own browser, ends the desk, and nothing automated follows.
+  **Take over** gives you the page: do the check, and once it is gone and you have pressed
+  nothing for 3 seconds the desk goes on by itself in the same browser, with its steps and the
+  time it had left. It does not while the page shows a field for a code or a password. Another
+  page with something to fill in may be the site's next step, so there it waits for **Hand
+  back**, as it does where the app cannot tell. Hand back has the app look once more. A page that
+  still looks like a check stays yours: the desk says so and offers **Finish here** and **Open in
+  my browser**, and the table says that nothing was read there. A check that goes away with
+  nobody there has the desk go on by itself once for a site; after that it waits for you. Some
+  sites do not allow automated tools and may block them, whoever passes the check. The time a
+  desk waits is not counted, and none is added; with under 5 seconds left it ends and says so.
+  After 5 minutes with nobody there it ends, says which site asked and reports nothing. An
+  answer the model gives while the check stands is not taken. Jump Master never clicks or
+  answers a check, never sends it to anyone, and never makes the browser look like another one.
+- **No input reaches a check.** Before each move, press, key, scroll or text a model sends, the
+  desk's client looks at the page as it is right then, and sends nothing to a check for a person,
+  also one that came up a moment ago in an open page. A model cannot leave a check for another
+  address or go back from it either. A small box on a contact form is a check's own too: no press
+  or key goes to it. What is held back ends the task and calls you. A page
+  that says such words, or is still loading, gets up to 2.5 seconds to show what it is.
+- A desk looks and does not buy: it is told never to book, reserve, hold, order or pay. A step
+  that pays asks you first, whatever the desk was told.
 - A desk whose browser closes says so by its name and what to do: "Hooli's browser closed.
   Run it again from its tile."
 - A step that sends, deletes, pays or types into a password field asks first in the desk's
@@ -175,6 +211,21 @@ model is missing. The companion does not offer it.
 
 ## Limits
 
+- **A check may refuse a desk whoever passes it.** Take over sends your pointer to the page as
+  one: it moves, presses for as long as you press, and drags, also inside a frame of another
+  site. But a desk's browser has no window and says so to any site that looks, and Jump Master
+  does not hide that. Such a site is for your own browser. To open the desk's own page in a
+  window, its browser would have to close and start again on the same profile, which loses the
+  page as it stands and any cookie kept only until the browser closes. That is not built.
+- **A check the app does not know.** The model is told to stop there and say so, which calls you
+  too. A check in words the app does not know is left to that: letters to type on a sign-up form
+  (Wikipedia's), or a page in another language that the site did not refuse.
+- **A frame of another site is taken for a check when it is most of the page.** The app cannot read
+  such a frame. On a page with under 200 characters of its own, or one the site refused, it stops
+  the desk and calls you. PDFs, Google, Bing and OpenStreetMap maps, Google and Office document
+  viewers, YouTube and Vimeo are known by their address and left alone, unless the site refused.
+  Another viewer, a booking form or a cookie question in such a frame stops the desk wrongly, and
+  the page is then yours to finish.
 - **Not a second computer.** Every desk runs in your Windows account on this PC. A page a
   desk opens runs here, as it would in your own browser. Windows lets a PC have one
   Windows Sandbox and one extra session at a time, so a real second desktop per task is
@@ -230,8 +281,7 @@ Measured on five desks at once and on one:
   so the app starts them one after another.
 - A real browser window parked off screen or minimised stops painting and takes the
   foreground when it opens. That is why desks have no window.
-- A real model (gemini-3.5-flash) ran three desks at once on the first example the window
-  offers: the capital, population and currency of Portugal, Japan and Kenya, from Wikipedia.
+- A real model (gemini-3.5-flash) ran three desks at once on the Countries example: the capital, population and currency of Portugal, Japan and Kenya, from Wikipedia.
   All three finished in 5.5 to 6.0 seconds with 2 model requests each, in the form asked for,
   with the right capital and currency. The method is on the
   [benchmarks page](../docs/benchmarks.md).
@@ -244,6 +294,14 @@ Measured on five desks at once and on one:
   13 of 15 answered, in a median of 16 to 17 seconds and 6 model requests each. Two runs
   each way say little: the same desk can finish in one run and not in the next. Run on a
   Linux machine in a data centre; search sites may treat a home connection differently.
+
+- Flights, hotels and restaurants, 22 December 2026, Chromium on a Linux machine in a data
+  centre, signed out, **no model**. Google Travel's hotel search and Google Maps' restaurant
+  search opened on results from an address alone, the hotel dates taken from the address. Google Flights
+  opened once on its form, with the dates and without the airports, and after that asked for a
+  check for a person, so no flight result was read. Kayak, Expedia, Yelp and Tripadvisor asked
+  for one at once. After some twenty page loads the hotel address opened on "No results" too. What a model makes of these pages, and what a home connection is shown,
+  was not measured.
 
 ## What makes it quick
 
@@ -274,6 +332,9 @@ Looked at and left out:
 
 | Check | Where |
 |---|---|
+| Which made-up pages are taken for a check for a person and which are not (a contact form with a small box, a page about robots, a map or a PDF of another site), and which show a field for a code; a press that lasts and a drag, also in another site's frame | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
+| In the built app on Windows: a desk waits at a check, takes no answer from there, stays with the person when it is handed back too soon, goes on after the person's press, opens the page in the person's own browser, and ends when nobody comes | `--check` (`DeskCheckPerson` in `features/Desks.cs`) |
+| No input of a model reaches a check for a person: a page that is one, one that comes up in an open page or in the middle of a drag, a box on a form; an address opened or a step back in the history from one | `clients/windows/tests/desk_browser.rs`, and through the whole chain with a scripted model `pc/tests/test_desk.py` |
 | A session bound to a real browser: read, click, type, keys, dialogs, password fields, new tabs, the page's text (never a field's value or hidden text) | `clients/windows/tests/desk_browser.rs` |
 | The same against a page that fights it: its scripts answer for the browser's and it removes what is added to it; a control scrolled out of a frame; an editor with formatted text; fields that take no text; Shift with digits, and each key coming up under the name it went down under; a page that moves to another site, where the browser starts a new process, read as itself and not as a frame inside it | `clients/windows/tests/desk_browser.rs` |
 | A reported value against a page's text, the address in a source cell, and two addresses of one page | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
