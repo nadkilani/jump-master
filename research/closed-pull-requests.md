@@ -49,7 +49,9 @@ a real PC before building any of it.
 
 ## Known faults that are still open
 
-- In the middle of an action, a correction that arrives only as text can come too late: the action's next line still
-  runs. Speech that the service reports, a stop word and a newly typed request do stop it. Found with a stand-in model
-  in #342.
-- Drawing on a numbered control that is covered gives an error instead of saying it is covered.
+- In the middle of an action, a correction that arrives only as text (found with a stand-in model in #342) now stops
+  the action, but only when it is plainly a later request. It matters only where the service never reports speech, as
+  Gemini Live may not. The action still goes on when the correction comes within 1.5 s of the request's last words with
+  no end of turn between them, when the agent's voice had just played, or when the request's own words had not arrived
+  before its action. A transcript of the same request looks the same then. Not checked with a real service.
+- An action that ends because a later line's target was not found leaves the lines that did run out of the Undo count.
