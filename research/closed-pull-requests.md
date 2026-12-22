@@ -46,3 +46,10 @@ a real PC before building any of it.
 - #351 is part of #365, and #317 is part of #318.
 - #354's workflow came in rewritten. As it was, a stranger's pull request could have used the Gemini key.
 - #355's direction for agents is in [AGENTS.md](../AGENTS.md), without the claim that the scorecard already runs.
+
+## Known faults that are still open
+
+- In the middle of an action, a correction that arrives only as text can come too late: the action's next line still
+  runs. Speech that the service reports, a stop word and a newly typed request do stop it. Found with a stand-in model
+  in #342.
+- Drawing on a numbered control that is covered gives an error instead of saying it is covered.

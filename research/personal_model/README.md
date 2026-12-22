@@ -65,6 +65,17 @@ it, no invite" still sent the invite. Of its 16 wrong exceptions, 13 ran silentl
 27 were followed (14 more, 95% interval 33.3 to 70.4 points on that set). One of the two misses stopped safely and one
 wrote the wrong task name. Generic requests did not improve: two lost and two won against `skills`.
 
+**A model a third of the size can take the job over.** Qwen3-0.6B, with the same 108 tasks:
+
+| Arm | familiar (44) | exception (27) | moved (24) | generic (23) | seconds an answer |
+| --- | --- | --- | --- | --- | --- |
+| `skills` | 9, 5 stopped | 5, 5 stopped | 0, 17 stopped | 4 | 2.2 |
+| `skills+lora-12x` | 36 | 20, none stopped | 0, all stopped | 6 | 1.7 |
+
+Trained, it got 56 of the 95 personal requests right. The larger model without training got 19, and with training 67.
+It still got 8 familiar requests and 7 exceptions wrong without stopping, so it needs the check below even more. Times
+come from a shared cloud processor and are rough. The arms `lora-12` and `skills+lora-4` were not run.
+
 ### Read this before relying on it
 
 - `skills+lora-12x` was added after the first result, by someone who had read the test answers. Its exceptions use other
