@@ -1700,6 +1700,26 @@ PRICE = re.compile(r"[$€£¥]\s?\d|\d(?:[\d.,]*\d)?\s?(?:[$€£¥]|(?:usd|eur
 _PRESS_ROLES = ("button", "menuitem", "menubaritem")
 
 
+# Whole names of buttons and menu items that order, subscribe, wipe or switch
+# the PC off. The words mean something else inside a longer name ("Order
+# history", "How to subscribe") or on something else (a column "Order"), so the
+# whole name of a thing to press must match.
+PRESS_NAMES = re.compile(
+    r"(?:(?:re-?|pre-?)?order(?: now| again)?|(?:re)?subscribe(?: now| to \S.*)?|"
+    r"start (?:(?:my|your|a|the) )?(?:\S+ )?trial|(?:book|reserve|rent) (?:it|now)|reserve|"
+    r"empty (?:the )?(?:recycle bin|trash|bin)|overwrite(?: \S.*)?|replace the files? in the destination|"
+    r"factory reset|reset this pc|erase all .*|shut ?down(?: now)?|restart(?: now)?|update and (?:shut down|restart))[.…!]*",
+    re.I,
+)
+
+
+def press_name(el: object) -> bool:
+    """A button or menu item whose whole name is in PRESS_NAMES."""
+    if not isinstance(el, dict) or str(el.get("role") or "").lower().removeprefix("ax") not in _PRESS_ROLES:
+        return False
+    return any(PRESS_NAMES.fullmatch(" ".join(normalize(n).split())) for n in element_names(el))
+
+
 def floor_word(text: str) -> bool:
     """A name that throws unsaved work away or pays (FLOOR_WORDS)."""
     return bool(FLOOR_WORDS.search(normalize(text).replace("_", " ")))
@@ -2003,13 +2023,14 @@ class SafetyGate:
         "Confirm", "Approve"); or a button in a dialog whose title or text is
         risky (OK under "Delete Report 12?"), unless the button backs out
         (Cancel, No). Also a name that discards unsaved work or pays
-        (FLOOR_WORDS: "Don't Save", "Discard", "Upgrade"), and a button or
-        menu item with a price on it."""
+        (FLOOR_WORDS: "Don't Save", "Discard", "Upgrade"), a button or menu
+        item that orders, wipes or switches off (PRESS_NAMES), and one with a
+        price on it."""
         if under and (risky(under) or confirms(under) or floor_word(under)):
             return f"target is {under}"
         for el in SafetyGate._elements(cmd, targets):
             names = element_names(el)
-            if any(risky(n) or confirms(n) or floor_word(n) for n in names):
+            if any(risky(n) or confirms(n) or floor_word(n) for n in names) or press_name(el):
                 return f"target is {element_describe(el)}"
             if priced_button(el):
                 return f"target is {element_describe(el)} (a price)"
