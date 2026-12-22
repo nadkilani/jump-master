@@ -1492,6 +1492,27 @@ def writes_document(cmd: Command, targets: Sequence[dict], app: str | None, plat
     return bool(targets) and all(word_page(el) for el in targets) and leaves_field_at(cmd.args["text"]) < 0
 
 
+def rests_on_document(cmd: Command, targets: Sequence[dict], app: str | None, platform: str | None) -> bool:
+    """A Space, Return or text on Windows that may run only because it lands
+    in the document of `app`: anywhere else the same line asks."""
+    if platform != "windows" or not presses_focus(cmd):
+        return False
+    return any(editor_text_area(el, app, platform) for el in targets)
+
+
+def may_open_late(cmd: Command) -> bool:
+    """A key that can open a menu or a dialog the client's next focus report
+    may come too early to show: Alt, a function key, or a chord with Ctrl or
+    Alt (F12 and Ctrl+P in Word)."""
+    if cmd.verb == "press":
+        keys = set(cmd.args["keys"])
+    elif cmd.verb == "hold":
+        keys = {cmd.args.get("key")}
+    else:
+        return False
+    return bool(keys & {"option", "control"}) or any(re.fullmatch(r"f\d+", str(k)) for k in keys)
+
+
 def is_focus_key(cmd: Command) -> bool:
     """`press` or `hold` of Space or Return: it presses whatever has focus."""
     if cmd.verb == "press":

@@ -54,13 +54,16 @@ from ..safety.gate import (
     MODIFIER_KEYS,
     MULTILINE_REASON,
     TEXT_VERBS,
+    WINDOWS_EDITOR_APPS,
     SafetyGate,
     Verdict,
     _unside,
     leaves_field_at,
+    may_open_late,
     presses_focus,
     secure_field,
     typed_key,
+    windows_app,
 )
 from ..safety.acting import acting
 from ..safety.killswitch import KillSwitch
@@ -86,6 +89,10 @@ RETURN_KEYCODES = frozenset({0x0D}) if sys.platform == "win32" else frozenset({3
 # The sink saw a stop after its last await before posting the line: the
 # line was never sent (server/dispatch.py WireSink.execute).
 STOPPED_BEFORE_SEND = "stopped_before_send"
+# The sink held a line back: what it was judged to land on no longer has the
+# keyboard focus. Nothing was sent; `_dispatch` judges it again.
+FOCUS_CHANGED = "focus_changed"
+FOCUS_JUDGEMENTS = 3  # then it asks, whatever has the focus
 # The line went to the app and no answer came back in time. It may have run, so
 # it is reported as unknown, never as failed: "failed" invites the planner to
 # repeat an action that already happened.
@@ -536,6 +543,10 @@ class Brain:
         self._pointer_at: tuple[int, int] | None = None
         self._focus: dict | None = None  # planned keyboard focus, None = unknown
         self._client_stale = False  # a line planned this turn moves focus: the client's report is old
+        self._opens_late = False  # a line planned this turn may open a menu or dialog late (may_open_late)
+        # What the line about to go out was judged to land on (targets, app);
+        # None when nothing need be read again before it goes (`_focus_changed`).
+        self._judged: tuple[Command, list[dict], str | None] | None = None
         self._planned_held: set[str] = set()  # keys held once the planned lines have run
         # Bundle id of the app in front when the turn began, until a planned
         # line may bring another forward (`_plan`); None = unknown.
@@ -1081,7 +1092,22 @@ class Brain:
         context = f"Task: {self.task}\nRecent: {'; '.join(self.confirmed[-4:])}"
         app = await self.fresh_front_bundle()
         again = await self.gate.assess(cmd, frame, context, targets=[focus], held=held, app=app)
+        self._judged = (cmd, [focus], app)
         self._log("focus_reread", line=cmd.verb, focus=str(focus.get("role")), result=again.action)
+        return again
+
+    async def _judge_again(self, cmd: Command, frame: Frame, plan: dict | None) -> Verdict:
+        """The verdict for a line the sink held back (FOCUS_CHANGED), for
+        what has the focus now. What it was judged for before stays among the
+        targets, so this can only ask more. No focus to name: it asks."""
+        focus = self.client_focus()
+        targets = [*(plan["targets"] if plan else []), focus] if focus else []
+        app = await self.fresh_front_bundle() if focus else None
+        held = plan["held"] if plan else frozenset(self.gate.held)
+        context = f"Task: {self.task}\nRecent: {'; '.join(self.confirmed[-4:])}"
+        again = await self.gate.assess(cmd, frame, context, targets=targets, held=held, app=app)
+        self._judged = (cmd, targets, app)
+        self._log("focus_changed", line=cmd.verb, focus=str((focus or {}).get("role")), result=again.action)
         return again
 
     def _note_focus_moved(self) -> None:
@@ -1125,6 +1151,9 @@ class Brain:
         seen = self._seen(cmd)
         held = frozenset(self._planned_held)
         app, focus_before = self._plan_app, self._focus
+        if self._opens_late and app is not None and windows_app(app) in WINDOWS_EDITOR_APPS:
+            app = None  # its page may be behind a dialog that is still opening
+        self._opens_late = self._opens_late or may_open_late(cmd)
         out: list[dict | None] = []
         focus_key = (v == "press" and bool(set(a["keys"]) & FOCUS_KEYS)) or (v == "hold" and a.get("key") in FOCUS_KEYS)
         if v in ("click", "double") and "x" in a:
@@ -1380,6 +1409,15 @@ class Brain:
             return await self.gate.finalize(cmd, assessed)
         finally:
             self.gate.confirm = confirm
+
+    async def _finalize_judged(self, cmd: Command, assessed: Verdict) -> Verdict:
+        """`_finalize`; a line the person said yes to, or runs with questions
+        turned off, goes out whatever has the focus by then."""
+        answered = self.gate.answered
+        verdict = await self._finalize(cmd, assessed)
+        if self.gate.answered != answered or not self.gate.confirmations:
+            self._judged = None
+        return verdict
 
     async def _ask_terminal(self, confirm, c: Command, v: Verdict) -> bool:
         """One terminal confirmation (the gate's, or `_ask_to_adopt`'s). While
@@ -1658,8 +1696,9 @@ class Brain:
                 f"{cmd.as_written} refused: move the pointer to the start point first (move X Y), then hold mouse."
             )
         else:
+            self._judged = (cmd, plan["targets"], plan["app"]) if plan else None
             assessed = await self._with_fresh_focus(cmd, frame, await assessment, plan)
-            verdict = await self._finalize(cmd, self._asks_now(cmd, assessed))
+            verdict = await self._finalize_judged(cmd, self._asks_now(cmd, assessed))
         timing.extra["verdict"] = verdict.action
         if verdict.fast:
             timing.extra["risk_backend"] = verdict.backend
@@ -1704,20 +1743,29 @@ class Brain:
         if res.error == STOPPED_BEFORE_SEND:
             self._skip_stopped(cmd, timing, held, typed)  # the sink saw the stop before it posted
             return
-        if verdict.fast and res.error and res.error.startswith(AX_FOCUS_FAILED):
-            # The fast path assumed AX focus. The field refused it, and the
-            # client did not fall back to a click or keys at the element's
-            # centre (`ax_only`). Check the line the normal way (the decider,
-            # and the user if it asks), then send it without the flag.
-            self.print(f"  {cmd.raw}: AX focus failed, checking it the normal way")
-            self._log("fast_path_fallback", line=cmd.raw)
+        judged = 1
+        while (moved := res.error == FOCUS_CHANGED) or (
+            verdict.fast and res.error and res.error.startswith(AX_FOCUS_FAILED)
+        ):
             # Nothing was typed, and finalize runs again below: without this
             # the gate would count the text twice.
             self._restore_typed(typed)
             await self._next_cmd_id(cmd, frame)
-            context = f"Task: {self.task}\nRecent: {'; '.join(self.confirmed[-4:])}"
-            again = await self.gate.assess(cmd, frame, context, allow_fast=False, **(plan or {}))
-            verdict = await self._finalize(cmd, again)
+            if moved:
+                again = await self._judge_again(cmd, frame, plan)
+                judged += 1
+                if judged > FOCUS_JUDGEMENTS and again.action == "allow":
+                    again = Verdict("confirm", "the focus keeps changing", again.risk, again.decision_ms, again.backend)
+            else:
+                # The fast path assumed AX focus. The field refused it, and the
+                # client did not fall back to a click or keys at the element's
+                # centre (`ax_only`). Check the line the normal way (the decider,
+                # and the user if it asks), then send it without the flag.
+                self.print(f"  {cmd.raw}: AX focus failed, checking it the normal way")
+                self._log("fast_path_fallback", line=cmd.raw)
+                context = f"Task: {self.task}\nRecent: {'; '.join(self.confirmed[-4:])}"
+                again = await self.gate.assess(cmd, frame, context, allow_fast=False, **(plan or {}))
+            verdict = await self._finalize_judged(cmd, again)
             timing.extra["verdict"] = verdict.action
             timing.extra["risk_backend"] = verdict.backend
             if verdict.risk is not None:
@@ -2083,6 +2131,7 @@ class Brain:
         # A new turn: lines that move focus have run, and client_focus() reads
         # their time against the client's reports instead.
         self._client_stale = False
+        self._opens_late = False
         self._planned_held = set(self.gate.held)
         self._plan_app = await self.front_bundle()
         table = self.table
