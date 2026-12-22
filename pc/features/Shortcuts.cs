@@ -327,6 +327,29 @@ partial class Desktop {
                 if(summon!="")throw new Exception("Tray only still has a shortcut: "+summon);
             }finally{cfg.OpenChoice=choice;cfg.OpenModifiers=omods;cfg.OpenKey=okey;RegisterTalk();}
         }
+        // With Settings open and its window out of sight, both shortcuts and the tray bring it back
+        // as it was, and neither the companion nor the microphone opens.
+        Edit();
+        Model.Text="not saved yet";
+        foreach(int id in new[]{102,103}){
+            win.Hide();
+            bool handled=false;
+            OnMessage(handle,0x312,new IntPtr(id),IntPtr.Zero,ref handled);
+            if(!win.IsVisible || !Prefs.IsVisible || Model.Text!="not saved yet" || Floating || recording || livePending)
+                throw new Exception("Shortcut "+id+" did not bring Settings back as it was");
+        }
+        win.WindowState=WindowState.Maximized;
+        try{
+            win.Hide();Summoned();
+            if(win.WindowState!=WindowState.Maximized)throw new Exception("A shortcut made a maximized Settings window smaller");
+        }finally{win.WindowState=WindowState.Normal;}
+        reviewing=true;
+        try{
+            win.Hide();
+            if(Summoned() || win.IsVisible)throw new Exception("A shortcut went past an open review");
+        }finally{reviewing=false;}
+        Restore();Back();
+
         // One Esc in a draft with text neither hides the companion nor clears the draft.
         Compact();
         await Settle();
