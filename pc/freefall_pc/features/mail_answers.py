@@ -24,6 +24,7 @@ import json
 import re
 import statistics
 import time
+import unicodedata
 
 from freefall.commands import quote
 from freefall.elements import page_text
@@ -40,7 +41,6 @@ MAX_MESSAGE = 700     # characters of one message
 MAX_REPLY = 12000
 WAIT_S = 8.0          # a browser builds its table only once something asks for it
 SETTLE_S = 0.8        # and fills it while it is read
-SAME_COLUMN = 0.04    # of the picture's width: how far apart the middles of two rows of one list are
 MODES = ("dry-run", "guide")
 # What a mail request may carry beside the core fields. Anything else (a second model, notes on the
 # app, a routine, Live) would send the screen elsewhere or do more than read.
@@ -49,7 +49,7 @@ FIELDS = hooks.CORE_FIELDS | {"mail_answers", "base_url", "key_for", "model_spee
 
 # Mail programs, by process name. In any other app the page itself must say that it is mail.
 MAIL_APPS = {"outlook", "olk", "thunderbird", "hxoutlook"}
-_MAIL_PAGE = re.compile(r"\b(?:gmail|outlook|mail|inbox)\b", re.I)
+SUBJECT_FIRST = {"thunderbird"}   # its rows need not begin with the sender
 
 ASK = """You read the mail list of one person and say which messages ask that person for an answer.
 The user message is a JSON list of messages {"n", "text"}: sender, subject, time and first words, as a mail
@@ -78,13 +78,34 @@ hooks.request_field("mail_answers", validate=check)
 
 # ---- the text on the screen
 
+class Mail(str):
+    """One message as its row shows it, and who sent it as far as the row's own parts say."""
+    sender = ""
+    sender_first = True    # a row of this program begins with the sender
+
+
+# What a program says about a row before the sender's name.
+_MARK = re.compile(r"(?:unread|unopened|read(?=,)|flagged|unflagged|important|(?:high|low) importance|urgent|(?:has|with) attachments?|"
+                   r"attachments?|replied|forwarded|pinned|(?:not )?starred|collapsed|expanded|(?:not )?selected|external|encrypted|"
+                   r"signed|draft|mentioned|meeting request)(?!\w)[\s,:;|\u00b7-]*", re.I)
+_LABELLED = re.compile(r"from:?\s+(.{2,60}?),?\s+subject\b", re.I)   # "From Jane Doe, Subject Room, Received 3:04 PM"
+_DAYS = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day"
+# A line between the messages, as "Yesterday" or "Date: Last week, 3 items".
+_HEADING = re.compile(r"(?:(?:expanded|collapsed|group(?: header| by)?|date)[\s:,]+)*(?:today|yesterday|tomorrow|" + _DAYS + r"|"
+                      r"(?:earlier |later )?(?:this|last|next) (?:week|month|year)|(?:two|three) weeks ago|older|earlier|later|pinned|"
+                      r"unread|flagged|no date|(?:january|february|march|april|may|june|july|august|september|october|november|"
+                      r"december)(?: \d{4})?|\d{4})(?:[\s,:(]+\d+(?: (?:items?|messages?|unread))?\)?)?(?:[\s,]+(?:expanded|collapsed))?", re.I)
+# An entry of a calendar says when it begins and ends.
+_EVENT = re.compile(r"\b\d{1,2}(?::\d\d(?: ?[ap]m)?| ?[ap]m) ?(?:to|until|-) ?\d{1,2}(?::\d\d| ?[ap]m)|\ball[- ]day\b", re.I)
+
+
 def clean(text, limit):
     """One line of printable text: control, direction and other unseen characters are gone."""
     return " ".join((page_text(text) or "").split())[:limit]
 
 
-def _name(el):
-    return clean(el.get("title") or el.get("label") or "", MAX_MESSAGE)
+def _name(el, limit=MAX_MESSAGE):
+    return clean(el.get("title") or el.get("label") or "", limit)
 
 
 def _inside(a, b):
@@ -94,59 +115,190 @@ def _inside(a, b):
     return ax >= bx - 2 and ay >= by - 2 and ax + aw <= bx + bw + 2 and ay + ah <= by + bh + 2 and aw * ah < bw * bh
 
 
-def messages_in(elements, width):
-    """The mail list in an element table: the text of each message, top to bottom, and whether every
-    row had a name of its own.
+def _shared(a, b, axis):
+    """How many pixels two boxes share along one axis (0 across, 1 down)."""
+    a, b = a["box"], b["box"]
+    return min(a[axis] + a[axis + 2], b[axis] + b[axis + 2]) - max(a[axis], b[axis])
+
+
+def beginnings(text):
+    """Where the sender may begin in a row's text: at its start, and after each mark that stands there."""
+    at = [0]
+    while found := _MARK.match(text, at[-1]):
+        at.append(found.end())
+    return at
+
+
+def person(name):
+    """`name` when it can be shown as a sender: letters, not a mark or a time, and never the app itself."""
+    name = name[beginnings(name)[-1]:].strip(" ,;:|\u00b7-")
+    plain = re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", name)).lower()
+    if len(name) > 60 or sum(c.isalpha() for c in name) < 2 or "jumpmaster" in plain or _HEADING.fullmatch(name) or _MOMENT.search(name):
+        return ""
+    return name
+
+
+def _rows(items):
+    """(the rows that are one message each, whether words between them are lost). A row that holds
+    rows one under the other is a group, such as "Today": the rows in it are the messages."""
+    rows, lost = [i for i in items if i["role"] in ("row", "cell")], False
+    found, todo = [], [r for r in rows if not any(_inside(r, other) for other in rows)]
+    length = {id(r): len(r["text"]) or sum(len(i["text"]) for i in items if _inside(i, r)) for r in rows}
+    while todo:
+        r = todo.pop()
+        inner = [i for i in rows if _inside(i, r)]
+        inner = [i for i in inner if not any(_inside(i, other) for other in inner)]
+        # Two lines of one message are cells too: messages are as wide as each other, and as the group or full of words.
+        lines = [a for a in inner if any(
+            a is not b and _shared(a, b, 1) <= 2 and (a["role"] == b["role"] == "row" or (_level(a, b) and (
+                min(a["box"][2], b["box"][2]) >= 0.8 * r["box"][2] or min(length[id(a)], length[id(b)]) >= 20))) for b in inner)]
+        beside = [i["text"] for i in items if i["text"] and _inside(i, r) and not any(i is n or _inside(i, n) for n in lines or inner)]
+        if lines:
+            todo += lines
+            lost = lost or any(len(t) >= 20 and not _HEADING.fullmatch(t) for t in beside) or (
+                length[id(r)] >= 20 and bool(r["text"]) and not _HEADING.fullmatch(r["text"])
+                and not any(i["text"] and i["text"] in r["text"] for i in lines))
+        elif len(inner) == 1 and all(_HEADING.fullmatch(t) for t in [r["text"], *beside] if t):
+            todo += inner
+        else:
+            found.append(r)
+    return found, lost
+
+
+def _level(a, b):
+    """Do two boxes stand in one column?"""
+    return _shared(a, b, 0) >= 0.6 * max(a["box"][2], b["box"][2])
+
+
+def _first_name(pieces):
+    """The sender in a row put together from its pieces: the first that is not a mark, a time, a number
+    or the letters of a picture ("JD" before "Jane Doe"). When that one is no name, there is none."""
+    for piece, after in zip(pieces, [*pieces[1:], ""]):
+        rest = piece[beginnings(piece)[-1]:]
+        letters = "".join(w[0] for w in after.split()).upper()
+        picture = len(rest) <= 3 and rest.isupper() and rest[0] == letters[:1] and rest[-1] in letters
+        if sum(c.isalpha() for c in rest) >= 2 and not picture and not _HEADING.fullmatch(rest) and not _MOMENT.fullmatch(rest):
+            return person(rest)
+    return ""
+
+
+def _message(r, items):
+    """The text of one row, or None when what is written in it cannot be told apart.
+
+    A row's own name says all of it. Only a row with no name, or a short one, is put together from
+    the text inside it: words that lie over a named row (a notice, a tip) are not the mail's."""
+    inside = [i for i in items if i["text"] and _inside(i, r)]
+    parts = [i for i in inside if not any(i["text"] in o["text"] and _inside(i, o) for o in inside)]
+    lines = []   # reading order: what stands in one line is a pixel or two up or down
+    for i in sorted(parts, key=lambda i: i["box"][1]):
+        if lines and _shared(i, lines[-1][0], 1) > 0.5 * min(i["box"][3], lines[-1][0]["box"][3]):
+            lines[-1].append(i)
+        else:
+            lines.append([i])
+    parts = [i for line in lines for i in sorted(line, key=lambda i: i["box"][0])]
+    own = r["text"]
+    more = [] if len(own) >= 20 else [i for i in parts if i["text"] not in own]
+    if more:
+        for a in more:
+            if any(a is not b and _shared(a, b, 0) > 3 and _shared(a, b, 1) > 0.5 * min(a["box"][3], b["box"][3]) for b in more):
+                return None
+        pieces = ([own] if own else []) + [i["text"] for i in more]
+        text = Mail(" \u00b7 ".join(pieces)[:MAX_MESSAGE])
+        text.sender = _first_name(pieces) if len(pieces) > 1 else ""
+        text.sender_first = False
+        return text
+    text = Mail(own)
+    starts = beginnings(own)
+    labelled = next((m for m in (_LABELLED.match(own, at) for at in starts) if m), None)
+    if labelled:
+        text.sender = person(labelled[1])
+    else:
+        said = [person(i["text"]) for i in inside]
+        said = [p for p in said if p and p != own and any(re.match(re.escape(p) + r"(?!\w)", own[at:]) for at in starts)]
+        text.sender = min(said, key=len, default="")
+    text.sender_first = not labelled and not any(re.match(r"subject\b", own[at:], re.I) for at in starts)
+    return text
+
+
+def messages_in(elements):
+    """(the mail list in an element table, whether part of it is missing): one text for each message,
+    top to bottom.
 
     A list is the column of rows with the most text in it, when its rows are usually as long as a
-    sender and a subject. That leaves out the folders, the buttons and an open mail's own text.
-    Whatever is written inside a row and not in the row's own name is added to it."""
+    sender and a subject. That leaves out the folders, the buttons and an open mail's own text."""
     items = []
     for el in elements:
         box = [el.get(k) for k in "xywh"]
-        if el.get("role") in ("row", "cell", "text", "link") and all(type(v) is int for v in box):
-            items.append({"role": el["role"], "text": _name(el), "box": box})
-    rows = [i for i in items if i["role"] in ("row", "cell")]
-    rows = [r for r in rows if not any(_inside(r, other) for other in rows)]
+        # A menu, a tip or a dialog lies over the list and is no part of it.
+        if el.get("role") in ("row", "cell", "text", "link") and not el.get("layer") and all(type(v) is int for v in box):
+            text = _name(el, MAX_MESSAGE + 1)
+            same = next((i for i in items if i["box"] == box and {i["role"], el["role"]} <= {"row", "cell"}), None)
+            if same is None:
+                items.append({"role": el["role"], "text": text, "box": box})
+            elif len(text) > len(same["text"]):
+                same["text"] = text
+    rows, lost = _rows(items)
     for r in rows:
-        r["named"] = bool(r["text"])
-        for part in sorted((i for i in items if i["text"] and _inside(i, r)), key=lambda i: (i["box"][1], i["box"][0])):
-            if part["text"] not in r["text"]:
-                r["text"] = (r["text"] + " \u00b7 " + part["text"]).strip(" \u00b7")
-        r["text"] = r["text"][:MAX_MESSAGE]
-        r["middle"] = r["box"][0] + r["box"][2] / 2
+        r["mail"] = _message(r, items)
     best = []
     for seed in rows:
-        column = [r for r in rows if r["text"] and abs(r["middle"] - seed["middle"]) <= SAME_COLUMN * width]
-        if (column and statistics.median(len(r["text"]) for r in column) >= 30
-                and sum(len(r["text"]) for r in column) > sum(len(r["text"]) for r in best)):
+        column = [r for r in rows if _level(r, seed)]
+        said = [len(r["mail"]) for r in column if r["mail"]]
+        if said and statistics.median(said) >= 30 and sum(said) > sum(len(r["mail"] or "") for r in best):
             best = column
-    # A line like "Yesterday" between the messages is not one.
-    best = [r for r in sorted(best, key=lambda r: r["box"][1]) if len(r["text"]) >= 20]
-    return [r["text"] for r in best], all(r["named"] for r in best)
+    found = []
+    for r in sorted(best, key=lambda r: r["box"][1]):
+        if r["mail"] and _HEADING.fullmatch(r["mail"]):
+            continue
+        if not r["mail"] or len(r["mail"]) < 8:
+            lost = True
+            continue
+        lost = lost or len(r["mail"]) > MAX_MESSAGE
+        found.append(r["mail"])
+    # The client lists at most so many elements, controls before plain text: with any text in a table
+    # that was cut, every row is in it. A row with no name of its own needs its text.
+    listed = any(i["role"] == "text" for i in items) and all(len(r["text"]) >= 20 for r in best)
+    return found, lost, listed
 
 
-def rows_missing(data, elements, named):
-    """Did the client leave rows out? The window in front may not have answered. And it lists at most so many elements, controls before plain text:
-    with any text in a table that was cut, every row is in it. A row with no name needs its text."""
-    listed = any(e.get("role") in ("text", "image") and not e.get("layer") for e in elements)
-    return bool(data.get("front_unread")) or (data.get("truncated") is True and not (listed and named))
+_FOLDERS = {"mail", "email", "e-mail", "inbox", "all inboxes", "all mail", "junk email", "spam", "archive", "deleted items", "trash",
+            "starred", "important", "unread", "focused", "other"}
+# Pages of a mail service that hold no mail to answer. The rows of sent mail name who got it.
+_NOT_MAIL = re.compile(r"(?:.* )?calendar|people|contacts|to do|tasks|notes|files|settings|sent(?: mail| items)?|drafts?|outbox|scheduled", re.I)
+
+
+def page(title):
+    """Does the title of a page say that it shows a mail list? True, False for another page of a mail
+    program, None when it says neither. "Inbox (3) - sam@example.com - Gmail", "Mail - Sam Lee - Outlook"."""
+    parts = [p.strip() for p in re.split(r"\s[-\u2013\u2014|]\s", title)]
+    first = re.sub(r"^\(\d+\+?\)\s*|\s*\([\d,.]+\+?\)$", "", parts[0]).lower()
+    if _NOT_MAIL.fullmatch(first):
+        return False
+    address = any(re.fullmatch(r"[^\s@]+@[^\s@]+", p) for p in parts[1:])
+    known = any(re.fullmatch(r"gmail|outlook(?:\.com| web app)?", p, re.I) for p in parts[1:])
+    other = re.fullmatch(r"(?:.* )?(?:web)?mail", parts[-1], re.I)
+    return True if (known and (address or first in _FOLDERS)) or (other and address and len(parts) > 2) else None
 
 
 def shows_mail(app, elements):
-    """Is the shared app a mail program, or the page in it a mail page by its own title?"""
+    """Is the shared app a mail program at its mail, or the page in it a mail list by its own title?"""
     name = re.sub(r"\.exe$", "", (app or "").strip(), flags=re.I).lower()
-    return name in MAIL_APPS or any(el.get("role") == "document" and _MAIL_PAGE.search(_name(el)) for el in elements)
+    said = {page(_name(el)) for el in elements if el.get("role") == "document"}
+    return True in said or (name in MAIL_APPS and False not in said)
+
+
+def kept(mail, text):
+    """`mail` with another text (cut, or masked): its sender goes on only while the text still has it."""
+    new = Mail(text)
+    new.sender, new.sender_first = mail.sender if mail.sender in text else "", mail.sender_first
+    return new
 
 
 # ---- the answer
 
 _SAME = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"})
-_WHEN = re.compile(r"\d|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(?:today|tonight|tomorrow|noon|midnight|week|weekend|"
-                   r"month|january|february|march|april|may|june|july|august|september|october|november|december|eod|asap)\b",
-                   re.I)
 # An address of any kind, or the app's own name, has no place in the words the model chose.
-_ADDRESS = re.compile(r"://|\bwww\.|@|\b[\w-]+\.[a-z]{2,}\b|jump master", re.I)
+_ADDRESS = re.compile(r"://|\bwww\.|@|\b[\w-]+\.[a-z]{2,}\b|jump\W*master", re.I)
 
 
 def _fold(text):
@@ -154,18 +306,98 @@ def _fold(text):
     return "".join(low if len(low := c.lower()) == 1 else c for c in text.translate(_SAME))
 
 
-def found_in(part, whole):
-    """The words of `whole` that `part` repeats, cut from `whole`; "" when it does not have them."""
+def place(part, whole, start=0, end=None):
+    """Where `whole` has the words of `part`, between two places, or None."""
     part = clean(part, MAX_MESSAGE).strip("\"'\u201c\u201d\u2018\u2019 ")
-    at = re.search(r"(?<!\w)" + re.escape(_fold(part)) + r"(?!\w)", _fold(whole)) if part else None
-    return whole[at.start():at.end()] if at else ""
+    end = len(whole) if end is None else end
+    at = re.compile(r"(?<!\w)" + re.escape(_fold(part)) + r"(?!\w)").search(_fold(whole), start) if part else None
+    return at.span() if at and at.end() <= end else None
 
 
-def in_full(words, whole):
-    """`words` with a "no" or "not" just before it, so words cut from "no need to reply" do not ask for a reply."""
-    start = whole.index(words)
-    no = re.search(r"\b(?:no|not|never|nothing|without|\w+n't)(?:\s+[\w']+){0,3}\s+$", _fold(whole[:start]))
-    return whole[no.start():start] + words if no else words
+# When an answer is wanted. "may" and "march" are months only with a capital and a day.
+_NTH = r"(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?(?![\d:%]|[.,]\d)"
+_BARE = r"(?:january|february|april|june|july|august|september|october|november|december)"
+_MONTH = r"(?:" + _BARE + r"|(?-i:May|March|Mar)|jan|feb|apr|jun|jul|aug|sept?|oct|nov|dec)\.?"
+_CLOCK = r"(?:(?:1[0-2]|0?[1-9])(?::[0-5]\d)? ?[ap]\.?m\b\.?|(?:[01]?\d|2[0-3]):[0-5]\d|\d{1,2} o'clock)"
+_DATED = (r"(?:" + _MONTH + r" " + _NTH + r"(?:,? \d{4})?|" + _NTH + r"(?: of)? " + _MONTH + r"(?!\w)(?: \d{4})?|\d{4}-\d\d-\d\d|"
+          r"(?!24/7)(?:(?:1[0-2]|0?[1-9])/" + _NTH + r"|" + _NTH + r"/(?:1[0-2]|0?[1-9]))(?:/\d{2,4})?(?![\d/]))")
+_MOMENT = re.compile(r"(?<!\w)(?:" + _CLOCK + r"|" + _DATED + r")", re.I)
+_SURE = (r"(?:" + _DAYS + r"(?: (?:morning|afternoon|evening|night))?|today|tonight|tomorrow(?: (?:morning|afternoon|evening|night))?|eod|eow|cob|asap|"
+         r"(?:the )?end of (?:the |this |next )?(?:day|week|month|quarter|year)|(?:this|next) (?:week|weekend|month|morning|afternoon|evening)|"
+         r"(?:the )?weekend|(?:with)?in (?:the next )?(?:\d{1,3}|an?|one|two|three|a few) (?:hour|day|week|month)s?|" + _DATED + r")")
+# These need "by", "at" or "due" before them: a time alone is when the mail came.
+_LOOSE = r"(?:" + _CLOCK + r"|noon|midnight|" + _BARE + r"|(?:the )?\d{1,2}(?:st|nd|rd|th)(?! (?:floor|street|avenue|grade|time|edition|draft)))"
+_WHEN = re.compile(r"(?<![\w$\u20ac\u00a3.,:/-])(?:" + _SURE + r"|" + _LOOSE + r")(?!\w)(?:,? (?:at |on )?(?:" + _SURE + r"|" + _LOOSE + r")(?!\w))*", re.I)
+_STAMP = re.compile(r"(?<!\w)(?:" + _CLOCK + r"|" + _DATED + r"|" + _DAYS + r"|(?:mon|tue|wed|thu|fri|sat|sun)|yesterday|today(?=,? \d))(?!\w)", re.I)
+_CUE = re.compile(r"\b(?:by|before|until|till|due|at|on|for|in|latest|deadline)(?: is| the| this| next| end of)*\W*$", re.I)
+_NOT_DUE = re.compile(r"\b(?:after|since|from|last|past|every|each|(?:away|out|off|closed|open|valid) (?:until|till|on))(?: the| this)?\s+$", re.I)
+_NEGATED = re.compile(r"\b(?:no|not|never|nothing|none|without|cannot|\w+n't)\b", re.I)
+_NOT_NEGATED = re.compile(r"(?:not|n't|never) forget|(?:no|not) later than", re.I)
+
+
+def clause(text, start, end):
+    """The part of a message around a place: back to the sentence's start or the time the mail came, on to its end."""
+    low = max([0] + [m.end() for m in re.finditer(r"[.!?;](?=\s)|\u00b7", text[:start])])
+    came = _STAMP.search(text)
+    if came and came.end() <= start and not _CUE.search(text[:came.start()]):
+        low = max(low, came.end())
+    after = re.search(r"[.!?;](?=\s|$)|\u00b7", text[end:])
+    return low, end + after.start() if after else len(text)
+
+
+def denied(text, start, end):
+    """Where a "no" or "not" stands in that stretch of a message, or None."""
+    part = _NOT_NEGATED.sub(lambda m: " " * len(m[0]), _fold(text)[start:end])
+    found = [m.start() for m in _NEGATED.finditer(part)]
+    return start + found[-1] if found else None
+
+
+def deadline(said, text, quote):
+    """The day or time an answer is wanted by, cut from the quote; "" for a bare number, a time the mail
+    came, and a day the mail says it is not."""
+    at = place(re.sub(r"^\s*by\s+", "", said, flags=re.I) if isinstance(said, str) else "", text, *quote)
+    when = _WHEN.search(text, *at) if at else None
+    if when is None:
+        return ""
+    low, high = clause(text, *when.span())
+    before, came = text[low:when.start()], _STAMP.search(text)
+    cue = _CUE.search(before)
+    loose = re.match(_LOOSE + r"(?!\w)", when[0], re.I) and not re.search(r"(?<!\w)" + _SURE + r"(?!\w)", when[0], re.I)
+    arrived = came and came.start() == when.start()
+    if (not cue and (loose or arrived)) or _NOT_DUE.search(before) or denied(text, low, high) is not None or len(when[0]) > 40:
+        return ""
+    return when[0].rstrip(" ,")
+
+
+_SMALL = set("a an the and or of to in on at for is are was were be been it its this that these with as by from i you he she we they my "
+             "your our me us him her them do does did can could will would have has had not no so if but re fw fwd external".split())
+
+
+def says(text, quote, sender):
+    """Do the words between two places ask or tell anything, beyond a name, a mark, a time and small words?"""
+    words = re.findall(r"\w[\w'\u2019-]*", text[slice(*quote)])
+    starts = beginnings(text)
+    if len(words) < 3 or (not sender and quote[0] in starts and len(words) < 5):
+        return False
+    rest = text[quote[0] if quote[0] not in starts else max(quote[0], min(starts[-1], quote[1])):quote[1]]
+    if sender:
+        rest = re.sub(r"(?<!\w)" + re.escape(sender) + r"(?!\w)", " ", rest)
+    rest = [w.lower() for w in re.findall(r"\w[\w'\u2019-]*", _STAMP.sub(" ", _WHEN.sub(" ", rest)))]
+    rest = [w for w in rest if w not in ("re", "fw", "fwd")]
+    return len(rest) >= 2 and (len(rest) >= 5 or any(w not in _SMALL and len(w) > 1 and not w.isdigit() for w in rest))
+
+
+def sender_of(said, text):
+    """Who sent it: what the row's own parts say. A row that is one line of words does not say where the
+    name ends, so there the model may say how much of the row's beginning is the name, and nothing else."""
+    if getattr(text, "sender", "") or not getattr(text, "sender_first", True):
+        return text.sender
+    for start in reversed(beginnings(text)):
+        at = place(said, text, start)
+        if at and at[0] == start:
+            name = person(text[slice(*at)])
+            return name if len(name) <= 40 and len(name.split()) <= 5 else ""
+    return ""
 
 
 def checked(item, messages):
@@ -174,17 +406,20 @@ def checked(item, messages):
     if type(n) is not int or not 1 <= n <= len(messages):
         return None
     text = messages[n - 1]
-    words = found_in(item.get("quote"), text)
-    if not 8 <= len(words) <= 240 or len(words.split()) < 2:
+    quote = place(item.get("quote"), text)
+    who = sender_of(item.get("who"), text)
+    if quote is None or not 8 <= quote[1] - quote[0] <= 240 or not says(text, quote, who):
         return None
-    words = in_full(words, text)
-    who = found_in(item.get("who"), text)
-    by = re.sub(r"^by\s+", "", found_in(item.get("by"), words), flags=re.I)
+    by = deadline(item.get("by"), text, quote)
+    # A "not" just before the words stays with them: "no need to reply" does not ask for a reply.
+    no = denied(text, clause(text, *quote)[0], quote[0])
+    if no is not None and len(text[no:quote[0]].split()) <= 10:
+        quote = (no, quote[1])
     wants = clean(item.get("wants"), 400)
-    if len(wants) > 120 or _ADDRESS.search(wants) or set(re.findall(r"\d+", wants)) - set(re.findall(r"\d+", text)):
+    if (len(wants) > 120 or _ADDRESS.search(wants) or set(re.findall(r"\d+", wants)) - set(re.findall(r"\d+", text))
+            or any(_fold(when[0]) not in _fold(by) for when in _WHEN.finditer(wants))):
         wants = ""
-    return {"n": n, "who": who if len(who) <= 60 else "", "wants": wants,
-            "by": by if len(by) <= 40 and _WHEN.search(by) else "", "quote": words}
+    return {"n": n, "who": who, "wants": wants, "by": by, "quote": text[slice(*quote)]}
 
 
 def rows_of(reply, messages):
@@ -232,12 +467,15 @@ class Reader:
             return "The app gave no text to read. Nothing was sent.", [], True
         if not shows_mail(self.ctx.request.get("app"), elements):
             return "No mail was found in the shared app. Nothing was sent.", [], True
-        frame = data.get("frame")
-        width = frame[0] if isinstance(frame, list) and frame and type(frame[0]) is int else 0
-        found, named = messages_in(elements, width)
-        if not found:
+        found, partial, listed = messages_in(elements)
+        if not found or sum(bool(_EVENT.search(_fold(m))) for m in found) > len(found) / 2:
             return "No mail list was found. Open your inbox. Nothing was sent.", [], True
-        return None, found[:MAX_MESSAGES], rows_missing(data, elements, named) or len(found) > MAX_MESSAGES
+        if re.sub(r"\.exe$", "", (self.ctx.request.get("app") or "").lower()) in SUBJECT_FIRST:
+            for m in found:
+                m.sender, m.sender_first = m.sender if _LABELLED.search(m) else "", False
+        partial = (partial or bool(data.get("front_unread")) or (data.get("truncated") is True and not listed)
+                   or len(found) > MAX_MESSAGES)
+        return None, [m if len(m) <= MAX_MESSAGE else kept(m, m[:MAX_MESSAGE]) for m in found[:MAX_MESSAGES]], partial
 
     async def turn(self, model):
         """The one line of the task, or "" when it is stopping."""
@@ -256,7 +494,7 @@ class Reader:
         self.asked = True
         if problem:
             return "done " + quote(problem) + "\n"
-        messages = [redact_provider_text(m) for m in messages]
+        messages = [kept(m, redact_provider_text(m)) for m in messages]
         reply, cut = await self.ask(model, messages)
         if self.ctx.stopping:
             return ""

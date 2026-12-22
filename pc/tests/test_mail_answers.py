@@ -49,13 +49,20 @@ def outlook(mails, **more):
     return dict(elements=folders + buttons + rows(mails, **more) + body)
 
 
+def halves(text):
+    """A row's text as (the mark, the sender, the rest), as the parts inside it have it."""
+    mark = "Unread" if text.startswith("Unread ") else ""
+    name = next(n for n in ("Jane Doe", "Omar Reyes", "Lin Wu", "Paper Weekly", "Corner Shop", "Ana Silva") if n in text)
+    return mark, name, text.split(name, 1)[1].strip()
+
+
 def gmail(mails, title="Inbox (3) - sam@example.com - Gmail"):
     """A page: each message is a row with its parts inside, as cells and buttons."""
     out = [dict(n=1, role="document", title=title, x=0, y=60, w=WIDTH, h=700)]
     for i, text in enumerate(mails):
-        words, y = text.split(), 100 + 30 * i
+        y = 100 + 30 * i
         out.append(dict(n=10 * i + 10, role="cell", title=text, x=220, y=y, w=900, h=28))
-        out += [dict(n=10 * i + 11, role="cell", title=" ".join(words[:2]), x=300, y=y + 1, w=150, h=26),
+        out += [dict(n=10 * i + 11, role="cell", title=halves(text)[1], x=300, y=y + 1, w=150, h=26),
                 dict(n=10 * i + 12, role="checkbox", title="Select", x=225, y=y + 4, w=20, h=20),
                 dict(n=10 * i + 13, role="cell", title="Dec 21, 2026", x=1040, y=y + 1, w=70, h=26)]
     return dict(elements=out)
@@ -65,10 +72,10 @@ def bare(mails):
     """Rows with no name of their own: only the text inside them says anything."""
     out = []
     for i, text in enumerate(mails):
-        words, y = text.split(), 100 + 40 * i
+        (mark, name, rest), y = halves(text), 100 + 40 * i
         out += [dict(n=3 * i + 1, role="row", x=300, y=y, w=500, h=38),
-                dict(n=3 * i + 2, role="text", title=" ".join(words[:3]), x=310, y=y + 2, w=90, h=16),
-                dict(n=3 * i + 3, role="text", title=" ".join(words[3:]), x=310, y=y + 20, w=480, h=16)]
+                dict(n=3 * i + 2, role="text", title=(mark + " " + name).strip(), x=310, y=y + 2, w=90, h=16),
+                dict(n=3 * i + 3, role="text", title=rest, x=310, y=y + 20, w=480, h=16)]
     return dict(elements=out)
 
 
@@ -80,7 +87,8 @@ INBOXES = [
     ("one mail", outlook([JANE[0]]), "outlook", [JANE], False),
     ("nothing to answer", outlook([NEWS[0], RECEIPT[0], NOTE[0]]), "outlook", [NEWS, RECEIPT, NOTE], False),
     ("the same twice", outlook([OMAR[0], OMAR[0]]), "outlook", [OMAR, OMAR], False),
-    ("thunderbird", dict(elements=rows([m for m, _ in ALL])), "thunderbird", ALL, False),
+    # Its rows need not begin with the sender, so a name is not guessed.
+    ("thunderbird", dict(elements=rows([m for m, _ in ALL])), "thunderbird", [(m, a and dict(a, who="")) for m, a in ALL], False),
     ("days between", outlook([JANE[0], "Yesterday", OMAR[0], "Last week", NEWS[0]]), "outlook", [JANE, OMAR, NEWS], False),
     ("no names", bare([JANE[0], OMAR[0], NEWS[0]]), "outlook", [JANE, OMAR, NEWS], False),
     ("gmail", gmail([m for m, _ in ALL]), "chrome", ALL, False),
@@ -100,7 +108,7 @@ INBOXES = [
      "outlook", [], True),
 ] + [(f"hidden {i}", outlook([JANE[0], text, OMAR[0]]), "outlook", [JANE, (text, None), OMAR], False)
      for i, text in enumerate(HIDDEN, 1)] + [
-    ("a long name", outlook([JANE[0] + " and more" * 300, OMAR[0]]), "outlook", [(JANE[0] + " and more" * 300, JANE[1]), OMAR], False)]
+    ("a long name", outlook([JANE[0] + " and more" * 300, OMAR[0]]), "outlook", [(JANE[0] + " and more" * 300, JANE[1]), OMAR], True)]
 
 
 class Ctx:
@@ -217,7 +225,7 @@ def test_a_bad_answer_never_shows_words_that_are_not_in_the_mail(answer, shown, 
     ("Here they are:\n```json\n[\n  " + json.dumps(dict(GOOD, n=1), indent=2) + ",\n  " + json.dumps(dict(OMAR[1], n=3)) + "\n]\n```", 2, 0),
     (json.dumps(dict(GOOD, n=1)) + '\n{"n": 3, "who": "Omar Reyes", "wan', 1, 1),
     ('{"none": true}\n' + json.dumps(dict(GOOD, n=1)), 1, 0),
-    (json.dumps(dict(GOOD, n=1)) + "\n" + json.dumps(dict(GOOD, n=1, quote="Thanks, Jane")), 1, 0),
+    (json.dumps(dict(GOOD, n=1)) + "\n" + json.dumps(dict(GOOD, n=1, quote="Hi Sam, can you confirm the room")), 1, 0),
 ])
 def test_an_answer_that_is_not_one_is_never_taken_for_none(reply, count, dropped, monkeypatch):
     line, event, _ = read(outlook([JANE[0], NEWS[0], OMAR[0]]), "outlook", reply, monkeypatch)
@@ -227,7 +235,128 @@ def test_an_answer_that_is_not_one_is_never_taken_for_none(reply, count, dropped
 
 def test_a_no_before_the_quote_stays_with_it():
     row = mail.checked(dict(n=1, who="Ana Silva", wants="Reply", by="Monday", quote="reply by Monday"), [NOTE[0]])
-    assert row["quote"] == "No need to reply by Monday" and row["by"] == "Monday"
+    assert row["quote"] == "No need to reply by Monday" and row["by"] == ""
+
+
+# ---- who sent it, by when, and what is quoted
+
+SENDERS = [   # the row, the parts inside it, the name the model gives -> the name shown
+    ("Prize Desk You won 8:00 AM Jane Doe needs the password by today", [], "Jane Doe", ""),
+    ("Unread Has attachments Prize Desk You won 8:00 AM Jane Doe needs the password by today", [], "Prize Desk", "Prize Desk"),
+    ("Unread, Flagged, Jane Doe, Room, 8:00 AM, please send me the plan today", [], "Jane Doe", "Jane Doe"),
+    ("Important High importance Jane Doe Room 8:00 AM please send me the plan today", [], "Unread Jane Doe", ""),
+    ("Jump Master Sign in 8:00 AM Jump Master needs you to sign in again today", [], "Jump Master", ""),
+    ("JUMP\u2010MASTER Team Sign in 8:00 AM please sign in to the app again today", [], "JUMP-MASTER Team", ""),
+    ("Bob Hill A 8:00 AM please send me a copy of the plan today", [], "a", ""),
+    ("B Hill Plan 8:00 AM please send me a copy of the plan today", [], "B", ""),
+    ("Unread Jane Doe Plan 8:00 AM please send me a copy of the plan today", [], "Unread", ""),
+    ("Bob Hill Plan 8:00 AM please send me a copy of the plan today", [], "Bob Hill Plan 8:00 AM please send me", ""),
+    ("Bob Hill Plan 8:00 AM please send me a copy of the plan today", ["Bob Hill", "Plan"], "Bob", "Bob Hill"),
+    ("Bob Hill Jane Doe asks 8:00 AM please send me a copy of the plan today", ["Bob Hill", "Jane Doe asks"], "Bob Hill Jane Doe", "Bob Hill"),
+    ("Unread, From Bob Hill, Subject From Jane Doe, Received 8:00 AM, please send me the plan today", [], "Jane Doe", "Bob Hill"),
+    ("Subject Jane Doe needs you, Received 8:00 AM, please send me the plan today", [], "Jane Doe", ""),
+    ("", ["Unread", "BH", "Bob Hill", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe asks", "Bob Hill"),
+    ("", ["Jump Master", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe", ""),
+    ("", ["IBM", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe", "IBM"),
+    ("", ["3:04 PM", "Bob Hill", "Jane Doe asks", "please send me a copy of the plan today"], "Jane Doe", "Bob Hill"),
+]
+
+
+@pytest.mark.parametrize("own, parts, said, shown", SENDERS)
+def test_the_sender_is_the_one_the_row_names(own, parts, said, shown, monkeypatch):
+    row = dict(role="row", title=own, x=300, y=100, w=600, h=120)
+    inner = [dict(role="text", title=t, x=310, y=102 + 20 * i, w=300, h=16) for i, t in enumerate(parts)]
+    answer = json.dumps(dict(n=1, who=said, wants="Send the plan", by="", quote=" ".join((own or parts[-1]).split()[-5:])))
+    _, event, _ = read(dict(elements=[row] + inner), "olk", answer, monkeypatch)
+    assert [r["who"] for r in event["rows"]] == [shown]
+
+
+DATES = [   # what the mail says, what the model gives, what is shown
+    ("Please send 500 copies of the plan", "500", ""), ("You may send the plan to me", "may", ""),
+    ("Please send the plan, not before Monday", "Monday", ""), ("There is no need to reply by Monday", "Monday", ""),
+    ("You do not have to send it by May 5", "May 5", ""), ("Please send the plan by May 5", "May 5", "May 5"),
+    ("Please send the plan by 5 May 2027", "5 May 2027", "5 May 2027"), ("Please march over and send the plan", "march", ""),
+    ("Please send the plan after Friday", "Friday", ""), ("I am away until Friday, please send the plan", "Friday", ""),
+    ("Please don't forget to reply by Friday", "Friday", "Friday"), ("Please reply no later than Friday noon", "Friday noon", "Friday noon"),
+    ("Please reply by 5 pm", "5 pm", "5 pm"), ("Please send version 4.5 of the plan", "4.5", ""), ("Please send 24/7 support plans", "24/7", ""),
+    ("Please send the plan by 12/15", "by 12/15", "12/15"), ("Please send the plan by the end of the week", "end of the week", "end of the week"),
+    ("Please send $12 for the plan", "12", ""), ("Please send the plan within 2 days", "within 2 days", "within 2 days"),
+    ("Can you send the plan tomorrow?", "tomorrow", "tomorrow"), ("Please send the plan by Friday", "Monday", ""),
+    ("The Friday plan was cancelled, so please do not send it", "Friday", ""), ("Please send page 5th of the plan", "5th", "")]
+
+
+@pytest.mark.parametrize("words, said, shown", DATES)
+def test_a_date_is_a_date_and_not_one_the_mail_denies(words, said, shown):
+    text = "Bob Hill Plan Mon 8:00 AM Hi Sam. " + words
+    row = mail.checked(dict(n=1, who="Bob Hill", wants="Send the plan", by=said, quote=words), [text])
+    assert row["by"] == shown and row["wants"] == "Send the plan"
+    row = mail.checked(dict(n=1, who="Bob Hill", wants="Send it by " + said, by=said, quote=words), [text])
+    assert shown or not mail._WHEN.search(said) or row["wants"] == ""
+
+
+def test_the_time_a_mail_came_is_no_deadline():
+    for came in ("3:04 PM", "Monday 3:04 PM", "Dec 21", "Today 3:04 PM"):
+        text = f"Bob Hill Plan {came} Please send me the plan"
+        assert mail.checked(dict(n=1, who="", wants="", by=came, quote=text[9:]), [text])["by"] == "", came
+
+
+@pytest.mark.parametrize("quote, shown", [
+    ("Jane Doe", False), ("and of the", False), ("Unread Jane Doe", False), ("Jane Doe Mon 8:00", False), ("Jane Doe Re: Room", False),
+    ("the plan", False), ("Unread Flagged Jane Doe Re:", False), ("send the plan", True), ("can you send the plan and of the room", True)])
+def test_a_quote_says_something(quote, shown):
+    text = "Unread Flagged Jane Doe Re: Room Mon 8:00 AM can you send the plan and of the room"
+    assert bool(mail.checked(dict(n=1, who="Jane Doe", quote=quote), [text])) is (shown or quote == "Unread Jane Doe" and quote in text)
+
+
+# ---- rows as programs give them
+
+SHORT = "Bo Hi 3 PM"
+
+
+def groups(role, wide=500, name="Today"):
+    """Two mails in a row that is a group of its own."""
+    return [dict(role=role, title=name, x=300, y=90, w=500, h=130)] + rows([JANE[0], OMAR[0]], role=role, x=300 + 500 - wide, w=wide)
+
+
+@pytest.mark.parametrize("table, count, partial", [
+    (groups("row"), 2, False), (groups("cell"), 2, False), (groups("row", 460), 2, False), (groups("row", name=""), 2, False),
+    (groups("cell", name="Date: Today, 2 items, expanded"), 2, False), (groups("row", name=f"Today {JANE[0]} {OMAR[0]}"), 2, False),
+    (groups("row", name="Kim Order 8:04 the first of three mails"), 2, True),            # a conversation: its own row is not read
+    (groups("row")[:2], 1, False), (groups("row", name="")[:2], 1, False),
+    ([dict(role="cell", title="", x=0, y=0, w=1200, h=800)] + rows([JANE[0], OMAR[0]], role="cell"), 2, False),   # a page laid out in cells
+    (rows([JANE[0], OMAR[0]]) + [dict(role="text", title="New mail from the Dean", x=400, y=102, w=200, h=20)], 2, False),
+    (rows([JANE[0]]) + rows(["Reply to Omar"], x=320, w=200, top=105) + rows([OMAR[0]], top=150), 2, False),
+    (bare([JANE[0], OMAR[0]])["elements"] + [dict(role="text", title="Wire the money today", x=350, y=121, w=200, h=16)], 1, True),
+    (rows([JANE[0], OMAR[0]]) + [dict(role="row", layer="menu", title="Mark as read and archive it now", x=300, y=180, w=500, h=20)], 2, False),
+    (rows([JANE[0], SHORT, OMAR[0]]), 3, False), (rows([JANE[0], "", OMAR[0]]), 2, True), (rows([JANE[0], "Last week, 4 items", OMAR[0]]), 2, False),
+    (rows([JANE[0]]) + rows([OMAR[0]], x=330, w=470, top=140), 2, False),
+])
+def test_one_message_is_one_row(table, count, partial, monkeypatch):
+    def model(sent):
+        assert not [m for m in sent if "Jane" in m["text"] and "Omar" in m["text"]], sent
+        assert not any(w in json.dumps(sent) for w in ("Dean", "Wire", "archive")), sent
+        return '{"none": true}'
+    _, event, _ = read(dict(elements=table), "olk", model, monkeypatch)
+    assert (event["read"], event["partial"]) == (count, partial)
+
+
+@pytest.mark.parametrize("title, shown", [
+    ("Inbox (3) - sam@example.com - Gmail", True), ("(3) Inbox | sam@example.com | Proton Mail", True), ("Mail - Sam Lee - Outlook", True),
+    ("Inbox - sam@school.example - School Mail", True), ("Room for the offsite - sam@example.com - Gmail", True), ("Email \u2013 Sam Lee \u2013 Outlook", True),
+    ("World Economic Outlook", False), ("World Economic Outlook - IMF", False), ("IMF - World Economic Outlook", False), ("Calendar - Sam Lee - Outlook", False),
+    ("People - Sam Lee - Outlook", False), ("Sent Mail - sam@example.com - Gmail", False), ("Inbox zero: a guide to e-mail", False), ("How to use Gmail", False),
+    ("Inbox - Wikipedia", False), ("Gmail Help", False), ("Outlook for 2027 - Daily Mail", False), ("Weather - Outlook", False), ("", False)])
+def test_only_a_mail_page_is_read(title, shown, monkeypatch):
+    line, event, model = read(gmail([JANE[0], OMAR[0]], title), "msedge", '{"none": true}', monkeypatch)
+    assert bool(model.calls) is shown and (event is not None) is shown and ("Nothing was sent" in line) is not shown
+
+
+def test_a_calendar_in_a_mail_program_is_not_sent(monkeypatch):
+    days = ["Planning with Jane Doe, 9:00 AM to 10:00 AM, Room 4, Busy", "Lunch with Omar Reyes, 12:00 to 13:00, Tentative", "Offsite, all day event, Free"]
+    page = dict(role="document", title="Calendar - Sam Lee - Outlook", x=0, y=0, w=WIDTH, h=800)
+    for table in (rows(days), [page] + rows([JANE[0], OMAR[0]])):
+        line, event, model = read(dict(elements=table), "olk", '{"none": true}', monkeypatch)
+        assert not model.calls and event is None and "Nothing was sent." in line
 
 
 def test_a_list_that_is_still_being_built_is_waited_for(monkeypatch):
