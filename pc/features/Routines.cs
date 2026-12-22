@@ -188,7 +188,7 @@ partial class Desktop {
         return answer;
     }
     // The question: the routine, its steps with the new word, and what it would leave out or undo.
-    // Enter runs it only when every word is used; Esc always cancels.
+    // Enter and Esc cancel: a held or doubled Enter must not answer it unread.
     Window RoutineQuestion(RoutineMatch match,RoutineEntry entry,Action<string> answered){
         var dialog=RoutineWindow("Run a routine");
         var stack=new StackPanel{Margin=Theme.WindowPad};
@@ -201,12 +201,12 @@ partial class Desktop {
         }
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=Theme.ActionsRow};
         var cancel=Ui.Secondary("Cancel","Cancel and start nothing",delegate{dialog.Close();});
-        cancel.IsCancel=true;cancel.IsDefault=!match.Exact;cancel.Margin=Theme.After;
+        cancel.IsCancel=true;cancel.IsDefault=true;cancel.Margin=Theme.After;
         var task=Ui.Secondary("Do as a task","Do it as an ordinary task, with all your words",delegate{answered("task");dialog.Close();});task.Margin=Theme.After;
-        var run=Ui.Primary("Run it","Run the routine as shown here",delegate{answered("run");dialog.Close();});run.IsDefault=match.Exact;
+        var run=Ui.Primary("Run it","Run the routine as shown here",delegate{answered("run");dialog.Close();});
         buttons.Children.Add(cancel);buttons.Children.Add(task);buttons.Children.Add(run);stack.Children.Add(buttons);
         dialog.Content=stack;
-        dialog.Loaded+=delegate{(match.Exact?run:cancel).Focus();};
+        dialog.Loaded+=delegate{cancel.Focus();};
         return dialog;
     }
     Window RoutineWindow(string title){
@@ -304,9 +304,11 @@ partial class Desktop {
         object app;routineOffer.TryGetValue("target",out app);
         var entry=new RoutineEntry{Name=name,App=app as string,Plan=json.Serialize(routineOffer),Steps=routineOfferSteps};
         if(String.IsNullOrEmpty(entry.App))return "This routine has no app. Run the task again.";
+        var same=RoutineRules.SameWords(SavedOf(name,routineOffer),list.Where(r=>String.Equals(r.App,entry.App,StringComparison.Ordinal)).Select(r=>SavedOf(r.Name,PlanOf(r))));
         list.Add(entry);
         var problem=RoutineNamesProblem(list);
         if(problem!=null)return problem;
+        if(same!=null)return "The routine "+same.Name+" already has these words.";
         if(RoutinesTooLarge(list))return "Your routines no longer fit in one file. Delete one in Settings first.";
         routineList=list;
         try{WriteRoutines();}
@@ -360,8 +362,12 @@ partial class Desktop {
             if(AddRoutine(new string('a',RoutineMaxName+1))==null)throw new Exception("A long routine name was accepted");
             if(AddRoutine("weekly report")!=null || routineList.Count!=1)throw new Exception("A routine was not saved");
             if(AddRoutine("weekly  REPORT")==null)throw new Exception("A duplicate routine name was accepted");
+            if(AddRoutine("other name")!="The routine weekly report already has these words." || routineList.Count!=1)throw new Exception("A second routine with the same words was accepted");
             // No count limit: many routines are kept, and only a list too large for one file is refused.
-            for(int i=0;i<40;i++)if(AddRoutine("report "+i)!=null)throw new Exception("Routine "+(i+2)+" was refused");
+            for(int i=0;i<40;i++){
+                routineOffer["request"]="export report "+i;
+                if(AddRoutine("report "+i)!=null)throw new Exception("Routine "+(i+2)+" was refused");
+            }
             var huge=Enumerable.Range(0,5).Select(i=>new RoutineEntry{Name="r"+i,App="notepad",Plan=new string('x',json.MaxJsonLength/4),Steps=new string[0]}).ToList();
             if(!RoutinesTooLarge(huge) || RoutinesTooLarge(routineList))throw new Exception("The routines file size is not judged");
             // run <name> finds it; Guide and another app are refused before any approval.
@@ -413,7 +419,7 @@ partial class Desktop {
         if(entry.Plan!=plan)throw new Exception("Running a routine changed the saved one");
         if(!approvalHooks.Select(h=>h(run)).Any(s=>s!=null && s.StartsWith("Routine find a person: 2 saved steps.")))throw new Exception("The approval does not name the routine");
         // Words left over. Cancel starts nothing, a task keeps every word, and only yes runs it.
-        const string near="search for ben in customers but not the paid ones";
+        const string near="search for ben in my customers";
         foreach(var a in new[]{"","task","run"}){
             answer=a;asked=0;routineAsTask=null;
             run=new RunPlan{Task=near,App="notepad",Mode=2,Vendor=1};
@@ -431,7 +437,7 @@ partial class Desktop {
         mcpTaskId=1;try{MatchRoutine(run);}finally{mcpTaskId=0;}
         paused=true;try{MatchRoutine(run);}finally{paused=false;}
         if(asked!=0)throw new Exception("A routine took over a task it must leave alone");
-        // The question names the routine, its steps with the new word and the unused words. Esc cancels; so does Enter when words are left over.
+        // The question names the routine, its steps with the new word and the unused words. Enter and Esc cancel, also when every word is used.
         foreach(var want in new[]{new[]{"Cancel","",near},new[]{"Do as a task","task",near},new[]{"Run it","run",near},new[]{"Run it","run","search for ben in customers"}}){
             answer="";
             var match=RoutineRules.Match(want[2],new[]{SavedOf(entry.Name,PlanOf(entry))});
@@ -444,7 +450,8 @@ partial class Desktop {
                 if(!words.Contains("Run find a person with ben?") || !words.Contains("Type \"ben\" into field \"search\"") || !RoutineRules.Notes(match,entry.Steps).All(words.Contains))
                     throw new Exception("The routine question does not say what would happen: "+String.Join(" | ",words));
                 string enter=(string)FindAll<Button>(dialog).Single(b=>b.IsDefault).Content,esc=(string)FindAll<Button>(dialog).Single(b=>b.IsCancel).Content;
-                if(esc!="Cancel" || enter!=(want[2]==near?"Cancel":"Run it"))throw new Exception("Enter is "+enter+" and Esc is "+esc+" in the routine question");
+                if(esc!="Cancel" || enter!="Cancel")throw new Exception("Enter is "+enter+" and Esc is "+esc+" in the routine question");
+                if(!FindAll<Button>(dialog).Single(b=>b.IsDefault).IsFocused)throw new Exception("The safe choice in the routine question is not focused");
                 FindAll<Button>(dialog).First(b=>(string)b.Content==want[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if(answer!=want[1])throw new Exception(want[0]+" answered \""+answer+"\"");
             }finally{dialog.Close();}

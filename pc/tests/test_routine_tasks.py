@@ -3,6 +3,8 @@ finished Background task, and running a saved routine as a new task that the
 brain replays through the same gate. Replay itself (one press per step, a stop
 at a changed control, no routine after a password field) is tested against
 the brain in tests/test_pc_routines.py."""
+from pathlib import Path
+import re
 import sys
 
 import pytest
@@ -200,6 +202,17 @@ def test_after_a_stop_part_way_the_advice_names_what_ran_and_never_the_whole_tas
     said = routines.say_what_next(Ctx(**req), {"data": {"message": stop}})["data"]["message"]
     assert said == stop + ('. Already done: Press button "Export"; Type "Ben" into field "Search". '
                            "Ask only for what is left.")
+
+
+def test_the_window_wires_the_safe_button_and_the_empty_field_after_a_part_way_stop():
+    """What the window does with the rules is tested on Windows (Check_Routines); here only that it is wired."""
+    pc = Path(__file__).resolve().parents[1]
+    question = (pc / "features" / "Routines.cs").read_text(encoding="utf-8")
+    question = question[question.index("Window RoutineQuestion("):question.index("Window RoutineWindow(")]
+    assert re.findall(r"(\w+)\.IsDefault=([^;]+);", question) == [("cancel", "true")]
+    assert re.findall(r"(\S+)\.Focus\(\)", question) == ["dialog.Loaded+=delegate{cancel"]
+    refills = [s for s in (pc / "App.cs").read_text(encoding="utf-8").splitlines() if "Prompt.Text=task" in s]
+    assert len(refills) == 1 and "RoutineRules.Refill(RoutineRuns(plan),plan.Mode,completed)" in refills[0]
 
 
 def test_only_a_routine_says_what_to_do_after_a_missing_control():
