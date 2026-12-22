@@ -51,7 +51,7 @@ partial class Desktop {
             // Save, Cancel and Esc all close Settings. Not IsVisibleChanged: that also fires when
             // the window is minimized to the tray, with Settings still open.
             System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty,typeof(UIElement))
-                .AddValueChanged(Prefs,delegate{if(Prefs.Visibility!=Visibility.Visible)unsaved=null;});
+                .AddValueChanged(Prefs,delegate{if(Prefs.Visibility!=Visibility.Visible){unsaved=null;liveKeyBox.Clear();}});
             return Ui.Rows(Ui.Field("Model service",Vendor),modelField,keyField,Privacy);
         },delegate(Profile p){
             unsaved=new UnsavedServices(p.Vendor,p.Models,p.Keys,p.Addresses);

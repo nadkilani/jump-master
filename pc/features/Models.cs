@@ -266,11 +266,12 @@ partial class Desktop {
         if(ValidateSettings()!=null)throw new Exception("Two services refused: "+ValidateSettings());
         SaveSettings(next);
         if(next.Vendor!=3 || next.Models[9]!="m")throw new Exception("Save changed the service for tasks to "+Names[next.Vendor]);
+        liveKeyBox.Password="made-up";
         Vendor.SelectedIndex=1;
         if(unsaved.Chosen!=1)throw new Exception("A service picked after that was not used");
         if(Secret.Password!=first)throw new Exception("An unsaved key was gone after switching the service");
         ReturnHome();
-        if(unsaved!=null || Secret.Password!="")throw new Exception("An unsaved key stayed in memory after a cancel");
+        if(unsaved!=null || Secret.Password!="" || liveKeyBox.Password!="")throw new Exception("An unsaved key stayed in memory after a cancel");
         Edit();
         Vendor.SelectedIndex=1;
         if(Secret.Password!=(cfg.Keys[1]??""))throw new Exception("Cancel kept a key");

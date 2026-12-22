@@ -100,6 +100,8 @@ partial class Desktop {
         saveKey=SaveProfile;
         KeyBlock.IsVisibleChanged+=delegate{if(!KeyBlock.IsVisible)CancelKeyCheck();};
         AppClosing+=CancelKeyCheck;
+        // Settings saved: a key still in this hidden field, or checked last, has no use any more.
+        SettingsSaved+=delegate{KeyBox.Clear();keyTried="";};
         Ui.Role(KeyPaste,Ui.RolePlain);
         KeyPaste.ToolTip="Paste the key you copied";
         KeyBox.Resources["RadiusControl"]=Theme.RadiusSurface;
@@ -325,6 +327,10 @@ partial class Desktop {
             // The same refused key still on the clipboard is not checked again.
             TakeCopiedKey();
             if(asked.Count!=1)throw new Exception("First key: a refused key was checked twice");
+
+            // Settings saved with that key still in the field: it is gone from the field and from memory.
+            Raise(SettingsSaved);
+            if(KeyBox.Password!="" || keyTried!="")throw new Exception("First key: a refused key stayed after Settings was saved");
 
             // A key for another service: nothing is sent, it is said, and Use another service takes it along.
             string other="sk-"+"proj-"+new string('x',40);
