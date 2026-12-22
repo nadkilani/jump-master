@@ -15,6 +15,7 @@ Every arm uses the same small open model (Qwen3, Apache 2.0), the same screens a
 | `skills` | skills learned by code from 4 finished tasks of each kind, each shown with 3 of them. The model picks one and fills its blanks; code runs it and stops if a control is missing |
 | `lora-N` | no notes or skills; the model is trained on N finished tasks of each kind |
 | `skills+lora-N` | both: skills in the prompt, and the model trained on N finished tasks of each kind to call them |
+| `skills+lora-12x` | as `skills+lora-12` with the same number of tasks, but 3 of every 12 have an exception in them. **Added after the first result**, which showed training teaches the model to ignore exceptions it never saw. The exceptions use other words and other changes than the test |
 
 There are nine kinds of task in four simulated apps, for a made-up person with habits no general model can know.
 

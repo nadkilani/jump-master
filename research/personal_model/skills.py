@@ -76,8 +76,15 @@ def show(skills: list[Skill], app: str) -> str:
 def call_for(skills: list[Skill], case: Case) -> str:
     """The skill call that does a demo, to train on."""
     for n, s in enumerate((s for s in skills if s.app == case.app), 1):
-        args = _filled(s.steps, case.steps)
+        args: dict | None = _filled(s.steps, case.steps)
         if args is not None:
+            # A demo with an exception: what ends up different from what the skill does by itself.
+            usual = {c: (v or "press") for _, c, v in case.steps}
+            press = next(c for k, c, _ in case.steps if k == "button")
+            args |= {c: v for c, v in case.want.items() if c != "button" and usual.get(c) != v}
+            args |= {c: False for k, c, _ in s.steps if k == "check" and c not in case.want}
+            if case.want["button"] != press:
+                args["press"] = case.want["button"]
             return f"skill {n} {json.dumps(args)}"
     raise ValueError(f"no skill does {case.id}")
 

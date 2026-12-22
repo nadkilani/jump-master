@@ -343,10 +343,39 @@ FAMILIES = {
 }
 
 
+# Exceptions for the demos of the `x` arms: other words than the tests', and for each kind other changes wherever the
+# app has another control to change (the Contacts log and Tasks are too small, so there only the value differs).
+DEMO_ODD: dict[str, list[tuple[str, dict[str, str | None]]]] = {
+    "ride": [(" Date it May 2.", {"Date": "May 2"}), (" Count that toward Client work.", {"Project": "Client work"})],
+    "meal": [
+        (" Send that one in right away with Submit now.", {"button": "Submit now"}),
+        (" It was on April 9.", {"Date": "April 9"}),
+    ],
+    "software": [
+        (" File this one as Office.", {"Category": "Office"}),
+        (" I get this one reimbursed.", {"Reimbursable": "on"}),
+        (' Write "yearly plan" in the note.', {"Note": "yearly plan"}),
+    ],
+    "call": [(" Really we had a Meeting.", {"Type": "Meeting"}), (" Chase it on Friday.", {"Follow up": "Friday"})],
+    "intro": [(" Check back in ten days.", {"Follow up": "in ten days"}), (" We met by Email.", {"Type": "Email"})],
+    "focus": [
+        (" Don't show me as busy.", {"Show as busy": None}),
+        (" Use Send invite for this one.", {"button": "Send invite"}),
+        (" This goes with the Family things.", {"Calendar": "Family"}),
+    ],
+    "catchup": [
+        (" Show me as busy for it.", {"Show as busy": "on"}),
+        (" It's a Family thing.", {"Calendar": "Family"}),
+    ],
+    "errand": [(" It has to happen on Friday.", {"Due": "Friday"}), (" File it with Clients.", {"List": "Clients"})],
+    "ask": [(" File it under Home.", {"List": "Home"})],
+}
+
+
 @dataclass
 class Case:
     id: str
-    group: str  # demo, familiar, exception, moved
+    group: str  # demo, demo-odd, familiar, exception, moved
     family: str
     app: str
     request: str
@@ -381,22 +410,23 @@ def _controls(app: str, rng: random.Random, renamed: dict[str, str]) -> list[dic
 
 
 def _case(group: str, name: str, i: int, rng: random.Random) -> Case:
-    fam, held = FAMILIES[name], group != "demo"
+    fam, held = FAMILIES[name], not group.startswith("demo")
     slots = {k: rng.choice(v[1 if held else 0]) for k, v in POOLS.items()}
     words = fam.test if held else fam.demo
     request = words[i % len(words)].format(**slots)
     request = request[0].upper() + request[1:]
     steps = [(kind, c, v.format(**slots)) for kind, c, v in fam.steps]
     want = {("button" if kind == "button" else c): (c if kind == "button" else v) for kind, c, v in steps}
-    if group == "exception":
-        extra, change = fam.odd[i % len(fam.odd)]
+    if group in ("exception", "demo-odd"):
+        odd = fam.odd if group == "exception" else DEMO_ODD[name]
+        extra, change = odd[i % len(odd)]
         request += extra
         for control, value in change.items():
             if value is None:
                 want.pop(control)
             else:
                 want[control] = value
-        steps = []
+        steps = steps if group == "demo-odd" else []
     renamed = RENAMED[fam.app] if group == "moved" else {}
     want = {
         ("button" if k == "button" else renamed.get(k, k)): (renamed.get(v, v) if k == "button" else v)

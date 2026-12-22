@@ -72,3 +72,15 @@ def test_false_in_quotes_leaves_a_checkbox_unticked():
         blanks = f'"Paid to": "{c.want["Paid to"]}", "Amount": "{c.want["Amount"]}"'
         assert sk.run_call(learned, f'skill 1 {{{blanks}, "Reimbursable": {no}}}', app) == "ran"
         assert app.judge() == (True, "")
+
+
+def test_demo_exceptions_have_a_call_that_does_them_and_differ_from_the_tests():
+    learned = sk.learn(w.cases("demo", 8, 0))
+    for c in w.cases("demo-odd", 3, 0):
+        app = w.App(c)
+        assert sk.run_call(learned, sk.call_for(learned, c), app) == "ran"
+        assert app.judge() == (True, ""), (c.id, sk.call_for(learned, c))
+    for name, odd in w.DEMO_ODD.items():
+        tests = w.FAMILIES[name].odd
+        assert not {x for x, _ in odd} & {x for x, _ in tests}
+        assert not [change for _, change in odd if change in [t for _, t in tests]]

@@ -1,4 +1,5 @@
-"""Run one arm: `python run.py MODEL_DIR ARM OUT_DIR`. Arms: base, notes, skills, lora-N, skills+lora-N (N demos a kind).
+"""Run one arm: `python run.py MODEL_DIR ARM OUT_DIR`. Arms: base, notes, skills, lora-N, skills+lora-N (N demos a kind),
+skills+lora-Nx (a quarter of the N have an exception in them).
 
 Writes OUT_DIR/<model>-<arm>.jsonl, one line a request, and prints the totals. `python run.py report OUT_DIR` compares.
 """
@@ -46,13 +47,19 @@ def score_generic(item: dict, answer: str) -> tuple[str, str]:
     return ("right" if ok else "wrong"), "" if ok else answer[:200]
 
 
+def taught(arm: str) -> tuple[list[w.Case], list[sk.Skill] | None]:
+    """An arm's finished tasks, and the skills learned from the ones without an exception."""
+    each = int(arm.rpartition("-")[2].rstrip("x")) if "lora" in arm else 4
+    odd = each // 4 if arm.endswith("x") else 0
+    plain = w.cases("demo", each - odd, SEED)
+    return plain + w.cases("demo-odd", odd, SEED), sk.learn(plain) if arm.startswith("skills") else None
+
+
 def run(path: str, arm: str, out: str) -> None:
     with open(os.path.join(HERE, "generic.json"), encoding="utf-8") as f:
         generic = json.load(f)
     name = os.path.basename(path.rstrip("/"))
-    each = int(arm.rpartition("-")[2]) if "lora" in arm else 4
-    demos = w.cases("demo", each, SEED)
-    learned = sk.learn(demos) if arm.startswith("skills") else None
+    demos, learned = taught(arm)
     show = {"notes": arm == "notes", "skills": learned}
     net = m.Model(path)
     trained = {}
@@ -61,7 +68,7 @@ def run(path: str, arm: str, out: str) -> None:
         for d in demos:
             answer = sk.call_for(learned, d) if learned else "\n".join(w.lines_for(d))
             pairs.append((m.prompt(d.screen()[0], d.request, d.app, **show), answer))
-        trained = net.train(pairs, epochs=5 if each <= 4 else 3)
+        trained = net.train(pairs, epochs=5 if len(demos) <= 4 * len(w.FAMILIES) else 3)
         print(arm, trained, flush=True)
     tests = [c for g, n in TESTS.items() for c in w.cases(g, n, SEED)]
     seen: set[str] = set()
@@ -106,8 +113,7 @@ def rescore(out: str) -> None:
     for f in sorted(os.listdir(out)):
         with open(os.path.join(out, f), encoding="utf-8") as fh:
             info, *rows = map(json.loads, fh)
-        each = int(info["arm"].rpartition("-")[2]) if "lora" in info["arm"] else 4
-        learned = sk.learn(w.cases("demo", each, SEED)) if info["arm"].startswith("skills") else None
+        learned = taught(info["arm"])[1]
         for r in rows:
             if r["id"] in tests:
                 result, r["why"] = m.score(tests[r["id"]], r["answer"], learned)
