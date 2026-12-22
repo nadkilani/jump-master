@@ -34,6 +34,7 @@ partial class Desktop {
     void InvalidateUpdateReview(){
         updateReviewVersion++;
         if(updatePasteWindow!=null)updatePasteWindow.Close();
+        if(updateEditor!=null)updateEditor.KeepOpen();
     }
 
     bool UpdateReviewAllowed(){
@@ -48,7 +49,7 @@ partial class Desktop {
         recentUpdateTitle=null;
         EditRecentShow();
         // Saving settings can reset the home screen. LiveDraft.cs decides when a draft closes.
-        if(updateEditor!=null && updateEditor!=liveDraftEditor)updateEditor.Window.Close();
+        if(updateEditor!=null && updateEditor!=liveDraftEditor)updateEditor.CloseNow();
     }
 
     void HideEditSummary(){

@@ -163,7 +163,11 @@ partial class Desktop {
         DeskStyle(view);
         view.Content=DeskView();
         // Closing the window stops every desk (the note under the buttons says so); results stay for the next time it opens.
-        view.Closing+=delegate{DesksStopAll(null);};
+        // It takes an update table opened from it along, so that table's question comes first.
+        view.Closing+=(s,e)=>{
+            if(updateEditor!=null && updateEditor.Window.Owner==view && updateEditor.HoldsClose(view.Close))e.Cancel=true;
+            else DesksStopAll(null);
+        };
         view.Closed+=delegate{
             deskWindow=null;
             DeskSpareDrop();

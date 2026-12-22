@@ -712,7 +712,7 @@ partial class Desktop {
             editor.Discard();
         }finally{
             if(confirm!=null && confirm.IsVisible)confirm.Close();
-            if(editor!=null && !editor.Cleared)editor.Window.Close();
+            if(editor!=null && !editor.Cleared)editor.CloseNow();
         }
     }
 

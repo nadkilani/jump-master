@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Path = System.IO.Path;
 
 // Temporary in-memory revision editor for an update table.
@@ -102,6 +103,7 @@ partial class Desktop {
         sealed class CellInput {
             public int Row, Column;
             public TextBox Box;
+            public string Entered;   // what the cell held when the person came to it
         }
 
         readonly Desktop owner;
@@ -112,7 +114,9 @@ partial class Desktop {
         readonly Button saveButton, cancelButton;
         readonly Action closeWithApp;
         DeskSheet.Table working;
-        bool saving, closed;
+        readonly bool draft;
+        bool saving, closed, leaving, asking;
+        Window question;
         public readonly Window Window;
 
         public bool Cleared {get{return working==null && inputs.Count==0;}}
@@ -130,6 +134,7 @@ partial class Desktop {
 
             // A saved update still names the draft it came from, but it is no longer one.
             bool aiDraft=source!=host.recentUpdate && (working.LocalOrigin==LiveDraftOrigin || working.LocalOrigin==NotesDraftOrigin);
+            draft=aiDraft;
             string heading=!aiDraft?"Revise update":working.LocalOrigin==LiveDraftOrigin?"Review live draft":"Review draft";
             bool wide=working.Columns.Length>=3;
             Window=new Window{
@@ -170,7 +175,7 @@ partial class Desktop {
             saveButton=Ui.Primary(aiDraft?"Save update":"Save revised update",
                 aiDraft?"Save workbook, slides and email draft":"Save revised workbook, slides and email draft",delegate{var ignored=SaveAsync();});
             saveButton.Margin=Theme.After;
-            cancelButton=Ui.Secondary(aiDraft?"Discard":"Cancel","Discard changes and close",delegate{if(!saving)Window.Close();});
+            cancelButton=Ui.Secondary(aiDraft?"Discard":"Cancel","Discard changes and close",delegate{Window.Close();});
             cancelButton.IsCancel=true;
             var actions=new StackPanel{Orientation=Orientation.Horizontal};
             actions.Children.Add(saveButton);
@@ -178,8 +183,9 @@ partial class Desktop {
             DeskPlace(pane,actions,Theme.Above);
 
             Window.Content=pane;
-            closeWithApp=delegate{if(!closed)Window.Close();};
+            closeWithApp=CloseNow;
             owner.AppClosing+=closeWithApp;
+            Window.Closing+=(s,e)=>{if(HoldsClose(null))e.Cancel=true;};
             Window.Closed+=delegate{Cleanup();};
         }
 
@@ -244,7 +250,16 @@ partial class Desktop {
             Grid.SetRow(wrap,rowIndex+1);
             Grid.SetColumn(wrap,gridColumn);
             grid.Children.Add(wrap);
-            inputs.Add(new CellInput{Row=rowIndex,Column=columnIndex,Box=box});
+            var field=new CellInput{Row=rowIndex,Column=columnIndex,Box=box,Entered=box.Text};
+            inputs.Add(field);
+            // Logical focus: coming back from another window does not start the cell again.
+            box.GotFocus+=delegate{field.Entered=box.Text;};
+            box.PreviewKeyDown+=(s,e)=>{
+                if(e.Key!=Key.Escape || !UpdateLeaving.EscEndsCell(field.Entered,box.Text))return;
+                e.Handled=true;   // so Esc does not also press Cancel
+                box.SelectAll();
+                box.SelectedText=field.Entered;   // Ctrl+Z brings the typed text back
+            };
         }
 
         public void FocusFirst(){
@@ -264,6 +279,7 @@ partial class Desktop {
             foreach(var field in inputs){
                 var row=proposal.Rows[field.Row];
                 field.Box.Text=field.Column<0?row.Notes:row.Cells[field.Column];
+                field.Entered=field.Box.Text;
             }
         }
 
@@ -276,6 +292,79 @@ partial class Desktop {
             cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
 
+        string SavedValue(CellInput field){
+            var row=working.Rows[field.Row];
+            return field.Column<0?row.Notes:row.Cells[field.Column];
+        }
+
+        // Esc, Cancel and the close button. True when the window stays: for the question, or while it
+        // saves, after which it closes by itself. The question opens after this close was refused and not inside it,
+        // because a window that is half closed can neither be hidden when Windows locks nor closed when
+        // the app exits. then: what to do once the person discards.
+        public bool HoldsClose(Action then){
+            var way=UpdateLeaving.On(closed || leaving || owner.closing,saving,draft,inputs.Any(field=>field.Box.Text!=SavedValue(field)));
+            if(way==UpdateLeaving.Way.Ask && !asking){
+                asking=true;
+                Window.Dispatcher.BeginInvoke(new Action(delegate{AskToLeave(then);}));
+            }
+            // Windows destroys the question with this window but would leave its ShowDialog waiting.
+            if(way==UpdateLeaving.Way.Close)KeepOpen();
+            return way!=UpdateLeaving.Way.Close;
+        }
+
+        // Closes without a question: saved, a new chat, a new task or the app's exit.
+        public void CloseNow(){
+            if(closed)return;
+            leaving=true;
+            Window.Close();
+        }
+
+        // Windows locked, or the task or settings changed: an open question ends with the safe answer.
+        public void KeepOpen(){if(question!=null)question.Close();}
+
+        void AskToLeave(Action then){
+            bool discard=false, reviewed=owner.reviewing;
+            var consent=owner.consentWindow;
+            try{
+                if(closed || saving || owner.closing || owner.sessionLocked)return;
+                if(Window.WindowState==WindowState.Minimized)Window.WindowState=WindowState.Normal;
+                question=CreateQuestion();
+                owner.reviewing=true;
+                owner.consentWindow=question;
+                discard=question.ShowDialog()==true;
+            }finally{
+                owner.consentWindow=consent;
+                owner.reviewing=reviewed;
+                question=null;
+                asking=false;
+            }
+            if(!discard || closed)return;
+            CloseNow();
+            if(then!=null)then();
+        }
+
+        public Window CreateQuestion(){
+            var page=new Window{
+                Title=UpdateLeaving.Question(draft),Owner=Window,ShowInTaskbar=false,
+                WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=Theme.DialogWidth,
+                SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,UseLayoutRounding=true
+            };
+            owner.DeskStyle(page);
+            var stack=new StackPanel{Margin=Theme.WindowPad};
+            stack.Children.Add(Ui.Text(UpdateLeaving.Question(draft),Theme.SayLarge,Token.Ink));
+            stack.Children.Add(Ui.Note(UpdateLeaving.Lost(draft)));
+            var keep=Ui.Secondary("Keep editing","Keep the table open",delegate{page.DialogResult=false;});
+            keep.IsCancel=true;keep.IsDefault=true;keep.Margin=Theme.After;
+            string words=draft?"Discard draft":"Discard changes";
+            var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=Theme.ActionsRow};
+            buttons.Children.Add(keep);
+            buttons.Children.Add(Ui.Primary(words,words+" and close the table",delegate{page.DialogResult=true;}));
+            stack.Children.Add(buttons);
+            page.Content=stack;
+            page.Loaded+=delegate{keep.Focus();};
+            return page;
+        }
+
         // Retain a short account of this save, never the whole previous table.
         string DescribeEdits(){
             int count=0;
@@ -283,7 +372,7 @@ partial class Desktop {
             foreach(var field in inputs){
                 var row=working.Rows[field.Row];
                 int c=field.Column;
-                string before=c<0?row.Notes:row.Cells[c];
+                string before=SavedValue(field);
                 string after=field.Box.Text;
                 if(before==after)continue;
                 count++;
@@ -325,7 +414,7 @@ partial class Desktop {
                     catch(System.ComponentModel.Win32Exception){}
                     catch(InvalidOperationException){}
                 }
-                Window.Close();
+                CloseNow();
                 return folder;
             }catch(Exception error){
                 if(!closed){
@@ -383,7 +472,103 @@ partial class Desktop {
             draft.Window.ShowActivated=false;
             draft.Window.Show();
             await LookBoth("update-draft",draft.Window,UpdateWords,true,null);
-        }finally{draft.Window.Close();}
+        }finally{draft.CloseNow();}
+    }
+
+    // Leaves an update table, then does this with the question once it is open. False when nothing was asked.
+    async Task<bool> WhenAsked(Action leave,Action<Window> answer){
+        bool asked=false;
+        leave();
+        await win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(delegate{
+            if(consentWindow==null)return;
+            asked=true;
+            answer(consentWindow);
+        }));
+        await Settle();
+        return asked;
+    }
+    // A dialog without that button is closed, so that a fault fails the check and does not stop it.
+    static Action<Window> PressButton(string words){
+        return page=>{
+            var button=FindAll<Button>(page).FirstOrDefault(b=>b.Content as string==words);
+            if(button==null)page.Close();else button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        };
+    }
+    static bool EscStaysIn(TextBox box){
+        var down=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(box),0,Key.Escape){RoutedEvent=Keyboard.PreviewKeyDownEvent};
+        box.RaiseEvent(down);
+        return down.Handled;
+    }
+
+    // Esc in a cell ends that edit only. Esc, Cancel and the close button ask before something is lost,
+    // and neither a lock nor the app's exit waits for the answer.
+    async Task Check_UpdateLeaving(){
+        var table=new DeskSheet.Table{ItemHeading="Project",FromFile=true,Columns=new[]{"Progress"}};
+        table.Rows.Add(new DeskSheet.Row{Item="Website",Cells=new[]{"85%"},Finished=true});
+        table.Rows.Add(new DeskSheet.Row{Item="Mobile app",Cells=new[]{"60%"},Finished=true});
+        UpdateEditorDialog editor=null;
+        Func<DeskSheet.Table,UpdateEditorDialog> open=source=>{
+            var made=editor=CreateUpdateEditor("launch",source);
+            made.Window.ShowInTaskbar=false;made.Window.ShowActivated=false;made.Window.Show();made.Window.UpdateLayout();
+            return made;
+        };
+        Restore();Back();
+        try{
+            open(table);
+            TextBox box=editor.InputAt(0,0), other=editor.InputAt(1,0);
+            FocusManager.SetFocusedElement(editor.Window,box);
+            box.Text="9";
+            if(!EscStaysIn(box) || box.Text!="85%")throw new InvalidOperationException("Esc did not end the edit of one cell: "+box.Text);
+            if(EscStaysIn(box))throw new InvalidOperationException("Esc in an unchanged cell was kept from closing the table");
+            box.Text="92%";
+            FocusManager.SetFocusedElement(editor.Window,other);
+            FocusManager.SetFocusedElement(editor.Window,box);
+            if(EscStaysIn(box) || box.Text!="92%")throw new InvalidOperationException("Esc undid an edit that was finished");
+
+            var page=editor.CreateQuestion();
+            page.ShowActivated=false;page.Show();page.UpdateLayout();
+            try{
+                var keep=FindAll<Button>(page).FirstOrDefault(b=>b.Content as string=="Keep editing");
+                if(keep==null || !keep.IsDefault || !keep.IsCancel || Ui.Filled(keep))
+                    throw new InvalidOperationException("Keeping the table is not the default answer");
+                await LookBoth("update-discard",page,UpdateWords,true,null);
+            }finally{page.Close();}
+            if(!await WhenAsked(editor.Window.Close,PressButton("Keep editing")) || editor.Cleared || box.Text!="92%")
+                throw new InvalidOperationException("The close button dropped an edit, or did not ask");
+            if(!await WhenAsked(editor.Discard,PressButton("Discard changes")) || !editor.Cleared)
+                throw new InvalidOperationException("Discarding after the question did not close the table");
+
+            open(table);
+            if(await WhenAsked(editor.Discard,PressButton("Keep editing")) || !editor.Cleared)
+                throw new InvalidOperationException("A table without changes did not close at once");
+
+            // A draft is lost with its window even when nobody changed a cell.
+            var draft=UpdateRevision.Clone(table);
+            draft.LocalOrigin=NotesDraftOrigin;
+            OpenDesks();
+            OpenDraftEditor("Notes update",draft);
+            editor=updateEditor;
+            if(editor==null || editor.Window.Owner!=deskWindow)throw new InvalidOperationException("The draft did not open over the desks");
+            if(!await WhenAsked(editor.Window.Close,question=>InvalidateUpdateReview()) || editor.Cleared || consentWindow!=null || reviewing)
+                throw new InvalidOperationException("A lock did not end the question and keep the draft");
+            if(!await WhenAsked(deskWindow.Close,PressButton("Keep editing")) || editor.Cleared || deskWindow==null)
+                throw new InvalidOperationException("Closing the desks took an unsaved draft with it");
+            if(!await WhenAsked(deskWindow.Close,PressButton("Discard draft")) || !editor.Cleared || deskWindow!=null)
+                throw new InvalidOperationException("Desks did not close after its draft was discarded");
+
+            // The app's exit: with the question open, and before it is asked.
+            open(draft);
+            if(!await WhenAsked(editor.Window.Close,question=>editor.CloseNow()) || !editor.Cleared || consentWindow!=null || reviewing)
+                throw new InvalidOperationException("Exit waited for the question");
+            open(draft);
+            closing=true;
+            try{editor.Window.Close();}finally{closing=false;}
+            if(!editor.Cleared)throw new InvalidOperationException("Exit asked about a draft");
+        }finally{
+            if(editor!=null)editor.CloseNow();
+            if(deskWindow!=null)deskWindow.Close();
+            Restore();Back();
+        }
     }
 
     async Task Check_UpdateEditor(){
@@ -416,7 +601,8 @@ partial class Desktop {
                 if(await cancelEditor.SaveAsync()!=null)
                     throw new InvalidOperationException("An external task could save an update.");
             }finally{mcpTaskId=priorTask;}
-            cancelEditor.Discard();
+            if(!await WhenAsked(cancelEditor.Discard,PressButton("Discard changes")))
+                throw new InvalidOperationException("Cancel dropped an edit without asking");
             if(Directory.GetDirectories(outDir).Length!=0 || loaded.Rows[0].Cells[0]!="85%" || File.ReadAllText(file)!=data)
                 throw new InvalidOperationException("Cancel wrote files or changed the original table");
             if(!cancelEditor.Cleared)throw new InvalidOperationException("The revision editor kept its copy after closing");
@@ -470,8 +656,8 @@ partial class Desktop {
                 throw new InvalidOperationException("The last update did not reflect the saved correction");
         }finally{
             ClearRecentUpdate();
-            if(cancelEditor!=null && !cancelEditor.Cleared)cancelEditor.Window.Close();
-            if(editor!=null && !editor.Cleared)editor.Window.Close();
+            if(cancelEditor!=null && !cancelEditor.Cleared)cancelEditor.CloseNow();
+            if(editor!=null && !editor.Cleared)editor.CloseNow();
             deskOutFolder=savedOut;
             if(Directory.Exists(dir))Directory.Delete(dir,true);
         }

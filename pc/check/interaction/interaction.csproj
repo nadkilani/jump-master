@@ -15,6 +15,7 @@
     <Compile Include="../../features/workspace/BudgetPlan.cs" />
     <Compile Include="../../features/workspace/BudgetSelection.cs" />
     <Compile Include="../../features/workspace/VisitWeek.cs" />
+    <Compile Include="../../features/UpdateLeaving.cs" />
     <Compile Include="../../features/workspace/CountTable.cs" />
     <Compile Include="../../features/workspace/PaperCopy.cs" />
     <Compile Include="../../features/workspace/QuestionWords.cs" />
