@@ -666,6 +666,7 @@ partial class Desktop {
             if(filled!=1 || !cancel.IsDefault || !cancel.IsCancel || cancel.Tag as string!=Ui.RoleSecondary ||
                 !texts.Contains("Website") || !texts.Contains("Progress") || !texts.Contains("85%") || !texts.Contains("92%"))
                 throw new InvalidOperationException("Update correction confirmation did not show expected details and default cancel");
+            await LookBoth("update-correction",confirm,UpdateWords,true,null);
 
             var revised=UpdateCorrection.Apply(table,one.Proposal);
             if(table.Rows[0].Cells[0]!="85%" || revised.Rows[0].Cells[0]!="92%" ||
@@ -676,11 +677,11 @@ partial class Desktop {
             editor.Window.ShowInTaskbar=false;editor.Window.ShowActivated=false;editor.Window.Show();editor.Window.UpdateLayout();
             if(editor.InputAt(0,0)==null || editor.InputAt(0,0).Text!="92%" || table.Rows[0].Cells[0]!="85%")
                 throw new InvalidOperationException("Revision editor did not display the proposed change");
+            await LookBoth("update-corrected",editor.Window,UpdateWords,true,null);
             editor.Discard();
         }finally{
             if(confirm!=null && confirm.IsVisible)confirm.Close();
             if(editor!=null && !editor.Cleared)editor.Window.Close();
         }
-        await Task.Yield();
     }
 }

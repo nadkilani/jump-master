@@ -928,6 +928,34 @@ partial class Desktop {
         return predicate();
     }
 
+    const int CompareWords = 60;   // the visible words in any state of the window; the review itself is not counted
+
+    // Pictures of the window before a start, comparing, and with findings: made-up files, and a
+    // comparison that answers when it is told to.
+    async Task LookCompareFiles(string folder) {
+        await LookBoth("compare", parallelReviewWindow, CompareWords, true, null);
+        string left = Path.Combine(folder, "fair plan may.txt"), right = Path.Combine(folder, "fair plan june.txt");
+        File.WriteAllText(left, "Hall: 120\nSnacks: 45\nLeader: Sam\nDoors open: 10:00\n");
+        File.WriteAllText(right, "Hall: 120\nSnacks: 60\nLeader: Sam\nDoors open: 9:30\n");
+        var reply = new TaskCompletionSource<ParallelReviewResult>();
+        parallelReviewExecutor = delegate { return reply.Task; };
+        parallelReviewPanel.SetFilesForCheck(left, right);
+        parallelReviewPanel.TriggerCompare();
+        if (!parallelReviewPanel.IsRunning) throw new Exception("The comparison to picture did not start: " + parallelReviewPanel.ProblemText);
+        await LookBoth("compare-running", parallelReviewWindow, CompareWords, false, new FrameworkElement[] { parallelReviewPanel.ActionButton });
+        // The words are the worker's own form (src/freefall/parallel_review.py).
+        reply.SetResult(new ParallelReviewResult {
+            Ok = true,
+            Parallel = true,
+            Verified = true,
+            Review = "2 changed sections\n\nBefore \u00B7 line 2\nSnacks: 45\n\nAfter \u00B7 line 2\nSnacks: 60\n\n" +
+                "Before \u00B7 line 4\nDoors open: 10:00\n\nAfter \u00B7 line 4\nDoors open: 9:30"
+        });
+        await parallelReviewPanel.ActiveTask;
+        if (!parallelReviewPanel.HasVerifiedResult) throw new Exception("The comparison to picture has no findings");
+        await LookBoth("compare-done", parallelReviewWindow, CompareWords, true, null);
+    }
+
     // ---- Self-test (JumpMaster.exe --check)
     async Task Check_ParallelReview() {
         if (!trayItems.Any(item => item.Item1 == "Compare files"))
@@ -1001,6 +1029,7 @@ partial class Desktop {
 
             int idleFilled = FindAll<Button>(parallelReviewWindow).Count(b => b.IsVisible && Ui.Filled(b));
             if (idleFilled != 1) throw new Exception("Compare files window has " + idleFilled + " filled buttons, want 1");
+            await LookCompareFiles(tempRoot);
 
             parallelReviewPanel.SetFilesForCheck(beforeFile, afterFile);
             if (parallelReviewPanel.LeftShown.Contains(tempRoot) || parallelReviewPanel.RightShown.Contains(tempRoot))

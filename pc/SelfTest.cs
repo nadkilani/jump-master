@@ -392,6 +392,17 @@ partial class Desktop {
         }
     }
 
+    // The same state in the dark and the light palette, for windows the two passes do not open.
+    async Task LookBoth(string state,Window window,int budget,bool idle,FrameworkElement[] live){
+        string first=Theme.Current.Name;
+        try{
+            foreach(var palette in new[]{"dark","light"}){
+                Theme.Use(palette);await Settle();
+                Look(state,window,budget,idle,live);
+            }
+        }finally{Theme.Use(first);}
+    }
+
     // The pill (Companion.cs ShowWorkBar): a capsule 48 high and 240 to 420 wide, no filled
     // button (Stop and End are quiet outlined buttons at least 32 high), the word budget, and
     // the signal colour only on the meter or the state dot, and only while something is live.
