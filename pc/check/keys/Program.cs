@@ -154,6 +154,43 @@ static class Program {
         }finally{Directory.Delete(folder,true);}
     }
 
+    static void LeftOversAtStart(){
+        string folder=Path.Combine(Path.GetTempPath(),"jm-keys-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try{
+            string path=Path.Combine(folder,"settings.dat"), backup=path+".previous";
+            string temp=path+"."+Guid.NewGuid().ToString("N"), older=path+"."+Guid.NewGuid().ToString("N")+".previous", oldest=path+"."+Guid.NewGuid().ToString("N")+".previous";
+            Action<string,string> put=(name,text)=>File.WriteAllText(name,text);
+            Func<string> files=()=>String.Join(" ",Directory.GetFiles(folder).Select(f=>Path.GetFileName(f)).OrderBy(f=>f,StringComparer.Ordinal));
+            // A folder that is not there yet, and an empty one.
+            SettingsFile.Recover(Path.Combine(folder,"none","settings.dat"));SettingsFile.Recover(path);
+            Expect(files()=="","nothing to do");
+            // Settings are there: every left-over goes, and nothing else in the folder.
+            foreach(string name in new[]{path,backup,temp,older})put(name,name==path?"now":"old");
+            string[] others={"routines.dat","settings.dat.bak","settings.dat.1234","settings.dat.previous.txt","my settings.dat.previous","workspace.dat."+Guid.NewGuid().ToString("N")};
+            foreach(string name in others)put(Path.Combine(folder,name),"kept");
+            SettingsFile.Recover(path);
+            Expect(File.ReadAllText(path)=="now" && files()==String.Join(" ",others.Concat(new[]{"settings.dat"}).OrderBy(f=>f,StringComparer.Ordinal)),"left-overs go and other files stay: "+files());
+            foreach(string name in others)File.Delete(Path.Combine(folder,name));
+            // Stopped in the middle of a save: the backup is put back, not an unfinished new file.
+            File.Delete(path);put(backup,"before");put(temp,"unfini");put(older,"older");File.SetLastWriteTimeUtc(older,DateTime.UtcNow.AddDays(-1));
+            SettingsFile.Recover(path);
+            Expect(files()=="settings.dat" && File.ReadAllText(path)=="before","the backup comes back: "+files());
+            // The same from a version that named each backup anew: the newest one.
+            File.Delete(path);put(oldest,"oldest");put(older,"older");File.SetLastWriteTimeUtc(oldest,DateTime.UtcNow.AddDays(-2));
+            SettingsFile.Recover(path);
+            Expect(files()=="settings.dat" && File.ReadAllText(path)=="older","an older version's backup comes back: "+files());
+            // A save takes away a backup that a lock kept at the save before.
+            put(backup,"a key cleared since");
+            SettingsFile.Write(path,new byte[]{1,2});
+            Expect(files()=="settings.dat" && File.ReadAllBytes(path).Length==2,"a save removes an old backup: "+files());
+            // A backup that cannot be removed (here a folder has its name) neither stops a save nor a start.
+            Directory.CreateDirectory(backup);
+            SettingsFile.Write(path,new byte[]{1,2,3});SettingsFile.Recover(path);
+            Expect(files()=="settings.dat" && File.ReadAllBytes(path).Length==3,"a backup that stays: "+files());
+        }finally{Directory.Delete(folder,true);}
+    }
+
     static int Main(string[] args){
         names=args;
         OtherServices();
@@ -163,6 +200,7 @@ static class Program {
         NotSaved();
         ModelTest();
         if(RuntimeInformation.IsOSPlatform(OSPlatform.Linux))AFailedSaveKeepsTheOldFile();
+        LeftOversAtStart();
         if(failures>0)return 1;
         Console.WriteLine("key rules: "+checks+" checks passed");
         return 0;
