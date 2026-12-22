@@ -91,6 +91,8 @@ Remove-Item -Recurse -Force $tmp
 
 `Desktop.Check_ParallelReview` (`pc/features/ParallelReview.cs`) runs during `JumpMaster.exe --check` without requiring `freefall.parallel_review` to be staged yet by swapping the internal `Desktop.parallelReviewExecutor` delegate in a `try`/`finally` block. It verifies tray registration, single-filled-button layout, path privacy, strict response validation, missing-runtime failure via `ParallelReviewRunner.RunReal`, a single `Verified in parallel` success line, immunity to unrelated sibling file edits, immediate invalidation on disposable file edits, atomic replacements (`File.Replace`), renames, deletes, and edits during comparison (without losing selection or auto-rerunning), pausing when the window deactivates and catching edits on reactivation, stale callback race immunity, preserved selection with relevant guidance on exports amount mismatch, and stopping observation plus cancellation on selection change, Stop, session lock, and window close.
 
+`Desktop.Check_ParallelReviewRuntime` (`pc/features/ParallelReviewRuntimeCheck.cs`) uses no stand-in: `RunReal` and the window both compare temporary files with the packaged worker. It fails when `runtime\python.exe` is missing.
+
 ## Privacy and limits
 
 - **Path privacy:** full directory paths are never persisted, logged, or shown in visible UI labels, status notices, or error messages. Labels display the file name only (plus the immediate parent folder name when both files share the same name). Paths travel only over stdin JSON, never on the process command line.
