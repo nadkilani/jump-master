@@ -985,7 +985,7 @@ partial class Desktop {
                 d.Unchecked=data.TryGetValue("result_unchecked",out flag) && flag is bool && (bool)flag;
                 break;
             case "stopped": d.Halted=true;break;
-            case "review": d.ReviewId=DeskWord(data,"id");d.ReviewText=DeskShort(text,600);if(d.ReviewId!=null)DeskAlert();break;
+            case "review": d.ReviewId=DeskWord(data,"id");d.ReviewText=DeskRules.Review(text);if(d.ReviewId!=null)DeskAlert();break;
             case "dismiss": if(DeskWord(data,"id")==d.ReviewId)d.ReviewId=null;break;
             case "question":
                 if(DeskPerson.Said(text)){DeskCall(d,false,false);break;}

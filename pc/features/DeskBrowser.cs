@@ -33,6 +33,13 @@ static class DeskRules {
     public static string[] Lines(string text){
         return (text??"").Replace("\r","").Split('\n').Select(l=>l.Trim()).Where(l=>l.Length>0).ToArray();
     }
+    // A step that asks first, as its tile shows it. Its lines stay lines: one field must not read as several.
+    public const int ReviewChars=600;   // the worker fits what it asks into this (review.py, DESK_CHARS)
+    public static string Review(string text){
+        var lines=(text??"").Replace("\r","").Split('\n').Select(l=>String.Join(" ",l.Split((char[])null,StringSplitOptions.RemoveEmptyEntries)));
+        text=String.Join("\n",lines).Trim();
+        return text.Length<=ReviewChars?text:text.Substring(0,ReviewChars).TrimEnd()+"\n(cut)";
+    }
     public static string TaskFor(string task,string line){
         task=(task??"").Trim();
         return String.IsNullOrEmpty(line)?task:task+"\n\nDo this for: "+line;

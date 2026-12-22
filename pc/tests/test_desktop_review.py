@@ -382,34 +382,126 @@ def test_the_review_names_each_field_and_counts_the_rest(emitted):
         await answer_when_asked(ctx, emitted, lambda token: review.reply({"id": token, "approve": False}), fields)
     asyncio.run(go())
     asked = next(e for e in emitted if e["kind"] == "review")
-    # Hidden fields are neither shown nor named, and they do not use up a place.
+    # Hidden fields are counted, neither shown nor named, and do not use up a place.
     assert asked["text"].split("\n\n", 1)[1] == (
         "Visible fields (the first 5, and 2 more)\n"
-        "To: bob@example.test\nSubject: Lunch\nField with no name: loose\nD: four\nE: five")
+        "To: bob@example.test\nSubject: Lunch\nField with no name: loose\nD: four\nE: five\n"
+        "3 fields are not shown because they look private.")
+
+
+def shown(elements, missing="", step="press #2", most=None):
+    """The lines under the step."""
+    first, *rest = review.review_text(step, elements, missing, most).split("\n")
+    assert first == step and rest[:1] in ([], [""])
+    return rest[1:]
 
 
 def test_five_fields_or_fewer_have_no_count():
-    assert review.visible_fields([field(str(n), "N") for n in range(5)]).split("\n")[0] == "Visible fields"
-    assert review.visible_fields([field("hunter2", "Password"), field("x", "To", secure=True), field("", "Cc")]) == ""
+    assert shown([field(str(n), "N") for n in range(5)])[0] == "Visible fields"
+    assert shown([]) == shown([field("", "Cc"), {"role": "button", "label": "Password", "value": "x"}]) == []
 
 
 def test_a_long_field_is_cut_and_says_so():
-    lines = review.visible_fields([field("v" * 141, "n" * 61), field("w" * 140, "m" * 60)]).split("\n")[1:]
+    lines = shown([field("v" * 141, "n" * 61), field("w" * 140, "m" * 60)])[1:]
     assert lines == ["n" * 60 + " (cut): " + "v" * 140 + " (cut)", "m" * 60 + ": " + "w" * 140]
-    # The most a review can hold stays far under the 4000 characters past which a step is declined.
-    assert len(review.visible_fields([field("v" * 9999, "n" * 9999)] * 50)) < 1200
+    # The fields stay far under the 4000 characters past which a step is declined.
+    assert len(review.review_text("s", [field("v" * 9999, "n" * 9999)] * 50)) < 1200
 
 
 def test_a_field_cannot_pass_for_two():
-    """An app's text with line breaks stays one line, so it cannot add a field of its own."""
-    assert review.visible_fields([field("Hi\nTo: bob@example.test", "Message\nTo: x")]) == \
-        "Visible fields\nMessage To: x: Hi To: bob@example.test"
+    """An app's text with line breaks stays one line, so it cannot add a field of its own, nor can the step."""
+    assert shown([field("Hi\nTo: bob@example.test", "Message\nTo: x")]) == [
+        "Visible fields", "Message To: x: Hi To: bob@example.test"]
+    assert review.review_text("press #2\n\nVisible fields\nTo: x", []) == "press #2 Visible fields To: x"
 
 
 def test_a_secret_name_hides_the_value_wherever_the_name_is_given():
     for key in ("label", "title", "placeholder"):
-        for name in ("Password", "PIN", "Card number", "CVC", "One-time code"):
-            assert review.visible_fields([{"role": "field", "value": "4111", key: name}]) == ""
+        for name in ("Password", "PIN", "Card number", "CVC", "One-time code", "Pass\u200bword", "PIN\u200bx"):
+            assert shown([{"role": "field", "value": "4111", key: name}]) == [
+                "1 field is not shown because it looks private."]
+    assert shown([field("", "x", secure=True)] * 2) == ["2 fields are not shown because they look private."]
+
+
+def test_characters_that_change_what_is_read_are_dropped():
+    odd = "\u202e\u2066\u200b\u200f\ufeff\u00ad\x00\x07\x9b"
+    assert shown([field(f"bob{odd}@example.test", f"T{odd}o"), field(odd, odd)]) == [
+        "Visible fields", "To: bob@example.test", "Field with no name: "]
+    assert review.review_text(f'press #2 (button "Se{odd}nd")', []) == 'press #2 (button "Send")'
+    assert review.destination([field(f"bob{odd}@example.test", f"T{odd}o")]) == "To · bob@example.test"
+    assert review.destination([], f'open "https://a{odd}.example"') == "Opens · https://a.example"
+
+
+def ask_with(ctx, emitted, packet, summary="press #2"):
+    async def go():
+        event = confirm()
+        event["data"]["summary"] = summary
+        task = asyncio.ensure_future(review.review(ctx, event))
+        await asyncio.sleep(0)
+        if packet:
+            review.observe(ctx, packet)
+        while not task.done():
+            for e in [e for e in emitted if e["kind"] == "review"]:
+                review.reply({"id": e["id"], "approve": False})
+            await asyncio.sleep(0.01)
+    asyncio.run(go())
+    return [e["text"] for e in emitted if e["kind"] == "review"]
+
+
+@pytest.mark.parametrize("more", [{"truncated": True}, {"front_unread": "not_responding"}])
+def test_a_list_the_client_could_not_finish_is_said(emitted, more):
+    packet = table(elements=[field("Lunch", "Subject")])
+    packet["data"].update(more)
+    assert ask_with(make_ctx(), emitted, packet) == [
+        "press #2\n\nVisible fields\nSubject: Lunch\nThere may be more fields than Jump Master could read."]
+
+
+def test_an_older_list_that_was_not_finished_does_not_mark_a_new_one(emitted):
+    ctx = make_ctx()
+    old = table(elements=[])
+    old["data"]["truncated"] = True
+    review.observe(ctx, old)
+    assert ask_with(ctx, emitted, table(elements=[field("Lunch", "Subject")]))[0].endswith("Subject: Lunch")
+
+
+def test_with_no_list_at_all_the_review_says_so(emitted, monkeypatch):
+    monkeypatch.setattr(review, "FRESH_WHOLE_S", 0.05)
+    assert ask_with(make_ctx(WHOLE | {"mode": "drive"}), emitted, None) == [
+        "press #2\n\nThe fields could not be read in time."]
+
+
+def test_a_desk_gets_all_of_it_in_what_its_tile_shows(emitted):
+    """Values give way first and alike; the heading, five fields and every note stay."""
+    step = 'type #3 "' + "a" * 900 + '" (field "Message")'
+    for text in ("v" * 200, "\U0001f600" * 200):
+        elements = [field(text, text)] * 140 + [field("x", "Password")] * 10
+        out = review.review_text(step, elements, review.PARTIAL, review.DESK_CHARS)
+        lines = out.split("\n")
+        assert review._units(out) <= review.DESK_CHARS and len(lines) == 10
+        assert lines[0].startswith('type #3 "aaa') and lines[0].endswith('(field "Message")') and " (cut) " in lines[0]
+        assert lines[2] == "Visible fields (the first 5, and 135 more)"
+        assert lines[8:] == ["10 fields are not shown because they look private.", review.PARTIAL]
+        assert len(set(lines[3:8])) == 1 and lines[3].endswith(" (cut)")
+    # Nothing is cut that fits, and the app's own review window has room for more.
+    few = [field("v" * 100, "To")] * 5
+    assert "(cut)" not in review.review_text("press #2", few, "", review.DESK_CHARS)
+    ctx = make_ctx(DESKTOP | {"desk": {"url": "x"}})
+    assert review._units(ask_with(ctx, emitted, table(elements=[field("v" * 200, "n")] * 5), step)[0]) <= review.DESK_CHARS
+    emitted.clear()
+    assert "a" * 900 in ask_with(make_ctx(), emitted, table(elements=[]), step)[0]
+
+
+def test_a_step_too_long_to_review_is_still_declined(emitted):
+    for req in (DESKTOP, DESKTOP | {"desk": {"url": "x"}}):
+        ctx = make_ctx(req)
+        assert ask_with(ctx, emitted, table(elements=[]), "x" * 4001) == []
+        assert [s.resolved for s in ctx.hub.sessions] == [[("k1", False)]]
+
+
+def test_a_desk_keeps_the_lines_and_as_many_characters_as_the_worker_sends():
+    features = Path(__file__).resolve().parents[1] / "features"
+    assert f"const int ReviewChars={review.DESK_CHARS};" in (features / "DeskBrowser.cs").read_text(encoding="utf-8")
+    assert "d.ReviewText=DeskRules.Review(text);" in (features / "Desks.cs").read_text(encoding="utf-8")
 
 
 def test_destinations():

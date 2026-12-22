@@ -6,7 +6,7 @@ the native client (which declines every one). It waits for the next
 accessibility table (at most 4 s with a shared app, 1 s on a display or the
 whole desktop), sends the UI a `review`
 event with the step, up to five visible non-secret fields by name with their
-values, how many more there are, and the
+values, what of them is missing (review_text), and the
 screen region (none when the app is minimized, off screen or on another
 display: the UI then shows the review by its own window) and the destination
 when the step or a visible field names one, and waits up to 45 s for the
@@ -31,6 +31,7 @@ still has to come back alone with the same id, and goes out without
 import asyncio
 import re
 import secrets
+import unicodedata
 
 from freefall_pc import events, hooks
 
@@ -89,53 +90,104 @@ async def ask(ctx, summary, region, where=None):
 
 
 def _state(ctx):
-    return ctx.state.setdefault("review", {"latest": None, "elements": [], "reviewed": {},
+    return ctx.state.setdefault("review", {"latest": None, "elements": [], "partial": False, "reviewed": {},
                                            "fresh": asyncio.Event()})
 
 
+def _clean(text):
+    """One line, so what an app puts in a field cannot look like another field, and without the control and
+    format characters (Cc, Cf: right-to-left overrides, zero-width ones), which change what a person reads."""
+    text = " ".join(str(text).split())
+    return " ".join("".join(c for c in text if unicodedata.category(c) not in ("Cc", "Cf", "Cs")).split())
+
+
+def _raw_name(el):
+    return " ".join(str(el.get(k) or "") for k in ("label", "title", "placeholder"))
+
+
 def _name(el):
-    return " ".join(str(el.get(k) or "") for k in ("label", "title", "placeholder")).strip()
+    return _clean(_raw_name(el))
+
+
+def _private(el):
+    """A field held back: marked secure, or named like a secret as written or as read."""
+    return el.get("role") == "field" and bool(
+        el.get("secure") or (el.get("value") and (SECRET.search(_name(el)) or SECRET.search(_raw_name(el)))))
 
 
 def _shown(el):
     """A field whose value the review may show: not secure, not named like a secret."""
-    return (el.get("role") == "field" and el.get("value") and not el.get("secure")
-            and not SECRET.search(_name(el)))
+    return el.get("role") == "field" and el.get("value") and not _private(el)
 
 
 MOST_FIELDS = 5   # the fields a review shows; the rest are counted
 NAME_CHARS = 60
 VALUE_CHARS = 140
+DESK_CHARS = 600  # the most a desk's tile shows (pc/features/DeskBrowser.cs ReviewChars)
+UNREAD = "The fields could not be read in time."
+PARTIAL = "There may be more fields than Jump Master could read."
+
+
+def _units(text):
+    """Its length as the app counts it: some characters are two."""
+    return len(text.encode("utf-16-le")) // 2
 
 
 def _short(text, most):
-    """One line, so what an app puts in a field cannot look like another field; a cut is said."""
-    text = " ".join(str(text).split())
-    return text if len(text) <= most else text[:most].rstrip() + " (cut)"
+    text = _clean(text)
+    return text if _units(text) <= most else \
+        text.encode("utf-16-le")[:most * 2].decode("utf-16-le", "ignore").rstrip() + " (cut)"
 
 
-def visible_fields(elements):
-    """The fields the review shows, one per line as "Name: value". Those past MOST_FIELDS are counted in the
-    heading, which stays when a desk cuts a long text (pc/features/Desks.cs). Secret fields are not here at all."""
+def _middle(text, most):
+    """A long step loses its middle: what it does comes first and what it does it to last."""
+    if _units(text) <= most:
+        return text
+    raw, end = text.encode("utf-16-le"), most // 3
+    return (raw[:(most - end) * 2].decode("utf-16-le", "ignore").rstrip() + " (cut) "
+            + raw[-end * 2:].decode("utf-16-le", "ignore").lstrip())
+
+
+def review_text(step, elements, missing="", most=None):
+    """What the review shows: the step, its visible fields one per line as "Name: value", and what is
+    missing: those past MOST_FIELDS (counted in the heading), private ones (counted, never named) and
+    `missing`. With `most`, values are shortened alike, then the step and the names, until all of it fits."""
     shown = [el for el in elements if _shown(el)]
-    if not shown:
-        return ""
-    more = len(shown) - MOST_FIELDS
-    lines = ["Visible fields" + (f" (the first {MOST_FIELDS}, and {more} more)" if more > 0 else "")]
-    for el in shown[:MOST_FIELDS]:
-        lines.append(_short(_name(el) or "Field with no name", NAME_CHARS) + ": " + _short(el["value"], VALUE_CHARS))
-    return "\n".join(lines)
+    more, held = len(shown) - MOST_FIELDS, sum(1 for el in elements if _private(el))
+    notes = [f"{held} field{'s are' if held > 1 else ' is'} not shown because {'they look' if held > 1 else 'it looks'}"
+             " private."] if held else []
+    notes += [missing] if missing else []
+
+    def text(step_most, name_most, value_most):
+        lines = [_clean(step) if step_most is None else _middle(_clean(step), step_most)]
+        if shown or notes:
+            lines.append("")
+        if shown:
+            lines.append("Visible fields" + (f" (the first {MOST_FIELDS}, and {more} more)" if more > 0 else ""))
+        for el in shown[:MOST_FIELDS]:
+            lines.append(_short(_name(el) or "Field with no name", name_most) + ": " + _short(el["value"], value_most))
+        return "\n".join(lines + notes)
+
+    out = text(None, NAME_CHARS, VALUE_CHARS)
+    if most is None or _units(out) <= most:
+        return out
+    for step_most, name_most, least in ((240, NAME_CHARS, 40), (120, NAME_CHARS, 40), (120, 20, 20)):
+        for value_most in range(VALUE_CHARS, least - 1, -5):
+            out = text(step_most, name_most, value_most)
+            if _units(out) <= most:
+                return out
+    return out
 
 
 def destination(elements, summary=""):
     """Where the step goes, when the step or a visible field names it ("To · bob@example.com"), else None."""
-    opened = re.match(r'open "([^"]{1,200})"', summary)
+    opened = re.match(r'open "([^"]{1,200})"', _clean(summary))
     if opened:
         return "Opens · " + opened[1]
     for el in elements:
         name = _name(el)
         if _shown(el) and DESTINATION.match(name):
-            return (name[:40] + " · " + str(el["value"])[:140]).strip()
+            return (name[:40] + " · " + _short(el["value"], VALUE_CHARS)).strip()
     return None
 
 
@@ -176,6 +228,8 @@ def observe(ctx, event):
     s["latest"] = data.get("frame_seq")
     if "elements" in data and data["elements"] is not None:
         s["elements"] = data["elements"]
+        # The client lists 150 controls at most, and says when it could not read the window in front.
+        s["partial"] = data.get("truncated") is True or bool(data.get("front_unread"))
     s["fresh"].set()
 
 
@@ -201,21 +255,22 @@ async def review(ctx, event):
             try:
                 await asyncio.wait_for(s["fresh"].wait(), FRESH_S if bound else FRESH_WHOLE_S)
                 seq, elements = s["latest"], s["elements"]
+                missing = PARTIAL if s["partial"] else ""
             except asyncio.TimeoutError:
                 if bound:
                     raise
                 # No app to re-read: ask with what is known, never with an
                 # older table's field values (they may show another screen).
-                seq, elements = None, []
+                seq, elements, missing = None, [], UNREAD
             # No region (minimized, off screen, another display, or no app to
             # sit beside): the UI shows the review by its own window instead.
             # Same token and expiry.
             region = _region(frames.get(seq)) if bound else None
-            summary = data["summary"]
-            fields = visible_fields(elements)
-            if fields:
-                summary += "\n\n" + fields
-            if len(summary) <= 4000 and data.get("cmd_id"):
+            # Too long for the window is a decline, on a desk too, where less of it is shown.
+            whole = review_text(data["summary"], elements, missing)
+            summary = review_text(data["summary"], elements, missing, DESK_CHARS) \
+                if isinstance(ctx.request.get("desk"), dict) else whole
+            if max(len(whole), len(data["summary"])) <= 4000 and data.get("cmd_id"):
                 approved = await ask(ctx, summary, region, destination(elements, data["summary"]))
                 if approved:
                     # None: comes back alone with this id, sent without reviewed_seq.
