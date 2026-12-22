@@ -5,11 +5,13 @@ where the line was refused and the model sent it again a second later."""
 from __future__ import annotations
 
 import asyncio
+import time
 
 import pytest
 
+from freefall.commands import parse_line
 from freefall.live import resolve
-from freefall.live.agent import tidy_line
+from freefall.live.agent import _type_on_one_line, tidy_line
 from tests.test_live_screen_list import CANCEL, SEND, TO, agent, number
 
 
@@ -134,3 +136,44 @@ def test_a_long_run_of_spaces_after_a_number_is_read_at_once():
     tidy_line("click #1" + " " * 20000 + "x")
     assert time.perf_counter() - t0 < 1.0
     assert tidy_line("click #1" + " " * 20000 + ";") == ["click #1"]
+
+
+@pytest.mark.parametrize("lines", [['type "eggs\nmilk\r\nflour"'], 'type "eggs\nmilk\nflour"'], ids=["list", "text"])
+def test_text_with_real_line_breaks_is_typed_as_one_line_break_each(lines):
+    """It was refused as "not a command", so a dictated list was never typed."""
+    a, act = listed([TO])
+    assert asyncio.run(a.tool_act(lines))["ok"]
+    assert acted(act) == ['type "eggs\\nmilk\\nflour"']
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+@pytest.mark.parametrize(
+    "written,typed",
+    [
+        ("one \\", "one \\"),  # a shell line that goes on
+        ("one \\\\", "one \\"),  # the same, already escaped
+        ("one \\\\\\", "one \\\\"),
+        ("one", "one"),
+    ],
+)
+def test_a_backslash_before_a_real_line_break_is_typed_with_the_break(written, typed, newline):
+    a, act = listed([TO])
+    assert asyncio.run(a.tool_act([f'type "{written}{newline}two"']))["ok"]
+    (line,) = acted(act)
+    assert parse_line(line).args["text"] == f"{typed}\ntwo"
+
+
+def test_a_long_run_of_backslashes_is_read_at_once():
+    t0 = time.perf_counter()
+    _type_on_one_line('type "' + "\\" * 50000 + 'x"')
+    assert time.perf_counter() - t0 < 1.0
+
+
+def test_several_steps_in_one_item_are_never_typed_as_text():
+    steps = 'type "a"\npress enter\ntype "b"'
+    a, act = listed([TO])
+    asyncio.run(a.tool_act([steps]))
+    assert acted(act) == ['type "a"']  # the first step, as before
+    a, act = listed([TO])
+    assert asyncio.run(a.tool_act(steps))["ok"]
+    assert acted(act) == ['type "a"', "press enter", 'type "b"']

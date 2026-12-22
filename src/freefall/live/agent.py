@@ -346,6 +346,23 @@ def tidy_line(line: str) -> list[str]:
 _ESCAPED_ONLY = re.compile(r'''^(\s*type\s+)\\"(.*)\\"\s*$''', re.S)
 
 
+# Text of several lines, sent with real line breaks in it: a command is one
+# line, so it was refused as "not a command". Written with \n it is the same text.
+# One quoted text only: `type "a"`, `press enter`, `type "b"` in one item is not one.
+_TYPE_LINES = re.compile(r"""^\s*type\s+(["'])(?:\\.|(?!\1)[^\\])*\1\s*$""", re.S)
+
+
+_BREAK = re.compile(r"(?<!\\)(\\*)(?:\r\n|\r|\n)")
+
+
+def _type_on_one_line(line: str) -> str:
+    # A backslash right before the break is one the user wants typed (a shell
+    # line that goes on): it is escaped, or it would escape the \n after it.
+    if not _TYPE_LINES.match(line):
+        return line
+    return _BREAK.sub(lambda m: m[1] + "\\" * (len(m[1]) % 2) + r"\n", line.strip())
+
+
 def _unescape(m: re.Match) -> str:
     """`type \\"text\\"` (escaped quotes and no real ones, seen from the Live
     models) is `type "text"`: otherwise the backslashes and quotes are typed."""
@@ -1145,6 +1162,7 @@ class LiveAgent:
         self._list_t = -1e9
         self._act_list_until = -1e9
         self._list_tried = False
+        self._list_drawn = False  # the newest list lacks the document in front (send_list)
         self.agent_text = ""
         self.user_text = ""
         self.closed = False
@@ -1430,9 +1448,13 @@ class LiveAgent:
         ring = self.s.ring
         # The last sent frame, as the thumbnail it is compared by, and its size.
         last_seq, last_sent, prev, prev_size = 0, -1e9, None, None
+        withheld = False  # the newest changed frame stayed here, the list went instead
         while True:
-            f = await ring.wait_for(lambda f, after=last_seq: f.seq > after, timeout=5)
-            if f is None:
+            f = await ring.wait_for(lambda f, after=last_seq: f.seq > after, timeout=1 if withheld else 5)
+            owed = withheld and not self._list_stands_in()
+            if owed:
+                prev = None  # the list no longer stands in for that picture: send it, changed or not
+            elif f is None:
                 f = ring.newest()
                 idle = getattr(self.backend, "idle_s", 0.0)
                 # While the client holds frames the newest one may be stale:
@@ -1467,7 +1489,7 @@ class LiveAgent:
                 # sent, and the next one is compared with this one.
                 self.metrics.frames_withheld = getattr(self.metrics, "frames_withheld", 0) + 1
                 last_sent = time.monotonic()
-                prev, prev_size = thumb, size
+                prev, prev_size, withheld = thumb, size, True
                 self._list_wake.set()
                 continue
             send, note = f, ""
@@ -1478,7 +1500,7 @@ class LiveAgent:
                 self.frames_out += 1
                 self.metrics.frames_sent += 1
                 last_sent = time.monotonic()
-                prev, prev_size = thumb, size
+                prev, prev_size, withheld = thumb, size, False
                 self._list_wake.set()  # the elements may have changed with it
 
     # ------------------------------------------------------------ screen list
@@ -1498,10 +1520,18 @@ class LiveAgent:
         return not resolve.LIVE_FRAMES_WITH_LIST and self.lists_ok and bool(getattr(self.backend, "frames_by_list", False))
 
     def _list_stands_in(self) -> bool:
-        """The newest list sent shows the app in front: it has entries and
-        the client did not say that app is not answering."""
+        """The newest list sent shows the app in front: it has entries, the
+        client did not say that app is not answering, and it is not a
+        document the list cannot hold (resolve.drawn_document)."""
         screen = getattr(self.resolver, "screen", None)
-        return bool(self.lists_ok and screen is not None and screen.newest and not self._front_not_answering())
+        return bool(
+            self.lists_ok
+            and screen is not None
+            and screen.newest
+            and not self._front_not_answering()
+            and not self._list_drawn
+            and not resolve.drawn_document([], self._front_app())  # it may be known only after the list
+        )
 
     async def _list_covers(self) -> bool:
         """Whether this frame can stay with the client: the list is brought
@@ -1606,6 +1636,13 @@ class LiveAgent:
         latest = getattr(store, "latest", None)
         return getattr(latest, "front_unread", None) is not None
 
+    def _front_app(self) -> str | None:
+        """The app this session acts in, else the one the client says is in
+        front, by its process name; None when it is not known."""
+        state = getattr(self.s, "state", None) or {}
+        app = getattr(self.s, "target_app", None) or state.get("frontmost_bundle")
+        return app if isinstance(app, str) else None
+
     async def send_list(self, elements: list[dict]) -> bool:
         """Send the numbered list for these elements as context, when it
         differs from the last one sent and frames are not held."""
@@ -1613,7 +1650,10 @@ class LiveAgent:
         async with self._list_lock:
             if r is None or not self.lists_ok or self._held():
                 return False
-            text, entries = r.screen.build(elements, not_answering=self._front_not_answering())
+            self._list_drawn = resolve.drawn_document(elements, self._front_app())
+            text, entries = r.screen.build(
+                elements, not_answering=self._front_not_answering(), drawn=self._list_drawn
+            )
             if text == r.screen.last_text or (not entries and not r.screen.sent):
                 return False
             wire = r.screen.format_update(text, entries)
@@ -2534,8 +2574,9 @@ class LiveAgent:
         denials = self._denials_at_queue()
         request_epoch = getattr(self, "typed_requests", 0)
         if isinstance(lines, str):
-            lines = [l for l in lines.splitlines() if l.strip()]
-        lines = [_scroll_words(_ESCAPED_ONLY.sub(_unescape, str(l))) for l in lines]
+            lines = [lines] if _TYPE_LINES.match(lines) else lines.splitlines()
+            lines = [l for l in lines if l.strip()]
+        lines = [_scroll_words(_ESCAPED_ONLY.sub(_unescape, _type_on_one_line(str(l)))) for l in lines]
         if resolve.LIVE_TIDY_LINES:
             lines = [self._without_own_name(part) for l in lines for part in tidy_line(l)]
         if not lines:
