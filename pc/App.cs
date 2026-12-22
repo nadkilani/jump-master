@@ -376,7 +376,7 @@ partial class Desktop {
         // never be out of sight (features/TestLog.cs).
         Foot.Visibility=Show(!keyFirst || cfg.TestLog);
         bool fresh=!activity && !task && !liveNow;
-        TryBlock.Visibility=Show(fresh);
+        homeFresh=fresh;ShowExamples();
         Scroll.Visibility=Show(!fresh);
         FitFeed(!fresh && !liveNow);
         // Before you start the buttons sit under the heading; during Live, under the activity.
@@ -440,6 +440,10 @@ partial class Desktop {
         if(n!=1 && guideTargets.Count!=0)ForgetGuideTargets();
         ModeMenu.Content=ModeNames[mode];
     }
+    // The examples make way for the line that offers a web search: the window keeps its height, and
+    // that line would leave their heading alone at its foot.
+    bool homeFresh;
+    void ShowExamples(){TryBlock.Visibility=Show(homeFresh && (webCard==null || webCard.Visibility!=Visibility.Visible));}
     // The heading over the two example requests (not shown before a key is saved).
     void ShowExamplesTitle(){
         ExamplesTitle.Text=cfg.Vendor!=7?"Try a task":
