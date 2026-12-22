@@ -37,7 +37,8 @@ static class UpdateExcel {
     const string ChangedMessage="The Excel selection changed while reading it. Keep the cells selected and try again.";
 
     static readonly Regex AddressPattern=new Regex(@"^\$?[A-Z]{1,3}\$?\d{1,7}(?::\$?[A-Z]{1,3}\$?\d{1,7})?$",RegexOptions.CultureInvariant);
-    static readonly Regex SignedNumericPattern=new Regex(@"^[+-]\s*(?:[$£€¥₹]\s*)?\d(?:[\d,.\s]*\d)?\s*(?:%|[$£€¥₹])?$",RegexOptions.CultureInvariant);
+    // A call, as in SUM(, or something outside the cell's sheet, as in Sheet2!A1 or cmd|'/C calc'!A0.
+    static readonly Regex FormulaPart=new Regex(@"\p{L}[\w.]*\(|![\w$'#]",RegexOptions.CultureInvariant);
     static readonly HashSet<string> ErrorTokens=new HashSet<string>(StringComparer.OrdinalIgnoreCase){
         "#NULL!","#DIV/0!","#VALUE!","#REF!","#NAME?","#NUM!","#N/A",
         "#GETTING_DATA","#SPILL!","#CALC!","#FIELD!","#CONNECT!","#BLOCKED!","#UNKNOWN!","#BUSY!","#EXTERNAL!"
@@ -210,15 +211,11 @@ static class UpdateExcel {
         return false;
     }
 
+    // Every file of an update holds these cells as text, so "-5 days" and "- Ship Friday" are only words.
+    // What would call or reach outside if someone typed it into a cell is still refused.
     static bool IsUnsafePrefix(string trimmed){
         if(trimmed=="")return false;
-        char first=trimmed[0];
-        if(first=='=' || first=='@')return true;
-        if(first=='+' || first=='-'){
-            if(trimmed=="-")return false;
-            return !SignedNumericPattern.IsMatch(trimmed);
-        }
-        return false;
+        return trimmed[0]=='=' || ("+-@".IndexOf(trimmed[0])>=0 && FormulaPart.IsMatch(trimmed));
     }
 
     static void AppendTsvCell(StringBuilder sb,string value){

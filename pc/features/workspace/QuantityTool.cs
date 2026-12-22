@@ -9,6 +9,8 @@ sealed class QuantityTool {
     public static readonly string[] Signs={"+","−","×","÷"};
     const string Number=@"[0-9]{1,9}(?:\.[0-9]{1,4})?";
     static readonly Regex Plain=new Regex(@"(?<!\S)("+Number+@")(?=[.,;]?(?:\s|\z))");
+    // "1 200 guests" is one number and "5 100 g packs" two. Nothing here can tell which.
+    static readonly Regex Grouped=new Regex(@"(?<![\w.,:/]|[0-9]-)[1-9][0-9]{0,2}(?:[ \u00A0\u202F\u2009][0-9]{3})+(?![0-9])");
     static readonly Regex Formula=new Regex(@"\Acalculate #([1-9][0-9]?) ([-+*/]) #([1-9][0-9]?)(?: with #([1-9][0-9]?) = ("+Number+@"))?\z",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     public readonly string[] Names;
@@ -17,6 +19,8 @@ sealed class QuantityTool {
     public decimal A,B;
 
     public QuantityTool(string text){
+        var grouped=Grouped.Match(text);
+        if(grouped.Success)throw new FormatException("\""+grouped.Value+"\" could be one number or more. Write thousands without spaces, for example 1200, or put a word between two numbers.");
         var found=Plain.Matches(text).Cast<Match>().Take(33).ToArray();
         if(found.Length>32)throw new FormatException("Select a smaller passage with up to 32 numbers.");
         Values=found.Select(m=>Decimal.Parse(m.Value,CultureInfo.InvariantCulture)).ToArray();
