@@ -190,6 +190,11 @@ def test_a_button_that_orders_wipes_or_switches_off_has_a_floor():
         ("button", "Reset this PC"),
         ("menuitem", "Shut down"),
         ("menuitem", "Update and restart"),
+        ("button", "Restart your PC"),
+        ("button", "Complete order"),
+        ("link", "Subscribe"),
+        ("control", "the Restart button"),
+        ("control", "Empty Recycle Bin"),
     ):
         assert SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), text
     for role, text in (
@@ -204,8 +209,12 @@ def test_a_button_that_orders_wipes_or_switches_off_has_a_floor():
         ("button", "Replace"),
         ("button", "Empty line"),
         ("button", "Restart numbering"),
+        ("link", "Order history"),
+        ("control", "the order list"),
     ):
         assert not SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), text
+    # An id or a help text is not what the button says it does.
+    assert not SafetyGate.floor(cmd, targets=[dict(el(1, "button", "Sort", 10, 20), id="order", help="Reorder")])
 
 
 def test_a_price_on_a_button_or_menu_item_has_a_floor():
