@@ -510,6 +510,11 @@ partial class Desktop {
         double gap=GapBelow(upper,lower);
         if(gap<Theme.S3-0.5)throw new Exception(what+" is "+gap.ToString("0.#")+" below the line above it, want "+Theme.S3);
     }
+    // Two controls on one line, the second 8 or more to the right of the first.
+    static void ExpectBeside(FrameworkElement left,FrameworkElement right,string what){
+        double gap=right.TranslatePoint(new Point(),left).X-left.ActualWidth;
+        if(gap<Theme.S2-0.5)throw new Exception(what+" is "+gap.ToString("0.#")+" to the right of the control before it, want "+Theme.S2);
+    }
     // The visible text block with these words, or the field it labels.
     static TextBlock TextIn(DependencyObject root,Func<string,bool> words){
         var found=FindAll<TextBlock>(root).FirstOrDefault(t=>t.IsVisible && words(t.Text??""));
