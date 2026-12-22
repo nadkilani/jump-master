@@ -31,9 +31,14 @@ public sealed class ParallelReviewFileStamp {
     const uint FileShareAll = 0x00000001 | 0x00000002 | 0x00000004;
     const uint OpenExisting = 3;
     const uint FileFlagOpenReparsePoint = 0x00200000;
+    const uint FileFlagBackupSemantics = 0x02000000; // needed to open a folder
     const uint FileAttributeDirectory = 0x00000010;
     const uint FileAttributeReparsePoint = 0x00000400;
+    const uint FileAttributeOffline = 0x00001000;
+    const uint FileAttributeRecallOnDataAccess = 0x00400000;
+    const uint NameSurrogateTag = 0x20000000;
     const int FileBasicInfoClass = 0;
+    const int FileAttributeTagInfoClass = 9;
 
     const int ErrorFileNotFound = 2;
     const int ErrorPathNotFound = 3;
@@ -67,6 +72,12 @@ public sealed class ParallelReviewFileStamp {
         public uint FileAttributes;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    struct FileAttributeTagInfo {
+        public uint FileAttributes;
+        public uint ReparseTag;
+    }
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern SafeFileHandle CreateFile(
         string lpFileName,
@@ -88,6 +99,43 @@ public sealed class ParallelReviewFileStamp {
         int fileInformationClass,
         out FileBasicInfo lpFileInformation,
         uint dwBufferSize);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandleEx(
+        SafeFileHandle hFile,
+        int fileInformationClass,
+        out FileAttributeTagInfo lpFileInformation,
+        uint dwBufferSize);
+
+    // A link stands in for another file or folder: a symlink or a junction. Windows sets the
+    // name-surrogate bit in their tags. Everything OneDrive syncs is a reparse point too, but
+    // it is the file itself. A tag that cannot be read (0) counts as a link.
+    public static bool IsLinkTag(uint tag) {
+        return tag == 0 || (tag & NameSurrogateTag) != 0;
+    }
+
+    // True for a link at exactly this path. Throws when the attributes cannot be read.
+    public static bool IsLink(string path) {
+        uint attributes = (uint)File.GetAttributes(path);
+        if ((attributes & FileAttributeReparsePoint) == 0) return false;
+        if (Path.DirectorySeparatorChar != '\\') return true;
+        using (SafeFileHandle handle = CreateFile(path, FileReadAttributes, FileShareAll, IntPtr.Zero,
+            OpenExisting, FileFlagOpenReparsePoint | FileFlagBackupSemantics, IntPtr.Zero)) {
+            return handle == null || handle.IsInvalid || IsLink(handle, attributes);
+        }
+    }
+
+    static bool IsLink(SafeFileHandle handle, uint attributes) {
+        if ((attributes & FileAttributeReparsePoint) == 0) return false;
+        FileAttributeTagInfo info;
+        return !GetFileInformationByHandleEx(handle, FileAttributeTagInfoClass, out info, (uint)Marshal.SizeOf(typeof(FileAttributeTagInfo))) ||
+            IsLinkTag(info.ReparseTag);
+    }
+
+    // The contents are in the cloud and not on this PC: reading the file would start a download.
+    public static bool IsOnlineOnly(string path) {
+        return ((uint)File.GetAttributes(path) & (FileAttributeOffline | FileAttributeRecallOnDataAccess)) != 0;
+    }
 
     public ParallelReviewFileStamp(
         bool exists,
@@ -150,7 +198,7 @@ public sealed class ParallelReviewFileStamp {
                 if (!GetFileInformationByHandle(handle, out info)) {
                     return Inaccessible(Marshal.GetLastWin32Error());
                 }
-                if ((info.FileAttributes & (FileAttributeDirectory | FileAttributeReparsePoint)) != 0) {
+                if ((info.FileAttributes & FileAttributeDirectory) != 0 || IsLink(handle, info.FileAttributes)) {
                     return Missing(0);
                 }
 

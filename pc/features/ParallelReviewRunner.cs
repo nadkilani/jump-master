@@ -158,12 +158,14 @@ public static class ParallelReviewRunner {
         try {
             string cursor = path;
             while (!String.IsNullOrEmpty(cursor)) {
-                if ((File.GetAttributes(cursor) & FileAttributes.ReparsePoint) != 0)
+                if (ParallelReviewFileStamp.IsLink(cursor))
                     return prefix + "choose a regular local file, not a link.";
                 string parent = Path.GetDirectoryName(cursor);
                 if (String.Equals(parent, cursor, StringComparison.Ordinal)) break;
                 cursor = parent;
             }
+            if (ParallelReviewFileStamp.IsOnlineOnly(path))
+                return prefix + "this file is only online. Right-click it and choose: Always keep on this device.";
         } catch (Exception) {
             return prefix + "could not verify that this file is readable.";
         }

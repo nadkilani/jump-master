@@ -142,7 +142,13 @@ partial class Desktop {
         readonly Desktop host;
         readonly Window owner;
         readonly ParallelReviewPairMonitor pairMonitor;
+        // Says what the worker's check of an export accepts (_accounts in parallel_review.py).
+        const string ExportsFormat =
+            "First line of the ledger: account,entry,amount_cents. First line of the summary: account,amount_cents. " +
+            "Use whole cents (1250 for 12.50). Last line: TOTAL,,1250 in the ledger, TOTAL,1250 in the summary.";
+
         readonly ComboBox workflowChoice;
+        readonly TextBlock formatNote;
         readonly Border dropCueBorder;
         readonly TextBlock leftSlotLabel, rightSlotLabel;
         readonly TextBlock leftFileText, rightFileText;
@@ -182,6 +188,7 @@ partial class Desktop {
         public string ReviewText { get { return reviewBox.Visibility == Visibility.Visible ? (reviewBox.Text ?? "") : ""; } }
         public string ReviewFactsText { get { return reviewFacts.Visibility == Visibility.Visible ? (reviewFacts.Text ?? "") : ""; } }
         public string NoticeText { get { return emptyNote.Visibility == Visibility.Visible ? (emptyNote.Text ?? "") : ""; } }
+        public string FormatText { get { return formatNote.Visibility == Visibility.Visible ? (formatNote.Text ?? "") : ""; } }
         public string LeftShown { get { return leftFileText.Text ?? ""; } }
         public string RightShown { get { return rightFileText.Text ?? ""; } }
         public string LeftPathSelected { get { return leftPath; } }
@@ -229,6 +236,8 @@ partial class Desktop {
                 SelectWorkflow(next);
             };
             AddRow(Ui.Field("What to compare", workflowChoice), Theme.Above, GridLength.Auto);
+            formatNote = Ui.Note(ExportsFormat);
+            AddRow(formatNote, Theme.NoteGap, GridLength.Auto);
 
             leftSlotLabel = Ui.Text("Before", Theme.BodyStrong, Token.Ink);
             leftFileText = Ui.Text("No file chosen", Theme.Body, Token.InkSoft);
@@ -538,6 +547,7 @@ partial class Desktop {
             string rightTitle = revisions ? "After" : "Summary";
             leftSlotLabel.Text = leftTitle;
             rightSlotLabel.Text = rightTitle;
+            formatNote.Visibility = revisions ? Visibility.Collapsed : Visibility.Visible;
             AutomationProperties.SetName(leftPickButton, revisions ? "Choose before file" : "Choose ledger file");
             AutomationProperties.SetName(rightPickButton, revisions ? "Choose after file" : "Choose summary file");
             string swapName = revisions ? "Swap before and after files" : "Swap ledger and summary files";
@@ -570,9 +580,8 @@ partial class Desktop {
             if (!bothSelected) return "Drop two local .txt or .csv files here, or choose each file above.";
 
             string lower = (message ?? "").ToLowerInvariant();
-            if (workflow == ParallelReviewRunner.WorkflowExports &&
-                (lower.Contains("amount") || lower.Contains("total") || lower.Contains("mismatch") ||
-                 lower.Contains("do not match") || lower.Contains("account"))) {
+            // Only the worker's own mismatch message says this. A bad header or total row also names amounts.
+            if (workflow == ParallelReviewRunner.WorkflowExports && lower.Contains("do not match")) {
                 return "Both files stay selected. Fix the mismatch in the ledger or summary, or choose a different file, then compare again.";
             }
             if (lower.Contains("missing") || lower.Contains("moved") || lower.Contains("deleted")) {

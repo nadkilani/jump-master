@@ -133,7 +133,7 @@ public static class ParallelReviewIntake {
         bool inferred;
         OrderPair(workflow, p0, p1, out left, out right, out inferred);
 
-        // Enforce all canonical local-file, drive, existence, and non-reparse rules via the existing validator.
+        // Enforce all canonical local-file, drive, existence, link, and online-only rules via the existing validator.
         string pairError = ParallelReviewRunner.ValidatePair(workflow, left, right);
         if (pairError != null) {
             return Reject(ParallelReviewIntakeRejectReason.InvalidPath, pairError);
