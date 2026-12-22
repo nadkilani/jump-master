@@ -100,10 +100,18 @@ static class LocalText {
     }
     public static void ValidatePath(string path,bool creating){ValidatePath(path,creating,false);}
     public static void ValidatePage(string path){ValidatePath(path,true,true);}
+    public static void ValidateReport(string path){
+        var types=new[]{".xlsx",".csv"};
+        ValidateLocal(path,true,types);
+        if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException();
+    }
     static void ValidatePath(string path,bool creating,bool page){
+        ValidateLocal(path,creating,page?new[]{".html"}:new[]{".txt",".md"});
+    }
+    static void ValidateLocal(string path,bool creating,string[] extensions){
         if(String.IsNullOrEmpty(path) || path.Length<4 || path[1]!=':' || path[2]!='\\' ||
             path.IndexOf(':',2)>=0 || !String.Equals(Path.GetFullPath(path),path,StringComparison.Ordinal) ||
-            !(page?new[]{".html"}:new[]{".txt",".md"}).Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase) ||
+            !extensions.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase) ||
             new DriveInfo(Path.GetPathRoot(path)).DriveType!=DriveType.Fixed)throw new IOException();
         for(string p=creating?Path.GetDirectoryName(path):path;p!=null;p=Path.GetDirectoryName(p))
             if((File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)throw new IOException();

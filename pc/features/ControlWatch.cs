@@ -22,6 +22,9 @@ partial class Desktop {
     void CloseWatch(){if(watchWindow!=null)watchWindow.Close();}
 
     void AddWatchChoice(ContextMenu menu,string identity){
+        var report=new MenuItem{Header="Watch a report",IsEnabled=CanWatchReport()};
+        report.Click+=delegate{OpenReportWatch();};
+        menu.Items.Add(report);
         if(cfg.Vendor!=7)return;
         var choice=new MenuItem{Header="Watch for a button",IsEnabled=CanWatch(identity)};
         choice.Click+=delegate{OpenWatch(identity);};
