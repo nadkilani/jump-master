@@ -1700,8 +1700,8 @@ PRICE = re.compile(r"[$€£¥]\s?\d|\d(?:[\d.,]*\d)?\s?(?:[$€£¥]|(?:usd|eur
 _PRESS_ROLES = ("button", "menuitem", "menubaritem")
 
 
-# Whole names of things to press that order, subscribe, wipe or switch the PC
-# off. The words mean something else inside a longer name ("Order history",
+# Whole names of things to press that order, subscribe, book, hand in, wipe or
+# switch the PC off. The words mean something else inside a longer name ("Order history",
 # "How to subscribe") or on something else (a column "Order"), so the whole
 # name must match, and only the name that shows, not an id or a help text.
 PRESS_NAMES = re.compile(
@@ -1709,7 +1709,20 @@ PRESS_NAMES = re.compile(
     r"start (?:(?:my|your|a|the) )?(?:\S+ ){0,2}trial|(?:book|reserve|rent) (?:it|now)|reserve|"
     r"empty (?:the )?(?:recycle bin|trash|bin)|overwrite(?: \S.*)?|replace the files? in the destination|"
     r"factory reset|reset (?:this |your )?(?:pc|computer|device)|erase all .*|"
-    r"(?:update and )?(?:shut ?down|restart)(?: now)?(?: (?:this |your )?(?:pc|computer|device))?)[.…!]*",
+    r"(?:update and )?(?:shut ?down|restart)(?: now)?(?: (?:this |your )?(?:pc|computer|device))?|"
+    # Travel and restaurants: takes, completes or cancels a booking. "Book" alone is a tab on
+    # an airline's page and "Book a table" opens a form, so neither asks here.
+    r"(?:book|reserve) (?:this|my|your|the|with) \S.*|i['’]ll reserve|request to book|"
+    r"(?:complete|finish|finali[sz]e|make|place)(?: (?:my|your|the|this))? (?:booking|reservation)|"
+    r"cancel(?: (?:my|your|the|this))? (?:booking|reservation|trip|flight|stay|appointment)|"
+    r"join(?: the)? wait ?list|"
+    # Coursework: hands work in, starts a test that may be timed, or changes who is in a course.
+    r"(?:turn|hand)(?: it| this)? in|un-?submit|"
+    r"(?:take|start|begin)(?: (?:the|this|my|your))? (?:quiz|exam|test|midterm|final)(?: now)?|"
+    r"(?:drop|leave|un-?enrol?l from)(?: (?:the|this))? course|enrol?l(?: now| in (?:the |this )?course)?|"
+    # Google Drive opens a file to everyone as soon as "Anyone with the link" is chosen
+    # (press_name takes a last word "link" for the kind of control).
+    r"anyone with the(?: link)?)[.…!]*",
     re.I,
 )
 # "control": found only in the picture and named by the model, "the Restart button".
