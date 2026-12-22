@@ -1,4 +1,5 @@
-<!-- The hands-free rules (pc/features/HandsFreeRules.cs) run on any OS: the same C# 5
+<!-- The hands-free rules (pc/features/HandsFreeRules.cs) and what the shortcuts and the
+     tray open (pc/features/SummonRules.cs) run on any OS: the same C# 5
      source the app compiles, built for .NET 8 with the scripted cases in Program.cs.
      pc/tests/test_hands_free.py builds and runs it. -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -15,6 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)../../features/HandsFreeRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/SummonRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />
   </ItemGroup>
 </Project>

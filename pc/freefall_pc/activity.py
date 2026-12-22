@@ -23,6 +23,16 @@ def pointer_verb(line):
     return VERB_ALIASES.get(verb, verb)
 
 
+def say_problem(ctx):
+    """Report the brain's error that waits in ctx.state["brain_problem"], once. The UI's heading
+    is the last error and the client lists its refused steps only as it ends, so the reason a
+    task ended waits for them (worker.py, session)."""
+    text = ctx.state.pop("brain_problem", None)
+    if text is not None:
+        ctx.state["brain_said"] = True
+        events.report("error", text)
+
+
 class Activity:
     """Pass through the normal protocol. Project only UI-safe events onto stdout."""
     def __init__(self, ws, ctx, memory="", controls=None):
@@ -302,13 +312,20 @@ class Activity:
             self.ctx.session = event["session"]
         if kind == "task.updated" and "task_id" in data:
             self.ctx.task_id = data["task_id"]
+        if kind in ("say", "computer.commands"):
+            say_problem(self.ctx)  # the task went on after it
         if kind == "say":
             events.report("reply", data["text"])
         elif kind == "task.updated" and not self.stale and data.get("state") == "done" and data.get("notes"):
             events.report("summary", data["notes"][-1])
         elif kind == "error":
             if not self.ctx.stopping:  # stopping a task can race the brain's last answer
-                events.report("error", data.get("message", "The task failed."))
+                from .features.setup_check import task_problem
+                say_problem(self.ctx)
+                self.ctx.state["brain_problem"] = task_problem(
+                    str(data.get("message", "The task failed.")), self.ctx.request.get("key"))
+                if self.ctx.request.get("live"):
+                    say_problem(self.ctx)  # a Live session goes on after it
         elif kind == "computer.commands":
             for cmd in data["cmds"]:
                 line = cmd["line"]
