@@ -63,7 +63,8 @@ static class UpdateFiles {
                 .Select(f=>Line(f.column)+" "+Line(f.cell,100));
             string result=String.Join(" | ",facts);
             if(result=="")result=Line(row.Notes,200);
-            mail.AppendLine("- "+Line(row.Item,72)+" \u2013 "+(result==""?"No result reported.":result));
+            mail.AppendLine("- "+Line(row.Item,72)+" \u2013 "+(result==""?"No result reported.":result)+
+                (row.Edited && !table.FromFile?" (edited by hand)":""));
             string source=Line(row.Source);
             if(source.Length>200)source="See the full source in the workbook.";
             if(source!="" || !table.FromFile)

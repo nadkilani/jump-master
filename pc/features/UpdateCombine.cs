@@ -61,6 +61,7 @@ static class UpdateCombine {
             row.Outcome=a==null?"Only in "+Research:b==null?"Only in "+label:
                 differ>0?"Review: "+differ+(differ==1?" figure differs":" figures differ"):
                 agree>0?"In both; "+agree+(agree==1?" figure agrees":" figures agree"):"In both; no figure given by both to compare";
+            if(a!=null && a.Edited)row.Outcome+=". "+DeskSheet.EditedByHand;
             table.Rows.Add(row);
         }
         return table;
@@ -229,6 +230,11 @@ partial class Desktop {
             if(!File.Exists(Path.Combine(folder,"Update.xlsx")) || !File.Exists(Path.Combine(folder,"Update.pptx")) ||
                 !draft.Contains("Needs review") || !draft.Contains(label+" says $12") || !draft.Contains("https://alpha.example/pricing"))
                 throw new InvalidOperationException("Combined update files miss the flagged figure:\n"+draft);
+            var changed=UpdateInput.Load(file);
+            UpdateRevision.SetValue(changed,1,0,"$21");
+            table=UpdateCombine.Combine(changed,label,research);
+            if(table.Rows[0].Edited || !table.Rows[1].Edited)
+                throw new InvalidOperationException("The combined update lost which row was edited by hand");
             // Unfinished research and a fact named in neither are refused, not combined.
             research.Rows[2].Finished=false;
             try{UpdateCombine.Combine(UpdateInput.Load(file),label,research);throw new InvalidOperationException("Combined unfinished research");}

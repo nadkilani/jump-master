@@ -321,6 +321,13 @@ static class Program {
             var citedSlides=DeskFiles.Slides(task,cited,when);
             Expect(far.Length>260 && citedSlides.Any(x=>x.Contains("Source: "+far+"<")),"a long address of a source is cut short in the slides");
             Expect(citedSlides.Any(x=>x.Contains("Source: https://globex.example/p. Finished<")),"a short source is no longer on one line with the outcome");
+            // A figure changed by hand (features/UpdateEditor.cs) is not said to come from the desks alone.
+            cited.Rows[0].Outcome=DeskSheet.EditedByHand;
+            string edited=Path.Combine(folder,"edited.xlsx");
+            DeskFiles.SaveWorkbook(edited,task,cited,when);
+            using(var file=System.IO.Packaging.Package.Open(edited,FileMode.Open,FileAccess.Read))
+            using(var about=new StreamReader(file.GetPart(new Uri("/xl/worksheets/sheet2.xml",UriKind.Relative)).GetStream()))
+                Expect(about.ReadToEnd().Contains("Jump Master desks, 1 row edited by hand<"),"the workbook does not say a row was edited by hand");
             // The facts end above where the source starts, however long its address is.
             var crowded=new DeskSheet.Table{Columns=new[]{"Price","Free plan","Founded","Seats","Support","Storage","Trial","Contract"}};
             string full=String.Join("; ",crowded.Columns.Select(c=>c+": "+String.Join(" ",Enumerable.Repeat("a long answer about "+c.ToLowerInvariant(),9))));
