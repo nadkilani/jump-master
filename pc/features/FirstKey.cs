@@ -12,8 +12,8 @@ using System.Windows.Controls.Primitives;
 // Studio's key page. The key is pasted, or read from the clipboard when the person
 // comes back from the browser. The worker checks it with Google, it is saved, and
 // the home screen is ready for Start Live. App.cs ShowHome shows this state while
-// OfflineStart is true. It is one action: the heading, a line on
-// what the key is for, Get a free key, the field and
+// OfflineStart is true. It is one action: the heading, Get a free key and
+// what the key is for, the field and
 // one quiet link to other services. The demo is in the tray menu (App.cs).
 //
 // What it is built on (Google's pages, read on 18 December 2026):
@@ -86,11 +86,11 @@ partial class Desktop {
 
     // Nothing under the field until there is something to say: the first screen stays one action.
     const string KeyIdle="";
-    const int FirstRunWords=32, FirstRunControls=6;   // the whole window, header included
+    const int FirstRunWords=25, FirstRunControls=6;   // the whole window, header included
     // Beside Get a free key: before the press, and from the press on (the browser opened). The
     // last sentence is true because TakeCopiedKey reads a copied Gemini key when the window
     // comes back to the front. Under the field after the press: only what the line beside it does not say.
-    const string KeyFree="Opens in your browser.";
+    const string KeyFree="For doing tasks on this PC.";   // what the key is for; the button's tooltip says that it opens the browser
     const string KeyOpened="Opened in your browser. Copy the key and come back.";   // short enough to fit beside the button at the smallest window width
     const string KeyComeBack="Google may ask you to sign in and accept its terms first.";
     const string KeyNoBrowser="Could not open the browser. Go to aistudio.google.com/apikey, copy the key and paste it here.";
@@ -288,7 +288,7 @@ partial class Desktop {
             for(int i=0;i<cfg.Keys.Length;i++)cfg.Keys[i]="";
             Back();
             if(!OfflineStart || !KeyBlock.IsVisible || TaskField.IsVisible)throw new Exception("First key: the key field is not on the first screen");
-            if(!KeyWhy.IsVisible || !KeyWhy.Text.Contains("tasks on this PC"))throw new Exception("First key: the first screen does not say what the key is for");
+            if(!Hotkey.IsVisible || !Hotkey.Text.Contains("tasks on this PC"))throw new Exception("First key: the first screen does not say what the key is for");
             if(GoText.Text!="Get a free key" || Headline.Text!="Add your Gemini key" || Go.Tag as string!=Ui.RolePrimary || Hotkey.Text!=KeyFree)
                 throw new Exception("First key: the first screen's button or the note beside it ("+Hotkey.Text+")");
             // One action: no footer, no demo, one quiet link, a short screen.

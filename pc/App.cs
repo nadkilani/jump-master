@@ -371,7 +371,7 @@ partial class Desktop {
         // field gives its room to the activity then. It stays while paused, where the draft waits.
         bool running=task && !paused;
         TaskField.Visibility=Show(!liveNow && !keyFirst && !running && !demoDone);
-        KeyBlock.Visibility=KeyWhy.Visibility=Show(keyFirst);
+        KeyBlock.Visibility=Show(keyFirst);
         // The first screen is one action: no footer facts, no examples, one quiet link.
         // The footer stays while the test log is on, because its "Test log on" line must
         // never be out of sight (features/TestLog.cs).

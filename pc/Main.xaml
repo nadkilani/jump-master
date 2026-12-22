@@ -253,8 +253,6 @@
      </TextBlock.ToolTip>
     </TextBlock>
    </StackPanel>
-   <!-- With no key saved: what the app does, and so what the key in the heading is for. -->
-   <TextBlock Grid.Row="1" Name="KeyWhy" Text="With it, Jump Master does tasks on this PC." TextWrapping="Wrap" Margin="{DynamicResource NoteGap}" Foreground="{DynamicResource InkSoft}" Visibility="Collapsed"/>
    <!-- The one filled button: Start Live, or End (Live) and Stop (a task) in the signal colour. -->
    <DockPanel Grid.Row="2" Name="StartRow" Margin="{DynamicResource StartGap}" LastChildFill="False">
     <Button Name="Go" AutomationProperties.Name="Start Live">
