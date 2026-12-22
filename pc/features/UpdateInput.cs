@@ -31,7 +31,7 @@ static class UpdateInput {
 
     // Excel writes CSV with semicolons where a comma is the decimal mark. The headings say which mark parts
     // the columns: the only one they use, or the only one with no space after it while every other has one
-    // ("Region;Revenue, EUR"). A wrong guess would move figures between columns, so anything else is refused.
+    // ("Region;Revenue, EUR"), at most once in each heading it parts. A wrong guess would move figures between columns, so anything else is refused.
     static char Separator(string text,bool tsv){
         const string marks=",;\t";
         int[] tight=new int[marks.Length], spaced=new int[marks.Length];
@@ -49,7 +49,7 @@ static class UpdateInput {
         if(used.Count==0 || (tsv && used.Contains(2)))return tsv?'\t':',';
         if(used.Count==1)return marks[used[0]];
         var plain=used.Where(m=>spaced[m]==0).ToList();
-        if(plain.Count==1 && used.All(m=>m==plain[0] || tight[m]==0))return marks[plain[0]];
+        if(plain.Count==1 && used.All(m=>m==plain[0] || (tight[m]==0 && spaced[m]<=tight[plain[0]])))return marks[plain[0]];
         throw new InvalidDataException("The headings mix commas, semicolons or tabs, so the columns are not clear. "+
             "Put quotation marks around each heading and cell that contains one, or save the table as TSV.");
     }
