@@ -20,6 +20,7 @@ import json
 import re
 import statistics
 import time
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from io import BytesIO
@@ -44,7 +45,6 @@ from .resolve import (
     ScreenList,
     by_role_and_name,
     centre,
-    clear_point,
     confirm,
     confirm_same,
     match_ax,
@@ -491,6 +491,7 @@ OUT_RATE = 24_000  # the agent's voice, PCM16 mono, to the client
 PLAYBACK_SLACK_S = 1.0
 NOT_PLAYING = float("-inf")
 BARGED_IN = "stopped: the user started talking over you"
+NOT_SENT = " (skipped: interrupted)"  # how the brain ends the status of a line it did not send
 HEARD_STOP = "refused: the user said stop; nothing runs until they ask again"
 SPOKE_AGAIN = (
     "not run: the user started talking again before this ran, so they had not finished."
@@ -1166,6 +1167,12 @@ class LiveAgent:
         # Set by a spoken "stop" until the user speaks again: the agent's
         # voice is dropped and its tool calls (duplex ones come late) refused.
         self.heard_stop = False
+        # Requests that replace a running act: typed ones, and spoken ones known
+        # only by their words (_words_replace_act). A running act compares.
+        self.typed_requests = 0
+        self._speech_reported = False  # the service has said when the user talks
+        self._line_request: int | None = None  # the request of the act line in live_act now (superseded)
+        self._called_voice_t = -1e9  # at the newest tool call: when the user was last heard
         self.line_target: dict | None = None  # what the act line now in live_act clicks (_gate_target)
         self.checks = True  # set in start(): whether `check` is offered (answers_checks)
         # Per stream ("audio", "frame"): since when every send has failed.
@@ -1668,6 +1675,7 @@ class LiveAgent:
                 self._turn_denials, self._turn_inputs = self.denials, getattr(self, "user_inputs", 0)
             self._change_told = None  # a call after a reported change answers it
             self._called_inputs, self._called_t = getattr(self, "user_inputs", 0), s.clock.now()
+            self._called_voice_t = getattr(self, "last_voice_t", -1e9)
             self._answered_inputs = self._called_inputs
             self._call_turn_ended = False
             self._new_request_after_call = False
@@ -1725,6 +1733,8 @@ class LiveAgent:
                 now = s.clock.now()
                 if not self._utterance_open or now - self._last_heard_t > self.UTTERANCE_GAP_S:
                     self.user_inputs += 1
+                    if self._words_replace_act():
+                        self.typed_requests += 1
                     if getattr(self, "_call_turn_ended", False):
                         self._new_request_after_call = True
                 self._utterance_open = not ev.final
@@ -1853,6 +1863,30 @@ class LiveAgent:
             self.metrics.usage.add(ev.usage)
         elif ev.kind == "error":
             self.metrics.errors.append(ev.text[:200])
+
+    def _words_replace_act(self) -> bool:
+        """The words that just opened a new utterance ask for something else
+        than the newest tool call did, so an act still running stops before
+        its next line. Only for a service that never reports speech (the
+        others end the act in _barge_in). Words alone prove nothing: a
+        transcript may come after the call it caused. So the user must have
+        been heard talking since that call, not over the agent's voice, and
+        words must have come since the user last spoke before that call (a
+        part heard while they still talked is not the whole request). When
+        any of that is not known the act goes on."""
+        run = self._voice_run_t
+        return (
+            not self._speech_reported
+            and run > getattr(self, "_called_t", run)
+            and self.last_voice_t - run >= VOICE_MIN_RUN_S
+            and run >= self.playing_until + PLAYBACK_SLACK_S
+            and self._last_heard_t >= self._called_voice_t
+        )
+
+    def superseded(self) -> bool:
+        """The act line now in Session.live_act was replaced by a newer
+        request: asked there right before the line is sent."""
+        return self._line_request is not None and self.typed_requests != self._line_request
 
     async def _barge_in(self) -> None:
         """The user started talking: tool calls still running stop before
@@ -2137,9 +2171,9 @@ class LiveAgent:
                 return None, f"#{n} ({entry.describe()}) is not listed now: {NOT_ANSWERING_REASON}"
             fresh = "a new screen list was sent" if sent else "the newest screen list shows what is there"
             return None, f"#{n} ({entry.describe()}) is no longer on screen; {fresh}"
-        pt = clear_point(c, known)
+        pt, why = resolve.aim(c, known)
         if pt is None:
-            return None, f"#{n} ({entry.describe()}) is covered by another control on screen"
+            return None, f"#{n} ({entry.describe()}) {why}"
         x, y = pt
         r.stats["list"] += 1
         ms = (time.perf_counter() - t0) * 1000
@@ -2275,9 +2309,9 @@ class LiveAgent:
             if c is not None and c.get("side"):
                 return await self._hidden_target(c, f"{rn[0]} {quote(rn[1][:60])}", reveal, t0)
             if c is not None:
-                pt = clear_point(c, shown)
+                pt, why = resolve.aim(c, shown)
                 if pt is None:
-                    return None, f"{rn[0]} {quote(rn[1][:60])} is covered by another control on screen"
+                    return None, f"{rn[0]} {quote(rn[1][:60])} {why}"
                 x, y = pt
                 f = Found(x, y, f"{rn[0]} {quote(rn[1][:60])}", "list", (time.perf_counter() - t0) * 1000, 1.0)
                 f.role = c.get("role", "")
@@ -2529,7 +2563,8 @@ class LiveAgent:
             self.spoke_again += 1
             self.trace.append({"t": round(self.s.clock.now(), 3), "spoke_again": list(batch)})
             return {"ok": False, "done": done, "error": SPOKE_AGAIN}
-        async with self.act_lock:
+        ran: list[str] = []
+        async with self.act_lock, self._counted_if_cancelled(ran):
             if getattr(self, "heard_stop", False):
                 return {"ok": False, "done": done, "error": HEARD_STOP}
             if getattr(self, "typed_requests", 0) != request_epoch:
@@ -2618,7 +2653,6 @@ class LiveAgent:
                 reveal = {"reveal": True} if r is not None and r.lists_out_of_view else {}
                 frame_before = self.s.ring.newest()
                 seq_before = frame_before.seq if frame_before is not None else -1
-                ran: list[str] = []
                 ran_names: dict[str, str] = {}  # each place clicked: the name of what was there
                 # Text typed after a click on a listed field: checked against
                 # the field once the act has run (_not_shown).
@@ -2634,11 +2668,13 @@ class LiveAgent:
                         if waits[i].change:
                             err, changed = await self._wait_change(waits[i], after_lines=bool(ran))
                             if err:
+                                self._count_undoable(ran)
                                 return {"ok": False, "done": done, "error": err}
                             done.append(f"{line.strip()} (ok: changed after {time.perf_counter() - waited:.1f} s)")
                             continue
                         err = await self._wait_for(waits[i], batch[i + 1 :])
                         if err:
+                            self._count_undoable(ran)
                             return {"ok": False, "done": done, "error": err}
                         waited = time.perf_counter() - waited
                         done.append(f"{line.strip()} (ok: on screen after {waited:.1f} s)")
@@ -2652,6 +2688,7 @@ class LiveAgent:
                         finally:
                             self._act_lines_ran = 0
                         if err:
+                            self._count_undoable(ran)
                             return {"ok": False, "done": done, "error": err}
                         click_m = _CLICK_LINE.match(resolved)
                         cur_target = (click_m.group(1), _target_name(self._resolved_targets)) if click_m else None
@@ -2714,12 +2751,22 @@ class LiveAgent:
                         if getattr(self, "typed_requests", 0) != request_epoch:
                             self._count_undoable(ran)
                             return {"ok": False, "done": done, "error": BARGED_IN}
+                        self._line_request = request_epoch
                         self.line_target = _gate_target(self._resolved_targets)
+                        sent = getattr(self.s, "sent_cmd_id", None)
                         try:
                             out = await self.s.live_act([resolved])
+                        except asyncio.CancelledError:
+                            if getattr(self.s, "sent_cmd_id", None) != sent:
+                                ran.append(resolved)  # posted; only its answer was not waited for
+                            raise
                         finally:
+                            self._line_request = None
                             self.line_target = None
                         status = out[-1] if out else "no result"
+                        if status.endswith(NOT_SENT) and self.typed_requests != request_epoch:
+                            self._count_undoable(ran)
+                            return {"ok": False, "done": done, "error": BARGED_IN}
                         if not status.rstrip().endswith("(error: stale_target)") or attempt == STALE_RETRIES:
                             break
                         # The client refused the line and posted nothing: the
@@ -2863,6 +2910,16 @@ class LiveAgent:
             return
         if any(not _NAV_LINE.match(k) for k in act_key(ran)):
             self.acted_count = getattr(self, "acted_count", 0) + 1
+
+    @asynccontextmanager
+    async def _counted_if_cancelled(self, ran: list[str]):
+        """An act cancelled part way (the user talked over it, or a stop):
+        the lines that ran by then count for undo() like any others."""
+        try:
+            yield
+        except asyncio.CancelledError:
+            self._count_undoable(ran)
+            raise
 
     async def undo(self) -> dict[str, Any]:
         """Press the app's undo key (ctrl+z, cmd+z on macOS) once, for the
@@ -3217,7 +3274,9 @@ class LiveAgent:
         draw limits, the client's checks. @"target" becomes its centre. A
         step whose one target is an element the resolver already holds (#N,
         an exact name, an AX match) also carries that element's rectangle,
-        so the app outlines the whole control (no extra client query)."""
+        so the app outlines the whole control (no extra client query). A
+        control partly covered is marked all the same; one hidden behind a
+        dialog or menu is not, and the error says so (resolve.aim)."""
         # Taken before any target lookup: an act denied while this draw waits
         # for one drops the draw too.
         denials = self._denials_at_queue()
@@ -3230,7 +3289,11 @@ class LiveAgent:
         rects: dict[int, tuple[int, int, int, int]] = {}
         for line in lines[:12]:
             found: list[Found | None] = []
-            line, err = await self._targets(line.strip(), found=found)
+            drawing = resolve.DRAWING.set(True)
+            try:
+                line, err = await self._targets(line.strip(), found=found)
+            finally:
+                resolve.DRAWING.reset(drawing)
             if err:
                 return {"ok": False, "error": err}
             p = parse_line(line, width=frame.width if frame else None, height=frame.height if frame else None)

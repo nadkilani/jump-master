@@ -9,6 +9,7 @@ from freefall.capture.ring import FrameRing
 from freefall.clock import SessionClock
 from freefall.config import Config
 from freefall.live.agent import LiveAgent
+from freefall.live.base import LiveEvent
 from freefall.live.fake import FakeLiveBackend
 
 
@@ -128,6 +129,50 @@ def test_a_partly_run_batch_counts_once():
         assert res["ok"] is False and a.acted_count == 1
 
     asyncio.run(go())
+
+
+def test_an_act_that_ends_at_a_missing_control_counts_what_it_did():
+    async def count(*lines):
+        a, _ = _agent()
+        res = await a.tool_act(list(lines))
+        assert res["ok"] is False, res
+        return a.acted_count
+
+    assert asyncio.run(count('type "hello"', 'click @"No such button"')) == 1
+    assert asyncio.run(count('click @"No such button"', 'type "hello"')) == 0
+
+
+def test_an_act_the_user_talks_over_counts_what_it_did():
+    """Lines that ran, and one already sent to the app, may need undoing; a
+    line that never went out does not."""
+
+    class _Slow(_StubSession):
+        sent_cmd_id = None
+
+        async def live_act(self, lines):
+            self.act_calls.append(list(lines))
+            if len(self.act_calls) == self.slow:
+                if self.posts:
+                    self.sent_cmd_id = f"c_{self.slow}"
+                await asyncio.Event().wait()
+            return [f"{lines[0]} (ok)"]
+
+    async def count(slow, posts):
+        sess = _Slow()
+        sess.slow, sess.posts = slow, posts
+        a = LiveAgent(sess, FakeLiveBackend(), None, Config(), speak=False)
+        lines = ['type "hello"', 'type "world"']
+        await a._on_event(LiveEvent("tool_call", call_id="c1", name="act", args={"lines": lines}))
+        await asyncio.sleep(0.02)
+        assert len(sess.act_calls) == slow
+        await a._on_event(LiveEvent("activity", active=True))
+        await asyncio.gather(*a.tasks, return_exceptions=True)
+        return a.acted_count
+
+    assert asyncio.run(count(slow=2, posts=False)) == 1  # the first line ran
+    assert asyncio.run(count(slow=2, posts=True)) == 1  # one act, one step
+    assert asyncio.run(count(slow=1, posts=True)) == 1  # sent, not answered yet
+    assert asyncio.run(count(slow=1, posts=False)) == 0  # still at the gate
 
 
 def test_undo_clears_the_repeat_check_so_the_step_can_run_again():
