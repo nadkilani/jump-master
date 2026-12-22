@@ -28,6 +28,10 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 # environment or the request.
 _client_path = None
 
+# The native client's word for a task the brain ended (clients/core/src/runner.rs, outcome):
+# no reason in it, because the brain says the reason itself.
+CLIENT_STOPPED = "task stopped"
+
 # Native clients still running, ended when the UI goes away.
 _children = set()
 
@@ -235,12 +239,17 @@ async def session(req, ctx, cfg, stop):
         # (it told the person or tried again), and a step not done was shown when
         # it happened (features/live.py). Its end is one plain line.
         live = isinstance(req.get("live"), dict)
+        said = next((s[7:] for s in err.decode(errors="replace").splitlines() if s.startswith("error: ")), None)
+        # The reason is already on screen, from a feature in full (routines.py) or from the
+        # brain. The UI's heading is the last error, so nothing after it may cover it: not the
+        # client's own "task stopped", and not a step that failed on the way.
+        explained = ctx.state.get("problem_said") or (said == CLIENT_STOPPED and ctx.state.get("brain_problem"))
         stopped = False
         for line in out.decode(errors="replace").splitlines():
             if line.startswith("stopped:"):
                 stopped = True
                 log("client " + line[:200])  # why: Esc twice, or input in the shared app
-            elif live or not_a_problem(line):
+            elif live or explained or not_a_problem(line):
                 log("client " + line[:200])
             elif line.startswith("log: confirm false"):
                 report("error", "A step was declined because it needs a separate approval.")
@@ -251,12 +260,10 @@ async def session(req, ctx, cfg, stop):
             report("error", why)
             return "error"
         if proc.returncode:
-            detail = err.decode(errors="replace").splitlines()
-            said = next((s[7:] for s in detail if s.startswith("error: ")), None)
             if live:
                 log("client error: " + (said or "")[:300])
                 said = live_plain(ctx, said or "")
-            if not ctx.state.get("problem_said"):  # a feature already said why, in full (routines.py)
+            if not explained:
                 report("error", said or "The Windows client could not complete this task.")
             return "error"
         elif stopped:
