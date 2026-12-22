@@ -144,6 +144,20 @@ partial class Desktop {
             Raise(ConversationCleared);
             if(liveDraftEditor!=null || !editor.Cleared)throw new InvalidOperationException("A draft outlived its conversation.");
         }finally{CloseDraftEditor();}
+
+        // Once saved, the same table opens as an update to revise, not as an unsaved draft.
+        UpdateEditorDialog saved=null;
+        try{
+            RememberUpdate("Live draft",table);
+            saved=CreateUpdateEditor("Live draft",table);
+            saved.Window.ShowInTaskbar=false;saved.Window.ShowActivated=false;saved.Window.Show();saved.Window.UpdateLayout();
+            if(saved.Window.Title!="Revise update" || FindAll<TextBlock>(saved.Window).Any(t=>(t.Text??"").Contains("Unsaved")) ||
+                FindAll<Button>(saved.Window).Any(b=>b.Content as string=="Discard"))
+                throw new InvalidOperationException("A saved draft reopened as unsaved.");
+        }finally{
+            if(saved!=null)saved.Window.Close();
+            ClearRecentUpdate();
+        }
         return Task.FromResult(true);
     }
 }

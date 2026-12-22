@@ -122,8 +122,9 @@ partial class Desktop {
             if(source==host.recentUpdate)research=host.recentResearch;
             title=UpdateRevision.DisplayTitle(updateTitle,working);
 
-            bool aiDraft=working.LocalOrigin==LiveDraftOrigin || working.LocalOrigin==NotesDraftOrigin;
-            string heading=working.LocalOrigin==LiveDraftOrigin?"Review live draft":aiDraft?"Review draft":"Revise update";
+            // A saved update still names the draft it came from, but it is no longer one.
+            bool aiDraft=source!=host.recentUpdate && (working.LocalOrigin==LiveDraftOrigin || working.LocalOrigin==NotesDraftOrigin);
+            string heading=!aiDraft?"Revise update":working.LocalOrigin==LiveDraftOrigin?"Review live draft":"Review draft";
             bool wide=working.Columns.Length>=3;
             Window=new Window{
                 Title=heading,
