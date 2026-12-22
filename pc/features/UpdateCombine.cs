@@ -123,7 +123,7 @@ partial class Desktop {
     }
 
     async void CombineWithDesks(bool useLast){
-        if(savingUpdate || !UpdateReviewAllowed() || deskWindow==null)return;
+        if(deskWindow==null || UpdateMustWait())return;
         if(updateEditor!=null){updateEditor.Window.Activate();return;}
         if(desks.Any(d=>!d.Plan && !d.Ended)){DeskSay("Wait for every desk to finish.");return;}
         var view=deskWindow;

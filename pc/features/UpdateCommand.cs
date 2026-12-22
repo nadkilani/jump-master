@@ -69,7 +69,7 @@ partial class Desktop {
             savingUpdate || (intent==UpdateIntent.Correct && updateEditor!=null && updateEditor.Saving),mcpTaskId>0)){
             // Say why, except to a locked screen or to words that were not meant for the app.
             if(!closing && !sessionLocked && !(fromVoice && (muted || playback)))
-                Add("Issue","Wait for the current task or review to finish, then try again.");
+                Add("Issue",UpdateWait.Busy);
             return true;
         }
         if(!fromVoice)Prompt.Clear();

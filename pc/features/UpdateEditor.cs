@@ -58,7 +58,7 @@ partial class Desktop {
     UpdateEditorDialog updateEditor;
 
     void PickUpdateToEdit(){
-        if(savingUpdate || !UpdateReviewAllowed())return;
+        if(UpdateMustWait())return;
         int version=updateReviewVersion;
         var picker=new Microsoft.Win32.OpenFileDialog{
             Title="Choose a table to revise",
@@ -388,7 +388,9 @@ partial class Desktop {
         }
 
         public async Task<string> SaveAsync(){
-            if(saving || closed || working==null || owner.savingUpdate || !owner.UpdateReviewAllowed())return null;
+            if(saving || closed || working==null)return null;
+            string wait=owner.UpdateWaitWords();
+            if(wait!=null){status.Text=wait;return null;}
             saving=true;
             saveButton.IsEnabled=false;
             cancelButton.IsEnabled=false;
@@ -598,8 +600,8 @@ partial class Desktop {
             int priorTask=mcpTaskId;
             try{
                 mcpTaskId=7;
-                if(await cancelEditor.SaveAsync()!=null)
-                    throw new InvalidOperationException("An external task could save an update.");
+                if(await cancelEditor.SaveAsync()!=null || !FindAll<TextBlock>(cancelEditor.Window).Any(t=>t.Text==UpdateWait.Busy))
+                    throw new InvalidOperationException("An external task could save an update, or saving did not say why not.");
             }finally{mcpTaskId=priorTask;}
             if(!await WhenAsked(cancelEditor.Discard,PressButton("Discard changes")))
                 throw new InvalidOperationException("Cancel dropped an edit without asking");

@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -39,6 +41,17 @@ partial class Desktop {
 
     bool UpdateReviewAllowed(){
         return !sessionLocked && !UpdateCommandBusy() && !UpdateCommandReviewing() && mcpTaskId<=0;
+    }
+
+    // Why an update cannot start or save now, or null.
+    string UpdateWaitWords(){
+        return UpdateWait.Words(liveOn || livePending,paused,savingUpdate || !UpdateReviewAllowed(),false,false,false);
+    }
+    // For the buttons in Desks: true, with the reason under them, when an update has to wait.
+    bool UpdateMustWait(){
+        string why=UpdateWaitWords();
+        if(why!=null)DeskSay(why);
+        return why!=null;
     }
 
     void ClearRecentUpdate(){
@@ -84,8 +97,9 @@ partial class Desktop {
     }
 
     void ReviseLastUpdate(){
-        if(savingUpdate || closing || sessionLocked || reviewing)return;
+        if(closing || sessionLocked)return;
         OpenDesks();
+        if(UpdateMustWait())return;
         if(recentUpdate==null){
             DeskSay("Create an update in this chat first, or choose a file to edit.");
             return;
@@ -94,7 +108,7 @@ partial class Desktop {
     }
 
     void ShowUpdateSources(){
-        if(savingUpdate || reviewing || closing || sessionLocked)return;
+        if(closing || sessionLocked || UpdateMustWait())return;
         var menu=new ContextMenu{
             PlacementTarget=deskImport,
             Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom
@@ -115,7 +129,7 @@ partial class Desktop {
     }
 
     void PickUpdateFile(Window owner){
-        if(savingUpdate || !UpdateReviewAllowed())return;
+        if(UpdateMustWait())return;
         int version=updateReviewVersion;
         string picked=null;
         reviewing=true;
@@ -159,7 +173,7 @@ partial class Desktop {
     }
 
     async void CreateDeskUpdate(string path){
-        if(savingUpdate || !UpdateReviewAllowed())return;
+        if(UpdateMustWait())return;
         var work=SaveDeskUpdate(path);
         updateSaveTask=work;
         try{await work;}
@@ -198,6 +212,56 @@ partial class Desktop {
             savingUpdate=false;
             SetUpdateButtons(true);
         }
+    }
+
+    // While something else has the app, each button for an update says what to wait for or end.
+    async Task Check_UpdateWait(){
+        int savedTask=mcpTaskId,savedVendor=cfg.Vendor;
+        bool savedPaused=paused,savedLive=live,savedLocal=cfg.LocalTasksOnly;
+        Restore();Back();
+        try{
+            OpenDesks();
+            Func<string> said=delegate{
+                deskWindow.UpdateLayout();
+                return deskProblem==null?"":String.Join(" ",FindAll<TextBlock>(deskProblem).Select(t=>t.Text));
+            };
+            updateFilePicker=delegate{throw new InvalidOperationException("A blocked button opened the file picker");};
+            var buttons=new Dictionary<string,Action>{
+                {"Create update from a source",delegate{deskImport.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}},
+                {"Create update from results",delegate{deskUpdate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}},
+                {"From a file",delegate{PickUpdateFile(deskWindow);}},
+                {"From cells",OpenUpdatePaste},
+                {"Edit last update",ReviseLastUpdate},
+                {"Combine",delegate{CombineWithDesks(false);}}
+            };
+            foreach(var button in buttons){
+                DeskSay(null);
+                paused=true;
+                try{button.Value();}finally{paused=savedPaused;}
+                if(!said().Contains("paused"))throw new InvalidOperationException(button.Key+" said nothing true about a paused task: "+said());
+                DeskSay(null);
+                mcpTaskId=7;
+                try{button.Value();}finally{mcpTaskId=savedTask;}
+                if(!said().Contains(UpdateWait.Busy))throw new InvalidOperationException(button.Key+" said nothing while a task ran: "+said());
+            }
+            if(savingUpdate || updateSaveTask!=null)throw new InvalidOperationException("A blocked button started an update");
+
+            // No task runs: hands-free alone is why notes have to wait. Asked first, so a fault cannot open the page.
+            cfg.Vendor=VendorChatGpt;cfg.LocalTasksOnly=false;
+            live=true;
+            string why=NotesDraftWait();
+            if(why==null || !why.Contains("Hands-free"))throw new InvalidOperationException("Notes did not name hands-free: "+why);
+            DeskSay(null);
+            OpenNotesDraft();
+            if(!said().Contains(why))throw new InvalidOperationException("From notes did not say why: "+said());
+        }finally{
+            mcpTaskId=savedTask;paused=savedPaused;live=savedLive;
+            cfg.Vendor=savedVendor;cfg.LocalTasksOnly=savedLocal;
+            updateFilePicker=null;
+            if(deskWindow!=null)deskWindow.Close();
+            Restore();Back();
+        }
+        await Settle();
     }
 
     Task Check_UpdateFromTable(){

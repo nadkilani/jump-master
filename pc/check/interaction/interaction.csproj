@@ -12,6 +12,7 @@
     <Compile Include="../../features/workspace/ChartCommand.cs" />
     <Compile Include="../../features/workspace/ChartAudience.cs" />
     <Compile Include="../../features/workspace/ChartTrial.cs" />
+    <Compile Include="../../features/UpdateWait.cs" />
     <Compile Include="../../features/workspace/BudgetPlan.cs" />
     <Compile Include="../../features/workspace/BudgetSelection.cs" />
     <Compile Include="../../features/workspace/VisitWeek.cs" />
