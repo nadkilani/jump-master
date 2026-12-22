@@ -131,6 +131,17 @@ def test_a_partly_run_batch_counts_once():
     asyncio.run(go())
 
 
+def test_an_act_that_ends_at_a_missing_control_counts_what_it_did():
+    async def count(*lines):
+        a, _ = _agent()
+        res = await a.tool_act(list(lines))
+        assert res["ok"] is False, res
+        return a.acted_count
+
+    assert asyncio.run(count('type "hello"', 'click @"No such button"')) == 1
+    assert asyncio.run(count('click @"No such button"', 'type "hello"')) == 0
+
+
 def test_an_act_the_user_talks_over_counts_what_it_did():
     """Lines that ran, and one already sent to the app, may need undoing; a
     line that never went out does not."""

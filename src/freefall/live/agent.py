@@ -2668,11 +2668,13 @@ class LiveAgent:
                         if waits[i].change:
                             err, changed = await self._wait_change(waits[i], after_lines=bool(ran))
                             if err:
+                                self._count_undoable(ran)
                                 return {"ok": False, "done": done, "error": err}
                             done.append(f"{line.strip()} (ok: changed after {time.perf_counter() - waited:.1f} s)")
                             continue
                         err = await self._wait_for(waits[i], batch[i + 1 :])
                         if err:
+                            self._count_undoable(ran)
                             return {"ok": False, "done": done, "error": err}
                         waited = time.perf_counter() - waited
                         done.append(f"{line.strip()} (ok: on screen after {waited:.1f} s)")
@@ -2686,6 +2688,7 @@ class LiveAgent:
                         finally:
                             self._act_lines_ran = 0
                         if err:
+                            self._count_undoable(ran)
                             return {"ok": False, "done": done, "error": err}
                         click_m = _CLICK_LINE.match(resolved)
                         cur_target = (click_m.group(1), _target_name(self._resolved_targets)) if click_m else None

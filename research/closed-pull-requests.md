@@ -57,4 +57,3 @@ a real PC before building any of it.
   in two parts and the first is written down as the second begins. The other way round, an action can stop although
   nothing changed: the request's last words come late, after a cough or other sound. The agent is told it was
   interrupted. Not checked with a real service.
-- An action that ends because a later line's target was not found leaves the lines that did run out of the Undo count.
