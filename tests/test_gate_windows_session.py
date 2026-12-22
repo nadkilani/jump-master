@@ -39,9 +39,18 @@ def state(focus=None, app=None, after=None):
 
 
 async def drive(
-    monkeypatch, script, focus_after, *, first=None, app_after=None, task="Open Notepad and type hello", delay=None
+    monkeypatch,
+    script,
+    focus_after,
+    *,
+    first=None,
+    app_after=None,
+    task="Open Notepad and type hello",
+    delay=None,
+    shared=None,
 ):
-    """Run `script` in whole-desktop Drive on a Windows client. After each
+    """Run `script` in whole-desktop Drive on a Windows client, or in
+    Background in the one app `shared` names. After each
     command, `focus_after(line)` (a focus dict or None) is reported as read
     after that command ran, `delay(line)` seconds later (0.1 by default).
     Returns (lines run, confirmations asked)."""
@@ -60,10 +69,11 @@ async def drive(
             await send(
                 ws,
                 "session.create",
-                mode="drive",
+                mode="background" if shared else "drive",
                 modes=["dry-run", "background", "drive"],
                 platform="windows",
                 drive_consent=True,
+                **({"target_app": shared} if shared else {}),
             )
             await until(ws, "session.created")
             await ws.send(frame())
@@ -162,4 +172,37 @@ def test_with_no_focus_report_it_still_asks(monkeypatch):
 def test_a_report_from_before_the_line_is_never_used(monkeypatch):
     """A report naming the search box but read before `press win` ran (no after_cmd) is not trusted."""
     ran, asked = asyncio.run(drive(monkeypatch, START_NOTEPAD, lambda line: None, first=START))
+    assert "press enter" not in ran and asked
+
+
+WORD = {"role": "document", "title": "Page 1 content", "multiline": True}
+
+
+@pytest.mark.parametrize("app,focus", [("notepad", NOTEPAD), ("WINWORD", WORD)])
+def test_return_in_the_one_shared_document_app_runs(monkeypatch, app, focus):
+    """The client bound to one app names no app in front: it is that app."""
+    script = ['type "first line"\npress enter\ntype "second line"\ndone "typed"\n']
+    ran, asked = asyncio.run(
+        drive(monkeypatch, script, lambda line: focus, first=focus, shared=app, task="The note needs two lines")
+    )
+    assert asked == []
+    assert ran == ['type "first line"', "press enter", 'type "second line"']
+
+
+@pytest.mark.parametrize(
+    "app,focus",
+    [
+        ("OUTLOOK", {"role": "document", "title": "Page 1 content", "multiline": True}),
+        ("ms-teams", COMPOSER),
+        ("chrome", {"role": "field", "title": "Message Body", "multiline": True}),
+        ("WINWORD", {"role": "document", "title": "Reply to comment", "multiline": True}),
+        ("WINWORD", {"role": "field", "title": "File name:"}),
+        ("WindowsTerminal", WORD),
+    ],
+)
+def test_return_in_any_other_shared_app_still_asks(monkeypatch, app, focus):
+    script = ['type "first line"\npress enter\ndone "typed"\n']
+    ran, asked = asyncio.run(
+        drive(monkeypatch, script, lambda line: focus, first=focus, shared=app, task="The note needs two lines")
+    )
     assert "press enter" not in ran and asked

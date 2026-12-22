@@ -615,6 +615,18 @@ class SessionBrain(Brain):
         s = self.executor.s
         return bool(s.target_app) and (s.mode == "background" or bool(s.private_capture))
 
+    def _keys_app(self) -> str | None:
+        """The app key lines go to, as the client names it. A Windows client
+        bound to one app names none in client.state (it is always that one:
+        its keys and its focus report reach no other process), so that app's
+        own name counts there; without it every Return in a shared Word or
+        Notepad asked. A Mac's target_app is a display name, never a bundle id."""
+        s = self.executor.s
+        app = s.state.get("frontmost_bundle")
+        if app is None and resolve_platform(s.platform) == "windows":
+            app = s.target_app
+        return app if isinstance(app, str) and len(app) <= 255 else None
+
     async def front_bundle(self):
         """The bundle id the client reports for the app input goes to
         (client.state `frontmost_bundle`: in Private mode the target's, only
@@ -624,8 +636,8 @@ class SessionBrain(Brain):
         to Slack (a move or scroll does not mark focus as moved). No report
         that fresh: None, and Return asks."""
         s = self.executor.s
-        bundle = s.state.get("frontmost_bundle")
-        if not isinstance(bundle, str) or len(bundle) > 255 or self.client_focus() is None:
+        bundle = self._keys_app()
+        if bundle is None or self.client_focus() is None:
             return None
         focus = s.state.get("ax_focus")
         if not isinstance(focus, dict) or _cmd_serial(focus.get("after_cmd")) != s.serial:
@@ -707,8 +719,8 @@ class SessionBrain(Brain):
         whose focus was read after the last command the client was sent ran
         (`sent_cmd_id`; the line being checked already has its own id)."""
         s = self.executor.s
-        bundle = s.state.get("frontmost_bundle")
-        if not isinstance(bundle, str) or len(bundle) > 255 or self.client_focus() is None:
+        bundle = self._keys_app()
+        if bundle is None or self.client_focus() is None:
             return None
         focus = s.state.get("ax_focus")
         if not isinstance(focus, dict) or _cmd_serial(focus.get("after_cmd")) != _cmd_serial(s.sent_cmd_id):
