@@ -65,8 +65,12 @@ partial class Desktop {
         bool playback=fromVoice && !closing && (overlap || DateTime.UtcNow<quietAfter ||
             (speaker!=null && speaker.State==System.Speech.Synthesis.SynthesizerState.Speaking));
         if(!UpdateCommand.Allowed(fromVoice,live && ScopeAlive(),muted,playback,
-            UpdateCommandBusy(),sessionLocked,UpdateCommandReviewing(),savingUpdate,mcpTaskId>0))
+            UpdateCommandBusy(),sessionLocked,UpdateCommandReviewing(),savingUpdate,mcpTaskId>0)){
+            // Say why, except to a locked screen or to words that were not meant for the app.
+            if(!closing && !sessionLocked && !(fromVoice && (muted || playback)))
+                Add("Issue","Wait for the current task or review to finish, then try again.");
             return true;
+        }
         if(!fromVoice)Prompt.Clear();
         if(intent==UpdateIntent.FromFile)PickUpdateFile(UpdatePickerOwner());
         else if(intent==UpdateIntent.FromCells)OpenUpdatePaste();
@@ -201,6 +205,14 @@ partial class Desktop {
             await Run();
             Prompt.Clear();
             reviewing=false;
+            lastError="";
+            savingUpdate=true;
+            Prompt.Text="create an update from a file";
+            await Run();
+            savingUpdate=false;
+            if(!lastError.StartsWith("Wait for the current task",StringComparison.Ordinal) || Prompt.Text=="")
+                throw new InvalidOperationException("A blocked update command said nothing");
+            Prompt.Clear();
             if(pickerCalls!=2 || Busy || finished)
                 throw new InvalidOperationException("Blocked state triggered an update command");
 
