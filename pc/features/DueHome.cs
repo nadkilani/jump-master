@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -54,8 +55,11 @@ partial class Desktop {
         dueHome.ToolTip=line==""?null:line;
         AutomationProperties.SetName(dueHome,line==""?"Due this week":line);
         dueHome.Visibility=Show(line!="");
-        // The window keeps its height: the line takes the second example's place.
+        // The window keeps its height: the line takes the second example's place, and the first moves up to it.
         TrySecond.Visibility=Show(line=="" || OfflineStart);
+        TryBlock.Margin=line==""?Theme.TryGap:Theme.NoteGap;
+        // The list is read in the background, when nothing else on the home screen may be showing.
+        Dashboard.Visibility=Show(Dashboard.Children.OfType<UIElement>().Any(c=>c.Visibility==Visibility.Visible));
     }
 
     // ---- self-test: a made-up feed, a stand-in for the read, and nothing saved
@@ -88,7 +92,8 @@ partial class Desktop {
             await Run();await read();
             if(dueWindow==null || !dueWindow.IsVisible || Busy || Prompt.Text!="" || asked!=1 || dueRows.Children.Count!=2)throw new Exception("The words did not open the list");
             string at=new DateTime(2027,1,13,15,0,0).ToString("t");
-            if(!dueHome.IsVisible || dueHomeText.Text!="2 due this week. Next: problem set 4, tomorrow at "+at)throw new Exception("The home line is: "+dueHomeText.Text);
+            if(!dueHome.IsVisible)throw new Exception("The home line is read and does not show");
+            if(dueHomeText.Text!="2 due this week. Next: problem set 4, tomorrow at "+at)throw new Exception("The home line is: "+dueHomeText.Text);
             if(TrySecond.IsVisible || GapBelow(TryFirst,Foot)<room-2)throw new Exception("The home line pushes the examples into the footer: "+GapBelow(TryFirst,Foot)+", was "+room);
             Snapshot(Theme.Look+"-"+Theme.Current.Name+"-home-due");
             // With a web search offered as well, both stand above the footer.
