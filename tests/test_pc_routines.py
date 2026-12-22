@@ -9,7 +9,7 @@ import pytest
 
 from freefall.tasks.routines import Recording, Routine
 from test_routine_steps import command, table
-from test_routines import App, app
+from test_routines import App, app, stop
 
 NOTEPAD = "notepad"
 EXPORT = dict(n=4, role="button", title="Export", x=90, y=60, w=30, h=16)
@@ -72,6 +72,7 @@ def test_a_two_step_replay_presses_each_control_exactly_once(tmp_path, monkeypat
 
 def test_a_renamed_control_stops_the_routine_with_a_clear_message(tmp_path, monkeypatch):
     async def run():
+        monkeypatch.setattr("freefall.server.routines.STEP_WAIT_S", 0.3)
         monkeypatch.setattr("test_routines.App", PcApp)
         async with app(tmp_path, monkeypatch, mode="background") as client:
             await _registered(client, dict(two_steps().payload(), target="FixtureApp"))
@@ -90,6 +91,7 @@ def test_a_renamed_control_stops_the_routine_with_a_clear_message(tmp_path, monk
 
 def test_a_changed_first_control_does_nothing(tmp_path, monkeypatch):
     async def run():
+        monkeypatch.setattr("freefall.server.routines.STEP_WAIT_S", 0.3)
         monkeypatch.setattr("test_routines.App", PcApp)
         async with app(tmp_path, monkeypatch, mode="background") as client:
             await _registered(client, dict(two_steps().payload(), target="FixtureApp"))
@@ -98,6 +100,148 @@ def test_a_changed_first_control_does_nothing(tmp_path, monkeypatch):
             assert done["state"] == "stopped"
             assert client.lines == []
             assert "nothing was done" in client.data("error")[-1]["message"]
+
+    asyncio.run(run())
+
+
+async def _later(client, *frames, every=0.2):
+    """Frames that come while the routine runs, as from a page that is still loading."""
+    for elements in frames:
+        await asyncio.sleep(every)
+        client.frame(*elements)
+
+
+def _background(tmp_path, monkeypatch):
+    monkeypatch.setattr("test_routines.App", PcApp)
+    return app(tmp_path, monkeypatch, mode="background")
+
+
+def test_a_control_that_shows_up_late_is_waited_for_at_each_step(tmp_path, monkeypatch):
+    async def run():
+        async with _background(tmp_path, monkeypatch) as client:
+            await _registered(client, dict(two_steps().payload(), target="FixtureApp"))
+            client.frame(SAVE)
+            pages = []
+
+            def pressed(c):
+                c.frame(EXPORT)  # the next page is there, its button is not
+                pages.append(asyncio.ensure_future(_later(c, [EXPORT], [EXPORT, SAVE])))
+
+            client.after = pressed
+            pages.append(asyncio.ensure_future(_later(client, [SAVE], [dict(EXPORT, enabled=False)], [EXPORT])))
+            assert (await client.ask("run weekly report"))["state"] == "done"
+            assert client.lines == ["press #4", "press #5"]
+            await asyncio.gather(*pages)
+
+    asyncio.run(run())
+
+
+def test_a_table_that_comes_long_after_its_frame_is_used_without_a_newer_frame(tmp_path, monkeypatch):
+    async def run():
+        async with _background(tmp_path, monkeypatch) as client:
+            await _registered(
+                client, dict(two_steps().payload(), target="FixtureApp", steps=two_steps().payload()["steps"][:1])
+            )
+            client.frame(SAVE)
+            session = client.session
+            late = table(EXPORT, seq=session.ring.seq)
+            asyncio.get_running_loop().call_later(0.5, session.elements.put, late)
+            assert (await client.ask("run weekly report"))["state"] == "done"
+            assert client.lines == ["press #4"]
+
+    asyncio.run(run())
+
+
+def test_a_stale_refusal_posted_nothing_so_the_step_is_looked_up_again(tmp_path, monkeypatch):
+    async def run():
+        async with _background(tmp_path, monkeypatch) as client:
+            await _registered(client, dict(two_steps().payload(), target="FixtureApp"))
+            client.frame(EXPORT, SAVE)
+            client.reply = {"ok": False, "error": "stale_target"}
+
+            def moved(c):
+                c.frame(dict(EXPORT, n=7, y=70), SAVE)
+                return lambda c: c.frame(EXPORT, SAVE)
+
+            client.after = moved
+            assert (await client.ask("run weekly report"))["state"] == "done"
+            assert client.lines == ["press #4", "press #7", "press #5"]
+
+    asyncio.run(run())
+
+
+def test_a_step_that_stays_stale_ends_and_says_so(tmp_path, monkeypatch):
+    async def run():
+        monkeypatch.setattr("freefall.server.routines.STEP_WAIT_S", 0.3)
+        async with _background(tmp_path, monkeypatch) as client:
+            await _registered(client, dict(two_steps().payload(), target="FixtureApp"))
+            client.frame(EXPORT, SAVE)
+
+            def moving(c):
+                c.reply = {"ok": False, "error": "stale_target"}
+                asyncio.get_running_loop().call_later(0.05, c.frame, EXPORT, SAVE)
+                return moving
+
+            client.after = moving
+            assert (await client.ask("run weekly report"))["state"] == "stopped"
+            assert set(client.lines) == {"press #4"} and len(client.lines) > 1
+            assert "step 1 of 2" in client.data("error")[-1]["message"]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("error", ["no acknowledgement", "act: failed"])
+def test_a_step_that_may_have_been_posted_is_never_sent_again(tmp_path, monkeypatch, error):
+    async def run():
+        async with _background(tmp_path, monkeypatch) as client:
+            await _registered(client, dict(two_steps().payload(), target="FixtureApp"))
+            client.frame(EXPORT, SAVE)
+            client.reply = {"ok": False, "error": error}
+            client.after = lambda c: c.frame(EXPORT, SAVE)
+            assert (await client.ask("run weekly report"))["state"] == "stopped"
+            assert client.lines == ["press #4"]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("how", ["killswitch", "interrupt", "escape"])
+@pytest.mark.parametrize("step", [1, 2])
+def test_a_stop_ends_the_wait_for_a_control_at_once(tmp_path, monkeypatch, how, step):
+    async def run():
+        async with _background(tmp_path, monkeypatch) as client:
+            await _registered(client, dict(two_steps().payload(), target="FixtureApp"))
+            # Step 2: the client sends no frame after the press, so that wait is stopped.
+            client.frame(EXPORT if step == 2 else SAVE)
+            await client.receive("input.text.append", text="run weekly report")
+            await asyncio.sleep(0.6)
+            assert not client.session.job.done()
+            began = asyncio.get_running_loop().time()
+            if how == "escape":
+                await client.receive("computer.input.nack", scope="escape", cmd_ids=[], released=[])
+            else:
+                stop(client.session.planning, how)
+                await asyncio.wait_for(client.session.job, timeout=4)
+            assert asyncio.get_running_loop().time() - began < 0.5
+            assert client.data("task.updated")[-1]["state"] == "stopped"
+            assert client.lines == (["press #4"] if step == 2 else [])
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("step", [1, 2])
+def test_a_client_that_sends_no_frame_while_the_screen_is_still_does_not_hang(tmp_path, monkeypatch, step):
+    async def run():
+        from freefall.server import routines
+
+        assert 3 <= routines.STEP_WAIT_S <= 6
+        monkeypatch.setattr(routines, "STEP_WAIT_S", 0.5)
+        async with _background(tmp_path, monkeypatch) as client:
+            await _registered(client, dict(two_steps().payload(), target="FixtureApp"))
+            client.frame(EXPORT if step == 2 else SAVE)
+            began = asyncio.get_running_loop().time()
+            assert (await client.ask("run weekly report"))["state"] == "stopped"
+            assert 0.4 < asyncio.get_running_loop().time() - began < 2
+            assert f"step {step} of 2 no longer matches" in client.data("error")[-1]["message"]
 
     asyncio.run(run())
 

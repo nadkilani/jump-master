@@ -17,9 +17,10 @@ replays input). The request is approved like any task. The worker hands the
 brain only that routine (`routines.set`) and marks the request `routine_only`,
 so the brain never plans it as a prompt. Each step goes through the same
 safety gate, confirmations and Stop as a model's line, and the brain checks
-the control again on a fresh screen before acting. At the first step whose
-control no longer matches the routine stops and says which one; no model
-takes over (`routine_handoff` off), because the approval says it stops there.
+the control again on a fresh screen before acting and waits a few seconds for
+one that is slow to appear. At the first step whose control still does not match
+the routine stops and says which one; no model takes over (`routine_handoff`
+off), because the approval says it stops there.
 
 Event (worker to UI): `routine_offer`, text = the task, `plan` (the portable
 steps), `steps` (one readable line each), `app`.

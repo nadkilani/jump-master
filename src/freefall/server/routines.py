@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from ..brain.loop import RunResult
 from ..clock import ActionTiming
 from ..tasks.routines import Routine, RoutineError
@@ -13,6 +15,9 @@ def _key(name: str) -> str:
 
 
 MAX_ROUTINES = 32
+# How long one step waits for its control when a mismatch ends the task
+# (Config.routine_handoff off): a page or a menu can take a moment to show it.
+STEP_WAIT_S = 5.0
 
 
 def catalog(data: dict) -> dict[str, Routine]:
@@ -81,7 +86,14 @@ async def _replay(brain, routine: Routine) -> RunResult | None:
     brain.task = routine.request
     if not await brain.ring.wait_first():
         return RunResult("error", error="No screen frame for this routine")
-    for index, step in enumerate(routine.steps, 1):
+    # Wait only when a mismatch ends the task: a planner that takes over looks for itself.
+    wait = 0.0 if getattr(session.cfg, "routine_handoff", True) else STEP_WAIT_S
+    loop = asyncio.get_running_loop()
+    index = 1
+    until: float | None = None  # when this step gives up; None: not started
+    refused = False  # this step was already refused once as stale
+    while index <= len(routine.steps):
+        step = routine.steps[index - 1]
         if _stopped(session, brain):
             return RunResult("stopped")
         # Frames held by the app: the newest is from before the hold, so no
@@ -91,21 +103,32 @@ async def _replay(brain, routine: Routine) -> RunResult | None:
             return RunResult("stopped")  # _wait_frames gives up on the kill switch too: a stop, not a hold
         if why is not None:
             return RunResult("error", error=f"the app stopped sending the screen: {why}")
+        if until is None:
+            until = loop.time() + wait
         frame = brain.ring.newest()
         if not frame or not brain.elements or step.action == "plan":
             return None
+        looked = brain.elements.received
         table = await brain.elements.wait_for(frame.seq, frame.width, frame.height)
         if _stopped(session, brain):
             return RunResult("stopped")
         frame = brain.ring.newest()
-        if not table or not frame or table.frame_seq != frame.seq or not table.fits(frame.width, frame.height):
-            return None
-        cmd = step.resolve(table, routine.request)
+        cmd = None
+        if table and frame and table.frame_seq == frame.seq and table.fits(frame.width, frame.height):
+            cmd = step.resolve(table, routine.request)
         if cmd is None:
-            return None
+            left = until - loop.time()
+            if left <= 0:
+                return None
+            # Each table, also an unchanged one, is news of a newer frame. poll: a stop pushes no frame.
+            await brain.ring.wait_for(
+                lambda f, n=looked: brain.elements.received != n or _stopped(session, brain), left, poll=0.05
+            )
+            continue
         brain.table = table
         now = brain.clock.now()
         timing = ActionTiming(1, index, cmd.raw, frame.t, now, now, now, now)
+        sent = loop.time()
         await brain._dispatch(cmd, timing, frame)
         error = timing.extra.get("error")
         if timing.extra.get("skipped"):
@@ -120,14 +143,32 @@ async def _replay(brain, routine: Routine) -> RunResult | None:
             return RunResult("stopped")  # sent, then stopped: no next step
         if error:
             # The ordinary dispatcher waits for a newer frame on stale_target.
+            if error == "stale_target" and wait:
+                if not refused:
+                    until += loop.time() - sent  # the gate, a question to the person and that frame took this
+                refused = True
+                if loop.time() < until:
+                    # Nothing was posted: look again. The dispatcher ended a
+                    # planner's turn there; a replay has none to end.
+                    brain._refused_turn = False
+                    brain.interrupted.clear()
+                    continue
             # Only explicit, unposted refusals can hand off to the planner.
             if error == "stale_target" or recoverable(error, session.mode):
                 return None
             return RunResult("stopped", "routine action failed")
         if index < len(routine.steps) and not brain.cfg.dry_run:
             # A changed or unchanged table must correspond to a subsequent frame.
-            if not await brain.ring.wait_for(lambda f, seq=frame.seq: f.seq > seq, brain.cfg.app_response_timeout_s):
+            until = loop.time() + wait  # this wait is part of the next step's
+            if not await brain.ring.wait_for(
+                lambda f, seq=frame.seq: f.seq > seq or _stopped(session, brain),
+                wait or brain.cfg.app_response_timeout_s,
+                poll=0.05,
+            ):
                 return RunResult("stopped") if _stopped(session, brain) else None
+        else:
+            until = None
+        index, refused = index + 1, False
     if _stopped(session, brain):
         return RunResult("stopped")  # after the last step: never reported as done
     result = RunResult("done", "Routine finished", commands=len(routine.steps), timings=brain.timings)
