@@ -424,9 +424,15 @@ partial class Desktop {
             bool said=line.Cells.Any(x=>x!="");
             string state=DeskStateWords(d);
             string plain=d.State==DeskFinished?line.Notes:line.Notes!=""?state.TrimEnd('.')+". "+line.Notes:state;
-            if(!named){cell(r,1,plain,Theme.Body,d.State==DeskFinished?Token.Ink:Token.InkSoft);continue;}
-            for(int c=0;c<deskCols.Length;c++)cell(r,c+1,said?line.Cells[c]:c>0?"":plain,Theme.Body,said?Token.Ink:Token.InkSoft);
-            cell(r,head.Count-1,line.Source,Theme.Small,Token.InkSoft);
+            // A desk that waits for the person says so in the text colour. Its state is no fact of the first column, so it takes the empty ones.
+            string quiet=d.State==DeskYours && !d.Stopping?Token.Ink:Token.InkSoft;
+            if(!named){cell(r,1,plain,Theme.Body,d.State==DeskFinished?Token.Ink:quiet);continue;}
+            if(said)for(int c=0;c<deskCols.Length;c++)cell(r,c+1,line.Cells[c],Theme.Body,Token.Ink);
+            else{
+                cell(r,1,plain,Theme.Body,quiet);
+                Grid.SetColumnSpan(deskGrid.Children[deskGrid.Children.Count-1],line.Source==""?head.Count-1:deskCols.Length);
+            }
+            if(said || line.Source!="")cell(r,head.Count-1,line.Source,Theme.Small,Token.InkSoft);
         }
     }
     static string DeskCountWords(int n){return n==1?"1 desk":n+" desks";}
@@ -1824,13 +1830,19 @@ partial class Desktop {
                 rows[2].SequenceEqual(new[]{"Hooli","","","","Hooli's browser closed. Run it again from its tile.",DeskFailed}),"the results table is not the ended desks, read by name");
             DeskExpect(deskSave.IsEnabled && deskMore.IsVisible && deskMore.IsEnabled && DeskMoreItem("Open presentation")!=null && DeskMoreItem("Open presentation").IsEnabled &&
                 DeskMoreItem("Clear list")==null && deskPlan.Visibility!=Visibility.Visible,"results cannot be saved while desks work, or a plan can be started");
-            // The table in the window: a header and 5 desks, each with an item, 2 facts and a source.
-            var shownCells=deskGrid.Children.OfType<Border>().Select(b=>((TextBlock)b.Child).Text).ToList();
-            DeskExpect(deskGrid.IsVisible && shownCells.Count==6*4 && shownCells.Take(4).SequenceEqual(new[]{"Item","Price","Free plan","Source"}) &&
-                shownCells.Skip(4).Take(2).SequenceEqual(new[]{"Acme",DeskWorking}) && shownCells.Skip(12).Take(4).SequenceEqual(new[]{"Initech","12 USD a month","yes, for 3 users","https://initech.example/pricing"}) &&
-                shownCells[17]==DeskFailed+". Hooli's browser closed. Run it again from its tile." &&
-                shownCells[9]==DeskRules.YourTurn("Desk 2") && !deskTotal.IsVisible && yours.Facts.Text.StartsWith(DeskRules.YourTurn("Desk 2")) && deskForm.Visibility!=Visibility.Visible && deskDoing.IsVisible,
+            // The table in the window: a header and 5 desks. One that reported has an item, 2 facts and a source;
+            // the others have an item and one line across the 3 empty columns.
+            var tableCells=deskGrid.Children.OfType<Border>().ToList();
+            var shownCells=tableCells.Select(b=>((TextBlock)b.Child).Text).ToList();
+            Func<int,string[],bool> rowIs=(n,want)=>tableCells.Where(b=>Grid.GetRow(b)==n).Select(b=>((TextBlock)b.Child).Text).SequenceEqual(want) &&
+                tableCells.Where(b=>Grid.GetRow(b)==n).Sum(b=>Grid.GetColumnSpan(b))==4;
+            DeskExpect(deskGrid.IsVisible && deskGrid.RowDefinitions.Count==6 && rowIs(0,new[]{"Item","Price","Free plan","Source"}) &&
+                rowIs(1,new[]{"Acme",DeskWorking}) && rowIs(3,new[]{"Initech","12 USD a month","yes, for 3 users","https://initech.example/pricing"}) &&
+                rowIs(4,new[]{"Hooli",DeskFailed+". Hooli's browser closed. Run it again from its tile."}) && rowIs(5,new[]{"Umbrella",DeskWaiting}) &&
+                rowIs(2,new[]{"Globex",DeskRules.YourTurn("Desk 2")}) && !deskTotal.IsVisible && yours.Facts.Text.StartsWith(DeskRules.YourTurn("Desk 2")) && deskForm.Visibility!=Visibility.Visible && deskDoing.IsVisible,
                 "the window's table is not the desks and what they reported: "+String.Join(" | ",shownCells));
+            var turn=(TextBlock)tableCells.First(b=>Grid.GetRow(b)==2 && Grid.GetColumn(b)==1).Child;
+            DeskExpect(((SolidColorBrush)turn.Foreground).Color==Theme.Current.Ink.Color,"a desk that waits for the person says so in the quiet colour");
             // The two files, written and opened again.
             string folder=Path.Combine(Path.GetTempPath(),"desk-files-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
