@@ -296,6 +296,7 @@ class Session:
         # (SessionBrain); a focus report older than that does not count.
         self.focus_moved_t = 0.0
         self.focus_moved_serial = 0
+        self.opens_late_t = 0.0  # when a key that can open a menu or dialog last went out (may_open_late)
         self.held = set()
         # Text typed since the last Return, for the whole session: every task,
         # MCP act and Live act gets a fresh gate, and a command typed in one
