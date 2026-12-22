@@ -91,8 +91,7 @@ partial class Desktop {
             return s;
         },delegate(Profile p){ShowModelRows();},
         delegate(Profile p){
-            if(Vendor.SelectedIndex<0)return;
-            foreach(int v in unsaved.ToSave(Vendor.SelectedIndex)){
+            foreach(int v in unsaved.ToSave()){
                 string url=TakesAddress(v)?Normal(unsaved.Addresses[v]):"";
                 p.Addresses[v]=url;
                 // The key typed now is for the address typed now; no key, no address.
@@ -100,9 +99,9 @@ partial class Desktop {
             }
         },delegate{
             if(unsaved==null)return null;   // Settings is closed: nothing was typed
-            foreach(int v in unsaved.ToSave(Vendor.SelectedIndex)){
+            foreach(int v in unsaved.ToSave()){
                 string problem=AddressProblem(v,Normal(unsaved.Addresses[v]));
-                if(problem!=null){Vendor.SelectedIndex=v;return SettingProblem(address,problem);}
+                if(problem!=null)return ServiceProblem(v,address,problem);
             }
             return null;
         });
@@ -258,7 +257,17 @@ partial class Desktop {
         if(next.Vendor!=3 || next.Keys[1]!=first || next.Keys[3]!=second)throw new Exception("Two keys in one visit: one was lost");
         if(next.Keys[VendorCustom]!="made-up" || next.Addresses[VendorCustom]!="https://gw.example.com/v1" || next.KeyAddresses[VendorCustom]!="https://gw.example.com/v1")
             throw new Exception("The custom server's key was saved without its address");
+        // Save stops at a service with no model name. Its fields are shown; tasks keep the chosen service.
+        Vendor.SelectedIndex=9;Model.Text="";Secret.Password="vck"+"_"+new string('x',40);
+        Vendor.SelectedIndex=3;
+        string why=ValidateSettings();
+        if(why==null || Vendor.SelectedIndex!=9 || !why.Contains(Names[9]))throw new Exception("Save did not show the service with no model name: "+why);
+        Model.Text="m";
+        if(ValidateSettings()!=null)throw new Exception("Two services refused: "+ValidateSettings());
+        SaveSettings(next);
+        if(next.Vendor!=3 || next.Models[9]!="m")throw new Exception("Save changed the service for tasks to "+Names[next.Vendor]);
         Vendor.SelectedIndex=1;
+        if(unsaved.Chosen!=1)throw new Exception("A service picked after that was not used");
         if(Secret.Password!=first)throw new Exception("An unsaved key was gone after switching the service");
         ReturnHome();
         if(unsaved!=null || Secret.Password!="")throw new Exception("An unsaved key stayed in memory after a cancel");

@@ -22,7 +22,7 @@ partial class Desktop {
     void CoreSettings(){
         AddSettingsSection("Model",100,delegate{
             Vendor=Ui.Choice("Model service",Names);
-            Vendor.SelectionChanged+=delegate{SelectVendor();};
+            Vendor.SelectionChanged+=delegate{if(unsaved!=null)unsaved.Selected(Vendor.SelectedIndex);SelectVendor();};
             Model=Ui.TextField("Model name",160);
             Model.TextChanged+=delegate{if(!syncingVendor && unsaved!=null)unsaved.Models[Vendor.SelectedIndex]=Model.Text;};
             Secret=Ui.SecretField("Key",1024);
@@ -54,19 +54,18 @@ partial class Desktop {
                 .AddValueChanged(Prefs,delegate{if(Prefs.Visibility!=Visibility.Visible)unsaved=null;});
             return Ui.Rows(Ui.Field("Model service",Vendor),modelField,keyField,Privacy);
         },delegate(Profile p){
-            unsaved=new UnsavedServices(p.Models,p.Keys,p.Addresses);
+            unsaved=new UnsavedServices(p.Vendor,p.Models,p.Keys,p.Addresses);
             Vendor.SelectedIndex=p.Vendor; SelectVendor();
         },delegate(Profile p){
-            p.Vendor=Vendor.SelectedIndex;
-            foreach(int v in unsaved.ToSave(p.Vendor)){
+            p.Vendor=unsaved.Chosen;
+            foreach(int v in unsaved.ToSave()){
                 p.Models[v]=(unsaved.Models[v]??"").Trim(); p.Keys[v]=KeyRules.Clean(unsaved.Keys[v]);
             }
         },delegate{
             if(unsaved==null)return null;   // Settings is closed: nothing was typed
-            // A problem at a service that is not shown now: its fields come back with it.
-            foreach(int v in unsaved.ToSave(Vendor.SelectedIndex)){
-                if(v!=0 && String.IsNullOrWhiteSpace(unsaved.Models[v])){Vendor.SelectedIndex=v;return SettingProblem(Model,"Enter the model name.");}
-                if(!KeyRules.Plain(KeyRules.Clean(unsaved.Keys[v]))){Vendor.SelectedIndex=v;return SettingProblem(Secret,KeyRules.NotPlain);}
+            foreach(int v in unsaved.ToSave()){
+                if(v!=0 && String.IsNullOrWhiteSpace(unsaved.Models[v]))return ServiceProblem(v,Model,"Enter the model name.");
+                if(!KeyRules.Plain(KeyRules.Clean(unsaved.Keys[v])))return ServiceProblem(v,Secret,KeyRules.NotPlain);
             }
             // A key that looks like another service's is still saved: the paste above already
             // offered the switch, and a server that takes such a key must stay usable.
@@ -119,6 +118,12 @@ partial class Desktop {
         Prefs.ScrollToTop();
         RefreshSection();
         Provider.IsEnabled=false;
+    }
+    // A problem at one service: its fields are shown for it, and the service for tasks stays.
+    string ServiceProblem(int v,Control field,string message){
+        unsaved.Shown=v;
+        Vendor.SelectedIndex=v;
+        return SettingProblem(field,unsaved.Problem(v,message,Names));
     }
     void SelectVendor(){
         int v=Vendor.SelectedIndex; if(v<0)return;

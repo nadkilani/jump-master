@@ -57,23 +57,41 @@ static class Program {
         Func<UnsavedServices> open=delegate{
             var keys=new string[names.Length];keys[gemini]="saved-gemini";
             var models=new string[names.Length];for(int i=0;i<models.Length;i++)models[i]="m";
-            return new UnsavedServices(models,keys,new string[names.Length]);
+            return new UnsavedServices(gemini,models,keys,new string[names.Length]);
         };
         // Nothing typed: only the chosen service is written, as before.
         var u=open();
-        Expect(String.Join(",",u.ToSave(openAi))==openAi.ToString(),"an untouched service is not written");
+        u.Selected(openAi);
+        Expect(String.Join(",",u.ToSave())==openAi.ToString(),"an untouched service is not written");
+        u.Selected(gemini);
         // An OpenAI key, then the service switched to Gemini and its key, then Save.
         u.Keys[openAi]=first;u.Keys[gemini]=second;
-        Expect(String.Join(",",u.ToSave(gemini))==gemini+","+openAi && u.Keys[openAi]==first && u.Keys[gemini]==second,"both keys are saved");
+        Expect(String.Join(",",u.ToSave())==gemini+","+openAi && u.Keys[openAi]==first && u.Keys[gemini]==second,"both keys are saved");
         // A custom server's address is written with its key, never one without the other.
         u=open();u.Addresses[custom]="https://gw.example.com/v1";u.Keys[custom]="made-up";
-        Expect(u.ToSave(gemini).Contains(custom) && u.Addresses[custom]=="https://gw.example.com/v1","the address goes with its key");
+        Expect(u.ToSave().Contains(custom) && u.Addresses[custom]=="https://gw.example.com/v1","the address goes with its key");
         // An OpenAI key pasted over a Gemini key typed just before: both stay, each at its service.
         u=open();u.Keys[gemini]=second;u.Move(gemini,openAi,first);
         Expect(u.Keys[gemini]==second && u.Keys[openAi]==first,"a pasted key moves, the one before it stays");
         // Typed letter by letter: the letters before it was known are not left as the Gemini key.
         u=open();u.Keys[gemini]=first.Substring(0,19);u.Move(gemini,openAi,first);
         Expect(u.Keys[gemini]=="saved-gemini" && !u.Changed(gemini) && u.Keys[openAi]==first,"the start of a typed key is not kept for the wrong service");
+    }
+
+    // Save stops at a service with a problem and shows it: tasks keep the service that was chosen.
+    static void SaveKeepsTheChosenService(){
+        int gemini=At("Google Gemini"), vercel=At("Vercel AI Gateway"), openAi=At("OpenAI");
+        var u=new UnsavedServices(0,new string[names.Length],new string[names.Length],new string[names.Length]);
+        Expect(u.Chosen==0 && u.Shown==0,"the saved service");
+        u.Selected(vercel);u.Keys[vercel]="made-up";u.Selected(gemini);
+        Expect(u.Problem(gemini,"Enter the model name.",names)=="Enter the model name.","a problem at the chosen service");
+        Expect(u.Problem(vercel,"Enter the model name.",names)=="Enter the model name. This is for Vercel AI Gateway. Your tasks will use Google Gemini.","a problem at another service");
+        u.Shown=vercel;u.Selected(vercel);
+        Expect(u.Chosen==gemini && u.ToSave()[0]==gemini && u.ToSave().Contains(vercel),"tasks keep the chosen service");
+        u.Selected(openAi);
+        Expect(u.Chosen==openAi,"another service picked afterwards");
+        u.Selected(vercel);
+        Expect(u.Chosen==vercel,"the same service picked by the person");
     }
 
     static void NotSaved(){
@@ -98,6 +116,7 @@ static class Program {
         OtherServices();
         Around();
         TwoKeysInOneVisit();
+        SaveKeepsTheChosenService();
         NotSaved();
         ModelTest();
         if(failures>0)return 1;

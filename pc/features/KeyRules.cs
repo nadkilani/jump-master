@@ -85,7 +85,11 @@ static class ModelTestRules {
 class UnsavedServices {
     public readonly string[] Models, Keys, Addresses;
     readonly string[] savedModels, savedKeys, savedAddresses;
-    public UnsavedServices(string[] models,string[] keys,string[] addresses){
+    // The service for tasks, as the person chose it, and the one whose fields are shown. They
+    // differ only after Save showed another service that has a problem.
+    public int Chosen, Shown;
+    public UnsavedServices(int chosen,string[] models,string[] keys,string[] addresses){
+        Chosen=Shown=chosen;
         savedModels=models;savedKeys=keys;savedAddresses=addresses;
         Models=(string[])models.Clone();Keys=(string[])keys.Clone();Addresses=(string[])addresses.Clone();
     }
@@ -93,10 +97,19 @@ class UnsavedServices {
         return (Models[v]??"")!=(savedModels[v]??"") || (Keys[v]??"")!=(savedKeys[v]??"") || (Addresses[v]??"")!=(savedAddresses[v]??"");
     }
     // The services a save writes: the chosen one first, then every other that was changed.
-    public List<int> ToSave(int chosen){
-        var list=new List<int>{chosen};
-        for(int v=0;v<Keys.Length;v++)if(v!=chosen && Changed(v))list.Add(v);
+    public List<int> ToSave(){
+        var list=new List<int>{Chosen};
+        for(int v=0;v<Keys.Length;v++)if(v!=Chosen && Changed(v))list.Add(v);
         return list;
+    }
+    // The service list moved to v. Save says so first (Shown=v), so what is left is a choice.
+    public void Selected(int v){
+        if(v!=Shown)Chosen=v;
+        Shown=v;
+    }
+    // A problem at a service that is not the chosen one names it, and says which one tasks will use.
+    public string Problem(int v,string message,string[] names){
+        return v==Chosen?message:message+" This is for "+names[v]+". Your tasks will use "+names[Chosen]+".";
     }
     // A key typed or pasted at one service turned out to be another's: it moves there. When it
     // was typed letter by letter its beginning was held for the first service, which gets its
