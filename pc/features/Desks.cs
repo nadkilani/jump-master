@@ -53,7 +53,7 @@ partial class Desktop {
         public string Checker="";   // who else receives the desk's task and pictures to check its steps; "" when nobody off this PC does
         public Dictionary<string,object> Fields=new Dictionary<string,object>();
     }
-    class Desk {
+    partial class Desk {
         public int Number, Steps, Run;
         public string Line, Task, State=DeskWaiting, Step="", Result="", Said="", Problem="", StepFault="", Shape;
         public DeskBrowser Browser; public DeskLink Link; public Process Worker;
@@ -141,7 +141,7 @@ partial class Desktop {
         deskHome=Ui.Card(row);deskHome.Visibility=Visibility.Collapsed;
         AddDashboardCard(490,delegate{return deskHome;});
         AppClosing+=delegate{DesksClose();};
-        deskTick.Tick+=delegate{foreach(var d in desks)if(d.Active)DeskFacts(d);};
+        deskTick.Tick+=delegate{foreach(var d in desks)if(d.Active)DeskFacts(d);DesksLook();};
         deskKeys.Tick+=delegate{DeskEscape(GetAsyncKeyState(27)<0,DateTime.UtcNow);};
         // Profiles a run left behind when it ended without closing its desks.
         if(!testing)Task.Run(delegate{DeskBrowser.Sweep(deskFolder);});
@@ -407,7 +407,7 @@ partial class Desktop {
         var shown=desks.Where(d=>!d.Plan && (!filter || DeskNeedsReview(d))).ToList();
         bool on=shown.Count>0, named=deskCols.Length>0;
         deskGrid.Visibility=Show(on);
-        string shape=!on?"":String.Join(",",deskCols)+"\n"+String.Join("\n",shown.Select(d=>d.Number+" "+d.State+" "+(d.Ended?d.Outcome+" "+d.Problem:"")));
+        string shape=!on?"":String.Join(",",deskCols)+"\n"+String.Join("\n",shown.Select(d=>d.Number+" "+d.State+" "+(d.Ended?d.Outcome+" "+d.Problem:d.Asked?DeskCheckWords(d):"")));
         if(shape==deskGridShape)return;
         deskGridShape=shape;
         deskGrid.Children.Clear();deskGrid.RowDefinitions.Clear();deskGrid.ColumnDefinitions.Clear();
@@ -434,7 +434,7 @@ partial class Desktop {
             string state=DeskStateWords(d);
             string plain=d.State==DeskFinished?line.Notes:line.Notes!=""?state.TrimEnd('.')+". "+line.Notes:state;
             // A desk that waits for the person says so in the text colour. Its state is no fact of the first column, so it takes the empty ones.
-            string quiet=d.State==DeskYours && !d.Stopping?Token.Ink:Token.InkSoft;
+            string quiet=(d.State==DeskYours || d.Asked) && !d.Stopping?Token.Ink:Token.InkSoft;
             if(!named){cell(r,1,plain,Theme.Body,d.State==DeskFinished?Token.Ink:quiet);continue;}
             if(said)for(int c=0;c<deskCols.Length;c++)cell(r,c+1,line.Cells[c],Theme.Body,Token.Ink);
             else{
@@ -492,15 +492,15 @@ partial class Desktop {
     void DeskFacts(Desk d){
         if(d.Facts==null)return;
         string steps=d.Steps==0?"":d.Steps==1?"1 step":d.Steps+" steps";
-        d.Facts.Text=Ui.Facts(DeskStateWords(d),d.State==DeskWaiting?"":DeskRules.Clock(d.Clock.Elapsed.TotalSeconds),steps,
+        d.Facts.Text=Ui.Facts(d.Asked && !d.Stopping?DeskYours:DeskStateWords(d),d.State==DeskWaiting?"":DeskRules.Clock(d.Clock.Elapsed.TotalSeconds),steps,
             DeskChecked(d));
-        if(d.TakeFacts!=null)d.TakeFacts.Text=Ui.Facts("Desk "+d.Number,d.State==DeskYours?"Your turn. Click and type in the page":d.State,
+        if(d.TakeFacts!=null)d.TakeFacts.Text=Ui.Facts("Desk "+d.Number,d.Asked?DeskTakeWords(d):d.State==DeskYours?"Your turn. Click and type in the page":d.State,
             d.Link!=null && !String.IsNullOrEmpty(d.Link.LastDialog)?"The page asked: "+DeskShort(d.Link.LastDialog,80)+" It was answered no":"");
     }
     // What a tile and its row say the desk is doing. A press on Stop shows at once; the worker
     // takes a moment to end. A desk the person holds says what to do and where.
     static string DeskStateWords(Desk d){
-        return d.Stopping && d.Active?DeskStoppingWords:d.State==DeskYours?DeskRules.YourTurn("Desk "+d.Number):d.State;
+        return d.Stopping && d.Active?DeskStoppingWords:d.Asked?DeskCheckWords(d)+(d.CheckGone || d.CheckStays?"":" Choose what to do on its tile."):d.State==DeskYours?DeskRules.YourTurn("Desk "+d.Number):d.State;
     }
     static string DeskShort(string text,int most){
         text=String.Join(" ",(text??"").Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
@@ -518,11 +518,11 @@ partial class Desktop {
         d.Text.Text=body??"";
         Ui.Paint(d.Text,TextBlock.ForegroundProperty,ended?Token.Ink:Token.InkSoft);
         bool stopping=d.Stopping && d.Active;   // nothing more to press: the desk is on its way out
-        bool review=d.ReviewId!=null && d.State==DeskWorking && !stopping, question=d.QuestionId!=null && d.State==DeskWorking && !stopping;
-        d.Ask.Text=review?"Asks first: "+d.ReviewText:question?d.QuestionText:"";
-        d.Ask.Visibility=Show(review || question);
+        bool review=d.ReviewId!=null && d.State==DeskWorking && !stopping, question=d.QuestionId!=null && d.State==DeskWorking && !stopping, asked=d.Asked && !stopping;
+        d.Ask.Text=review?"Asks first: "+d.ReviewText:question?d.QuestionText:asked?DeskCheckWords(d)+(d.CheckGone || d.CheckStays?"":" "+DeskPerson.Choices(d.CheckRefused)):"";
+        d.Ask.Visibility=Show(review || question || asked);
         d.Reply.Visibility=Show(question);
-        string shape=d.State+(stopping?" stopping":"")+(review?" review":"")+(question?" question":"")+(d.CanAddTime?" time":"");
+        string shape=d.State+(stopping?" stopping":"")+(review?" review":"")+(question?" question":"")+(asked?d.CheckStays?" stays":" check":"")+(d.CanAddTime?" time":"");
         if(shape==d.Shape)return;
         d.Shape=shape;
         d.Actions.Children.Clear();
@@ -533,10 +533,17 @@ partial class Desktop {
         }
         if(question)add(Ui.Secondary("Send answer","Send your answer to this desk",delegate{DeskAnswer(d);}));
         if(d.State==DeskWorking && !stopping){
-            if(d.CanAddTime)add(Ui.Secondary("Add time","Give this desk its time again",delegate{d.CanAddTime=false;DeskSend(d,"time_continue",null);DeskShow(d);}));
+            if(d.CanAddTime)add(Ui.Secondary("Add time","Give this desk its time again",delegate{DeskAddTime(d);}));
             add(Ui.Secondary("Take over","Stop this desk's task and use its page yourself",delegate{DeskTakeOver(d);}));
         }
-        if(d.State==DeskYours && !stopping){
+        // Two ways on with the same weight, and the person picks.
+        if(asked){
+            add(Ui.Secondary("Open in my browser","Open this page in your own browser and close the desk",delegate{DeskOpenOwn(d);}));
+            if(d.CheckStays)add(Ui.Secondary("Finish here","Finish in this desk's page yourself",delegate{DeskOpenTakeover(d);}));
+            else add(Ui.Secondary("Take over","Do the check in this desk's page yourself, then let the desk go on",delegate{DeskOpenTakeover(d);}));
+            if(d.State==DeskYours)add(Ui.Plain("Hand back","Let the desk go on with its task from this page",delegate{DeskHandBack(d);}));
+        }
+        else if(d.State==DeskYours && !stopping){
             add(Ui.Secondary("Show page","Show this desk's page",delegate{DeskOpenTakeover(d);}));
             add(Ui.Secondary("Hand back","Let the desk go on with its task from this page",delegate{DeskHandBack(d);}));
         }
@@ -682,6 +689,7 @@ partial class Desktop {
     }
     async Task DeskRun(Desk d){
         d.Clock.Restart();d.Stopping=d.Halted=d.Finished=d.Unchecked=d.Proving=d.Spared=false;d.Proof=null;d.Problem=d.StepFault=d.Step=d.Result=d.Said="";d.Steps=0;d.Done.Clear();
+        d.Check=d.Passed=d.Doc=null;d.CheckGone=d.CheckStays=false;d.Alone.Clear();d.Left=deskSeconds;
         d.BrowserMs=d.WordMs=0;
         DeskShow(d);
         try{
@@ -821,7 +829,7 @@ partial class Desktop {
         var use=DeskUseOf(d);
         var fields=new Dictionary<string,object>{{"vendor",Vendors[use.Vendor]},{"model",use.Model},{"key",use.Key},
             {"task",d.Task},{"context",context},{"instructions",cfg.Instructions},{"desktop",true},{"mode","background"},{"app",""},
-            {"identity",""},{"approved",true},{"time_limit",deskSeconds},
+            {"identity",""},{"approved",true},{"time_limit",d.Given=d.Left>0?d.Left:deskSeconds},
             {"desk",new Dictionary<string,object>{{"endpoint",d.Browser.Endpoint}}}};
         // Of what the features add to a task's request, a desk takes the model's address,
         // the step check and the usage limit. The rest is about an app or the screen.
@@ -859,7 +867,7 @@ partial class Desktop {
         timer.Start();
     }
     async Task DeskWork(Desk d,string context){
-        d.State=DeskWorking;d.Stopping=d.Halted=d.Finished=false;d.Problem=d.StepFault="";d.Run++;
+        d.State=DeskWorking;d.Stopping=d.Halted=d.Finished=false;d.Problem=d.StepFault="";d.Run++;d.WorkFrom=d.Clock.Elapsed;d.Sights=0;
         d.Link.AnswersDialogs=false;d.Link.LastDialog=null;
         string request=json.Serialize(DeskRequest(d,context));
         int code=-1;
@@ -891,7 +899,9 @@ partial class Desktop {
             d.Worker=null;workspaceCalls--;UsageMeasure();UsageShow();
         }
         d.ReviewId=d.QuestionId=null;d.CanAddTime=false;
+        await DeskEndsAtCheck(d);
         if(d.Taken && d.Link!=null && d.Link.Open && !closing){
+            if(d.Check!=null)d.Result=d.Said="";
             // The person has the desk: its browser stays, and the page's own dialogs are answered for them.
             d.State=DeskYours;d.Link.AnswersDialogs=true;
             DeskShow(d);DesksShow();
@@ -938,6 +948,8 @@ partial class Desktop {
         var values=cells.Take(columns.Length).ToArray();
         string text=await link.SourceText(source,DeskProof.WaitMs,t=>!(DeskProof.Words(columns,values,t)??"").StartsWith(DeskProof.MissingWords(new string[0]),StringComparison.Ordinal));
         if(text==null)return null;
+        // Behind a check there is nothing of the source to compare with.
+        if(DeskPerson.Read(await link.ReadApart(DeskPerson.Look)).Kind!=DeskPerson.Kind.None)return null;
         // Off the window's thread: a long page takes a while to look through.
         return await Task.Run(()=>DeskProof.Words(columns,values,text));
     }
@@ -948,6 +960,7 @@ partial class Desktop {
     void DeskEvent(Desk d,Dictionary<string,object> data){
         string kind=DeskWord(data,"kind"), text=DeskWord(data,"text")??"";
         if(d.WordMs==0)d.WordMs=d.Clock.ElapsedMilliseconds;
+        if(d.Check!=null && kind!="completed" && kind!="usage")return;   // what a task says as it is stopped at a check for a person
         switch(kind){
             case "step": d.Steps++;d.Step=text;break;
             case "completed": if(d.Done.Count<DeskDoneMost)d.Done.Add(text);break;
@@ -968,7 +981,9 @@ partial class Desktop {
             case "stopped": d.Halted=true;break;
             case "review": d.ReviewId=DeskWord(data,"id");d.ReviewText=DeskShort(text,600);if(d.ReviewId!=null)DeskAlert();break;
             case "dismiss": if(DeskWord(data,"id")==d.ReviewId)d.ReviewId=null;break;
-            case "question": d.QuestionId=DeskWord(data,"id");d.QuestionText=DeskShort(text,600);if(d.QuestionId!=null)DeskAlert();break;
+            case "question":
+                if(DeskPerson.Said(text)){DeskCall(d,false,false);break;}
+                d.QuestionId=DeskWord(data,"id");d.QuestionText=DeskShort(text,600);if(d.QuestionId!=null)DeskAlert();break;
             case "question_end": d.QuestionId=null;break;
             case "time_left":
                 string state=DeskWord(data,"state");
@@ -1038,6 +1053,7 @@ partial class Desktop {
     void DeskStop(Desk d){
         if(d.State==DeskWaiting){d.State=DeskStopped;DeskShow(d);DesksShow();return;}
         if(!d.Active)return;
+        if(d.Asked && d.Problem=="")d.Problem=DeskPerson.Left(d.Check);
         d.Stopping=true;d.Taken=false;
         DeskShow(d);   // the press shows before the worker has ended
         if(d.Worker!=null)DeskStopWorker(d);
@@ -1070,8 +1086,9 @@ partial class Desktop {
         if(deskWindow!=null)deskWindow.Close();
     }
     void DeskEnd(Desk d,string state,string problem){
+        if(d.Check!=null)d.Result=d.Said="";   // whatever was said at a check for a person is no answer
         d.State=state;d.Taken=false;d.Clock.Stop();
-        d.ReviewId=d.QuestionId=null;d.CanAddTime=false;
+        d.ReviewId=d.QuestionId=null;d.CanAddTime=false;d.Check=null;
         if(problem==DeskRules.ClosedWords)problem=DeskRules.BrowserClosed(DeskName(d));   // say which desk and what next
         if(problem!=null)d.Problem=problem;
         if(d.Plan)DeskPlanned(d);
@@ -1300,7 +1317,7 @@ partial class Desktop {
         };
         view.Closed+=delegate{
             if(d.Takeover!=view)return;
-            d.Takeover=null;d.Page=null;d.AddressBox=null;d.TakeFacts=null;
+            d.Takeover=null;d.Page=null;d.AddressBox=null;d.TakeFacts=null;d.CheckSince=DateTime.UtcNow;
             // Back to small pictures. The desk stays paused for the person until they hand it back or close it.
             if(d.Link!=null && d.Link.Open)DeskLater(d.Link.Watch((int)Theme.DeskPictureWidth*2,DeskPictureQuality,3));
         };
@@ -1331,15 +1348,26 @@ partial class Desktop {
     // Hand the desk back: a new task on the same browser, told that the page may have changed and what already ran.
     void DeskHandBack(Desk d){
         if(d.State!=DeskYours || d.Link==null || !d.Link.Open)return;
+        if(d.Check!=null){DeskLater(DeskHandLook(d));return;}   // with the time it had left
+        d.Left=deskSeconds;
+        DeskResume(d,"");
+    }
+    // The worker gives its task the same time again, and what is left after a pause counts it.
+    void DeskAddTime(Desk d){
+        d.CanAddTime=false;
+        if(DeskSend(d,"time_continue",null))d.Left+=d.Given;
+        DeskShow(d);
+    }
+    void DeskResume(Desk d,string first){
         d.Taken=false;
         var take=d.Takeover;
         if(take!=null)take.Close();
-        string context="The person took over this desk and may have changed the page. Look at the page as it is now before you act. "+
+        string context=first+"The person took over this desk and may have changed the page. Look at the page as it is now before you act. "+
             "Keep what they changed. Do not repeat steps that already ran. Steps that ran: "+String.Join("; ",d.Done);
         context=context.Substring(0,Math.Min(ContextChars,context.Length));
-        var ignored=DeskResume(d,context);
+        var ignored=DeskResumed(d,context);
     }
-    async Task DeskResume(Desk d,string context){
+    async Task DeskResumed(Desk d,string context){
         try{await DeskWork(d,context);}
         catch(Exception e){DeskEnd(d,DeskFailed,e.Message);}
     }
@@ -1376,6 +1404,7 @@ partial class Desktop {
         readonly List<string> hits=new List<string>();
         string[] plan=new string[0];
         int turn;
+        public volatile bool Passed;   // the person has done the check at /gate
         public readonly string Url;
         public DeskCheckServer(){
             listener.Start();
@@ -1391,7 +1420,7 @@ partial class Desktop {
                 catch(InvalidOperationException){}
             });
         }
-        public void Plan(params string[] lines){lock(hits){plan=lines.Select(l=>l.Replace("PAGE",Url+"/page")).ToArray();turn=0;}}
+        public void Plan(params string[] lines){lock(hits){plan=lines.Select(l=>l.Replace("PAGE",Url+"/page").Replace("GATE",Url+"/gate")).ToArray();turn=0;}}
         public int Hits(string path){lock(hits)return hits.Count(h=>h==path);}
         public int Asked {get{lock(hits)return turn;}}
         void Serve(System.Net.Sockets.TcpClient client){
@@ -1414,7 +1443,7 @@ partial class Desktop {
                 if(n<=0)return;
                 got+=n;
             }
-            string type="text/html", text="";
+            string type="text/html", text="", status="200 OK";
             if(first[0]=="POST"){
                 string line;
                 lock(hits){line=plan.Length==0?"done \"nothing to do\"":plan[Math.Min(turn,plan.Length-1)];turn++;}
@@ -1426,12 +1455,16 @@ partial class Desktop {
             }else{
                 string path=first.Length>1?first[1]:"";
                 lock(hits)hits.Add(path);
+                if(path=="/pass")Passed=true;
+                if(path=="/gate" && !Passed)status="403 Forbidden";
+                if(path=="/gate")text=Passed?"<title>Rates</title><p>Example Inn, 54 a night</p>":"<title>Just a moment</title><body style='margin:0'><p>Verify that you are a human.</p>"+
+                    "<button style='position:fixed;left:100px;top:100px;width:200px;height:60px' onclick=\"fetch('/pass').then(function(){location.reload()})\">I am here</button>";
                 if(path=="/page")text="<title>Desk check</title><body style='margin:0'><button style='position:fixed;left:100px;top:100px;width:200px;height:60px' "+
                     "onclick=\"fetch('/clicked');this.textContent='Counted to 1'\">Count</button>";
             }
             var data=Encoding.UTF8.GetBytes(text);
             const string eol="\r\n";
-            var reply=Encoding.ASCII.GetBytes("HTTP/1.1 200 OK"+eol+"Content-Type: "+type+eol+"Content-Length: "+data.Length+eol+"Connection: close"+eol+eol);
+            var reply=Encoding.ASCII.GetBytes("HTTP/1.1 "+status+eol+"Content-Type: "+type+eol+"Content-Length: "+data.Length+eol+"Connection: close"+eol+eol);
             stream.Write(reply,0,reply.Length);stream.Write(data,0,data.Length);stream.Flush();
         }
         public void Dispose(){listener.Stop();}
@@ -1532,6 +1565,8 @@ partial class Desktop {
                 DeskSpareDrop();
                 DeskExpect(deskSpare==null && deskSpareWorker==null && await Task.Run(()=>refused.Result.WaitForExit(15000)),"a start that was refused left its browser running");
 
+                await DeskCheckPerson(server);
+
                 server.Plan("open \"PAGE\"","wait 2000");
                 DesksBegin("Wait there",new string[0],1,300);
                 var second=desks[desks.Count-1];
@@ -1580,6 +1615,55 @@ partial class Desktop {
             DesksShow();
         }
         if(failure!=null)failure.Throw();
+    }
+    // A page that asks for a person: the desk waits, no answer is taken from there, and it goes on by
+    // itself once the person has done the check. Or the person opens the page in their own browser.
+    async Task DeskCheckPerson(DeskCheckServer server){
+        server.Passed=false;
+        server.Plan("open \"GATE\"","done \"rate: 99; source: GATE\"");
+        DesksBegin("Find the rate",new string[0],new[]{"rate"},1,300);
+        var asked=desks[desks.Count-1];
+        DeskExpect(await DeskUntil(()=>asked.State==DeskYours || asked.Ended,180000) && asked.State==DeskYours,"a desk at a check for a person did not wait for them: "+asked.State+" "+asked.Problem+" "+asked.Outcome);
+        deskWindow.UpdateLayout();
+        DeskExpect(asked.Check=="127.0.0.1" && asked.CheckUrl==server.Url+"/gate" && asked.Browser!=null && asked.Browser.Running && asked.Worker==null && DeskTable().Count==1,"a desk that waits at a check lost its browser, or reports something from there: "+asked.Check+" "+asked.CheckUrl);
+        DeskExpect(DeskStateWords(asked).StartsWith("127.0.0.1 wants to check that you are a person.") && asked.Ask.IsVisible && asked.Ask.Text.Contains("Some sites do not allow automated tools") &&
+            asked.Actions.Children.OfType<Button>().Select(b=>(string)b.Content).SequenceEqual(new[]{"Open in my browser","Take over","Hand back","Close desk"}),"a desk at a check does not say so and offer its choices: "+asked.Ask.Text);
+        Look("desks-check",deskWindow,0,false,new FrameworkElement[]{deskStopAll});
+        // Handed back while it still looks like one: the desk says so and stays with the person, and its model gets no turn.
+        int before=server.Asked, was=asked.Run;
+        DeskHandBack(asked);
+        DeskExpect(await DeskUntil(()=>asked.CheckStays || asked.State!=DeskYours,10000) && asked.State==DeskYours && asked.Run==was && server.Asked==before && asked.Worker==null,"a page that still looks like a check was handed to the model: "+asked.State);
+        DeskExpect(asked.Ask.Text==DeskPerson.Stays("127.0.0.1",false) && DeskStateWords(asked)==asked.Ask.Text && !DeskGoesOnAlone(asked,new DeskPerson.Page()) &&
+            asked.Actions.Children.OfType<Button>().Select(b=>(string)b.Content).SequenceEqual(new[]{"Open in my browser","Finish here","Hand back","Close desk"}),"a page that stays with the person does not say so and offer its two ways: "+asked.Ask.Text);
+        asked.CheckStays=false;DeskShow(asked);   // as if it had not been handed back, for the rest of this check
+        int left=asked.Left;
+        var stood=asked.Clock.Elapsed;
+        server.Plan("done \"rate: 54; source: GATE\"");
+        DeskOpenTakeover(asked);
+        DeskExpect(asked.Takeover!=null && asked.TakeFacts.Text.Contains("goes on by itself") && left>0 && left<300 && asked.Clock.Elapsed==stood,"taking over at a check does not show the page and what to do, or the desk's time runs on: "+left);
+        asked.Link.Mouse("mousePressed",200,130,"left",1,1,0);asked.Link.Mouse("mouseReleased",200,130,"left",0,1,0);
+        DeskExpect(await DeskUntil(()=>asked.Ended,120000) && asked.State==DeskFinished && asked.Result.Contains("54") && asked.Takeover==null && asked.Left==left && server.Hits("/pass")==1,
+            "a desk did not go on by itself after the person's check: "+asked.State+" "+asked.Problem+" "+asked.Outcome+", "+server.Hits("/pass")+" checks done");
+        DeskExpect(await DeskUntil(()=>!asked.Proving,20000) && asked.Proof==DeskProof.FoundWords(1),"the page behind the check is not the source that was read: "+asked.Proof);
+        // This time the model does nothing, so it is the look at the page that finds the check.
+        server.Passed=false;
+        server.Plan("open \"GATE\"","wait 2000");
+        DesksBegin("Find the rate",new string[0],new[]{"rate"},1,300);
+        var own=desks[desks.Count-1];
+        DeskExpect(await DeskUntil(()=>own.State==DeskYours || own.Ended,180000) && own.State==DeskYours && own.CheckSeen,"a check was not seen on the page: "+own.State+" "+own.Problem);
+        var savedLink=openLink;
+        string went=null;
+        openLink=delegate(string url){went=url;};
+        try{DeskOpenOwn(own);}finally{openLink=savedLink;}
+        DeskExpect(went==server.Url+"/gate" && own.State==DeskStopped && own.Problem==DeskPerson.Opened("127.0.0.1") && own.Browser==null && own.Outcome=="","the person's own browser did not get the page, or the desk went on beside it: "+went+" "+own.State+" "+own.Problem);
+        // Nobody comes: the desk ends and says so, with nothing in its place.
+        var alone=new Desk{Number=99,Task="t",State=DeskYours,Check="shop.example",Result="rate: 99",CheckSince=DateTime.UtcNow.AddSeconds(-DeskPerson.WaitSeconds-1)};
+        DeskExpect(DeskGoesOnAlone(alone,new DeskPerson.Page()) && !DeskGoesOnAlone(alone,new DeskPerson.Page()),"a check that comes and goes by itself has a desk go on again and again");
+        desks.Add(alone);
+        DesksLook();
+        DeskExpect(alone.State==DeskFailed && alone.Problem==DeskPerson.NobodyCame("shop.example",false) && alone.Outcome=="","a desk nobody came to did not end honestly: "+alone.State+" "+alone.Problem);
+        desks.Remove(alone);DesksShow();
+        CheckLog("desks: a check for a person was waited for, passed by hand and left to the person's own browser");
     }
     // What More offers under these words, or null. The menu is built, not opened: a popup needs the foreground.
     MenuItem DeskMoreItem(string words){return DeskMoreMenu().Items.OfType<MenuItem>().FirstOrDefault(i=>(string)i.Header==words);}

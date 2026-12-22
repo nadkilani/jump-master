@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -20,6 +21,7 @@ from freefall_pc import hooks, request
 from freefall_pc.features import desk
 from mock_model import MockModel
 
+PC = Path(__file__).resolve().parents[1]
 ENDPOINT = "ws://127.0.0.1:9222/devtools/browser/0a1b2c3d-0000-4000-8000-123456789abc"
 PAGE = b"""<!doctype html><meta charset=utf-8><title>Desk page</title>
 <body style="margin:0;font:20px sans-serif">
@@ -123,6 +125,9 @@ def test_the_client_is_bound_to_the_desk_and_may_follow_links():
     note = next(n for n in notes if "desk" in n and 'open "https://' in n)
     assert 'open "https://www.bing.com/search?q=' in note and "duckduckgo" not in note
     assert "show that you are a person" in note and "do not try" in note
+    # What the app waits for (pc/features/DeskPerson.cs, Said).
+    said = desk.PERSON_WORDS.format(site="SITE")
+    assert 'say "' + said + '"' in note and said.split(" ", 1)[1] in (PC / "features" / "DeskPerson.cs").read_text("utf-8")
     assert "as the page writes it" in note and "the page is right" in note
 
     assert "Never book, reserve, hold, order or pay" in note
@@ -251,6 +256,19 @@ def test_a_model_works_at_a_desk_through_the_whole_chain(bridge, browser):
         assert not any(e.get("role") == "field" and e.get("title") != "Name" for t in tables
                        for e in (t["data"].get("elements") or [])), "only the name field is listed"
         assert m.plans(), "the model was asked"
+
+
+def test_a_check_for_a_person_is_put_to_the_app_and_nothing_is_pressed(bridge, browser):
+    """The model says the words its note gives it; the app then stops the task and calls the person
+    (pc/features/DeskPause.cs). Until then the task waits, with nothing reported and nothing done."""
+    said = desk.PERSON_WORDS.format(site="shop.example")
+    with MockModel(plan=['say "%s"' % said]) as m:
+        w = bridge.start(vendor="openai-compatible", model="m", key="", base_url=m.url, key_for=m.url,
+                         mode="background", desk={"endpoint": browser}, task="Find the price", time_limit=120)
+        assert w.wait_kind("question")["text"] == said
+        w.send("stop")
+        w.finish(timeout=30)
+        assert not {"summary", "done", "step"} & set(w.kinds()), w.events
 
 
 def test_an_answer_in_named_parts_reaches_the_app_whole(bridge, browser):

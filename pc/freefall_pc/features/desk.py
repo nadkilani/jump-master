@@ -27,6 +27,10 @@ from freefall_pc import hooks
 ENDPOINT = re.compile(r"ws://127\.0\.0\.1:([1-9][0-9]{0,4})/devtools/browser/[A-Za-z0-9-]{1,64}")
 
 
+# What the model says at a page that asks for a person. The app knows these words (pc/features/DeskPerson.cs,
+# Said) and calls the person, also when its own look at the page did not know the check.
+PERSON_WORDS = "{site} asks for a check that you are a person"
+
 # What a desk that looks for a trip is told besides: addresses that open on results for someone who
 # is not signed in, each tried with the page's text read as a desk reads it (pc/DESKS.md).
 TRIP = re.compile(r"\b(?:flights?|fly|airports?|airlines?|hotels?|motels?|hostels?|restaurants?|diners?|places? to eat)\b", re.I)
@@ -89,8 +93,11 @@ def planner_note(ctx):
         "to anything. It shows one page, with no address bar, no tabs and no back button. To go to a page write "
         'open "https://..." with the full address. When you know the address of the site that holds the answer, '
         'open it. To search, open a search address such as open "https://www.bing.com/search?q=words+to+find". '
-        "When a page asks you to show that you are a person (a puzzle, a slider, pictures to pick), do not try "
-        "it: reach the answer another way. press alt+left goes back. A link that opens a new tab moves you to that tab. You "
+        "When a page asks you to show that you are a person (a box to tick, a puzzle, a slider, pictures to pick), "
+        "do not try it and do not click, type or press anything there: the person at this computer decides about it. "
+        "Write only say \"" + PERSON_WORDS.format(site="SITE") + "\" with the site's name, and stop. "
+        "When a page refuses you with no such check (access denied, too many requests), look on another site and "
+        "name in your answer the one that refused. press alt+left goes back. A link that opens a new tab moves you to that tab. You "
         "cannot open apps or folders, download files or sign in here. Under the list of controls you get the "
         "page's text, from the top of what the picture shows and on below it: read answers from that text and "
         "give each value as the page writes it. Where the page and what you remember differ, the page is right. "

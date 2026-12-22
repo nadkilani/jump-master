@@ -92,6 +92,26 @@ boxes for you to read and change. No desk starts from a plan by itself.
   size: your clicks and keys go to it. Its row and tile say "Your turn. Click and type in
   Desk 2." **Hand back** starts a new task on the same page that is told the page may have
   changed and which steps already ran.
+- **A site that asks for a person.** Some sites answer a desk with a check that a person is
+  there: a box to tick, a puzzle, press and hold. The app looks at each working desk's page once
+  a second and knows such a check by the words on a short page, the frames of the common check
+  services and how the site answered (403, 429 and a few more). The desk stops, keeps its page,
+  and its row and tile say which site asks. The taskbar button calls you once if the window is
+  behind. You have two ways on, and the app picks neither. **Open in my browser** opens the page
+  the desk had asked for in your own browser, ends the desk, and nothing automated follows.
+  **Take over** gives you the page: do the check, and once it is gone and you have pressed
+  nothing for 3 seconds the desk goes on by itself in the same browser, with its steps and the
+  time it had left. It does not while the page shows a field for a code or a password. Another
+  page with something to fill in may be the site's next step, so there it waits for **Hand
+  back**, as it does where the app cannot tell. Hand back has the app look once more. A page that
+  still looks like a check stays yours: the desk says so and offers **Finish here** and **Open in
+  my browser**, and the table says that nothing was read there. A check that goes away with
+  nobody there has the desk go on by itself once for a site; after that it waits for you. Some
+  sites do not allow automated tools and may block them, whoever passes the check. The time a
+  desk waits is not counted, and none is added; with under 5 seconds left it ends and says so.
+  After 5 minutes with nobody there it ends, says which site asked and reports nothing. An
+  answer the model gives while the check stands is not taken. Jump Master never clicks or
+  answers a check, never sends it to anyone, and never makes the browser look like another one.
 - A desk looks and does not buy: it is told never to book, reserve, hold, order or pay. A step
   that pays asks you first, whatever the desk was told.
 - A desk whose browser closes says so by its name and what to do: "Hooli's browser closed.
@@ -154,6 +174,20 @@ boxes for you to read and change. No desk starts from a plan by itself.
 
 ## Limits
 
+- **A check may refuse a desk whoever passes it.** Take over sends your pointer to the page as
+  one: it moves, presses for as long as you press, and drags, also inside a frame of another
+  site. But a desk's browser has no window and says so to any site that looks, and Jump Master
+  does not hide that. Such a site is for your own browser. To open the desk's own page in a
+  window, its browser would have to close and start again on the same profile, which loses the
+  page as it stands and any cookie kept only until the browser closes. That is not built.
+- **A check the app does not know.** The model is told to stop there and say so, which calls you
+  too. A check in words the app does not know is left to that.
+- **A frame of another site is taken for a check when it is most of the page.** The app cannot read
+  such a frame. On a page with under 200 characters of its own, or one the site refused, it stops
+  the desk and calls you. PDFs, Google, Bing and OpenStreetMap maps, Google and Office document
+  viewers, YouTube and Vimeo are known by their address and left alone, unless the site refused.
+  Another viewer, a booking form or a cookie question in such a frame stops the desk wrongly, and
+  the page is then yours to finish.
 - **Not a second computer.** Every desk runs in your Windows account on this PC. A page a
   desk opens runs here, as it would in your own browser. Windows lets a PC have one
   Windows Sandbox and one extra session at a time, so a real second desktop per task is
@@ -228,7 +262,7 @@ Measured on five desks at once and on one:
   search opened on results from an address alone, the hotel dates taken from the address. Google Flights
   opened once on its form, with the dates and without the airports, and after that asked for a
   check for a person, so no flight result was read. Kayak, Expedia, Yelp and Tripadvisor asked
-  for one at once. What a model makes of these pages, and what a home connection is shown,
+  for one at once. After some twenty page loads the hotel address opened on "No results" too. What a model makes of these pages, and what a home connection is shown,
   was not measured.
 
 ## What makes it quick
@@ -260,6 +294,8 @@ Looked at and left out:
 
 | Check | Where |
 |---|---|
+| Which made-up pages are taken for a check for a person and which are not (a contact form with a small box, a page about robots, a map or a PDF of another site), and which show a field for a code; a press that lasts and a drag, also in another site's frame | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
+| In the built app on Windows: a desk waits at a check, takes no answer from there, stays with the person when it is handed back too soon, goes on after the person's press, opens the page in the person's own browser, and ends when nobody comes | `--check` (`DeskCheckPerson` in `features/Desks.cs`) |
 | A session bound to a real browser: read, click, type, keys, dialogs, password fields, new tabs, the page's text (never a field's value or hidden text) | `clients/windows/tests/desk_browser.rs` |
 | The same against a page that fights it: its scripts answer for the browser's and it removes what is added to it; a control scrolled out of a frame; an editor with formatted text; fields that take no text; Shift with digits, and each key coming up under the name it went down under; a page that moves to another site, where the browser starts a new process, read as itself and not as a frame inside it | `clients/windows/tests/desk_browser.rs` |
 | A reported value against a page's text, the address in a source cell, and two addresses of one page | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
