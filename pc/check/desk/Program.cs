@@ -132,12 +132,13 @@ static class Program {
         public Site(Func<string,KeyValuePair<int,string>> page){
             var free=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);
             free.Start();Url="http://127.0.0.1:"+((System.Net.IPEndPoint)free.LocalEndpoint).Port+"/";free.Stop();
-            listener.Prefixes.Add(Url);listener.Start();
+            listener.Prefixes.Add(Url);listener.Prefixes.Add(Url.Replace("127.0.0.1","localhost"));listener.Start();
             Task.Run(delegate{
                 try{
                     while(true){
                         var asked=listener.GetContext();
-                        var answer=page(asked.Request.Url.AbsolutePath);
+                        string path=asked.Request.Url.AbsolutePath;
+                        var answer=path=="/favicon.ico"?Sent(404,""):page(path);
                         var bytes=System.Text.Encoding.UTF8.GetBytes(answer.Value);
                         asked.Response.StatusCode=answer.Key;asked.Response.ContentType="text/html; charset=utf-8";
                         asked.Response.OutputStream.Write(bytes,0,bytes.Length);asked.Response.Close();
@@ -147,12 +148,14 @@ static class Program {
         }
         public void Dispose(){listener.Close();}
     }
+    static string PortOf(string path){return path.Substring(path.LastIndexOf('/')+1);}
     static KeyValuePair<int,string> Sent(int status,string html){return new KeyValuePair<int,string>(status,html);}
 
     static async Task Browser(string exe,string extra){
         string folder=Path.Combine(Path.GetTempPath(),"jump-master-desk-check");
         var clock=Stopwatch.StartNew();
-        var browser=await DeskBrowser.Start(exe,folder,120,extra);
+        // No page here reaches another computer: the check services' frames are named and never loaded.
+        var browser=await DeskBrowser.Start(exe,folder,120,(extra+" \"--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost\" --no-proxy-server").Trim());
         DeskLink link=null;
         string profile=browser.Profile;
         try{
@@ -226,6 +229,34 @@ static class Program {
                 Expect(await Reads(link,"document.title","Desk check",15000),"back on the first page");
                 await link.Read("n.textContent='no',1");
             }
+            // What a check may ask of the person's pointer reaches the page as a pointer: a press that lasts, a drag
+            // with its way, and the same inside a frame of another site, where such checks live.
+            const string holds="<body style='margin:0'><div id=h style='position:fixed;left:0;top:0;width:200px;height:60px;background:%23ccc'></div><div id=k style='position:fixed;left:0;top:100px;width:40px;height:40px;background:%23888;touch-action:none'></div>"+
+                "<p style='position:fixed;left:0;top:150px;margin:0;font:20px monospace'>some words to select</p><script>var t0,x0,n=0,say=function(w){(parent==self?function(v){window.told=(window.told||'')+v}:function(v){parent.postMessage(v,'*')})(w)};"+
+                "h.onpointerdown=function(e){t0=performance.now()};h.onpointerup=function(e){say(e.isTrusted&&performance.now()-t0>600?'held ':'short ')};"+
+                "k.onpointerdown=function(e){x0=e.clientX;k.setPointerCapture(e.pointerId)};k.onpointermove=function(e){if(e.buttons==1)n++};k.onpointerup=function(e){say(e.clientX-x0==150&&n>=5?'dragged ':'jumped '+n+' ')};</script>";
+            using(var site=new Site(path=>Sent(200,path=="/holds"?holds.Replace("%23","#"):"<body style='margin:0'><script>window.told='';onmessage=function(e){told+=e.data}</script>"+
+                "<iframe src='http://localhost:PORT/holds' style='position:fixed;left:300px;top:200px;width:500px;height:300px;border:0'></iframe>".Replace("PORT",PortOf(path)))))
+                foreach(bool framed in new[]{false,true}){
+                    double left=framed?300:0, top=framed?200:0;
+                    await link.Go(site.Url+(framed?"in/"+new Uri(site.Url).Port:"holds"));
+                    Expect(await Reads(link,framed?"String(told)":"typeof say",framed?"":"function",8000),"the page with things to hold opened");
+                    await Task.Delay(1000);
+                    link.Mouse("mouseMoved",left+50,top+30,"none",0,0,0);
+                    link.Mouse("mousePressed",left+50,top+30,"left",1,1,0);await Task.Delay(800);link.Mouse("mouseReleased",left+50,top+30,"left",0,1,0);
+                    link.Mouse("mousePressed",left+20,top+120,"left",1,1,0);
+                    for(int step=1;step<=15;step++){link.Mouse("mouseMoved",left+20+step*10,top+120,"none",1,0,0);await Task.Delay(20);}
+                    link.Mouse("mouseReleased",left+170,top+120,"left",0,1,0);
+                    Expect(await Reads(link,"told","held dragged ",5000),"a press that lasts and a drag "+(framed?"inside another site's frame":"on the page"));
+                    if(framed)continue;
+                    link.Mouse("mousePressed",2,161,"left",1,1,0);
+                    for(int step=1;step<=8;step++){link.Mouse("mouseMoved",2+step*12,161,"none",1,0,0);await Task.Delay(20);}
+                    link.Mouse("mouseReleased",98,161,"left",0,1,0);
+                    Expect((await link.Read("String(getSelection())")).StartsWith("some wor"),"words are selected by dragging over them: "+await link.Read("String(getSelection())"));
+                }
+            await link.Go(Page);
+            Expect(await Reads(link,"document.title","Desk check",15000),"the first page again");
+            await link.Read("n.textContent='no',1");
             // A new tab is followed, and closing it goes back to the one before.
             var made=await link.Call("Target.createTarget",DeskLink.Args("url","data:text/html,<title>Second tab</title>"),false);
             Expect(await Reads(link,"document.title","Second tab",8000),"the link followed a new tab");

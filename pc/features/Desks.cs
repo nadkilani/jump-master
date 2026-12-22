@@ -1184,6 +1184,7 @@ partial class Desktop {
     static int DeskButtons(MouseEventArgs e){
         return (e.LeftButton==MouseButtonState.Pressed?1:0)|(e.RightButton==MouseButtonState.Pressed?2:0)|(e.MiddleButton==MouseButtonState.Pressed?4:0);
     }
+    static int DeskBit(MouseButton b){return b==MouseButton.Left?1:b==MouseButton.Right?2:b==MouseButton.Middle?4:0;}
     static string DeskButton(MouseButton b){return b==MouseButton.Left?"left":b==MouseButton.Right?"right":b==MouseButton.Middle?"middle":"none";}
     // The desk at full size. The person's clicks and keys in the picture go to the desk's
     // page, and only once the desk's own task has stopped.
@@ -1244,11 +1245,12 @@ partial class Desktop {
             var p=at(e);
             surface.ReleaseMouseCapture();
             if(p==null)return;
+            d.Link.Mouse("mouseMoved",p.Value.X,p.Value.Y,"none",DeskButtons(e)|DeskBit(e.ChangedButton),0,DeskModifiers());   // a drag ends where the pointer is
             d.Link.Mouse("mouseReleased",p.Value.X,p.Value.Y,DeskButton(e.ChangedButton),DeskButtons(e),clicks,DeskModifiers());
             e.Handled=true;
         };
         surface.MouseMove+=(o,e)=>{
-            if(moved.ElapsedMilliseconds<30)return;
+            if(moved.ElapsedMilliseconds<15)return;
             var p=at(e);
             if(p==null)return;
             moved.Restart();
