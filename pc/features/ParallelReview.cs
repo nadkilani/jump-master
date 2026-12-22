@@ -1,0 +1,1113 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Microsoft.Win32;
+
+// Compare files: native Windows WPF window launched from the Jump Master tray menu.
+// Explicit Compare action authorizes reading only the two chosen local files via the
+// bundled runtime (ParallelReviewRunner). No files are written, no external actions
+// are taken, and results are never executed as commands.
+partial class Desktop {
+    // Offline test seam for Check_ParallelReview (bypasses bundled module only when set by tests).
+    Func<string, string, string, CancellationToken, Task<ParallelReviewResult>> parallelReviewExecutor;
+
+    Window parallelReviewWindow;
+    ParallelReviewPanel parallelReviewPanel;
+
+    void Init_ParallelReview() {
+        AddTrayItem("Compare files", delegate { OpenParallelReview(); });
+        AppClosing += delegate { CloseParallelReview(); };
+        if (!testing) {
+            SystemEvents.SessionSwitch += OnParallelReviewSessionSwitch;
+            AppClosing += delegate { SystemEvents.SessionSwitch -= OnParallelReviewSessionSwitch; };
+        }
+    }
+
+    void OnParallelReviewSessionSwitch(object sender, SessionSwitchEventArgs e) {
+        if (e == null) return;
+        SessionSwitchReason reason = e.Reason;
+        win.Dispatcher.BeginInvoke(new Action(delegate {
+            HandleParallelReviewSessionSwitch(reason);
+        }));
+    }
+
+    void HandleParallelReviewSessionSwitch(SessionSwitchReason reason) {
+        if (reason == SessionSwitchReason.SessionLock ||
+            reason == SessionSwitchReason.RemoteDisconnect ||
+            reason == SessionSwitchReason.ConsoleDisconnect ||
+            reason == SessionSwitchReason.SessionLogoff) {
+            if (parallelReviewPanel != null) parallelReviewPanel.CancelForSessionLock();
+            return;
+        }
+        if (reason == SessionSwitchReason.SessionUnlock ||
+            reason == SessionSwitchReason.ConsoleConnect ||
+            reason == SessionSwitchReason.RemoteConnect) {
+            if (parallelReviewPanel != null) parallelReviewPanel.ResumeAfterSessionUnlock();
+        }
+    }
+
+    void CloseParallelReview() {
+        if (parallelReviewPanel != null) parallelReviewPanel.CancelForClose();
+        if (parallelReviewWindow != null) {
+            var w = parallelReviewWindow;
+            parallelReviewWindow = null;
+            parallelReviewPanel = null;
+            w.Close();
+        }
+    }
+
+    void OpenParallelReview() {
+        if (parallelReviewWindow != null) {
+            if (parallelReviewWindow.WindowState == WindowState.Minimized)
+                parallelReviewWindow.WindowState = WindowState.Normal;
+            if (!testing) parallelReviewWindow.Activate();
+            return;
+        }
+        var view = new Window {
+            Title = "Compare files",
+            Width = Theme.PageWidth,
+            Height = Math.Min(Theme.PageWidth, SystemParameters.WorkArea.Height),
+            MinWidth = Theme.DialogWidth,
+            MinHeight = Theme.DialogWidth,
+            ResizeMode = ResizeMode.CanResize,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            UseLayoutRounding = true
+        };
+        if (testing) {
+            view.ShowInTaskbar = false;
+            view.ShowActivated = false;
+        }
+        Ui.Paint(view, Window.BackgroundProperty, Token.Ground);
+        Ui.Paint(view, Window.ForegroundProperty, Token.Ink);
+        view.SetResourceReference(Window.FontFamilyProperty, "FontSans");
+        view.FontSize = Theme.SizeBody;
+        view.SourceInitialized += delegate { Chrome(view); };
+
+        var panel = new ParallelReviewPanel(this, view);
+        view.Content = panel;
+        view.Activated += delegate { panel.HandleWindowActivated(); };
+        view.Deactivated += delegate { panel.HandleWindowDeactivated(); };
+        view.StateChanged += delegate { panel.HandleWindowStateChanged(view.WindowState); };
+        view.PreviewKeyDown += (s, e) => {
+            if (e.Key == Key.Escape) {
+                var combo = Keyboard.FocusedElement as ComboBox;
+                if (combo != null && combo.IsDropDownOpen) {
+                    combo.IsDropDownOpen = false;
+                    e.Handled = true;
+                    return;
+                }
+                e.Handled = true;
+                if (panel.IsRunning) panel.StopComparison();
+                else view.Close();
+            } else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) {
+                if (!panel.IsRunning && panel.CanStart) {
+                    e.Handled = true;
+                    panel.TriggerCompare();
+                }
+            }
+        };
+        view.Closing += delegate { panel.CancelForClose(); };
+        view.Closed += delegate {
+            panel.CancelForClose();
+            if (parallelReviewWindow == view) {
+                parallelReviewWindow = null;
+                parallelReviewPanel = null;
+            }
+        };
+
+        parallelReviewWindow = view;
+        parallelReviewPanel = panel;
+        view.Show();
+        if (!testing && view.IsActive && view.WindowState != WindowState.Minimized) {
+            panel.HandleWindowActivated();
+        }
+    }
+
+    sealed class ParallelReviewPanel : Grid {
+        readonly Desktop host;
+        readonly Window owner;
+        readonly ParallelReviewPairMonitor pairMonitor;
+        readonly ComboBox workflowChoice;
+        readonly TextBlock leftSlotLabel, rightSlotLabel;
+        readonly TextBlock leftFileText, rightFileText;
+        readonly Button leftPickButton, rightPickButton;
+        readonly Button actionButton;
+        readonly TextBlock statusText;
+        readonly StackPanel problemHost;
+        readonly TextBlock reviewFacts;
+        readonly TextBox reviewBox;
+        readonly TextBlock emptyNote;
+
+        string workflow = ParallelReviewRunner.WorkflowRevisions;
+        string leftPath = "";
+        string rightPath = "";
+        CancellationTokenSource activeRun;
+        Task activeTask;
+        int runEpoch;
+        int activeMonitorGeneration;
+        bool hasVerifiedResult;
+        bool windowActive;
+        bool sessionLocked;
+        bool closed;
+        ParallelReviewFileStamp verifiedLeftStamp;
+        ParallelReviewFileStamp verifiedRightStamp;
+        string verifiedLeftDisplay = "";
+        string verifiedRightDisplay = "";
+
+        public bool IsRunning { get { return activeRun != null; } }
+        public bool CanStart { get { return !IsRunning && !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath); } }
+        public Task ActiveTask { get { return activeTask ?? Task.FromResult(0); } }
+        public string Workflow { get { return workflow; } }
+        public string StatusSummary { get { return statusText.Text ?? ""; } }
+        public string ReviewText { get { return reviewBox.Visibility == Visibility.Visible ? (reviewBox.Text ?? "") : ""; } }
+        public string ReviewFactsText { get { return reviewFacts.Visibility == Visibility.Visible ? (reviewFacts.Text ?? "") : ""; } }
+        public string NoticeText { get { return emptyNote.Visibility == Visibility.Visible ? (emptyNote.Text ?? "") : ""; } }
+        public string LeftShown { get { return leftFileText.Text ?? ""; } }
+        public string RightShown { get { return rightFileText.Text ?? ""; } }
+        public string LeftPathSelected { get { return leftPath; } }
+        public string RightPathSelected { get { return rightPath; } }
+        public Button ActionButton { get { return actionButton; } }
+        public bool HasProblem { get { return problemHost.Visibility == Visibility.Visible; } }
+        public bool HasVerifiedResult { get { return hasVerifiedResult; } }
+        public bool IsObserving { get { return pairMonitor.IsObserving; } }
+        public bool IsPollingActive { get { return pairMonitor.IsPollingActive; } }
+        public int MonitorCheckCount { get { return pairMonitor.CheckCount; } }
+        public int ActiveMonitorGeneration { get { return activeMonitorGeneration; } }
+
+        public ParallelReviewPanel(Desktop parent, Window window) {
+            host = parent;
+            owner = window;
+            int pollMs = host.testing ? 60 : ParallelReviewPairMonitor.DefaultPollIntervalMs;
+            pairMonitor = new ParallelReviewPairMonitor(OnMonitorPairChanged, pollMs);
+            Margin = Theme.WindowPad;
+
+            AddRow(Ui.Text("Compare files", Theme.SayLarge, Token.Ink), Theme.NoBorder, GridLength.Auto);
+            AddRow(Ui.FactLine("Reads only the two files you pick on this PC", "Nothing is changed or sent"), Theme.NoteGap, GridLength.Auto);
+
+            workflowChoice = Ui.Choice("What to compare", new[] {
+                "Revisions (before and after .txt)",
+                "Exports (ledger and summary .csv)"
+            });
+            workflowChoice.SelectedIndex = 0;
+            workflowChoice.SelectionChanged += delegate {
+                string next = workflowChoice.SelectedIndex == 1
+                    ? ParallelReviewRunner.WorkflowExports
+                    : ParallelReviewRunner.WorkflowRevisions;
+                SelectWorkflow(next);
+            };
+            AddRow(Ui.Field("What to compare", workflowChoice), Theme.Above, GridLength.Auto);
+
+            leftSlotLabel = Ui.Text("Before", Theme.BodyStrong, Token.Ink);
+            leftFileText = Ui.Text("No file chosen", Theme.Body, Token.InkSoft);
+            leftPickButton = Ui.Secondary("Choose file", "Choose before file", delegate { PickFile(true); });
+            AddRow(BuildFileRow(leftSlotLabel, leftFileText, leftPickButton), Theme.Above, GridLength.Auto);
+
+            rightSlotLabel = Ui.Text("After", Theme.BodyStrong, Token.Ink);
+            rightFileText = Ui.Text("No file chosen", Theme.Body, Token.InkSoft);
+            rightPickButton = Ui.Secondary("Choose file", "Choose after file", delegate { PickFile(false); });
+            AddRow(BuildFileRow(rightSlotLabel, rightFileText, rightPickButton), Theme.NoBorder, GridLength.Auto);
+
+            actionButton = Ui.Primary("Compare files", "Compare the two selected files", delegate {
+                if (IsRunning) StopComparison();
+                else TriggerCompare();
+            });
+            statusText = Ui.FactLine("");
+            statusText.Margin = Theme.Before;
+            statusText.VerticalAlignment = VerticalAlignment.Center;
+            var actionBar = new DockPanel();
+            DockPanel.SetDock(actionButton, Dock.Left);
+            actionBar.Children.Add(actionButton);
+            actionBar.Children.Add(statusText);
+            AddRow(actionBar, Theme.Above, GridLength.Auto);
+
+            problemHost = new StackPanel { Visibility = Visibility.Collapsed };
+            AddRow(problemHost, Theme.RowGap, GridLength.Auto);
+
+            var reviewPane = new DockPanel();
+            reviewFacts = Ui.FactLine("");
+            reviewFacts.Margin = Theme.Below;
+            reviewFacts.Visibility = Visibility.Collapsed;
+            DockPanel.SetDock(reviewFacts, Dock.Top);
+            reviewPane.Children.Add(reviewFacts);
+
+            emptyNote = Ui.Note("Select two local files to review the changes.");
+            DockPanel.SetDock(emptyNote, Dock.Top);
+            reviewPane.Children.Add(emptyNote);
+
+            reviewBox = Ui.TextArea("Comparison review", 0);
+            reviewBox.IsReadOnly = true;
+            reviewBox.IsReadOnlyCaretVisible = true;
+            reviewBox.Height = Double.NaN;
+            reviewBox.VerticalAlignment = VerticalAlignment.Stretch;
+            reviewBox.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            reviewBox.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            reviewBox.Visibility = Visibility.Collapsed;
+            reviewPane.Children.Add(reviewBox);
+            AddRow(reviewPane, Theme.Above, new GridLength(1, GridUnitType.Star));
+
+            UpdateLabels();
+            UpdateActionState();
+        }
+
+        void AddRow(FrameworkElement element, Thickness margin, GridLength height) {
+            RowDefinitions.Add(new RowDefinition { Height = height });
+            element.Margin = margin;
+            Grid.SetRow(element, RowDefinitions.Count - 1);
+            Children.Add(element);
+        }
+
+        static FrameworkElement BuildFileRow(TextBlock slot, TextBlock file, Button pick) {
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Theme.RowLabelWidth) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            slot.Margin = Theme.After;
+            file.Margin = Theme.After;
+            Grid.SetColumn(slot, 0);
+            Grid.SetColumn(file, 1);
+            Grid.SetColumn(pick, 2);
+            g.Children.Add(slot);
+            g.Children.Add(file);
+            g.Children.Add(pick);
+            return Ui.Card(g);
+        }
+
+        bool CanObserveNow() {
+            return !closed && !host.closing && windowActive && !sessionLocked && owner.WindowState != WindowState.Minimized;
+        }
+
+        void StopMonitoring() {
+            activeMonitorGeneration = 0;
+            pairMonitor.Stop();
+        }
+
+        void StartMonitoring(string left, string right, ParallelReviewFileStamp leftStamp, ParallelReviewFileStamp rightStamp) {
+            if (closed || host.closing || sessionLocked) {
+                StopMonitoring();
+                return;
+            }
+            activeMonitorGeneration = pairMonitor.Start(left, right, leftStamp, rightStamp, CanObserveNow());
+        }
+
+        public void HandleWindowActivated() {
+            if (closed || host.closing) return;
+            if (owner.WindowState == WindowState.Minimized) return;
+            windowActive = true;
+            if (sessionLocked) return;
+            if (pairMonitor.IsObserving) {
+                pairMonitor.SetActive(true);
+            } else if (hasVerifiedResult && verifiedLeftStamp != null && verifiedRightStamp != null &&
+                       !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath)) {
+                StartMonitoring(leftPath, rightPath, verifiedLeftStamp, verifiedRightStamp);
+                pairMonitor.CheckNow();
+            }
+        }
+
+        public void HandleWindowDeactivated() {
+            windowActive = false;
+            pairMonitor.SetActive(false);
+        }
+
+        public void HandleWindowStateChanged(WindowState state) {
+            if (state == WindowState.Minimized) {
+                windowActive = false;
+                pairMonitor.SetActive(false);
+            } else if (owner.IsActive) {
+                HandleWindowActivated();
+            }
+        }
+
+        public void SelectWorkflow(string nextWorkflow) {
+            if (!ParallelReviewRunner.IsValidWorkflow(nextWorkflow)) return;
+            if (IsRunning) StopComparison();
+            if (workflow == nextWorkflow) return;
+            workflow = nextWorkflow;
+            int idx = workflow == ParallelReviewRunner.WorkflowExports ? 1 : 0;
+            if (workflowChoice.SelectedIndex != idx) workflowChoice.SelectedIndex = idx;
+            leftPath = "";
+            rightPath = "";
+            ClearStaleOutput();
+            UpdateLabels();
+            UpdateActionState();
+        }
+
+        public void SetFilesForCheck(string left, string right) {
+            if (IsRunning) StopComparison();
+            leftPath = left ?? "";
+            rightPath = right ?? "";
+            ClearStaleOutput();
+            UpdateLabels();
+            UpdateActionState();
+        }
+
+        public void SetSingleFile(bool isLeft, string path) {
+            if (IsRunning) StopComparison();
+            if (isLeft) leftPath = path ?? "";
+            else rightPath = path ?? "";
+            ClearStaleOutput();
+            UpdateLabels();
+            UpdateActionState();
+        }
+
+        void PickFile(bool isLeft) {
+            if (IsRunning) return;
+            bool revisions = workflow == ParallelReviewRunner.WorkflowRevisions;
+            string slotTitle = isLeft
+                ? (revisions ? "Choose before file" : "Choose ledger file")
+                : (revisions ? "Choose after file" : "Choose summary file");
+            var dialog = new OpenFileDialog {
+                Title = slotTitle,
+                Filter = revisions ? "Text files (*.txt)|*.txt" : "CSV files (*.csv)|*.csv",
+                CheckFileExists = true,
+                DereferenceLinks = false,
+                Multiselect = false
+            };
+            if (dialog.ShowDialog(owner) != true) return;
+            SetSingleFile(isLeft, dialog.FileName);
+        }
+
+        void UpdateLabels() {
+            bool revisions = workflow == ParallelReviewRunner.WorkflowRevisions;
+            string leftTitle = revisions ? "Before" : "Ledger";
+            string rightTitle = revisions ? "After" : "Summary";
+            leftSlotLabel.Text = leftTitle;
+            rightSlotLabel.Text = rightTitle;
+            AutomationProperties.SetName(leftPickButton, revisions ? "Choose before file" : "Choose ledger file");
+            AutomationProperties.SetName(rightPickButton, revisions ? "Choose after file" : "Choose summary file");
+
+            string leftDisplay = ParallelReviewRunner.DisplayName(leftPath, rightPath);
+            string rightDisplay = ParallelReviewRunner.DisplayName(rightPath, leftPath);
+            leftFileText.Text = String.IsNullOrEmpty(leftDisplay) ? "No file chosen" : leftDisplay;
+            rightFileText.Text = String.IsNullOrEmpty(rightDisplay) ? "No file chosen" : rightDisplay;
+            Ui.Paint(leftFileText, TextBlock.ForegroundProperty, String.IsNullOrEmpty(leftDisplay) ? Token.InkSoft : Token.Ink);
+            Ui.Paint(rightFileText, TextBlock.ForegroundProperty, String.IsNullOrEmpty(rightDisplay) ? Token.InkSoft : Token.Ink);
+        }
+
+        void ShowNotice(string text, bool prominent) {
+            emptyNote.Text = text ?? "";
+            Ui.Paint(emptyNote, TextBlock.ForegroundProperty, prominent ? Token.Ink : Token.InkSoft);
+            emptyNote.Visibility = String.IsNullOrEmpty(emptyNote.Text) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        string BuildIdleNotice() {
+            if (!String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath)) {
+                return "Both files are selected. Compare files when you are ready.";
+            }
+            return "Select two local files to review the changes.";
+        }
+
+        string BuildProblemGuidance(string message) {
+            bool bothSelected = !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath);
+            if (!bothSelected) return "Select two local files to review the changes.";
+
+            string lower = (message ?? "").ToLowerInvariant();
+            if (workflow == ParallelReviewRunner.WorkflowExports &&
+                (lower.Contains("amount") || lower.Contains("total") || lower.Contains("mismatch") ||
+                 lower.Contains("do not match") || lower.Contains("account"))) {
+                return "Both files stay selected. Fix the mismatch in the ledger or summary, or choose a different file, then compare again.";
+            }
+            if (lower.Contains("missing") || lower.Contains("moved") || lower.Contains("deleted")) {
+                return "Both files stay selected. Restore the missing file or choose a replacement, then compare again.";
+            }
+            return "Both files stay selected. Update either file or choose a different one, then compare again.";
+        }
+
+        static string BuildChangeStatus(bool leftChanged, bool rightChanged, bool anyMissing) {
+            if (anyMissing) return (leftChanged && rightChanged) ? "Selected files missing" : "Selected file missing";
+            return (leftChanged && rightChanged) ? "Files changed" : "File changed";
+        }
+
+        string BuildChangeGuidance(ParallelReviewPairChange change, bool wasRunning) {
+            bool revisions = workflow == ParallelReviewRunner.WorkflowRevisions;
+            string leftSlot = revisions ? "Before" : "Ledger";
+            string rightSlot = revisions ? "After" : "Summary";
+            string leftDisplay = !String.IsNullOrEmpty(verifiedLeftDisplay)
+                ? verifiedLeftDisplay
+                : ParallelReviewRunner.DisplayName(leftPath, rightPath);
+            string rightDisplay = !String.IsNullOrEmpty(verifiedRightDisplay)
+                ? verifiedRightDisplay
+                : ParallelReviewRunner.DisplayName(rightPath, leftPath);
+
+            bool leftChanged = change.LeftChange != ParallelReviewChangeKind.None;
+            bool rightChanged = change.RightChange != ParallelReviewChangeKind.None;
+            bool anyMissing = change.LeftChange == ParallelReviewChangeKind.Missing ||
+                              change.RightChange == ParallelReviewChangeKind.Missing;
+
+            if (leftChanged && rightChanged) {
+                if (anyMissing) {
+                    return wasRunning
+                        ? "The selected files were moved or deleted during the comparison. Restore them or choose new files, then compare again."
+                        : "The selected files were moved or deleted. Restore them or choose new files, then compare again.";
+                }
+                return wasRunning
+                    ? "The selected files changed during the comparison. Compare files again to review the latest files."
+                    : "Both selected files changed after the last review. Compare files again to refresh the result.";
+            }
+
+            string slot = leftChanged ? leftSlot : rightSlot;
+            string display = leftChanged ? leftDisplay : rightDisplay;
+            string target = String.IsNullOrEmpty(display) ? slot : (slot + " (" + display + ")");
+            ParallelReviewChangeKind kind = leftChanged ? change.LeftChange : change.RightChange;
+
+            if (kind == ParallelReviewChangeKind.Missing) {
+                return wasRunning
+                    ? target + " was moved or deleted during the comparison. Restore it or choose another file, then compare again."
+                    : target + " was moved or deleted. Restore it or choose another file, then compare again.";
+            }
+            return wasRunning
+                ? target + " changed during the comparison. Compare files again to review the latest files."
+                : target + " changed after the last review. Compare files again to refresh the result.";
+        }
+
+        void ClearStaleOutput() {
+            StopMonitoring();
+            hasVerifiedResult = false;
+            verifiedLeftStamp = null;
+            verifiedRightStamp = null;
+            verifiedLeftDisplay = "";
+            verifiedRightDisplay = "";
+            problemHost.Children.Clear();
+            problemHost.Visibility = Visibility.Collapsed;
+            reviewFacts.Text = "";
+            reviewFacts.Visibility = Visibility.Collapsed;
+            reviewBox.Text = "";
+            reviewBox.Visibility = Visibility.Collapsed;
+            if (IsRunning) {
+                ShowNotice("", false);
+            } else {
+                ShowNotice(BuildIdleNotice(), false);
+                statusText.Text = "";
+            }
+        }
+
+        void ShowProblem(string message) {
+            StopMonitoring();
+            hasVerifiedResult = false;
+            verifiedLeftStamp = null;
+            verifiedRightStamp = null;
+            problemHost.Children.Clear();
+            problemHost.Children.Add(Ui.Row("Problem", message));
+            problemHost.Visibility = Visibility.Visible;
+            reviewFacts.Text = "";
+            reviewFacts.Visibility = Visibility.Collapsed;
+            reviewBox.Text = "";
+            reviewBox.Visibility = Visibility.Collapsed;
+            ShowNotice(BuildProblemGuidance(message), false);
+        }
+
+        void ShowVerifiedReview(
+            string text,
+            string leftDisplay,
+            string rightDisplay,
+            ParallelReviewFileStamp leftStamp,
+            ParallelReviewFileStamp rightStamp) {
+            problemHost.Children.Clear();
+            problemHost.Visibility = Visibility.Collapsed;
+            reviewFacts.Text = Ui.Facts("Verified in parallel", leftDisplay, rightDisplay);
+            reviewFacts.Visibility = Visibility.Visible;
+            reviewBox.Text = text;
+            reviewBox.ScrollToHome();
+            reviewBox.Visibility = Visibility.Visible;
+            ShowNotice("", false);
+            statusText.Text = "";
+            hasVerifiedResult = true;
+            verifiedLeftStamp = leftStamp;
+            verifiedRightStamp = rightStamp;
+            verifiedLeftDisplay = leftDisplay;
+            verifiedRightDisplay = rightDisplay;
+            StartMonitoring(leftPath, rightPath, leftStamp, rightStamp);
+        }
+
+        void OnMonitorPairChanged(ParallelReviewPairChange change) {
+            if (change == null || closed || host.closing) return;
+            try {
+                owner.Dispatcher.BeginInvoke(new Action(delegate {
+                    ApplyObservedPairChange(change);
+                }));
+            } catch (Exception) { }
+        }
+
+        internal void ApplyObservedPairChange(ParallelReviewPairChange change) {
+            if (change == null || !change.HasChange || closed || host.closing) return;
+            if (activeMonitorGeneration == 0 || change.Generation != activeMonitorGeneration) return;
+            if (!IsRunning && !hasVerifiedResult) return;
+
+            bool wasRunning = IsRunning;
+            HandleObservedFileChange(change, wasRunning);
+        }
+
+        void HandleObservedFileChange(ParallelReviewPairChange change, bool wasRunning) {
+            runEpoch++;
+            StopMonitoring();
+            hasVerifiedResult = false;
+            verifiedLeftStamp = null;
+            verifiedRightStamp = null;
+
+            var cts = activeRun;
+            activeRun = null;
+            if (cts != null) {
+                try { cts.Cancel(); } catch (ObjectDisposedException) { }
+            }
+
+            problemHost.Children.Clear();
+            problemHost.Visibility = Visibility.Collapsed;
+            reviewFacts.Text = "";
+            reviewFacts.Visibility = Visibility.Collapsed;
+            reviewBox.Text = "";
+            reviewBox.Visibility = Visibility.Collapsed;
+
+            bool leftChanged = change.LeftChange != ParallelReviewChangeKind.None;
+            bool rightChanged = change.RightChange != ParallelReviewChangeKind.None;
+            bool anyMissing = change.LeftChange == ParallelReviewChangeKind.Missing ||
+                              change.RightChange == ParallelReviewChangeKind.Missing;
+
+            statusText.Text = BuildChangeStatus(leftChanged, rightChanged, anyMissing);
+            ShowNotice(BuildChangeGuidance(change, wasRunning), true);
+            UpdateActionState();
+        }
+
+        void UpdateActionState() {
+            bool running = IsRunning;
+            workflowChoice.IsEnabled = !running;
+            leftPickButton.IsEnabled = !running;
+            rightPickButton.IsEnabled = !running;
+            if (running) {
+                Ui.Role(actionButton, Ui.RoleLive);
+                actionButton.Content = "Stop";
+                AutomationProperties.SetName(actionButton, "Stop comparison");
+                actionButton.IsEnabled = true;
+            } else {
+                Ui.Role(actionButton, Ui.RolePrimary);
+                actionButton.Content = "Compare files";
+                AutomationProperties.SetName(actionButton, "Compare the two selected files");
+                actionButton.IsEnabled = !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath);
+            }
+        }
+
+        public void TriggerCompare() {
+            activeTask = RunComparisonAsync();
+        }
+
+        public async Task RunComparisonAsync() {
+            if (IsRunning || closed || host.closing) return;
+            ClearStaleOutput();
+
+            string currentWorkflow = workflow;
+            string currentLeft = leftPath;
+            string currentRight = rightPath;
+            string validationError = ParallelReviewRunner.ValidatePair(currentWorkflow, currentLeft, currentRight);
+            if (validationError != null) {
+                ShowProblem(validationError);
+                statusText.Text = "";
+                return;
+            }
+
+            string leftDisplay = ParallelReviewRunner.DisplayName(currentLeft, currentRight);
+            string rightDisplay = ParallelReviewRunner.DisplayName(currentRight, currentLeft);
+            ParallelReviewFileStamp startLeftStamp = ParallelReviewFileStamp.Capture(currentLeft);
+            ParallelReviewFileStamp startRightStamp = ParallelReviewFileStamp.Capture(currentRight);
+            if (!startLeftStamp.Exists || !startRightStamp.Exists) {
+                string missingSlot = !startLeftStamp.Exists
+                    ? (currentWorkflow == ParallelReviewRunner.WorkflowRevisions ? "Before" : "Ledger")
+                    : (currentWorkflow == ParallelReviewRunner.WorkflowRevisions ? "After" : "Summary");
+                ShowProblem(missingSlot + ": the selected file is missing. Choose it again.");
+                statusText.Text = "";
+                return;
+            }
+
+            var cts = new CancellationTokenSource();
+            activeRun = cts;
+            int myEpoch = ++runEpoch;
+            verifiedLeftDisplay = leftDisplay;
+            verifiedRightDisplay = rightDisplay;
+            statusText.Text = "Comparing files on this PC";
+            ShowNotice("", false);
+            UpdateActionState();
+            StartMonitoring(currentLeft, currentRight, startLeftStamp, startRightStamp);
+
+            ParallelReviewResult result = null;
+            try {
+                var seam = host.parallelReviewExecutor;
+                if (seam != null) {
+                    result = await seam(currentWorkflow, currentLeft, currentRight, cts.Token);
+                } else {
+                    result = await ParallelReviewRunner.RunAsync(Root, currentWorkflow, currentLeft, currentRight, cts.Token, ParallelReviewRunner.DefaultTimeoutMs);
+                }
+            } catch (OperationCanceledException) {
+                result = new ParallelReviewResult { Ok = false, Cancelled = true, Error = "Comparison stopped.", ExitCode = -1 };
+            } catch (Exception) {
+                result = new ParallelReviewResult { Ok = false, Error = "Could not compare these files. Try again.", ExitCode = -1 };
+            } finally {
+                if (activeRun == cts) activeRun = null;
+                cts.Dispose();
+                if (!closed && !host.closing) UpdateActionState();
+            }
+
+            // Drop late completions if stopped, closed, locked, invalidated by file change, or superseded by new selections.
+            if (myEpoch != runEpoch || closed || host.closing) return;
+
+            if (result == null) {
+                ShowProblem("The comparison ended without a reply. Try again.");
+                statusText.Text = "";
+                return;
+            }
+            if (result.Cancelled) {
+                ClearStaleOutput();
+                statusText.Text = "Comparison stopped";
+                return;
+            }
+            if (result.Ok && result.Parallel && result.Verified && result.ExitCode == 0 && !String.IsNullOrWhiteSpace(result.Review)) {
+                ParallelReviewFileStamp endLeftStamp = ParallelReviewFileStamp.Capture(currentLeft);
+                ParallelReviewFileStamp endRightStamp = ParallelReviewFileStamp.Capture(currentRight);
+                ParallelReviewPairChange duringChange = ParallelReviewPairMonitor.CompareStamps(
+                    startLeftStamp, startRightStamp, endLeftStamp, endRightStamp, activeMonitorGeneration);
+                if (duringChange.HasChange) {
+                    HandleObservedFileChange(duringChange, true);
+                    return;
+                }
+                ShowVerifiedReview(result.Review, leftDisplay, rightDisplay, endLeftStamp, endRightStamp);
+                return;
+            }
+
+            string safeError = ParallelReviewRunner.SanitizeSafeError(result.Error);
+            ShowProblem(safeError);
+            statusText.Text = result.TimedOut ? "Comparison timed out" : "";
+        }
+
+        public void StopComparison() {
+            CancelInternal("Comparison stopped");
+        }
+
+        public void CancelForSessionLock() {
+            sessionLocked = true;
+            StopMonitoring();
+            if (!IsRunning) return;
+            CancelInternal("Comparison stopped because this PC locked.");
+        }
+
+        public void ResumeAfterSessionUnlock() {
+            sessionLocked = false;
+            if (closed || host.closing || !windowActive || owner.WindowState == WindowState.Minimized) return;
+            if (hasVerifiedResult && verifiedLeftStamp != null && verifiedRightStamp != null &&
+                !String.IsNullOrEmpty(leftPath) && !String.IsNullOrEmpty(rightPath)) {
+                StartMonitoring(leftPath, rightPath, verifiedLeftStamp, verifiedRightStamp);
+                pairMonitor.CheckNow();
+            }
+        }
+
+        public void CancelForClose() {
+            closed = true;
+            runEpoch++;
+            StopMonitoring();
+            pairMonitor.Dispose();
+            hasVerifiedResult = false;
+            verifiedLeftStamp = null;
+            verifiedRightStamp = null;
+            var cts = activeRun;
+            activeRun = null;
+            if (cts != null) {
+                try { cts.Cancel(); } catch (ObjectDisposedException) { }
+            }
+            leftPath = "";
+            rightPath = "";
+        }
+
+        void CancelInternal(string statusMessage) {
+            runEpoch++;
+            var cts = activeRun;
+            activeRun = null;
+            if (cts != null) {
+                try { cts.Cancel(); } catch (ObjectDisposedException) { }
+            }
+            ClearStaleOutput();
+            statusText.Text = statusMessage;
+            UpdateActionState();
+        }
+    }
+
+    async Task<bool> WaitForParallelReviewCondition(Func<bool> predicate, int timeoutMs) {
+        int elapsed = 0;
+        while (elapsed < timeoutMs) {
+            if (predicate()) return true;
+            await Task.Delay(25);
+            await Settle();
+            elapsed += 25;
+        }
+        return predicate();
+    }
+
+    // ---- Self-test (JumpMaster.exe --check)
+    async Task Check_ParallelReview() {
+        if (!trayItems.Any(item => item.Item1 == "Compare files"))
+            throw new Exception("Compare files tray item is missing");
+
+        string tempRoot = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "jm-pr-" + Guid.NewGuid().ToString("N")));
+        string dirA = Path.Combine(tempRoot, "v1");
+        string dirB = Path.Combine(tempRoot, "v2");
+        Directory.CreateDirectory(dirA);
+        Directory.CreateDirectory(dirB);
+        string beforeFile = Path.Combine(dirA, "notes.txt");
+        string afterFile = Path.Combine(dirB, "notes.txt");
+        string siblingFile = Path.Combine(dirB, "sibling.txt");
+        string renamedAfterFile = Path.Combine(dirB, "notes-moved.txt");
+        string replaceTmpFile = Path.Combine(dirB, "notes-next.tmp");
+        string ledgerFile = Path.Combine(tempRoot, "ledger.csv");
+        string summaryFile = Path.Combine(tempRoot, "summary.csv");
+        var utf8 = new UTF8Encoding(false);
+        string beforeText = "Budget: 1200\nOwner: Sam\n";
+        string afterText = "Budget: 1450\nOwner: Sam\n";
+        File.WriteAllText(beforeFile, beforeText, utf8);
+        File.WriteAllText(afterFile, afterText, utf8);
+        File.WriteAllText(ledgerFile, "item,amount\nrent,1200\n", utf8);
+        File.WriteAllText(summaryFile, "total\n1200\n", utf8);
+
+        var savedSeam = parallelReviewExecutor;
+        try {
+            // 1. Pure contract checks: request JSON, strict parsing, path privacy, error sanitization.
+            string reqJson = ParallelReviewRunner.BuildRequestJson("revisions", beforeFile, afterFile);
+            if (reqJson.IndexOf('\n') >= 0 || !reqJson.Contains("\"version\":1") || !reqJson.Contains("\"workflow\":\"revisions\""))
+                throw new Exception("Comparison request line does not match contract");
+
+            if (ParallelReviewRunner.DisplayName(beforeFile, afterFile) != "v1 / notes.txt" ||
+                ParallelReviewRunner.DisplayName(ledgerFile, summaryFile) != "ledger.csv")
+                throw new Exception("Path privacy display exposed full path or failed to disambiguate");
+
+            var badMalformed = ParallelReviewRunner.ParseResponse(Encoding.UTF8.GetBytes("not json"), false, 0);
+            var badNoParallel = ParallelReviewRunner.ParseResponse(Encoding.UTF8.GetBytes("{\"version\":1,\"ok\":true,\"review\":\"ok\",\"parallel\":false,\"verified\":true}"), false, 0);
+            var badNoVerified = ParallelReviewRunner.ParseResponse(Encoding.UTF8.GetBytes("{\"version\":1,\"ok\":true,\"review\":\"ok\",\"parallel\":true,\"verified\":false}"), false, 0);
+            var badExit = ParallelReviewRunner.ParseResponse(Encoding.UTF8.GetBytes("{\"version\":1,\"ok\":true,\"review\":\"ok\",\"parallel\":true,\"verified\":true}"), false, 1);
+            var badOverflow = ParallelReviewRunner.ParseResponse(null, true, 0);
+            var badRawError = ParallelReviewRunner.ParseResponse(Encoding.UTF8.GetBytes("{\"version\":1,\"ok\":false,\"error\":\"Traceback (most recent call last): C:\\\\secret\\\\a.txt\"}"), false, 1);
+            if (badMalformed.Ok || badNoParallel.Ok || badNoVerified.Ok || badExit.Ok || badOverflow.Ok || badRawError.Ok)
+                throw new Exception("Comparison parser accepted an invalid or unverified reply");
+            if (badRawError.Error.Contains("Traceback") || badRawError.Error.Contains("secret"))
+                throw new Exception("Comparison error sanitizer leaked raw traceback or path");
+
+            if (ParallelReviewRunner.ValidatePair("revisions", beforeFile, beforeFile) == null ||
+                ParallelReviewRunner.ValidatePair("revisions", ledgerFile, summaryFile) == null ||
+                ParallelReviewRunner.ValidatePair("revisions", @"\\server\share\a.txt", afterFile) == null)
+                throw new Exception("Comparison path validation accepted an unsafe or mismatched pair");
+
+            // Reflection contract check: verify exact method Codex invokes on synthetic data.
+            MethodInfo runReal = typeof(ParallelReviewRunner).GetMethod(
+                "RunReal",
+                BindingFlags.Public | BindingFlags.Static,
+                null,
+                new[] { typeof(string), typeof(string), typeof(string), typeof(string), typeof(int) },
+                null);
+            if (runReal == null) throw new Exception("Real runner reflection method is missing");
+            var missingRes = (ParallelReviewResult)runReal.Invoke(null, new object[] { Path.Combine(tempRoot, "missing-root"), "revisions", beforeFile, afterFile, 5000 });
+            if (missingRes == null || missingRes.Ok || String.IsNullOrEmpty(missingRes.Error))
+                throw new Exception("Real runner did not fail safely when runtime is missing");
+
+            // 2. Acceptance #1: compare two saved revisions and show a single clear verified line.
+            OpenParallelReview();
+            await Settle();
+            if (parallelReviewWindow == null || parallelReviewPanel == null)
+                throw new Exception("Compare files window did not open");
+            parallelReviewPanel.HandleWindowActivated();
+
+            int idleFilled = FindAll<Button>(parallelReviewWindow).Count(b => b.IsVisible && Ui.Filled(b));
+            if (idleFilled != 1) throw new Exception("Compare files window has " + idleFilled + " filled buttons, want 1");
+
+            parallelReviewPanel.SetFilesForCheck(beforeFile, afterFile);
+            if (parallelReviewPanel.LeftShown.Contains(tempRoot) || parallelReviewPanel.RightShown.Contains(tempRoot))
+                throw new Exception("Compare files window leaked full directory path");
+
+            int executorCalls = 0;
+            parallelReviewExecutor = delegate(string wf, string l, string r, CancellationToken ct) {
+                executorCalls++;
+                if (wf != "revisions" || l != beforeFile || r != afterFile)
+                    throw new Exception("Unexpected comparison inputs");
+                string latestAfter = File.ReadAllText(afterFile, utf8);
+                return Task.FromResult(new ParallelReviewResult {
+                    Ok = true,
+                    Parallel = true,
+                    Verified = true,
+                    ExitCode = 0,
+                    Review = "1 change found\n- Budget: 1200\n+ " + latestAfter.Split('\n')[0]
+                });
+            };
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+
+            if (!parallelReviewPanel.HasVerifiedResult ||
+                !parallelReviewPanel.ReviewText.Contains("Budget: 1450") ||
+                !parallelReviewPanel.ReviewFactsText.Contains("Verified in parallel") ||
+                !parallelReviewPanel.ReviewFactsText.Contains("v1 / notes.txt") ||
+                !parallelReviewPanel.ReviewFactsText.Contains("v2 / notes.txt") ||
+                !String.IsNullOrEmpty(parallelReviewPanel.StatusSummary))
+                throw new Exception("Verified revision comparison did not render a single clear success line");
+
+            var visibleText = FindAll<TextBlock>(parallelReviewWindow).Where(t => t.IsVisible).Select(t => t.Text ?? "").ToList();
+            if (visibleText.Any(t => t.Contains(tempRoot)))
+                throw new Exception("Compare files window displayed a raw directory path");
+            int verifiedMentions = visibleText.Count(t => t.IndexOf("Verified", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (verifiedMentions != 1)
+                throw new Exception("Compare files window showed verified text " + verifiedMentions + " times, want 1");
+            if (!parallelReviewPanel.IsObserving || !parallelReviewPanel.IsPollingActive)
+                throw new Exception("Active verified comparison did not start exact-path monitoring");
+
+            // 3. Editing an unrelated sibling file in the same folder must never clear the verified result.
+            File.WriteAllText(siblingFile, "unrelated change\n", utf8);
+            await Task.Delay(150);
+            await Settle();
+            File.Delete(siblingFile);
+            await Task.Delay(100);
+            await Settle();
+            if (!parallelReviewPanel.HasVerifiedResult || !parallelReviewPanel.ReviewText.Contains("Budget: 1450"))
+                throw new Exception("Unrelated sibling file edit cleared the verified result");
+
+            // 4. Actual disposable file edit clears verified result immediately without losing selection or auto-rerunning.
+            int callsBeforeEdit = executorCalls;
+            await Task.Delay(30);
+            File.WriteAllText(afterFile, "Budget: 16250\nOwner: Sam\n", utf8);
+            bool editCleared = await WaitForParallelReviewCondition(delegate { return !parallelReviewPanel.HasVerifiedResult; }, 2000);
+            if (!editCleared || !String.IsNullOrEmpty(parallelReviewPanel.ReviewText) || !String.IsNullOrEmpty(parallelReviewPanel.ReviewFactsText))
+                throw new Exception("Disposable file edit did not clear the stale verified result");
+            if (parallelReviewPanel.LeftPathSelected != beforeFile || parallelReviewPanel.RightPathSelected != afterFile ||
+                !parallelReviewPanel.CanStart || !parallelReviewPanel.ActionButton.IsEnabled)
+                throw new Exception("Disposable file edit lost the selected pair");
+            if (!parallelReviewPanel.NoticeText.Contains("Compare files again") ||
+                !parallelReviewPanel.NoticeText.Contains("v2 / notes.txt") ||
+                parallelReviewPanel.NoticeText.Contains(tempRoot))
+                throw new Exception("Disposable file edit did not invite a fresh comparison safely");
+            if (parallelReviewPanel.IsObserving || executorCalls != callsBeforeEdit)
+                throw new Exception("File edit either kept observing or triggered an automatic comparison");
+
+            // Re-compare manually to confirm updated file compares cleanly.
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (!parallelReviewPanel.HasVerifiedResult || !parallelReviewPanel.ReviewText.Contains("Budget: 16250"))
+                throw new Exception("Manual re-comparison after edit did not show the updated result");
+
+            // 5. Actual disposable atomic replacement clears verified result immediately without losing selection.
+            int callsBeforeReplace = executorCalls;
+            await Task.Delay(30);
+            File.WriteAllText(replaceTmpFile, "Budget: 18900\nOwner: Sam\n", utf8);
+            File.Replace(replaceTmpFile, afterFile, null);
+            bool replaceCleared = await WaitForParallelReviewCondition(delegate { return !parallelReviewPanel.HasVerifiedResult; }, 2000);
+            if (!replaceCleared || !String.IsNullOrEmpty(parallelReviewPanel.ReviewText) ||
+                parallelReviewPanel.LeftPathSelected != beforeFile || parallelReviewPanel.RightPathSelected != afterFile ||
+                parallelReviewPanel.IsObserving || executorCalls != callsBeforeReplace)
+                throw new Exception("Atomic file replacement did not clear the stale verified result cleanly");
+
+            // 6. Rename and delete clear verified result and keep the selected pair intact.
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (!parallelReviewPanel.HasVerifiedResult)
+                throw new Exception("Re-comparison before rename check did not succeed");
+            File.Move(afterFile, renamedAfterFile);
+            bool renameCleared = await WaitForParallelReviewCondition(delegate { return !parallelReviewPanel.HasVerifiedResult; }, 2000);
+            if (!renameCleared || !parallelReviewPanel.NoticeText.Contains("moved or deleted") ||
+                parallelReviewPanel.LeftPathSelected != beforeFile || parallelReviewPanel.RightPathSelected != afterFile ||
+                parallelReviewPanel.IsObserving)
+                throw new Exception("Renaming a selected file did not clear verified result and keep the pair");
+            File.Move(renamedAfterFile, afterFile);
+
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            File.Delete(afterFile);
+            bool deleteCleared = await WaitForParallelReviewCondition(delegate { return !parallelReviewPanel.HasVerifiedResult; }, 2000);
+            if (!deleteCleared || !parallelReviewPanel.NoticeText.Contains("moved or deleted") ||
+                parallelReviewPanel.LeftPathSelected != beforeFile || parallelReviewPanel.RightPathSelected != afterFile ||
+                parallelReviewPanel.IsObserving)
+                throw new Exception("Deleting a selected file did not clear verified result and keep the pair");
+            File.WriteAllText(afterFile, afterText, utf8);
+
+            // 7. Edit during an in-flight comparison must never display a stale verified result.
+            var savedMainExecutor = parallelReviewExecutor;
+            parallelReviewExecutor = async delegate(string wf, string l, string r, CancellationToken ct) {
+                await Task.Delay(30, ct);
+                File.WriteAllText(afterFile, "Budget: 21000\nOwner: Sam\n", utf8);
+                return new ParallelReviewResult {
+                    Ok = true,
+                    Parallel = true,
+                    Verified = true,
+                    ExitCode = 0,
+                    Review = "stale result from before edit"
+                };
+            };
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (parallelReviewPanel.HasVerifiedResult || !String.IsNullOrEmpty(parallelReviewPanel.ReviewText) ||
+                !parallelReviewPanel.NoticeText.Contains("during the comparison") ||
+                parallelReviewPanel.LeftPathSelected != beforeFile || parallelReviewPanel.RightPathSelected != afterFile ||
+                parallelReviewPanel.IsObserving)
+                throw new Exception("File edit during comparison displayed a stale verified result");
+
+            // 8. Inactive window pauses metadata checks; reactivating catches edits immediately.
+            parallelReviewExecutor = savedMainExecutor;
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (!parallelReviewPanel.HasVerifiedResult || !parallelReviewPanel.IsPollingActive)
+                throw new Exception("Comparison before window deactivation check did not succeed");
+            parallelReviewPanel.HandleWindowDeactivated();
+            await Task.Delay(100);
+            int checksWhenInactive = parallelReviewPanel.MonitorCheckCount;
+            await Task.Delay(150);
+            File.WriteAllText(afterFile, "Budget: 225000\nOwner: Sam\n", utf8);
+            await Task.Delay(120);
+            if (parallelReviewPanel.MonitorCheckCount != checksWhenInactive || parallelReviewPanel.IsPollingActive)
+                throw new Exception("Inactive window continued polling selected files");
+            parallelReviewPanel.HandleWindowActivated();
+            bool reactivateCleared = await WaitForParallelReviewCondition(delegate { return !parallelReviewPanel.HasVerifiedResult; }, 2000);
+            if (!reactivateCleared || parallelReviewPanel.IsObserving)
+                throw new Exception("Reactivating window did not clear stale verified result");
+
+            // 9. Stale callback from an older watch generation cannot clear a newer verified result.
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            int staleGeneration = parallelReviewPanel.ActiveMonitorGeneration;
+            parallelReviewPanel.SetSingleFile(false, afterFile);
+            if (!String.IsNullOrEmpty(parallelReviewPanel.ReviewText) || parallelReviewPanel.IsObserving)
+                throw new Exception("New file selection did not clear output and stop observing");
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (!parallelReviewPanel.HasVerifiedResult || parallelReviewPanel.ActiveMonitorGeneration == staleGeneration)
+                throw new Exception("Second verified run did not advance monitor generation");
+            parallelReviewPanel.ApplyObservedPairChange(new ParallelReviewPairChange(staleGeneration, ParallelReviewChangeKind.None, ParallelReviewChangeKind.Modified));
+            if (!parallelReviewPanel.HasVerifiedResult || String.IsNullOrEmpty(parallelReviewPanel.ReviewText))
+                throw new Exception("Stale monitor callback cleared a newer verified result");
+
+            // 10. Session lock stops observing even when idle with a verified result.
+            HandleParallelReviewSessionSwitch(SessionSwitchReason.SessionLock);
+            if (parallelReviewPanel.IsObserving)
+                throw new Exception("Session lock did not stop file observation");
+            HandleParallelReviewSessionSwitch(SessionSwitchReason.SessionUnlock);
+
+            // 11. Unverified reply or raw error must never claim success or render raw details.
+            parallelReviewExecutor = delegate(string wf, string l, string r, CancellationToken ct) {
+                return Task.FromResult(new ParallelReviewResult {
+                    Ok = true,
+                    Parallel = false,
+                    Verified = true,
+                    ExitCode = 0,
+                    Review = "should not display",
+                    Error = "Traceback (most recent call last): C:\\secret\\file.txt"
+                });
+            };
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (!parallelReviewPanel.HasProblem || !String.IsNullOrEmpty(parallelReviewPanel.ReviewText) || parallelReviewPanel.IsObserving)
+                throw new Exception("Unverified comparison result was shown as success");
+            var problemTexts = FindAll<TextBlock>(parallelReviewWindow).Where(t => t.IsVisible).Select(t => t.Text ?? "").ToList();
+            if (problemTexts.Any(t => t.Contains("Traceback") || t.Contains("secret") || t.Contains("should not display")))
+                throw new Exception("Compare files window rendered raw error or unverified text");
+
+            // 12. Exports amount mismatch keeps both files selected and shows relevant guidance.
+            parallelReviewPanel.SelectWorkflow("exports");
+            parallelReviewPanel.SetFilesForCheck(ledgerFile, summaryFile);
+            if (parallelReviewPanel.LeftShown != "ledger.csv" || parallelReviewPanel.RightShown != "summary.csv")
+                throw new Exception("Exports workflow did not update selected file labels");
+            parallelReviewExecutor = delegate(string wf, string l, string r, CancellationToken ct) {
+                return Task.FromResult(new ParallelReviewResult {
+                    Ok = false,
+                    Parallel = false,
+                    Verified = false,
+                    ExitCode = 1,
+                    Error = "The amounts by account do not match. Check the ledger and summary."
+                });
+            };
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (!parallelReviewPanel.HasProblem ||
+                parallelReviewPanel.LeftPathSelected != ledgerFile ||
+                parallelReviewPanel.RightPathSelected != summaryFile ||
+                !parallelReviewPanel.CanStart ||
+                !parallelReviewPanel.ActionButton.IsEnabled ||
+                parallelReviewPanel.NoticeText.Contains("Select two local files") ||
+                !parallelReviewPanel.NoticeText.Contains("Both files stay selected") ||
+                !parallelReviewPanel.NoticeText.Contains("mismatch") ||
+                parallelReviewPanel.IsObserving)
+                throw new Exception("Exports amount mismatch did not keep both files selected with relevant guidance");
+            parallelReviewPanel.SelectWorkflow("revisions");
+
+            // 13. Acceptance #2: cancel a second comparison cleanly and stop observing.
+            parallelReviewPanel.SetFilesForCheck(beforeFile, afterFile);
+            bool cancelObserved = false;
+            var started = new TaskCompletionSource<bool>();
+            parallelReviewExecutor = async delegate(string wf, string l, string r, CancellationToken ct) {
+                started.TrySetResult(true);
+                try { await Task.Delay(30000, ct); }
+                catch (OperationCanceledException) { cancelObserved = true; throw; }
+                return new ParallelReviewResult { Ok = true, Parallel = true, Verified = true, Review = "late", ExitCode = 0 };
+            };
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await started.Task;
+            if (!parallelReviewPanel.IsRunning || (parallelReviewPanel.ActionButton.Tag as string) != Ui.RoleLive)
+                throw new Exception("Running comparison did not switch primary button to Stop");
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+
+            if (!cancelObserved || parallelReviewPanel.IsRunning || parallelReviewPanel.IsObserving ||
+                !String.IsNullOrEmpty(parallelReviewPanel.ReviewText) ||
+                !parallelReviewPanel.StatusSummary.Contains("stopped"))
+                throw new Exception("Second comparison did not cancel cleanly");
+
+            // 14. Session lock cancels an in-flight comparison and stops observing.
+            bool lockCancelObserved = false;
+            var startedLock = new TaskCompletionSource<bool>();
+            parallelReviewExecutor = async delegate(string wf, string l, string r, CancellationToken ct) {
+                startedLock.TrySetResult(true);
+                try { await Task.Delay(30000, ct); }
+                catch (OperationCanceledException) { lockCancelObserved = true; throw; }
+                return new ParallelReviewResult { Ok = true, Parallel = true, Verified = true, Review = "late", ExitCode = 0 };
+            };
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await startedLock.Task;
+            HandleParallelReviewSessionSwitch(SessionSwitchReason.SessionLock);
+            await parallelReviewPanel.ActiveTask;
+            await Settle();
+            if (!lockCancelObserved || parallelReviewPanel.IsRunning || parallelReviewPanel.IsObserving ||
+                !String.IsNullOrEmpty(parallelReviewPanel.ReviewText))
+                throw new Exception("Session lock did not cancel active comparison");
+            HandleParallelReviewSessionSwitch(SessionSwitchReason.SessionUnlock);
+
+            // 15. Window close cancels an in-flight comparison, stops observing, and leaves untouched file intact.
+            bool closeCancelObserved = false;
+            var startedClose = new TaskCompletionSource<bool>();
+            parallelReviewExecutor = async delegate(string wf, string l, string r, CancellationToken ct) {
+                startedClose.TrySetResult(true);
+                try { await Task.Delay(30000, ct); }
+                catch (OperationCanceledException) { closeCancelObserved = true; throw; }
+                return new ParallelReviewResult { Ok = true, Parallel = true, Verified = true, Review = "late", ExitCode = 0 };
+            };
+            parallelReviewPanel.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await startedClose.Task;
+            var closingPanel = parallelReviewPanel;
+            var pendingClose = closingPanel.ActiveTask;
+            CloseParallelReview();
+            await pendingClose;
+            if (!closeCancelObserved || parallelReviewWindow != null || closingPanel.IsObserving)
+                throw new Exception("Closing window did not cancel active comparison and stop observing");
+
+            if (File.ReadAllText(beforeFile, utf8) != beforeText)
+                throw new Exception("Comparison modified an untouched source file");
+        } finally {
+            parallelReviewExecutor = savedSeam;
+            CloseParallelReview();
+            try { if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true); } catch (Exception) { }
+        }
+    }
+}
