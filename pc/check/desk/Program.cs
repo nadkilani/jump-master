@@ -299,6 +299,7 @@ static class Program {
         Expect(flat[0].SequenceEqual(new[]{"Item","Result","Outcome"}) && flat[1].SequenceEqual(new[]{"","It is 5","Finished"}),"the table with no facts");
 
         Expect(DeskSheet.PlanTask(" Compare CRMs ").Contains("The goal: Compare CRMs\n") && DeskSheet.PlanTask("x").Contains("Task: ") && DeskSheet.PlanTask("x").Contains("; Items: "),"the planning desk is told the form of a plan");
+        Expect(DeskSheet.PlanTask("x").Contains("search the web for them") && DeskSheet.PlanTask("x",false).Contains("Do not open any page") && !DeskSheet.PlanTask("x",false).Contains("search the web"),"a plan from the words alone may open pages");
         var plan=DeskSheet.ReadPlan("Task: Find the pricing of this CRM tool; Columns: Cheapest paid plan, Free plan, Founded; Items: HubSpot; Pipedrive; 3. Zoho CRM; Pipedrive");
         Expect(plan!=null && plan.Task=="Find the pricing of this CRM tool" && plan.Columns.SequenceEqual(new[]{"Cheapest paid plan","Free plan","Founded"}) &&
             plan.Lines.SequenceEqual(new[]{"HubSpot","Pipedrive","Zoho CRM"}),"a plan is read");
