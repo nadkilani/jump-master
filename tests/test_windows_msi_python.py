@@ -136,10 +136,12 @@ def test_the_windows_lock_matches_the_pins_with_pywin32_and_without_mac_packages
     assert set(lock) == set(pins) and lock["pywin32"][0] == "312" and "setuptools" in lock
     assert not any(n.startswith("pyobjc") for n in lock)
     # Offline speech in Jump Master (#22): the local-stt extra ships on Windows too, hashed.
-    assert lock["onnxruntime"][0] == "1.23.2" and lock["onnx-asr"][0] == "0.13.0"
+    assert lock["onnxruntime"][0] == "1.24.1" and lock["onnx-asr"][0] == "0.13.0"
+    assert not {"coloredlogs", "humanfriendly"} & set(lock)  # only ONNX Runtime 1.23.2 needs them
     # The macOS lock is unchanged: pywin32 only applies on win32.
     assert "pywin32" not in dmg.parse_lock(dmg.LOCK.read_text())
-    dmg.check_target_lock("macos")
+    # It keeps the last ONNX Runtime with Intel Mac wheels, on Python 3.13.
+    assert dmg.check_target_lock("macos")["onnxruntime"] == "1.23.2"
 
 
 def test_markers_are_evaluated_strictly(dmg):
@@ -149,3 +151,15 @@ def test_markers_are_evaluated_strictly(dmg):
     assert dmg._for_platform(both, "win32", "3.13") and not dmg._for_platform(both, "win32", "3.14")
     with pytest.raises(SystemExit, match="unsupported marker"):
         dmg._for_platform("x==1; platform_machine == 'arm64'", "darwin", "3.13")
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux", "win32"])
+@pytest.mark.parametrize("minor", ["3.11", "3.12", "3.13", "3.14", "3.15"])
+def test_offline_speech_is_offered_exactly_where_its_engine_is_pinned(dmg, monkeypatch, platform, minor):
+    from freefall.audio import local_speech
+
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(sys, "version_info", (*map(int, minor.split(".")), 0))
+    offered, pins = local_speech.python_supported(), dmg.pinned(ROOT / "pyproject.toml", False, platform, py_minor=minor)
+    monkeypatch.undo()
+    assert offered == ("onnxruntime" in pins)
