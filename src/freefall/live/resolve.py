@@ -26,7 +26,16 @@ from typing import Any, Awaitable, Callable
 
 from ..capture.ring import FrameRing
 from ..commands import POINTER, Command, element_name, element_role, parse_line, quote
-from ..elements import ACTIONABLE, FRONT_NOT_ANSWERING, PROMPT_VALUE_CHARS, ElementStore, ElementTable
+from ..elements import (
+    ACTIONABLE,
+    FRONT_NOT_ANSWERING,
+    MAX_ELEMENTS,
+    MAX_OUT_OF_VIEW,
+    MAX_TEXT,
+    PROMPT_VALUE_CHARS,
+    ElementStore,
+    ElementTable,
+)
 from ..providers.base import Message
 from ..types import Frame
 
@@ -549,6 +558,14 @@ AX_POLL_S = 0.25
 LIST_HEADER = "[Screen list] What is on screen now:"
 DIFF_HEADER = "[Screen changes] Controls changed since the last list (unchanged numbers still apply):"
 LIST_EMPTY = "(nothing listed)"
+# On the header line when the app has more than the list holds: the client gives
+# at most MAX_ELEMENTS (controls first, so a busy page loses its text) and this
+# list is capped too. Without it an inbox of 25 mails came as 21 and no preview
+# text, and nothing told the model there was more.
+LIST_PARTIAL = (
+    " (Only part of it: there is more than fits here. Scroll to read on, and never say from this list alone "
+    "that something is missing or that a count is complete.)"
+)
 LIST_MAX_LINES = 150
 LIST_MAX_CHARS = 6000
 LIST_NAME_CHARS = PROMPT_VALUE_CHARS  # 60
@@ -878,9 +895,13 @@ def in_page(c: dict, pages: list[tuple[int, int, int, int]]) -> bool:
     return any(px <= x < px + pw and py <= y < py + ph for px, py, pw, ph in pages)
 
 
-def _cut(text: str, limit: int) -> str:
-    """`text` at most `limit` characters long, marked where it was cut."""
-    return text if len(text) <= limit else text[:limit].rstrip() + LIST_CUT_MARK
+def _cut(text: str, limit: int, raw: str = "") -> str:
+    """`text` at most `limit` characters long, marked where it was cut: here,
+    or by the client, which ends a value at MAX_TEXT characters without a
+    word (`raw`: the text as it came)."""
+    if len(text) <= limit:
+        return text + LIST_CUT_MARK if len(raw) == MAX_TEXT else text
+    return text[:limit].rstrip() + LIST_CUT_MARK
 
 
 def list_line(n: int, c: dict, side: str = "", page: bool = False) -> str:
@@ -895,11 +916,11 @@ def list_line(n: int, c: dict, side: str = "", page: bool = False) -> str:
     role = element_role(c)
     line = f"#{n} {role}"
     if name:
-        line += " " + quote(_cut(name, LIST_TEXT_CHARS) if role in ("text", "document") else name[:LIST_NAME_CHARS])
+        line += " " + quote(_cut(name, LIST_TEXT_CHARS, raw_name) if role in ("text", "document") else name[:LIST_NAME_CHARS])
     raw_value = c.get("value")
     value = sanitize_screen_text(raw_value) if isinstance(raw_value, str) else ""
     if value and value != name and (LIST_ADDRESS_VALUE or not address_bar(c)):
-        line += " = " + quote(_cut(value, LIST_TEXT_CHARS))
+        line += " = " + quote(_cut(value, LIST_TEXT_CHARS, raw_value))
     if c.get("enabled") is False:
         line += " (disabled)"
     if c.get("layer"):
@@ -1023,20 +1044,25 @@ class ScreenList:
         element on screen out. `not_answering`: the app in front did not
         answer the client (its table's `front_unread`), so the list holds
         the taskbar alone; one line under the header says so, and the model
-        waits instead of acting on the taskbar or calling a control gone."""
+        waits instead of acting on the taskbar or calling a control gone.
+        When the app has more than the list holds, the header line says so
+        (LIST_PARTIAL): the client's answer was full, or this list is."""
         lines: list[str] = []
         entries: dict[int, ListEntry] = {}
-        size = len(LIST_HEADER)
+        size = len(LIST_HEADER) + len(LIST_PARTIAL)
+        partial = len(elements) >= MAX_ELEMENTS or len(getattr(elements, "out_of_view", ())) >= MAX_OUT_OF_VIEW
         pages = page_rects(elements)
         addresses = [] if LIST_ADDRESS_VALUE else [c["value"].strip() for c in elements if address_bar(c)]
         for key, count, c in _keyed(elements):
             if len(lines) >= LIST_MAX_LINES:
+                partial = True
                 break
             if addresses and repeats_address(c, addresses):
                 continue
             n = self.numbers.get(key)
             line = list_line(n or self.next_n, c, page=in_page(c, pages))
             if size + 1 + len(line) > LIST_MAX_CHARS:
+                partial = True
                 break
             if n is None:
                 n = self.next_n
@@ -1051,12 +1077,14 @@ class ScreenList:
             hidden: list[tuple[str, dict]] = []
             for key, count, c in _keyed_out_of_view(out_of_view(elements))[:LIST_OUT_OF_VIEW_MAX]:
                 if len(lines) + len(hidden) >= LIST_MAX_LINES:
+                    partial = True
                     break
                 n = self.numbers.get(key)
                 # What is scrolled out of a page is in that page: the page's
                 # rectangle is its view, so go by the scrolling side alone.
                 line = list_line(n or self.next_n, c, c["side"], page=bool(pages) and element_role(c) != "document")
                 if size + 1 + len(line) > LIST_MAX_CHARS:
+                    partial = True
                     break
                 if n is None:
                     n = self.next_n
@@ -1073,7 +1101,8 @@ class ScreenList:
             # A long session: keep the numbers of what was listed lately.
             keep = {e.key for s in self.sent for e in s.entries.values()} | {e.key for e in entries.values()}
             self.numbers = {k: v for k, v in self.numbers.items() if k in keep}
-        head = [LIST_HEADER, FRONT_NOT_ANSWERING] if not_answering else [LIST_HEADER]
+        header = LIST_HEADER + LIST_PARTIAL if partial else LIST_HEADER
+        head = [header, FRONT_NOT_ANSWERING] if not_answering else [header]
         return "\n".join([*head, *(lines or [LIST_EMPTY])]), entries
 
     def format_update(self, full_text: str, entries: dict[int, ListEntry]) -> str:
