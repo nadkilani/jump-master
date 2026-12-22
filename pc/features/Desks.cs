@@ -267,7 +267,7 @@ partial class Desktop {
         deskClear=Ui.Plain("Clear list","Remove the desks that ended",DesksClear);
         deskUpdate=Ui.Secondary("Create update","Save a workbook, slides and an email draft from the results",delegate{CreateDeskUpdate(null);});
         deskUpdate.Margin=Theme.After;
-        deskImport=Ui.Secondary("Create update","Choose a file or spreadsheet cells for your update",ShowUpdateSources);
+        deskImport=Ui.Secondary("Create update from a file or notes","Choose a file or spreadsheet cells for your update",ShowUpdateSources);
         deskImport.Margin=Theme.After;
         editRecent=Ui.Secondary("Edit last update","Revise the last update in this chat",ReviseLastUpdate);
         editRecent.Margin=Theme.After;
@@ -278,7 +278,7 @@ partial class Desktop {
         deskReviewOnly=Ui.Toggle("Show only results to review");
         deskReviewOnly.Click+=delegate{DesksShow();};
         DeskPlace(pane,deskReviewOnly,Theme.NoteGap);
-        // Under Create update while there are no desks, in a row of its own, so it is never cut in half.
+        // Under Create update from a file or notes while there are no desks, in a row of its own, so it is never cut in half.
         deskEmpty=Ui.Note("Each update includes a workbook, slides and an email draft.");
         DeskPlace(pane,deskEmpty,Theme.NoteGap);
         deskClosing=Ui.Note(DeskClosingWords);
@@ -1931,6 +1931,8 @@ partial class Desktop {
             deskWindow.UpdateLayout();
             // The line about updates shows whole: no scroller of its own, and inside the window.
             floor=((FrameworkElement)deskWindow.Content).ActualHeight;
+            // It does not use the boxes over it, so it names what it does use. The one for results is Create update.
+            DeskExpect(deskImport.IsVisible && (string)deskImport.Content=="Create update from a file or notes" && !deskUpdate.IsVisible,"the update button under the boxes does not name what it starts from");
             double noteEnd=deskEmpty.TransformToAncestor((Visual)deskWindow.Content).Transform(new Point(0,deskEmpty.ActualHeight)).Y;
             DeskExpect(deskEmpty.IsVisible && !deskList.IsVisible && noteEnd<=floor+0.5,"the line about updates is cut off: it ends at "+noteEnd+" of "+floor);
             Look("desks-example",deskWindow,0,true);

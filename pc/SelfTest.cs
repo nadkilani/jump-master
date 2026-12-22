@@ -170,10 +170,10 @@ partial class Desktop {
             if(!cancelled || Busy)throw new Exception("Stop failed");
             await Run();
             if(!finished || failed)throw new Exception("Demo failed after a stop");
-            // Done goes back to the first screen.
+            // Add your key goes back to the first screen.
             Go.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Settle();
-            if(!KeyBlock.IsVisible || GoText.Text!="Get a free key" || activity)throw new Exception("Done after the demo did not go back to the first screen");
+            if(!KeyBlock.IsVisible || GoText.Text!="Get a free key" || activity)throw new Exception("Add your key after the demo did not go back to the first screen");
             await LookPillStates();
         }else{
             var pending=Run();
@@ -208,10 +208,10 @@ partial class Desktop {
     }
 
     // A finished demo replaces the key screen: its heading, button and field are gone, the
-    // task field too (Done is the next step), and the activity reads from its first rows:
+    // task field too (adding a key is the next step), and the activity reads from its first rows:
     // at least the first two are whole inside the visible part of the list.
     void DemoResultShown(){
-        if(KeyBlock.IsVisible || Headline.Text!="Demo finished" || GoText.Text!="Done" || !Scroll.IsVisible || Clear.IsVisible)
+        if(KeyBlock.IsVisible || Headline.Text!="Demo finished" || GoText.Text!="Add your key" || !Scroll.IsVisible || Clear.IsVisible)
             throw new Exception("home-done: the key screen stays above the demo's result ("+Headline.Text+", "+GoText.Text+")");
         if(TaskField.Visibility==Visibility.Visible)throw new Exception("home-done: the task field is shown under the demo's result");
         win.UpdateLayout();

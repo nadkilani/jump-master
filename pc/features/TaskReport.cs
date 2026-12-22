@@ -64,7 +64,7 @@ partial class Desktop {
     bool OfferReport(string outcome){
         return (outcome!="stopped" || reportLive) && reportText!=null;
     }
-    // "Dry run finished, nothing was sent to your apps." from the task's answer or problem.
+    // "The demo is over, nothing was clicked or typed." from the task's answer or problem.
     string ResultSentence(TaskResult r){
         string said=r.Outcome=="stopped"?(reportLive?"Live ended":"You stopped the task"):r.Outcome=="done"?r.Answer:lastError;
         if(String.IsNullOrWhiteSpace(said))said=r.Outcome=="done"?"Done":"The task did not finish";
