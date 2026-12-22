@@ -1,22 +1,56 @@
-Jump Master 0.5.19 for Windows 11 x64
+Jump Master 0.5.20 for Windows 11 x64
 
-## Share your screen with more control
+## Search the web from the home screen
 
-Jump Master pauses screen capture when Windows can’t verify where to mask password fields. Capture resumes when the check succeeds. We recommend updating before your next screen-sharing session.
+Type what you want looked up on the home screen, such as “hotel in Lisbon 12 to 15 February under $200 a night”. You see what will be shared first. Once you say yes, up to five browsers search side by side and fill in one table, with the page each answer came from.
 
-## Follow visual changes
+**Desks** now starts with examples for hotels, restaurants and flights. It never books or pays. When a site asks for a check that you’re a person, the desk stops and calls you: do the check yourself and hand it back, or open the site in your own browser. Some sites don’t allow automated tools, so look at a site’s terms if you use it often.
 
-In **Settings → Live voice**, choose Gemini Live and turn on **Follow visual changes**. Start Live, choose what to share, then ask “What changed in this chart?” Jump Master now picks up smaller color changes on high-resolution screens.
+A desk that needs your OK now says so and comes into view. If nobody answers in 45 seconds, the step isn’t done, and the table says so.
 
-This option is off by default. When you approve it, changed pictures can go to Gemini up to once a second, even while you’re quiet. Brief changes can be missed. Pictures use your API credits. Stop Live to end sharing.
+## See what is due this week
 
-## Review research faster
+Copy the calendar link from Canvas into **Workspace, Today, Due this week**. From then on the home screen says what’s due next. No AI service is involved, and the link stays encrypted on your PC. The list doesn’t know what you’ve handed in.
 
-In Desks, choose **Show only results to review** to find missing sources, incomplete checks and unsuccessful jobs. Source checks now distinguish gains from losses. Your exports still include the full table.
+## It asks before it sends, pays or deletes
+
+With the whole desktop shared, Jump Master could press Send, Pay or Delete in Live, or in a typed Drive task, without asking first. It now asks. It also asks before Order, Subscribe, booking a table or a room, handing in coursework, starting a timed test, making a link public, Empty Recycle Bin, Restart and Shut down. If you switch to another app while it is asking, the step isn’t sent there. We recommend updating if you share your whole desktop.
+
+Before a send, the approval now names each field it shows, such as To and Subject, and says how many more there are.
+
+It also asks less where nothing is at stake. A task that says “reply” or “submit” no longer asks at every step, and with Word as the shared app, typing a paragraph no longer asks.
+
+## Teach it a task once
+
+After a Background task in one app, choose **Save as routine**. Next time, ask in your own words: “search for Ben in customers” finds the routine you saved as “search for Ana in customers”. You see every step first, and nothing runs until you say so. A routine stops where the app has changed and tells you which step. Routines suit short tasks that search and open things. Most tasks that fill in a form can’t be saved yet.
+
+In Live, say “run my weekly report”. A card shows the steps, and **Allow once** starts them.
+
+## Compare files and keep reports up to date
+
+**Compare files** shows what changed between two exports, and **Watch a report** tells you when a saved report changes. Files in OneDrive work when they’re kept on your PC.
+
+**Create update** turns a table, copied Excel cells or finished research into a workbook, slides and an email draft. Correct one figure and it changes in all three. Please check the figures before you send them.
+
+## Live follows you more closely
+
+A new request stops the one that’s running before its next step. Undo now counts actions you interrupted.
+
+Live now sees documents in Word, Excel, PowerPoint and Google’s editors as a picture, which goes to the AI service you chose. When it could read only part of a long list, such as your inbox, it knows that.
+
+## More careful research
+
+A page that won’t open no longer ends a search. The desk tries it once more or goes to another page.
+
+Desks no longer counts “No free plan” as found on a page that says there is one. When a page has the value only beside a “no”, it says that the page may say otherwise.
+
+## Clearer when something goes wrong
+
+A task that fails now says why, and what to do: a refused key, no credit left or no connection. An OpenAI or Anthropic key pasted on the first screen no longer goes to Google, and two keys added in one visit to Settings are both kept.
 
 ## Bundled Python
 
-This release includes Python 3.14.11, up from 3.13.17. Python 3.13 no longer gets security updates built for Windows. python.org plans Windows builds of 3.14 until October 2027 and security fixes until October 2030.
+This release includes Python 3.14.11, up from 3.13.17. Python 3.13 no longer gets security updates built for Windows. 3.14 gets them until October 2027, and security fixes until October 2030.
 
 ## Download
 
