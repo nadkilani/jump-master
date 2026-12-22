@@ -257,7 +257,7 @@ Click **Live** on the home screen or in the companion, or press the talk shortcu
 
 ## Desks
 
-Choose a model, then open **Desks** from the home screen or tray. Write one question, list the items to research on separate lines and name the fields you want in the table. Each desk runs in its own signed-out copy of Microsoft Edge while you keep using your PC. Press **Esc** twice within a second to stop all desks.
+Choose a model, then type what you want looked up on the home screen, such as “hotel in Lisbon 12 to 15 February under $200 a night”. Press Enter, read what is shared and choose **Search the web**. The results come back as one table. To set up a search yourself, open **Desks** from the home screen or tray. Write one question, list the items to research on separate lines and name the fields you want in the table. Each desk runs in its own signed-out copy of Microsoft Edge while you keep using your PC. Press **Esc** twice within a second to stop all desks.
 
 After the searches finish, select **Show only results to review** to see failed searches and answers with missing or unmatched values. A reported gain of 12% needs review if the source shows −12%. Check the context even when a number matches.
 

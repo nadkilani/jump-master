@@ -270,6 +270,15 @@ holds Open presentation, Copy results, Combine, Edit last update, New task and C
 list keeps its own button when a plan ended and there are no results. The self-test cannot
 picture an open menu.
 
+**22 December 2026. A web search from the task box.** Desks needed a window, three boxes and two
+approvals. Picked: a sentence that is surely a search makes Enter ask to search the web, and a line
+under the box says so before Enter is pressed, with "Do it on screen instead" beside it. An unsure
+one leaves Enter alone and shows a "Search the web" button. Nothing shows otherwise. Rejected: a
+permanent search button on home (one more thing to read each time) and asking a model what the
+sentence is (it would be sent somewhere before the person agreed). Nobody reads the plan before it
+runs, so it is made without opening a page, and a plan with a web address the person did not type
+waits to be read.
+
 **19 December 2026. Fields get an edge.** Fields and menus were drawn with `Line`, the rule
 colour: in dark look B the paste box was `#221E18` on `#1A1712` with a 1.45 to 1 border, a hole
 in the page. Picked: a new token, `Edge`, for the border of the text boxes, the paste box, the

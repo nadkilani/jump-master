@@ -184,9 +184,10 @@ static class DeskSheet {
 
     // ---- the plan
     public sealed class Plan {public string Task; public string[] Columns, Lines;}
-    public static string PlanTask(string goal){
+    public static string PlanTask(string goal,bool pages=true){
         return "Plan a piece of research that several assistants will do at the same time, one item each. Do not do the research itself. "+
-            "If the goal does not name the items, search the web for them."+
+            (pages?"If the goal does not name the items, search the web for them.":
+                "Do not open any page and do not search: answer at once, from the goal alone.")+
             "\n\nThe goal: "+(goal??"").Trim()+
             "\n\nFinish with done and give the plan in exactly this form, on one line: "+
             TaskName+": what to find out for one item, as one instruction; "+
