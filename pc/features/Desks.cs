@@ -110,6 +110,7 @@ partial class Desktop {
     TextBlock deskFacts, deskEmpty, deskClosing, deskHomeFacts, deskDoing, deskTotal;
     StackPanel deskForm;
     ScrollViewer deskFormScroll; RowDefinition deskFormRow;   // the boxes scroll when the window is short
+    ScrollViewer deskList;   // the table and the tiles, once there are desks
     Grid deskGrid; string deskGridShape;   // the table the desks fill, as the window shows it
     FrameworkElement deskProblem, deskHome;
     Panel deskRows;   // one tile for each desk, side by side
@@ -270,18 +271,20 @@ partial class Desktop {
         deskReviewOnly=Ui.Toggle("Show only results to review");
         deskReviewOnly.Click+=delegate{DesksShow();};
         DeskPlace(pane,deskReviewOnly,Theme.NoteGap);
+        // Under Create update while there are no desks, in a row of its own, so it is never cut in half.
+        deskEmpty=Ui.Note("Each update includes a workbook, slides and an email draft.");
+        DeskPlace(pane,deskEmpty,Theme.NoteGap);
         deskClosing=Ui.Note("Esc twice or closing this window stops every desk. Minimise it to keep them working.");
         DeskPlace(pane,deskClosing,Theme.NoteGap);
         deskProblemHost=new StackPanel();
         DeskPlace(pane,deskProblemHost,Theme.NoteGap);
 
         deskRows=new WrapPanel{ItemWidth=Theme.DeskTileWidth};
-        // The empty list says what desks are for.
-        deskEmpty=Ui.Note("Each update includes a workbook, slides and an email draft.");
         var list=new StackPanel();
         deskGrid=new Grid{Margin=Theme.Below};deskGridShape=null;
-        list.Children.Add(deskEmpty);list.Children.Add(deskGrid);list.Children.Add(deskRows);
-        DeskPlace(pane,new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},Theme.Above,new GridLength(1,GridUnitType.Star));
+        list.Children.Add(deskGrid);list.Children.Add(deskRows);
+        deskList=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        DeskPlace(pane,deskList,Theme.Above,new GridLength(1,GridUnitType.Star));
         return pane;
     }
     // What else the results allow, one press away under More. Built as it opens, like the app's other
@@ -376,7 +379,7 @@ partial class Desktop {
         // With results it is under More. A plan that ended alone has no results, so no More.
         deskClear.Visibility=Show(!busy && desks.Count>0 && !results);
         deskTask.IsEnabled=deskLines.IsEnabled=deskColumns.IsEnabled=deskCount.IsEnabled=deskMinutes.IsEnabled=!busy;
-        deskEmpty.Visibility=Show(desks.Count==0);
+        deskEmpty.Visibility=Show(desks.Count==0);deskList.Visibility=Show(desks.Count>0);
         int review=desks.Count(DeskNeedsReview);
         bool offer=done && review>0 && desks.Any(d=>!d.Plan && !DeskNeedsReview(d));   // only when it would hide something
         if(!offer)deskReviewOnly.IsChecked=false;
@@ -1806,6 +1809,10 @@ partial class Desktop {
             DeskExpect(deskTotal.Text==DeskRules.Total(DeskSheet.Examples[0].Lines.Length,deskCount.SelectedIndex+1,DeskSheet.ExampleMinutes),
                 "the total over the start button did not follow the example: "+deskTotal.Text);
             deskWindow.UpdateLayout();
+            // The line about updates shows whole: no scroller of its own, and inside the window.
+            floor=((FrameworkElement)deskWindow.Content).ActualHeight;
+            double noteEnd=deskEmpty.TransformToAncestor((Visual)deskWindow.Content).Transform(new Point(0,deskEmpty.ActualHeight)).Y;
+            DeskExpect(deskEmpty.IsVisible && !deskList.IsVisible && noteEnd<=floor+0.5,"the line about updates is cut off: it ends at "+noteEnd+" of "+floor);
             Look("desks-example",deskWindow,0,true);
             deskTask.Text="Find the price of the cheapest paid plan";deskLines.Text="Acme\nGlobex\nInitech";deskColumns.Text="Price, free plan";
             deskCols=DeskSheet.Columns(deskColumns.Text);deskTopic=deskTask.Text;

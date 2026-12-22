@@ -69,7 +69,8 @@ static class DeskRules {
     public static string Total(int lines,int atOnce,int minutes){
         if(lines<=1)return "1 desk, up to "+minutes+" minutes.";
         int together=Math.Max(1,Math.Min(atOnce,lines)), rounds=(lines+together-1)/together;
-        return lines+" lines, "+together+" at a time, up to "+minutes+" minutes each. This can take up to "+rounds*minutes+" minutes.";
+        // One round takes as long as one desk, which is already said.
+        return lines+" lines, "+together+" at a time, up to "+minutes+" minutes each."+(rounds==1?"":" This can take up to "+rounds*minutes+" minutes.");
     }
     // A desk the person holds, and a desk whose browser went away: what to do next, by its name.
     public static string YourTurn(string desk){return "Your turn. Click and type in "+desk+".";}
