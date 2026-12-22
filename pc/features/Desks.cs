@@ -1450,7 +1450,7 @@ partial class Desktop {
                 DeskExpect(first.Task.Contains("presses: ") && first.Task.Contains(DeskSheet.SourceName+": the address"),"a desk that reports facts was not told the form of its answer");
                 DeskExpect(await DeskUntil(()=>first.Ended,180000),"a desk did not end: "+first.State+", "+first.Steps+" steps, "+first.Step);
                 DeskExpect(first.State==DeskFinished,"a desk did not finish: "+first.State+": "+first.Problem);
-                DeskExpect(server.Hits("/clicked")==1,"the desk's click did not reach its page: "+server.Hits("/clicked"));
+                DeskExpect(server.Hits("/clicked")==1,"the desk's click did not reach its page: "+server.Hits("/clicked")+" clicks, "+server.Hits("/page")+" page loads, "+first.Steps+" steps, last: "+first.Step);
                 DeskExpect(first.Result.Contains("counted to 1"),"the desk's result is not the model's answer: "+first.Result);
                 var counted=DeskTable();
                 DeskExpect(counted[0].SequenceEqual(new[]{"Item","presses","Source","Notes","Outcome"}) && counted[1][0]=="Desk "+first.Number && counted[1][1]=="counted to 1" &&
