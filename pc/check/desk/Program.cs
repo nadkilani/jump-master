@@ -53,10 +53,22 @@ static class Program {
         // A desk that waits for the person says for what, and one that nobody answered says what was not done.
         Expect(DeskRules.InRow(DeskRules.Ok).StartsWith("Waits for your OK. ") && DeskRules.InRow(DeskRules.Answer).StartsWith("Waits for your answer. "),"a row that waits");
         Expect(DeskRules.Calls("Acme",DeskRules.Ok,0)=="Acme waits for your OK." && DeskRules.Calls("Acme",DeskRules.Ok,2)=="Acme and 2 more wait for you.","the line over the table");
-        Expect(DeskRules.NobodyAnswered("pressing Buy",45,0)=="Nobody answered in 45 seconds, so this step was not done: pressing Buy. Run it again." &&
-            DeskRules.NobodyAnswered("",45,0)=="Nobody answered in 45 seconds, so this step was not done. Run it again." &&
-            DeskRules.NobodyAnswered("",45,1).EndsWith("not done. You allowed 1 step before that. Running it again may repeat it.") &&
-            DeskRules.NobodyAnswered("",45,3).EndsWith("You allowed 3 steps before that. Running it again may repeat them."),"a step nobody answered for");
+        Expect(DeskRules.NobodyAnswered("pressing Buy",45)=="Nobody answered in 45 seconds, so this step was not done: pressing Buy. Run it again." &&
+            DeskRules.NobodyAnswered("",45)=="Nobody answered in 45 seconds, so this step was not done. Run it again.","a step nobody answered for");
+        // Every end after a step the person allowed says that running the desk again may repeat it, before it says to.
+        const string repeats="You allowed 1 step before that. Running it again may repeat it.";
+        foreach(var end in new[]{
+            new[]{DeskRules.NobodyAnswered("pressing Buy",45),"Nobody answered in 45 seconds, so this step was not done: pressing Buy. "+repeats},
+            new[]{DeskRules.BrowserClosed("Hooli"),"Hooli's browser closed. "+repeats},
+            new[]{DeskRules.StepsOutWords,"It used all the steps it may take before it had an answer. "+repeats+" Run it again, or ask it for less."},
+            new[]{DeskRules.StaleWords,"The page changed under a step. "+repeats+" Run this desk again."},
+            new[]{DeskRules.EndedEarlyWords,"The desk's task ended early. "+repeats+" Check that the runtime folder is intact, then run it again."},
+            new[]{"Stopped at your usage limit. Allow more on the home screen, then run it again.","Stopped at your usage limit. "+repeats+" Allow more on the home screen, then run it again."},
+            new[]{"Time limit reached after 10 minutes. 2 steps ran: a; b. The rest of the task did not run.","Time limit reached after 10 minutes. 2 steps ran: a; b. The rest of the task did not run. "+repeats},
+            new[]{DeskRules.NotRun,DeskRules.NotRun+" "+repeats},new[]{"c_1 ok=false gone","c_1 ok=false gone. "+repeats},
+            new[]{"","You allowed 1 step. Running it again may repeat it."},new[]{null,"You allowed 1 step. Running it again may repeat it."}})
+            Expect(DeskRules.MayRepeat(end[0],1)==end[1] && DeskRules.MayRepeat(end[0],0)==(end[0]??""),"an end after an allowed step: "+DeskRules.MayRepeat(end[0],1));
+        Expect(DeskRules.MayRepeat("It ended.",3)=="It ended. You allowed 3 steps before that. Running it again may repeat them.","an end after 3 allowed steps");
         // The kind of step, never what it types. A line that has not exactly the brain's form gives no name.
         foreach(var c in new[]{
             new[]{"type #3 \"hunter2\" (field \"Password\")","typing into Password"},
@@ -67,12 +79,16 @@ static class Program {
             new[]{"type #3 \"hunter2\" (field \"Note hunter2\")","typing"},new[]{"type #3 \"hunter2 for Ann\" (field \"Ann\")","typing"},
             new[]{"type #3 \"hunter2\" (field in \"Sign in\")","typing"},
             new[]{"press #2 (button \"Send\")","pressing Send"},new[]{"click 412 318 (target is button \"Pay\\nnow\" (a price))","pressing Pay now"},
-            new[]{"press space (button \"Delete \\\"A\\\"\") (may already have run before you changed the task)","pressing Delete \"A\""},
+            new[]{"press space (button \"Delete \\\"A\\\"\") (may already have run before you changed the task)","pressing a button"},
+            new[]{"press #2 (button \"Search for hunter2\")","pressing a button"},new[]{"press #2 (link \"hunter2\")","pressing a button"},
+            new[]{"type #3 \"x\" (field \"Search for hunter2\")","typing"},new[]{"type #3 \"my password\" (field \"Password\")","typing"},
+            new[]{"press #2 (button \"Sign in\")","pressing Sign in"},new[]{"type #3 \"hunter2\" (field \"E-mail address\")","typing into E-mail address"},
             new[]{"press h","" },new[]{"press return (field \"hunter2\")",""},new[]{"press #4 (field \"hunter2\")",""},new[]{"open \"https://a.example/?q=hunter2\"",""},
             new[]{"drag 1 2 3 4",""},new[]{"",""},new[]{null,""}})
             Expect(DeskRules.StepKind(c[0])==c[1] && !DeskRules.StepKind(c[0]).Contains("hunter2"),c[0]+" is said as "+DeskRules.StepKind(c[0]));
         // A press counts for a question that was there, and stood still, for a second. The window keeps still under a press.
         Expect(!DeskRules.MayAllow(0,9) && !DeskRules.MayAllow(9,0) && !DeskRules.MayAllow(0.99,0.99) && DeskRules.MayAllow(1,1),"when Allow once counts");
+        Expect(!DeskRules.Moved(0,17,36) && !DeskRules.Moved(-17,-17,36) && DeskRules.Moved(0,18,36) && DeskRules.Moved(-18,0,36),"when a button counts as moved");
         Expect(!DeskRules.MayMove(true,9) && !DeskRules.MayMove(false,0.99) && DeskRules.MayMove(false,1),"when the window may move by itself");
         Expect(DeskRules.Plain("Stopped after 15 turns without finishing")==DeskRules.StepsOutWords && DeskRules.Plain("Stopped after 1 turn without finishing")==DeskRules.StepsOutWords &&
             !DeskRules.StepsOutWords.Contains("turn") && DeskRules.Plain("task stopped")=="task stopped" && DeskRules.Plain(null)==null,"the brain's turns in the window's words");

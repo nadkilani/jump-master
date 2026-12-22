@@ -88,13 +88,26 @@ static class DeskRules {
     // same words end a step the person declined, so the app says which it was.
     public const string NotRun="Review cancelled or expired. The action was declined.";
     // `kind` is what StepKind says of the step, never the step itself: these words go on to the table, the
-    // files and the test log. `allowed` is how many steps the person allowed in this run: they may be done.
-    public static string NobodyAnswered(string kind,int seconds,int allowed){
-        return "Nobody answered in "+seconds+" seconds, so this step was not done"+(String.IsNullOrEmpty(kind)?"":": "+kind)+". "+
-            (allowed<=0?"Run it again.":"You allowed "+(allowed==1?"1 step":allowed+" steps")+" before that. Running it again may repeat "+(allowed==1?"it.":"them."));
+    // files and the test log.
+    public static string NobodyAnswered(string kind,int seconds){
+        return "Nobody answered in "+seconds+" seconds, so this step was not done"+(String.IsNullOrEmpty(kind)?"":": "+kind)+". Run it again.";
+    }
+    // Why a desk ended without finishing, with what running it again can do: the steps the person allowed in
+    // this run may be done already. Said before the words that send the person to Run again; plain "Run it
+    // again." makes way for it. Every such end passes here once (DeskEnd).
+    static readonly Regex runAgain=new Regex("(?:^|(?<=[.] ))[^.]*\\brun (?:it|this desk) again\\b[^.]*[.]$",RegexOptions.IgnoreCase);
+    public static string MayRepeat(string problem,int allowed){
+        problem=(problem??"").Trim();
+        if(allowed<=0)return problem;
+        string sentence="You allowed "+(allowed==1?"1 step":allowed+" steps")+(problem==""?"":" before that")+". Running it again may repeat "+(allowed==1?"it.":"them.");
+        var m=runAgain.Match(problem);
+        string before=(m.Success?problem.Substring(0,m.Index):problem).Trim(), after=m.Success && m.Value!="Run it again."?" "+m.Value:"";
+        if(before!="" && !before.EndsWith(".",StringComparison.Ordinal))before+=".";
+        return (before==""?"":before+" ")+sentence+after;
     }
     // What kind of step the worker's question is about, and on what: "typing into Password", "pressing Send".
-    // "" when that cannot be told for certain. The question holds what is typed, which may be a password, so
+    // A control can go by what was typed ("Search for hunter2"), so its name is given only when every word of
+    // it is one of these. "" when that cannot be told for certain. The question holds what is typed, which may be a password, so
     // the whole line must have the one form the brain writes (commands.py, describe_command) to be read at all.
     const string quoted="\"((?:[^\"\\\\]|\\\\.)*)\"";
     const string target=" \\((?:target is )?([a-z]+) "+quoted+"(?: in dialog "+quoted+")?(?: \\(a price\\))?\\)(?: \\((?:held: |may already have run )[^\"]*\\))?$";
@@ -103,24 +116,34 @@ static class DeskRules {
         step=(step??"").Trim();
         var m=typing.Match(step);
         if(m.Success){
-            string typed=m.Groups[1].Value, name=StepName(m.Groups[3].Value);
-            // A field can go by what is in it.
-            bool holds=typed.Trim()!="" && (name.IndexOf(typed.Trim(),StringComparison.OrdinalIgnoreCase)>=0 || typed.IndexOf(name,StringComparison.OrdinalIgnoreCase)>=0);
+            string typed=m.Groups[1].Value.Trim(), name=StepName(m.Groups[3].Value);
+            // A field can go by what is in it, in common words too.
+            bool holds=typed!="" && (name.IndexOf(typed,StringComparison.OrdinalIgnoreCase)>=0 || typed.IndexOf(name,StringComparison.OrdinalIgnoreCase)>=0);
             return name=="" || holds?"typing":"typing into "+name;
         }
         if(step.StartsWith("type ",StringComparison.Ordinal))return "typing";
         m=pressing.Match(step);
-        string pressed=m.Success && !m.Groups[1].Value.Contains("field") && m.Groups[1].Value!="document"?StepName(m.Groups[2].Value):"";
-        return pressed==""?"":"pressing "+pressed;
+        if(!m.Success || m.Groups[1].Value.Contains("field") || m.Groups[1].Value=="document")return "";
+        string pressed=StepName(m.Groups[2].Value);
+        return "pressing "+(pressed==""?"a button":pressed);
     }
+    static readonly HashSet<string> controlWords=new HashSet<string>((
+        "send submit save delete remove pay buy order book reserve post share publish reply forward sign log in up out continue next back ok yes no "+
+        "cancel close confirm accept agree apply add create edit update upload search find go done finish start stop open print subscribe unsubscribe "+
+        "checkout check place request contact join register login message comment password email e mail address name first last full user username phone "+
+        "number card security code subject to cc bcc recipient recipients title body text note notes date time city country zip postal company amount "+
+        "quantity your the a and for now all my").Split(' '),StringComparer.OrdinalIgnoreCase);
     static string StepName(string name){
         name=new string(name.Replace("\\n"," ").Replace("\\t"," ").Replace("\\","").Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.Format && !Char.IsControl(c)).ToArray());
         name=String.Join(" ",name.Split((char[])null,StringSplitOptions.RemoveEmptyEntries)).TrimEnd('.','?',':');
-        return name.Length<=60?name:name.Substring(0,60).TrimEnd()+" (cut)";
+        return name.Length<=60 && name.Split(' ','-').All(w=>controlWords.Contains(w))?name:"";
     }
     // Allow once counts for a question the person has had in front of them: it was asked, and its button has
     // stood where it is, for this long. A second press meant for another desk's step finds it not enabled.
     public const double StandSeconds=1;
+    // Whether it moved: half its height from where it began to stand. Less, also in several steps, leaves the
+    // pointer on the same button, so a busy tile over it does not keep holding it back.
+    public static bool Moved(double x,double y,double height){return Math.Max(Math.Abs(x),Math.Abs(y))>=height/2;}
     public static bool MayAllow(double sinceAsked,double sinceMoved){return sinceAsked>=StandSeconds && sinceMoved>=StandSeconds;}
     // The window moves by itself only when nobody is pressing in it.
     public static bool MayMove(bool pressed,double sincePress){return !pressed && sincePress>=StandSeconds;}

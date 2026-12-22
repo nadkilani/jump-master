@@ -1006,7 +1006,7 @@ partial class Desktop {
                 if(DeskRules.StepFault(text)){if(d.StepFault=="")d.StepFault=text;break;}
                 // A step that was not done after its question: nobody answered, or the person declined it.
                 // What the task says after that is only its end.
-                if(d.Missed!=null){if(text==DeskRules.NotRun)d.Problem=DeskRules.NobodyAnswered(d.Missed,ReviewSeconds,d.Allowed);if(d.Problem!="")break;}
+                if(d.Missed!=null){if(text==DeskRules.NotRun)d.Problem=DeskRules.NobodyAnswered(d.Missed,ReviewSeconds);if(d.Problem!="")break;}
                 d.Problem=DeskRules.Plain(text);break;
             case "done": d.Finished=true;break;
             case "task_report":
@@ -1119,6 +1119,7 @@ partial class Desktop {
         d.ReviewId=d.QuestionId=null;d.CanAddTime=false;d.Check=null;
         if(problem==DeskRules.ClosedWords)problem=DeskRules.BrowserClosed(DeskName(d));   // say which desk and what next
         if(problem!=null)d.Problem=problem;
+        if(state!=DeskFinished && !d.Plan)d.Problem=DeskRules.MayRepeat(d.Problem,d.Allowed);
         if(d.Plan)DeskPlanned(d);
         DeskAheadDrop(d);
         var take=d.Takeover;
@@ -2030,8 +2031,9 @@ partial class Desktop {
             DeskEvent(waiting,new Dictionary<string,object>{{"kind","dismiss"},{"id","r2"}});
             DeskEvent(waiting,new Dictionary<string,object>{{"kind","error"},{"text",DeskRules.NotRun}});
             DeskEvent(waiting,new Dictionary<string,object>{{"kind","error"},{"text","click was not confirmed (timed out or declined)"}});
-            DeskExpect(waiting.Problem=="Nobody answered in 45 seconds, so this step was not done: typing into password. You allowed 1 step before that. Running it again may repeat it.","a step nobody answered for ended as: "+waiting.Problem);
-            waiting.State=DeskFailed;
+            DeskExpect(waiting.Problem=="Nobody answered in 45 seconds, so this step was not done: typing into password. Run it again.","a step nobody answered for ended as: "+waiting.Problem);
+            DeskEnd(waiting,DeskFailed,null);
+            DeskExpect(waiting.Problem.EndsWith("typing into password. You allowed 1 step before that. Running it again may repeat it."),"an end does not say what running the desk again may repeat: "+waiting.Problem);
             DeskExpect(!DeskRules.Tabbed(DeskTable()).Contains("hunter2") && DeskRules.Tabbed(DeskTable()).Contains("typing into password"),"the table holds what a step would have typed");
             waiting.Problem="";waiting.Missed=null;waiting.Allowed=0;waiting.State=DeskWaiting;working.ReviewId="r";
             DeskShow(waiting);DeskShow(working);DesksShow();

@@ -79,8 +79,8 @@ partial class Desktop {
             foreach(var d in desks){
                 if(d.Allow==null || !d.Allow.IsVisible)continue;
                 var at=d.Allow.TranslatePoint(new Point(0,0),view);
-                if(Math.Abs(at.X-d.AllowAt.X)<=1 && Math.Abs(at.Y-d.AllowAt.Y)<=1)continue;
-                d.AllowAt=at;d.StoodAt=DeskNow();moved=true;
+                if(!DeskRules.Moved(at.X-d.AllowAt.X,at.Y-d.AllowAt.Y,d.Allow.ActualHeight))continue;
+                d.AllowAt=at;d.StoodAt=DeskNow();moved=true;   // small moves add up from here
             }
             if(moved)DeskHold();
         };
