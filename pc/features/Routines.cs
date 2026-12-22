@@ -98,6 +98,12 @@ partial class Desktop {
             request["task"]="run "+routineRun.Name;   // the worker takes a routine only by its name
             request["routine"]=new Dictionary<string,object>{{"name",routineRun.Name},{"plan",json.DeserializeObject(routineRunPlan)}};
         });
+        // Live may run a saved routine too, after its card (a review, Session.cs). Dry run and Guide do not act.
+        AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> request){
+            if(!plan.Live || plan.Mode<2)return;
+            var fit=RoutineRules.ForLive(routineList.Select(r=>new[]{r.Name,r.App,r.Plan}),plan.App??"",IsHidden,json.DeserializeObject);
+            if(fit.Count>0)request["live_routines"]=fit;
+        });
         AddApprovalLine(delegate(RunPlan plan){
             // Only the task the run check matched: a declined or refused run leaves routineRun set.
             if(!RoutineRuns(plan))return null;
@@ -383,6 +389,21 @@ partial class Desktop {
             if(routineRun==null || plan.Task!="run weekly report" || !fields.ContainsKey("routine"))throw new Exception("A routine run carries no routine");
             if(String.IsNullOrEmpty(approvalHooks.Select(h=>h(plan)).FirstOrDefault(s=>s!=null && s.StartsWith("Routine "))))throw new Exception("The approval does not name the routine");
             routineRun=null;
+            // Live gets the routines of the shared app, or of the whole desktop without hidden apps; no other task does.
+            var hiddenBefore=cfg.HiddenApps;
+            try{
+                routineList.Add(new RoutineEntry{Name="mail report",App="mail",Plan=routineList[0].Plan,Steps=new string[0]});
+                Func<string,int,bool,int> liveCount=(app,mode,on)=>{
+                    var sent=new Dictionary<string,object>();
+                    foreach(var fill in requestHooks)fill(new RunPlan{Task="",App=app,Identity="",Mode=mode,Vendor=3,Live=on},sent);
+                    return sent.ContainsKey("live_routines")?((System.Collections.ICollection)sent["live_routines"]).Count:0;
+                };
+                cfg.HiddenApps=new string[0];
+                if(liveCount("notepad",2,true)!=41 || liveCount("mail",3,true)!=1 || liveCount("",3,true)!=42)throw new Exception("Live does not get the routines that fit");
+                if(liveCount("calc",2,true)!=0 || liveCount("notepad",1,true)!=0 || liveCount("notepad",0,true)!=0 || liveCount("notepad",2,false)!=0)throw new Exception("Routines are sent where Live cannot run them");
+                cfg.HiddenApps=new[]{"mail"};
+                if(liveCount("",3,true)!=41)throw new Exception("Live gets the routine of a hidden app");
+            }finally{cfg.HiddenApps=hiddenBefore;routineList.RemoveAt(routineList.Count-1);}
             await CheckRoutineWords();
             // The offer card clears with the activity.
             ShowRoutineCard(true);Back();

@@ -129,7 +129,7 @@ partial class Desktop {
         var why=Ui.Note("");why.Visibility=Visibility.Collapsed;stack.Children.Add(why);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=Theme.ActionsRow};
         var stop=Ui.Secondary("Stop task","Stop task",Stop);Ui.Paint(stop,Control.ForegroundProperty,Token.Signal);stop.Margin=Theme.After;
-        var no=Ui.Secondary("Decline","Decline",delegate{Decide(false);});no.Margin=Theme.After;
+        var no=Ui.Secondary("Decline","Decline",delegate{Decide(false);});no.Margin=Theme.After;no.IsDefault=true;   // Enter declines unless the person moved to Allow once
         var yes=Ui.Primary("Allow once","Allow once",delegate{Decide(true);});
         buttons.Children.Add(stop);buttons.Children.Add(no);buttons.Children.Add(yes);
         stack.Children.Add(buttons);w.Content=stack;
