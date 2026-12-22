@@ -62,3 +62,13 @@ def test_a_skill_stops_untouched_when_a_control_was_renamed():
     app = w.App(c)
     assert sk.run_call(learned, 'skill 1 {"Paid to": "cab", "Amount": "54"}', app) == "stopped"
     assert not app.pressed and not app.state
+
+
+def test_false_in_quotes_leaves_a_checkbox_unticked():
+    learned = sk.learn(w.cases("demo", 8, 0))
+    c = next(c for c in w.cases("exception", 1, 1) if c.family == "ride")
+    for no in ("false", '"false"', '"unchecked"'):
+        app = w.App(c)
+        blanks = f'"Paid to": "{c.want["Paid to"]}", "Amount": "{c.want["Amount"]}"'
+        assert sk.run_call(learned, f'skill 1 {{{blanks}, "Reimbursable": {no}}}', app) == "ran"
+        assert app.judge() == (True, "")

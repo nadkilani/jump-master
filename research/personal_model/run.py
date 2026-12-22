@@ -100,6 +100,24 @@ def run(path: str, arm: str, out: str) -> None:
     print(arm, table(rows), info, flush=True)
 
 
+def rescore(out: str) -> None:
+    """Judge the saved answers again, after a fix to the judge or the skill runner."""
+    tests = {c.id: c for g, n in TESTS.items() for c in w.cases(g, n, SEED)}
+    for f in sorted(os.listdir(out)):
+        with open(os.path.join(out, f), encoding="utf-8") as fh:
+            info, *rows = map(json.loads, fh)
+        each = int(info["arm"].rpartition("-")[2]) if "lora" in info["arm"] else 4
+        learned = sk.learn(w.cases("demo", each, SEED)) if info["arm"].startswith("skills") else None
+        for r in rows:
+            if r["id"] in tests:
+                result, r["why"] = m.score(tests[r["id"]], r["answer"], learned)
+                if result != r["result"]:
+                    print(f, r["id"], r["result"], "->", result)
+                    r["result"] = result
+        with open(os.path.join(out, f), "w", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(x, ensure_ascii=False) + "\n" for x in [info, *rows])
+
+
 def table(rows: list[dict]) -> str:
     out = []
     for g in (*TESTS, "generic"):
@@ -133,4 +151,7 @@ def report(out: str) -> None:
 
 
 if __name__ == "__main__":
-    report(sys.argv[2]) if sys.argv[1] == "report" else run(*sys.argv[1:4])
+    if sys.argv[1] in ("report", "rescore"):
+        {"report": report, "rescore": rescore}[sys.argv[1]](sys.argv[2])
+    else:
+        run(*sys.argv[1:4])

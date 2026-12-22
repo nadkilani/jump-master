@@ -82,6 +82,11 @@ def call_for(skills: list[Skill], case: Case) -> str:
     raise ValueError(f"no skill does {case.id}")
 
 
+def _off(value: object) -> bool:
+    """A checkbox the model leaves unticked, as true JSON or in words."""
+    return str(value).casefold() in ("false", "off", "no", "unchecked")
+
+
 def run_call(skills: list[Skill], text: str, app: App) -> str:
     """Run `skill 2 {"Amount": "43"}` on a fresh screen. Returns "ran", "stopped" (a control of the skill is not on
     screen: nothing is touched) or "bad" (not a call this file can run)."""
@@ -104,7 +109,7 @@ def run_call(skills: list[Skill], text: str, app: App) -> str:
         if kind == "button":
             control = press if isinstance(press, str) else control
         elif kind == "check":
-            if given in (False, "off", "no", "unchecked"):
+            if given is not None and _off(given):
                 continue
         elif given is not None:
             pre, _, post = pattern.partition("{}") if "{}" in pattern else ("", "", "")
@@ -120,7 +125,7 @@ def run_call(skills: list[Skill], text: str, app: App) -> str:
         role = kinds.get(control)
         if role is None:
             return "stopped"
-        if role == "checkbox" and value in (False, "off", "no", "unchecked"):
+        if role == "checkbox" and _off(value):
             continue
         more.append(
             ({"field": "field", "combobox": "menu", "checkbox": "check"}.get(role, "button"), control, str(value))

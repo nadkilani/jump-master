@@ -131,23 +131,20 @@ class Model:
             rng.shuffle(rows)
             for at in range(0, len(rows), batch):
                 part = rows[at : at + batch]
-                n = max(len(r[0]) for r in part)
-                ids = torch.tensor([[self.tok.pad_token_id] * (n - len(a)) + a for a, _ in part])
-                labels = torch.tensor([[-100] * (n - len(b)) + b for _, b in part])
-                mask = torch.tensor([[0] * (n - len(a)) + [1] * len(a) for a, _ in part])
                 for g in opt.param_groups:
                     g["lr"] = rate * min(1.0, (step + 1) / 5) * (1 - step / total)
-                # The answers sit at the right edge, so only their positions need the (large) output layer.
-                keep = max(len(b) - b.count(-100) for _, b in part) + 1
-                logits = net(input_ids=ids, attention_mask=mask, logits_to_keep=keep, use_cache=False).logits.float()
-                loss = torch.nn.functional.cross_entropy(
-                    logits[:, :-1].flatten(0, 1), labels[:, -keep:][:, 1:].flatten()
-                )
-                loss.backward()
+                tokens, lost = sum(len(b) - b.count(-100) for _, b in part), 0.0
+                for ids, labels in part:  # one at a time: the same gradient as the batch, in a quarter of the memory
+                    keep = len(labels) - labels.count(-100) + 1  # only the answer needs the (large) output layer
+                    logits = net(input_ids=torch.tensor([ids]), logits_to_keep=keep, use_cache=False).logits.float()
+                    want = torch.tensor(labels[-keep + 1 :])
+                    loss = torch.nn.functional.cross_entropy(logits[0, :-1], want, reduction="sum") / tokens
+                    loss.backward()
+                    lost += loss.item()
                 torch.nn.utils.clip_grad_norm_(params, 1.0)
                 opt.step()
                 opt.zero_grad()
-                losses.append(loss.item())
+                losses.append(lost)
                 step += 1
         size = sum(p.numel() for p in params)
         self.net = net.merge_and_unload().eval()
