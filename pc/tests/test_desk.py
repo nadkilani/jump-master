@@ -6,6 +6,7 @@ with no window, with a scripted model server in place of a provider. It needs
 a Chromium on this machine (Microsoft Edge on Windows) and skips without one,
 unless FREEFALL_DESK_E2E=1 asks for it.
 """
+import json
 import os
 import re
 import shutil
@@ -331,6 +332,19 @@ def test_no_input_of_a_model_reaches_a_check(bridge, browser, way, act):
         time.sleep(0.5)
         assert not [h for h in site.hits if h.startswith("/reached") or h == "/pass"], site.hits
         assert "summary" not in w.kinds(), w.events
+
+
+def test_a_page_that_does_not_open_does_not_end_the_desk(bridge, browser):
+    """The model reads that it did not open, and goes on: once more, then to another page."""
+    site = Site()
+    with MockModel(plan=['open "http://127.0.0.1:1/"', f'open "{site.url}"', 'done "rate: 54"']) as m:
+        w = bridge.start(vendor="openai-compatible", model="m", key="", base_url=m.url, key_for=m.url,
+                         mode="background", desk={"endpoint": browser}, task="Find the rate", time_limit=120)
+        assert w.finish(timeout=120) == 0, (w.events, w.stderr)
+    assert [r["ok"] for r in w.results()][:3] == [False, False, True], w.results()
+    assert "/" in site.hits and w.texts("summary") == ["rate: 54"], w.events
+    told = json.dumps([r["body"] for r in m.plans()][1])
+    assert "page_not_opened" in told and "Never say what was on a page that did not open" in told
 
 
 def test_an_answer_in_named_parts_reaches_the_app_whole(bridge, browser):
