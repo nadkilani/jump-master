@@ -253,6 +253,12 @@ The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
 
+**22 December 2026. Finished desks.** Seven buttons stood in one row when the desks had ended.
+Picked: Open spreadsheet (filled), Create update, and More, a menu like the app's others that
+holds Open presentation, Copy results, Combine, Edit last update, New task and Clear list. Clear
+list keeps its own button when a plan ended and there are no results. The self-test cannot
+picture an open menu.
+
 **19 December 2026. Fields get an edge.** Fields and menus were drawn with `Line`, the rule
 colour: in dark look B the paste box was `#221E18` on `#1A1712` with a 1.45 to 1 border, a hole
 in the page. Picked: a new token, `Edge`, for the border of the text boxes, the paste box, the
