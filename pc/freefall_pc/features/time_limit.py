@@ -26,7 +26,7 @@ the PC locks or the app closes (pc/features/TimeLimit.cs).
 
 worker to UI  `time_left`  `seconds` left (while holding: left to choose Continue),
                            `state` running, warning, holding or ended, `can_continue`, `limit` (the allowance);
-                           when ended, `text` says what ran and `steps` lists it
+                           when ended, `text` says what ran and `steps` lists it, without typed text
 UI to worker  `time_continue`
 """
 import asyncio
@@ -34,6 +34,7 @@ import math
 import time
 
 from freefall_pc import events, hooks
+from freefall_pc.features.task_report import safe_step
 
 DEFAULT_S = 120
 NO_LIMIT_S = 10 * 365 * 24 * 3600  # "no limit" for clocks that need a number
@@ -209,5 +210,6 @@ def ran(ctx, event):
     for result in event["data"].get("results") or []:
         line = s.get("actions", {}).pop(result.get("cmd_id"), None)
         if line and result.get("ok"):
-            s["ran"].append(line[:160])
+            # Without what was typed: these words go on to a desk's table, its files and the test log.
+            s["ran"].append(safe_step(line)[:160])
             del s["ran"][:-200]

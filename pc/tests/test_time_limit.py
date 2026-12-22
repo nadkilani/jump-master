@@ -46,6 +46,16 @@ def test_the_limit_warns_holds_and_ends_cleanly(bridge, tmp_path):
     assert len(ended["steps"]) == sum(1 for line in w.commands() if line.startswith("scroll"))
 
 
+def test_what_was_typed_is_not_in_the_words_at_the_end(bridge, tmp_path):
+    """They go on to a desk's table, its files and the test log (pc/features/Desks.cs)."""
+    typed = ['type "hunter2"\nwait 1500\n', 'press h\nwait 1500\n'] + STEPS
+    w = bridge.start(scripts={"demo": typed}, features=[short(tmp_path, allowance=4)])
+    assert w.finish(timeout=30) == 0
+    ended = [e for e in w.events if e["kind"] == "time_left"][-1]
+    assert ended["steps"][:2] == ["type (text left out)", "press (text left out)"], ended
+    assert "hunter2" not in json.dumps(ended), ended
+
+
 def test_continue_extends_the_same_task(bridge, tmp_path):
     w = bridge.start(scripts={"demo": STEPS}, features=[short(tmp_path)])
     w.wait_for(lambda e: e["kind"] == "time_left" and e["state"] == "warning")
