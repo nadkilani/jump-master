@@ -35,7 +35,7 @@ sealed class TimeView : StackPanel {
         Children.Add(band);
         AutomationProperties.SetName(strip,"Meeting start in steps of fifteen minutes");
         Children.Add(strip);Children.Add(overlap);
-        Children.Add(Ui.Note("The dark strip marks starts that fit between 09:00 and 17:00 in both places. Weekends are included."));
+        Children.Add(Ui.Note("The highlighted part of the strip shows starts that fit between 09:00 and 17:00 in both places. Weekends are included."));
         var save=Ui.Primary("Save calendar draft","Save a tentative meeting as a new calendar file",Save);save.Margin=Theme.RowGap;
         Children.Add(save);
         Children.Add(Ui.Note("The unencrypted file contains the meeting time and a generic title. No invitations are sent."));
@@ -108,7 +108,7 @@ partial class Desktop {
             var far=(FrameworkElement)TextIn(window,t=>t==plan.Right).Parent;
             ExpectRowGap(ButtonIn(window,"First overlap"),near,plan.Left);
             ExpectRowGap(near,far,plan.Right);
-            ExpectRowGap(TextIn(window,t=>t.StartsWith("The dark strip")),ButtonIn(window,"Save calendar draft"),"Save calendar draft");
+            ExpectRowGap(TextIn(window,t=>t.StartsWith("The highlighted part of the strip")),ButtonIn(window,"Save calendar draft"),"Save calendar draft");
             Snapshot("question-time",window);
         }finally{window.Close();}
         return Task.FromResult(0);
