@@ -201,9 +201,10 @@ static class Program {
             try{await link.Read("1");}catch(InvalidOperationException){refused=true;}
             Expect(refused,"a call after the browser closed is refused");
             Expect(await Until(()=>!Directory.Exists(profile),20000),"the closed desk's profile was deleted");
-            bool gone=true;
-            try{gone=Process.GetProcessById(pid).HasExited;}catch(ArgumentException){}catch(InvalidOperationException){}
-            Expect(gone,"the browser's process ended");
+            // Ending it is asked for, not waited for, so a busy computer needs a moment.
+            Expect(await Until(()=>{
+                try{return Process.GetProcessById(pid).HasExited;}catch(ArgumentException){return true;}catch(InvalidOperationException){return true;}
+            },10000),"the browser's process ended");
         }finally{
             if(link!=null)link.Close();
             browser.Close();

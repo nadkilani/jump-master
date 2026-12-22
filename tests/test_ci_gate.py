@@ -102,6 +102,15 @@ def test_leak_patterns(gate):
     assert gate.EMAIL.search(mail) and not gate.EMAIL_OK.search(mail)
     for ok in ("a" + "@" + "example.com", "1+a" + "@" + "users.noreply.github.com"):
         assert gate.EMAIL_OK.search(gate.EMAIL.search(ok).group(0))
+    for made_up in ("sam" + "@" + "example.test", "9222" + "@" + "evil.example", "pw" + "@" + "gw.example.com"):
+        assert gate.EMAIL_OK.search(gate.EMAIL.search(made_up).group(0))
+    for real in ("sam" + "@" + "notexample.test", "sam" + "@" + "evil.example.io", "sam" + "@" + "myexample.com"):
+        assert not gate.EMAIL_OK.search(gate.EMAIL.search(real).group(0))
+    for name in ("me", "Ann", "you"):
+        assert not gate.MACHINE_PATH.search("C:\\" + "Users\\" + name + "\\new.txt")
+    for name in ("meg", "Annika", "youssef"):
+        assert gate.MACHINE_PATH.search("C:\\" + "Users\\" + name + "\\new.txt")
+        assert gate.MACHINE_PATH.search("/" + "Users/" + name)
     assert not gate.EMAIL.search("cargo-deny" + "@" + "0.22.1")  # a version, not an address
 
 
