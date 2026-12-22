@@ -500,6 +500,9 @@ RECOVERY_HINTS = {
     "network path or another kind of link.",
     "open_unavailable": "this session cannot open apps, folders or links. Do the task in the shared app, or "
     "tell the user with say what to open.",
+    # A desk's browser (clients/windows/src/desk.rs): a site that is down or slow is no reason to end the task.
+    "page_not_opened": "the page did not open: the address may be wrong, or the site down or slow. Open it once "
+    "more, or go on with another page. Never say what was on a page that did not open.",
     # Windows keys: "delete" means Backspace in some places and Delete in others.
     "ambiguous_key": "write backspace to remove the character before the cursor, or del for the one after it.",
 }
