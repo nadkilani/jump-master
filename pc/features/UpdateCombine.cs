@@ -44,7 +44,7 @@ static class UpdateCombine {
                     // Named only where the other side has the fact too but did not give it.
                     row.Cells[c]=x!=""?(b==null || Value(research,b,columns[c],true)==null?x:x+" ("+label+")"):
                         y!=""?(a==null || Value(file,a,columns[c],true)==null?y:y+" ("+Research+")"):"";
-                }else if(Same(x,y)){
+                }else if(SameFigure(x,y)){
                     row.Cells[c]=x;agree++;
                 }else{
                     row.Cells[c]="Differs \u2013 "+label+": "+x+" | "+Research+": "+y;differ++;
@@ -108,6 +108,13 @@ static class UpdateCombine {
     static string Words(string text){return Regex.Replace(DeskFiles.Clean(text),@"\s+"," ").Trim();}
     // Compared as written, ignoring case and spacing: "$12" and "12 USD" differ and go to review.
     static bool Same(string a,string b){return String.Equals(Words(a),Words(b),StringComparison.OrdinalIgnoreCase);}
+    // Units of an amount that mean something else in the other case: mega, not milli (MW), and bytes,
+    // not bits (MBps). Written all in small letters, "mhz" is still mega and "gb" is still bytes.
+    static readonly Regex CaseUnit=new Regex(@"(?<=\d[ -]?|/ ?|\b[Pp]er )(?:M(?:(?i:wh?|wp|va?|a|pa|hz|j|l|ev)|[gt])|mhz|(?i:[kmgtpe]i?)B(?i:p?s)?|[mgtpe]i?bs?)(?!\p{L})",RegexOptions.CultureInvariant);
+    // Case is wording ("Yes", "12 usd") except in those units, which are marked before comparing.
+    static bool SameFigure(string a,string b){
+        return String.Equals(CaseUnit.Replace(Words(a),"$0\u0001"),CaseUnit.Replace(Words(b),"$0\u0001"),StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 partial class Desktop {
