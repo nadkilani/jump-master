@@ -133,6 +133,9 @@ static class DeskProof {
         Denied=new Regex(Denies+"(?:(?!"+Break+").)*",Plain),
         // A stop before a small letter is an abbreviation's more often than a sentence's.
         Sentence=new Regex(@"(?<=[.!?;])\s+(?![\p{Ll}\s])|[\r\n]+",RegexOptions.CultureInvariant),
+        // "Free plan available, no credit card required": a price page's closing aside says nothing of what is before it.
+        Aside=new Regex(@"(?:[,(]|\s[-\u2013]|\u2014)\s*no\s+(?:(?:credit|payment|long-term|annual|hidden|setup|extra)\s+)*(?:cards?|contracts?|commitments?|obligations?|fees?)"+
+            @"(?:\s+(?:is\s+|are\s+)?(?:required|needed|necessary))?[\s).!]*\z",Plain),
         BareDenial=new Regex(@"\A\W*(?:no|none|never|unavailable|not\s+\w+)\W*\z",Plain);
     // Text as Flat compares it, with its breaks kept, so that "SSO: No" and the "Free plan"
     // under it never read as "no free plan".
@@ -140,7 +143,7 @@ static class DeskProof {
     // A page's text without the sentences and table rows that deny something, and without a line or a
     // question that the next one answers with a no.
     static string Undenied(string text){
-        var said=Sentence.Split(text).Where(s=>s.Trim()!="").ToArray();
+        var said=Sentence.Split(text).Where(s=>s.Trim()!="").Select(s=>Aside.Replace(s,"")).ToArray();
         return String.Join("\n",said.Where((s,i)=>!Denial.IsMatch(s) &&
             (i+1==said.Length || !(BareDenial.IsMatch(said[i+1]) || (s.TrimEnd().EndsWith("?",StringComparison.Ordinal) && Denial.IsMatch(said[i+1]))))));
     }

@@ -67,7 +67,8 @@ words around a number are the model's own and are not looked for; a value withou
 number is looked for by its words. A value that denies something ("No free plan", "$12, no
 contract") is found only where the page says the whole of it. Words the page denies do not
 count: "Free plan" is not found in "No free plan", in a table row that says No, or in any
-sentence with a no in it, even when the no is about something else. A heading such as "Not
+sentence with a no in it, even when the no is about something else. Only a closing "no card
+required", "no contract" or "no fees" is passed over. A heading such as "Not
 included" over a list is not seen. This says what is on the page, not what is true: a
 number the model rounded shows as not found as written, a bare yes or no is not looked
 for, and a page can be wrong. The page is read as the desk left it, so a price shown only
