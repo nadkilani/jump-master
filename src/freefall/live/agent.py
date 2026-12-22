@@ -1153,7 +1153,7 @@ class LiveAgent:
         self.typed_requests = 0
         self._speech_reported = False  # the service has said when the user talks
         self._line_request: int | None = None  # the request of the act line in live_act now (superseded)
-        self._called_voice_t = -1e9  # at the newest tool call: when the user's run of voice had begun
+        self._called_voice_t = -1e9  # at the newest tool call: when the user was last heard
         self.checks = True  # set in start(): whether `check` is offered (answers_checks)
         # Per stream ("audio", "frame"): since when every send has failed.
         self._failing_since: dict[str, float] = {}
@@ -1655,7 +1655,7 @@ class LiveAgent:
                 self._turn_denials, self._turn_inputs = self.denials, getattr(self, "user_inputs", 0)
             self._change_told = None  # a call after a reported change answers it
             self._called_inputs, self._called_t = getattr(self, "user_inputs", 0), s.clock.now()
-            self._called_voice_t = getattr(self, "_voice_run_t", -1e9)
+            self._called_voice_t = getattr(self, "last_voice_t", -1e9)
             self._answered_inputs = self._called_inputs
             self._call_turn_ended = False
             self._new_request_after_call = False
@@ -1851,8 +1851,9 @@ class LiveAgent:
         others end the act in _barge_in). Words alone prove nothing: a
         transcript may come after the call it caused. So the user must have
         been heard talking since that call, not over the agent's voice, and
-        words of the request it answered must have come already. When any of
-        that is not known the act goes on."""
+        words must have come since the user last spoke before that call (a
+        part heard while they still talked is not the whole request). When
+        any of that is not known the act goes on."""
         run = self._voice_run_t
         return (
             not self._speech_reported

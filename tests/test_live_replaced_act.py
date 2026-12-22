@@ -98,6 +98,36 @@ def test_words_that_may_be_the_same_request_leave_the_act_alone(before, after, v
     assert ran == LINES and result["ok"] is True
 
 
+def test_the_end_of_the_same_request_leaves_the_act_alone_when_only_its_start_had_come():
+    """ "Click Blue" comes while the user still says "and save"; the rest comes
+    after the call, following a cough."""
+    a, _ = agent()
+    ran, started, release = [], asyncio.Event(), asyncio.Event()
+
+    async def live_act(lines):
+        started.set()
+        await release.wait()
+        ran.append(lines[0])
+        return [f"{lines[0]} (ok)"]
+
+    a.s.live_act = live_act
+
+    async def run():
+        async with asyncio.timeout(10):
+            await mic(a, (VOICE, 0.6))
+            await gemini(a, heard("Click Blue"))
+            await mic(a, (VOICE, 0.4), (QUIET, 0.4))
+            await gemini(a, CALL)
+            await started.wait()
+            await mic(a, (VOICE, 0.2))
+            await gemini(a, DONE, heard(" and save"))
+            release.set()
+            await asyncio.gather(*a.tasks)
+
+    asyncio.run(run())
+    assert ran == LINES
+
+
 @pytest.mark.parametrize("waiting_for", ["frame", "yes"])
 def test_a_typed_request_stops_a_line_that_is_waiting_to_be_sent(monkeypatch, waiting_for):
     async def run():

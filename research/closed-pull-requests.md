@@ -53,5 +53,8 @@ a real PC before building any of it.
   the action, but only when it is plainly a later request. It matters only where the service never reports speech, as
   Gemini Live may not. The action still goes on when the correction comes within 1.5 s of the request's last words with
   no end of turn between them, when the agent's voice had just played, or when the request's own words had not arrived
-  before its action. A transcript of the same request looks the same then. Not checked with a real service.
+  before its action. A transcript of the same request looks the same then. It also goes on when the correction is spoken
+  in two parts and the first is written down as the second begins. The other way round, an action can stop although
+  nothing changed: the request's last words come late, after a cough or other sound. The agent is told it was
+  interrupted. Not checked with a real service.
 - An action that ends because a later line's target was not found leaves the lines that did run out of the Undo count.
