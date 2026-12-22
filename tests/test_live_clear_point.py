@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from unittest.mock import AsyncMock
+
+import pytest
 
 from freefall.live.resolve import Resolver, clear_point
 
@@ -108,3 +111,30 @@ def test_a_moved_click_never_lands_on_a_button_inside_the_row():
     delete = _btn("Delete", 300, 0, 90, 40)
     x, _ = clear_point(row, [row, undo, delete])
     assert 280 <= x < 300
+
+
+@pytest.mark.parametrize("target", ["#{n}", "@\"button 'Resume'\"", '@"Resume button"'])
+def test_a_drawing_marks_a_covered_control_unless_a_dialog_hides_all_of_it(target):
+    from test_live_screen_list import agent
+
+    # 5 px of the button show beside the dialog: too few to click, enough to mark.
+    covered = _btn("Resume", 300, 100, 40, 30)
+    modal = {"role": "AXGroup", "title": "Dialog", "x": 305, "y": 80, "w": 120, "h": 100, "layer": "dialog"}
+
+    async def draw_and_click(table):
+        a, _, act = agent(table)
+        a.s.live_act = act = AsyncMock(side_effect=lambda lines, rects=None: [f"{lines[0]} (ok)"])
+        await a.refresh_list()
+        n = next(n for n, e in a.resolver.screen.newest.items() if e.name == "Resume")
+        drawn = await a.tool_draw([f'step 1 {target.format(n=n)} "Here"'])
+        clicked = await a.tool_act([f"click {target.format(n=n)}"])
+        assert not clicked["ok"] and "is covered by another control" in clicked["error"]
+        return drawn, act
+
+    drawn, act = asyncio.run(draw_and_click([covered, modal]))
+    assert drawn["ok"] is True, drawn
+    act.assert_awaited_once_with(['step 1 320 115 "Here"'], rects={0: (300, 100, 40, 30)})
+
+    drawn, act = asyncio.run(draw_and_click([covered, {**modal, "x": 280}]))
+    assert drawn["ok"] is False and "hidden behind an open dialog" in drawn["error"]
+    act.assert_not_awaited()

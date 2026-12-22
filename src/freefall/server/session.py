@@ -973,6 +973,8 @@ class Session:
             # whole-desktop client refuses them, so the planner gets no table
             # there (Live clicks listed elements by their centre instead).
             elements=self.elements if self.target_app and not self.local else None,
+            # The safety gate still reads what is under a click there.
+            gate_elements=self.elements if not self.target_app and not self.local else None,
             app_notes=AppNotes.in_data_dir(cfg.data_dir) if self.app_notes and getattr(cfg, "data_dir", "") else None,
             telemetry=self.telemetry,
             frames_held=lambda: self.frames_held,
@@ -1703,9 +1705,19 @@ class Session:
             if self.frames_held is not None:
                 # The last frame may be stale: nothing acts on it.
                 return [self.held_message()]
+            # A newer request may replace this line while the frame, the gate or
+            # the user's yes is waited for: asked again right before it is sent.
+            superseded = getattr(self.live, "superseded", lambda: False)
             await self.fresh()
+            if superseded():
+                return [f"{lines[0]} (skipped: interrupted)"]
+            brain = self.brain()
+            stopping = brain.executor.stopping
+            brain.executor.stopping = lambda: stopping() or superseded()
+            # A control's name asks even when no table shows it (gate `seen`).
+            brain.named_target = getattr(self.live, "line_target", None)
             try:
-                return await self.brain().raw(lines, rects=rects)
+                return await brain.raw(lines, rects=rects)
             finally:
                 await self.label("Listening")
 

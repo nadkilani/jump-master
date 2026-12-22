@@ -942,7 +942,9 @@ partial class Desktop {
             await Task.Delay(100);
         }
         string text=await link.ReadApart(DeskProof.ReadText);
-        return DeskProof.Words(columns,cells.Take(columns.Length).ToArray(),text);
+        var values=cells.Take(columns.Length).ToArray();
+        // Off the window's thread: a long page takes a while to look through.
+        return await Task.Run(()=>DeskProof.Words(columns,values,text));
     }
     static string DeskWord(Dictionary<string,object> data,string key){
         object v;

@@ -485,6 +485,7 @@ class Brain:
         user_idle: Callable[[], float] | None = None,
         pointer=None,
         elements=None,
+        gate_elements=None,
         app_notes=None,
         front_app: FrontApp | None = None,
         frames_held: Callable[[], tuple[str, float] | None] | None = None,
@@ -523,6 +524,11 @@ class Brain:
         # None = no tables here, coordinates only.
         self.elements = elements
         self.table = None  # the table shown to the model this turn
+        # Tables the model is not shown, for the safety gate alone: the whole
+        # desktop, where a click is a pixel click (`_seen`). `named_target`:
+        # the control a direct pixel click was looked up as (Live).
+        self.gate_elements = gate_elements
+        self.named_target: dict | None = None
         # Where the pointer and keyboard focus will be once the lines assessed
         # so far have run (safety gate targets, `_plan`), and where the
         # held mouse button went down.
@@ -956,13 +962,48 @@ class Brain:
 
     def _hit(self, x: int, y: int) -> dict | None:
         """The smallest element of this turn's table under a point, or None."""
-        table = self.table
+        return self._hit_in(self.table, x, y)
+
+    def _seen(self, cmd: Command) -> list[dict]:
+        """What a pixel click, a drop or the mouse button lands on, as far as
+        anything but the planner's own table can tell (gate.assess `seen`).
+        Read from the newest table each time: a dialog may have opened since
+        the turn began. A page or window is left out: its title says what it
+        is about ("How to delete a file"), not what a click there does."""
+        v, a = cmd.verb, cmd.args
+        if v in ("click", "double") and "x" in a:
+            at = (a["x"], a["y"])
+        elif v == "drag":
+            at = (a["x2"], a["y2"])
+        elif v in ("hold", "release") and a.get("key") in ("mouse", "all"):
+            at = self._pointer_at
+        else:
+            return []
+        store, frame = self.gate_elements or self.elements, self.ring.newest()
+        table = store.for_frame(frame.width, frame.height) if store is not None and frame is not None else None
+        over = [self._hit_in(table, *at, on_top=True), self._hit_in(table, *at)] if at is not None else []
+        return [el for el in (*over, self.named_target) if el and el.get("role") not in ("document", "window")]
+
+    def _asks_now(self, cmd: Command, v: Verdict) -> Verdict:
+        """The verdict for a line about to go out, given what is on screen
+        now: it was judged when the model wrote it."""
+        if v.action != "allow" or self.gate.mode == "off" or "x" not in cmd.args and "x2" not in cmd.args:
+            return v
+        why = self.gate.floor(cmd, "", self._seen(cmd))
+        return Verdict("confirm", why, v.risk, v.decision_ms, v.backend) if why else v
+
+    @staticmethod
+    def _hit_in(table, x: int, y: int, on_top: bool = False) -> dict | None:
+        """`on_top`: only what an open menu or dialog holds, which covers the
+        smaller things under it."""
         if table is None:
             return None
         hits = [
             (el["w"] * el["h"], n, el)
             for n, el in table.elements.items()
-            if el["x"] <= x < el["x"] + el["w"] and el["y"] <= y < el["y"] + el["h"]
+            if el["x"] <= x < el["x"] + el["w"]
+            and el["y"] <= y < el["y"] + el["h"]
+            and (not on_top or el.get("layer"))
         ]
         return min(hits, key=lambda h: (h[0], h[1]))[2] if hits else None
 
@@ -1076,6 +1117,7 @@ class Brain:
         this one may have sent keys elsewhere (`keeps_app`); then None for the
         rest of the turn."""
         v, a = cmd.verb, cmd.args
+        seen = self._seen(cmd)
         held = frozenset(self._planned_held)
         app, focus_before = self._plan_app, self._focus
         out: list[dict | None] = []
@@ -1136,7 +1178,8 @@ class Brain:
             hit = None
         if not keeps_app(cmd, hit, focus_before, held, self.clicks_keep_app()):
             self._plan_app = None
-        return {"targets": targets, "held": held, "app": app}
+        plan = {"targets": targets, "held": held, "app": app}
+        return plan | {"seen": seen} if seen else plan
 
     async def _let_go_before_exit(self, why: str) -> None:
         """A run is ending (done, early done, max turns, timeout, an
@@ -1611,7 +1654,7 @@ class Brain:
             )
         else:
             assessed = await self._with_fresh_focus(cmd, frame, await assessment, plan)
-            verdict = await self._finalize(cmd, assessed)
+            verdict = await self._finalize(cmd, self._asks_now(cmd, assessed))
         timing.extra["verdict"] = verdict.action
         if verdict.fast:
             timing.extra["risk_backend"] = verdict.backend

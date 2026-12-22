@@ -193,7 +193,10 @@ def browser(tmp_path):
         port_file = profile / "DevToolsActivePort"
         deadline = time.monotonic() + 90
         while True:
-            lines = port_file.read_text().split("\n") if port_file.exists() else []
+            try:
+                lines = port_file.read_text().split("\n")
+            except (FileNotFoundError, PermissionError):
+                lines = []  # not there yet, or Windows still holds it for the browser that writes it
             if len(lines) >= 2 and lines[1]:
                 break
             assert time.monotonic() < deadline and proc.poll() is None, "the browser opened no DevTools port"
