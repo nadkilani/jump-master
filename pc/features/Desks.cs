@@ -107,6 +107,7 @@ partial class Desktop {
     bool deskEditing;      // results are in, and the person asked for the boxes again
     string deskOutFolder;  // where results are saved; the self-test names its own
     StackPanel deskTry;    // the ready-made examples, while the list is empty
+    DeskSheet.Example[] deskExamples=new DeskSheet.Example[0];   // as the window opened: their dates follow that day
     TextBlock deskFacts, deskEmpty, deskClosing, deskHomeFacts, deskDoing, deskTotal;
     StackPanel deskForm;
     ScrollViewer deskFormScroll; RowDefinition deskFormRow;   // the boxes scroll when the window is short
@@ -213,7 +214,8 @@ partial class Desktop {
         var tryLabel=Ui.Text("Try one",Theme.Small,Token.InkSoft);
         tryLabel.VerticalAlignment=VerticalAlignment.Center;tryLabel.Margin=Theme.After;
         deskTry.Children.Add(tryLabel);
-        foreach(var example in DeskSheet.Examples){
+        deskExamples=DeskSheet.Examples(DateTime.Today);
+        foreach(var example in deskExamples){
             var e=example;
             var b=Ui.Plain(e.Name,"Fill the boxes with this task. No desk starts until you start them",delegate{DeskExample(e);});
             b.Padding=Theme.LinkPad;b.Margin=Theme.After;
@@ -932,17 +934,10 @@ partial class Desktop {
         var cells=DeskSheet.Cells(answer,columns.Concat(new[]{DeskSheet.SourceName}).ToArray(),out rest);
         string source=DeskProof.Link(cells[columns.Length]), page=DeskProof.Address(source);
         if(page=="")return null;
-        if(DeskProof.Address(link.Address)!=page){
-            if(!link.Had(source))return DeskProof.NotOpenedWords;
-            await link.Go(source);
-        }
-        var clock=Stopwatch.StartNew();
-        while(DeskProof.Address(link.Address)!=page || await link.ReadApart("document.readyState")!="complete"){
-            if(clock.ElapsedMilliseconds>DeskProof.WaitMs)return null;
-            await Task.Delay(100);
-        }
-        string text=await link.ReadApart(DeskProof.ReadText);
+        if(DeskProof.Address(link.Address)!=page && !link.Had(source))return DeskProof.NotOpenedWords;
         var values=cells.Take(columns.Length).ToArray();
+        string text=await link.SourceText(source,DeskProof.WaitMs,t=>!(DeskProof.Words(columns,values,t)??"").StartsWith(DeskProof.MissingWords(new string[0]),StringComparison.Ordinal));
+        if(text==null)return null;
         // Off the window's thread: a long page takes a while to look through.
         return await Task.Run(()=>DeskProof.Words(columns,values,text));
     }
@@ -1787,7 +1782,7 @@ partial class Desktop {
             DeskExpect(deskTotal.IsVisible && deskTotal.Text==total() && !deskFacts.Text.Contains("No model") && deskFacts.Text.Contains("It never sees your screen"),
                 "the total over the start button says \""+deskTotal.Text+"\", want \""+total()+"\"; the subtitle says "+deskFacts.Text);
             // A first task nobody has to write: an example fills the boxes and starts nothing.
-            var offered=DeskSheet.Examples.Select(e=>FindAll<Button>(deskTry).FirstOrDefault(b=>(string)b.Content==e.Name)).ToList();
+            var offered=deskExamples.Select(e=>FindAll<Button>(deskTry).FirstOrDefault(b=>(string)b.Content==e.Name)).ToList();
             DeskExpect(deskTry.IsVisible && offered.All(b=>b!=null && b.IsVisible) &&
                 !deskSave.IsVisible && !deskMore.IsVisible && DeskMoreItem("Open presentation")==null && DeskMoreItem("New task")==null,"the empty window does not offer its examples, or offers results it does not have");
             // Nothing a first run needs is under the fold, whatever the screen: the examples and Start are in view as the window opens.
@@ -1809,10 +1804,10 @@ partial class Desktop {
             deskWindow.UpdateLayout();deskWindow.UpdateLayout();
             CheckLog("desks: in a window "+deskWindow.MinHeight+" high the boxes show "+shortLog+" and scroll; at "+Math.Round(tall)+" high "+(deskFormScroll.ScrollableHeight>0?"they scroll by "+Math.Round(deskFormScroll.ScrollableHeight):"they show whole"));
             offered[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            DeskExpect(deskTask.Text==DeskSheet.Examples[0].Task && DeskRules.Lines(deskLines.Text).SequenceEqual(DeskSheet.Examples[0].Lines) &&
-                DeskSheet.Columns(deskColumns.Text).Length==3 && deskCount.SelectedIndex==2 && DeskRules.Minutes[deskMinutes.SelectedIndex]==DeskSheet.ExampleMinutes &&
+            DeskExpect(deskTask.Text==deskExamples[0].Task && DeskRules.Lines(deskLines.Text).SequenceEqual(deskExamples[0].Lines) &&
+                deskColumns.Text==deskExamples[0].Columns && deskCount.SelectedIndex==2 && DeskRules.Minutes[deskMinutes.SelectedIndex]==DeskSheet.ExampleMinutes &&
                 desks.Count==0 && DeskRules.Problem(deskTask.Text,DeskRules.Lines(deskLines.Text))==null,"an example did not fill the boxes, or started desks by itself");
-            DeskExpect(deskTotal.Text==DeskRules.Total(DeskSheet.Examples[0].Lines.Length,deskCount.SelectedIndex+1,DeskSheet.ExampleMinutes),
+            DeskExpect(deskTotal.Text==DeskRules.Total(deskExamples[0].Lines.Length,deskCount.SelectedIndex+1,DeskSheet.ExampleMinutes),
                 "the total over the start button did not follow the example: "+deskTotal.Text);
             deskWindow.UpdateLayout();
             // The line about updates shows whole: no scroller of its own, and inside the window.

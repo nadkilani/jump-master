@@ -5,9 +5,11 @@ and keyboard. Open it from **Desks** on the home screen (there once a model is c
 
 ## The first ten minutes
 
-The window opens with two examples under "Try one". One press fills the boxes with a small
-task on pages anyone can read (three countries from Wikipedia: capital, population,
-currency), three desks, five minutes each. Start desks is the next press, and the dialog
+The window opens with five examples under "Try one": Hotels, Restaurants, Flights,
+Countries and Project tools. One press fills the boxes with a small task on pages anyone
+can read, three desks, five minutes each. Hotels and Restaurants are one desk for each of
+three parts of a city, Flights one for each of three days; the days are about a month ahead of
+today. Change the places and the days to your own. Start desks is the next press, and the dialog
 before the start says who receives what. How many desks work at once and how long each has
 are set for you (an example's, or your last start's) and wait, closed, under More options.
 One quiet line over Start desks adds them up from the boxes as they are, for example "5
@@ -63,7 +65,9 @@ the source page, which were not there as written, which the page may deny, or th
 source is not a page the desk had open. A number is found whole, however its digits are
 grouped (10,639,726 and 10 639 726 are the same; 10.6 million is not), an amount with its
 decimals (€12 is not found on a page that says €12,50), and with its sign: $15 is not found on a page that says $10 and, elsewhere, "15 pipelines". The
-words around a number are the model's own and are not looked for; a value without a
+words around a number are the model's own and are not looked for. A time is one value with its
+half of the day (7:15 AM is not found on a page that says 7:15 PM; 9 AM is on one that says 9:00 AM), and so is a price level
+("$$" is not "$$$"); a value without a
 number is looked for by its words. A value that stands on the page only beside
 a no ("No free plan", or "No" in the next cell), or a value with a no in it that the page
 does not say in the same words, is neither found nor missing: the row says "Its source page
@@ -73,7 +77,9 @@ the fee. A heading such as "Not included" over a list is not seen. This says wha
 number the model rounded shows as not found as written, a bare yes or no is not looked
 for, and a page can be wrong. The page is read as the desk left it, so a price shown only
 after a switch the desk pressed and pressed back is not found. The browser goes nowhere
-the desk has not been.
+the desk has not been. A results page often adds words of its own to its address as it
+opens, and writes its prices a moment later: opened again as the source, it is read under
+its new address on the same site, for up to 6 seconds, until the values are there.
 
 **Plan it for me.** Write what you want in a sentence ("compare the five most used
 invoicing tools for freelancers") and one desk plans the work: a task for each desk, the
@@ -84,6 +90,8 @@ boxes for you to read and change. No desk starts from a plan by itself.
   size: your clicks and keys go to it. Its row and tile say "Your turn. Click and type in
   Desk 2." **Hand back** starts a new task on the same page that is told the page may have
   changed and which steps already ran.
+- A desk looks and does not buy: it is told never to book, reserve, hold, order or pay. A step
+  that pays asks you first, whatever the desk was told.
 - A desk whose browser closes says so by its name and what to do: "Hooli's browser closed.
   Run it again from its tile."
 - A step that sends, deletes, pays or types into a password field asks first in the desk's
@@ -199,8 +207,7 @@ Measured on five desks at once and on one:
   so the app starts them one after another.
 - A real browser window parked off screen or minimised stops painting and takes the
   foreground when it opens. That is why desks have no window.
-- A real model (gemini-3.5-flash) ran three desks at once on the first example the window
-  offers: the capital, population and currency of Portugal, Japan and Kenya, from Wikipedia.
+- A real model (gemini-3.5-flash) ran three desks at once on the Countries example: the capital, population and currency of Portugal, Japan and Kenya, from Wikipedia.
   All three finished in 5.5 to 6.0 seconds with 2 model requests each, in the form asked for,
   with the right capital and currency. The method is on the
   [benchmarks page](../docs/benchmarks.md).
@@ -213,6 +220,14 @@ Measured on five desks at once and on one:
   13 of 15 answered, in a median of 16 to 17 seconds and 6 model requests each. Two runs
   each way say little: the same desk can finish in one run and not in the next. Run on a
   Linux machine in a data centre; search sites may treat a home connection differently.
+
+- Flights, hotels and restaurants, 22 December 2026, Chromium on a Linux machine in a data
+  centre, signed out, **no model**. Google Travel's hotel search and Google Maps' restaurant
+  search opened on results from an address alone, the hotel dates taken from the address. Google Flights
+  opened once on its form, with the dates and without the airports, and after that asked for a
+  check for a person, so no flight result was read. Kayak, Expedia, Yelp and Tripadvisor asked
+  for one at once. What a model makes of these pages, and what a home connection is shown,
+  was not measured.
 
 ## What makes it quick
 

@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from freefall_pc import hooks, request
+from freefall_pc.features import desk
 from mock_model import MockModel
 
 ENDPOINT = "ws://127.0.0.1:9222/devtools/browser/0a1b2c3d-0000-4000-8000-123456789abc"
@@ -123,6 +124,15 @@ def test_the_client_is_bound_to_the_desk_and_may_follow_links():
     assert 'open "https://www.bing.com/search?q=' in note and "duckduckgo" not in note
     assert "show that you are a person" in note and "do not try" in note
     assert "as the page writes it" in note and "the page is right" in note
+
+    assert "Never book, reserve, hold, order or pay" in note
+    assert "google.com/travel" not in note, "only a desk that looks for a trip is told where trips are found"
+    for task in ("Find the cheapest flight to Lisbon", "Compare hotels", "Which restaurants are open on Friday?"):
+        Ctx.request = dict(Ctx.request, task=task)
+        told = desk.planner_note(Ctx)
+        assert told.startswith(note) and "google.com/travel/search?q=hotels" in told and "maps/search/restaurants" in told, told
+    Ctx.request = dict(Ctx.request, task="Compare how butterflies and airlift pumps work")
+    assert desk.planner_note(Ctx) == note
 
     class Plain:
         request = dict(desktop=True, mode="background", app="notepad")

@@ -581,6 +581,30 @@ class DeskLink {
     }
     public Task Go(string url){return Call("Page.navigate",Args("url",url),true);}
 
+    // The text of the page a desk named as its source, or null when it does not open in time. `enough`:
+    // whether that text answers. A results page writes its facts after it has loaded, so one that had
+    // to be opened again is read until they are there or the time is up.
+    public async Task<string> SourceText(string source,int most,Func<string,bool> enough){
+        string page=DeskProof.Address(source), text=null;
+        bool opened=DeskProof.Address(Address)!=page;
+        string left=Address;
+        if(opened)await Go(source);
+        var clock=Stopwatch.StartNew();
+        while(true){
+            // Opened just now, it may have been renamed by its site already. The page that was there before is not it.
+            Func<bool> here=()=>DeskProof.Address(Address)==page || (opened && Address!=left && DeskProof.Renamed(source,Address));
+            bool there=here();
+            if(there && await ReadApart("document.readyState")=="complete"){
+                text=await ReadApart(DeskProof.ReadText);
+                there=here();   // a page may send its reader on while it is read: then this is another page's text
+                if(!there)text=null;
+                else if(!opened || enough(text))return text;
+            }
+            if(clock.ElapsedMilliseconds>most)return text;
+            await Task.Delay(there && text!=null?500:100);
+        }
+    }
+
     // ---- the person's own input during a takeover
     public void Mouse(string type,double x,double y,string button,int buttons,int clicks,int modifiers){
         Post("Input.dispatchMouseEvent",Args("type",type,"x",x,"y",y,"button",button,"buttons",buttons,"clickCount",clicks,"modifiers",modifiers));
