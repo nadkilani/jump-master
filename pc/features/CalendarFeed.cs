@@ -48,17 +48,27 @@ sealed class CalendarFeed {
     const int Ahead=2*Days;              // read further, so a list that cannot be refreshed still moves on
     const int MaxText=9000000, MaxLine=65536, MaxItems=20000, MaxSteps=2000000;
     public readonly List<DueItem> Items=new List<DueItem>();
-    public int RepeatsUnread;            // items that repeat: only the first date is there
+    public int RepeatsUnread;            // items that repeat in a way this does not read: only the first date is there
     public int DatesUnread;              // items left out because their date is not one
 
     // The items of the seven days from now, soonest first, and before them what began earlier and still runs.
     public List<DueItem> Week(DateTime now){
         return Items.Where(i=>i.Start<now.Date?!i.Passed(now):i.Start<now.Date.AddDays(Days)).ToList();
     }
+    // The home screen's one line. With gaps it is never the whole truth, and says so.
+    public string Line(DateTime now){
+        var open=Week(now).Where(i=>!i.Passed(now)).ToList();
+        int due=open.Count(i=>i.Due);
+        bool gaps=Gaps()!="";
+        var next=open.FirstOrDefault(i=>i.Due || due==0);
+        string line=due>0?(gaps?"At least ":"")+due+" due this week"+(gaps?" (some items could not be read)":""):
+            (gaps?"Some items could not be read. Nothing else is ":"Nothing ")+(next==null?"":"marked ")+"due this week";
+        return next==null?line:line+". Next: "+next.Title+", "+next.At(now);
+    }
     // What the list leaves out or cannot show, or "".
     public string Gaps(){
         var said=new List<string>();
-        if(RepeatsUnread>0)said.Add((RepeatsUnread==1?"1 item repeats":RepeatsUnread+" items repeat")+". Repeating items are not followed: only the first date can show.");
+        if(RepeatsUnread>0)said.Add((RepeatsUnread==1?"1 item repeats":RepeatsUnread+" items repeat")+" in a way Jump Master does not read, so only the first date can show.");
         if(DatesUnread>0)said.Add((DatesUnread==1?"1 item is":DatesUnread+" items are")+" left out because the date could not be read.");
         return String.Join(" ",said);
     }
@@ -74,6 +84,7 @@ sealed class CalendarFeed {
         public string Text(string name){var p=Get(name);return p==null?"":p.Value;}
     }
     static readonly HashSet<string> Wanted=new HashSet<string>{"UID","SUMMARY","DTSTART","DTEND","DUE","URL","STATUS","RRULE","RDATE","RECURRENCE-ID","CATEGORIES"};
+    readonly Dictionary<string,FeedZone> zones=new Dictionary<string,FeedZone>(StringComparer.OrdinalIgnoreCase);
     readonly TimeZoneInfo pc;
     int steps;
     CalendarFeed(TimeZoneInfo zone){pc=zone;}
@@ -128,6 +139,7 @@ sealed class CalendarFeed {
             throw new FeedException("The link did not answer with a calendar. Copy it again from your calendar page.");
         var raws=new List<Raw>();
         Raw item=null;
+        FeedZone zone=null;
         int inner=0;bool ended=false;   // inner: how deep inside the item, where an alarm has a SUMMARY of its own
         foreach(string line in Lines(text)){
             string name;Prop p;
@@ -135,15 +147,22 @@ sealed class CalendarFeed {
             string kind=p.Value.Trim().ToUpperInvariant();
             if(name=="BEGIN"){
                 if(item!=null)inner++;
+                else if(zone!=null)zone.Begin();
                 else if(kind=="VEVENT" || kind=="VTODO")item=new Raw{Todo=kind=="VTODO"};
+                else if(kind=="VTIMEZONE")zone=new FeedZone();
             }else if(name=="END"){
                 if(item!=null && inner-->0)continue;
                 if(item!=null){
                     if(raws.Count==MaxItems)throw new FeedException("The calendar has too many items to read.");
                     raws.Add(item);item=null;inner=0;
                 }
+                else if(kind=="VTIMEZONE" && zone!=null){
+                    if(zone.Id!=null && zone.Usable)zones[zone.Id]=zone;
+                    zone=null;
+                }
                 else if(kind=="VCALENDAR")ended=true;
             }
+            else if(zone!=null)zone.Add(name,p.Value);
             else if(item!=null && inner==0){
                 if(name=="EXDATE")item.Except.Add(p);
                 else if(Wanted.Contains(name) && !item.Props.ContainsKey(name))item.Props[name]=p;
@@ -166,8 +185,8 @@ sealed class CalendarFeed {
     }
     static Stamp ReadStamp(Prop p){return p==null?null:ReadStamp(p.Value,p.With);}
 
-    // The PC's time for a time in the feed. A zone Windows does not know by its name is not
-    // known: then the time is as written, and the list says so.
+    // The PC's time for a time in the feed. Its zone is the feed's own description of it, else
+    // the zone Windows knows by that name, else not known: then the time is as written.
     DateTime Local(Stamp s,DateTime wall,out bool unknown){
         unknown=false;
         if(s.AllDay || (!s.Utc && String.IsNullOrEmpty(s.Zone)) || wall.Year<1900 || wall.Year>2200)return wall;
@@ -179,6 +198,8 @@ sealed class CalendarFeed {
     DateTime Local(Stamp s){bool unknown;return Local(s,s.Wall,out unknown);}
     readonly Dictionary<string,TimeZoneInfo> known=new Dictionary<string,TimeZoneInfo>();
     TimeSpan? Offset(string id,DateTime wall){
+        FeedZone own;
+        if(zones.TryGetValue(id,out own))return own.Offset(wall);
         if(id=="UTC" || id=="GMT" || id=="Etc/UTC")return TimeSpan.Zero;
         TimeZoneInfo named;
         if(!known.TryGetValue(id,out named)){
@@ -241,10 +262,14 @@ sealed class CalendarFeed {
         return false;
     }
 
-    // The first date of an item. When later ones could be on the list, that is counted.
+    // The dates of an item from one day to another, in its own zone's wall time so that daylight
+    // saving moves none of them. Weekly repeats are followed; of any other rule only the first
+    // date is known.
     IEnumerable<DateTime> Dates(Raw r,Stamp start,DateTime from,DateTime to){
         string rule=r.Text("RRULE");
         if(rule=="" && r.Get("RDATE")==null)return new[]{start.Wall};
+        var weekly=rule=="" || r.Get("RDATE")!=null?null:Weekly(rule,start,from,to);
+        if(weekly!=null)return weekly;
         var until=ReadStamp(Regex.Match(rule,@"UNTIL=([0-9TZ]+)",RegexOptions.IgnoreCase).Groups[1].Value,null);
         if(start.Wall<to && (until==null || until.Wall>=from))RepeatsUnread++;
         return FirstFits(rule,start.Wall)?new[]{start.Wall}:new DateTime[0];
@@ -262,6 +287,51 @@ sealed class CalendarFeed {
             if(!part.Substring(part.IndexOf('=')+1).Split(',').Any(v=>fits.Contains(v)))return false;
         }
         return true;
+    }
+    static readonly string[] DayNames={"SU","MO","TU","WE","TH","FR","SA"};
+    List<DateTime> Weekly(string rule,Stamp start,DateTime from,DateTime to){
+        int every=1,count=0,weekStart=1;Stamp until=null;
+        var days=new HashSet<int>();
+        bool weekly=false;
+        foreach(string part in rule.Trim().ToUpperInvariant().Split(';')){
+            if(part=="")continue;
+            var pair=part.Split(new[]{'='},2);
+            string value=pair.Length==2?pair[1]:"";
+            switch(pair[0]){
+                case "FREQ":weekly=value=="WEEKLY";break;
+                case "INTERVAL":if(!Int32.TryParse(value,NumberStyles.None,CultureInfo.InvariantCulture,out every) || every<1 || every>520)return null;break;
+                case "COUNT":if(!Int32.TryParse(value,NumberStyles.None,CultureInfo.InvariantCulture,out count) || count<1)return null;break;
+                case "UNTIL":until=ReadStamp(value,null);if(until==null)return null;break;
+                case "WKST":weekStart=Array.IndexOf(DayNames,value);if(weekStart<0)return null;break;
+                case "BYDAY":foreach(string d in value.Split(',')){int n=Array.IndexOf(DayNames,d);if(n<0)return null;days.Add(n);}break;
+                default:return null;
+            }
+        }
+        var first=start.Wall.Date;
+        int own=(int)first.DayOfWeek;
+        if(days.Count==0)days.Add(own);
+        if(!weekly || !days.Contains(own) || first.Year<1900 || first.Year>2200)return null;
+        var found=new List<DateTime>();
+        var week=first.AddDays(-((own-weekStart+7)%7));
+        // Without a count nothing before the first day asked for needs counting.
+        if(count==0 && week<from)week=week.AddDays((int)((from-week).TotalDays/7/every)*7*every);
+        for(int n=0;week<=to;week=week.AddDays(7*every))
+            for(int i=0;i<7;i++){
+                if(++steps>MaxSteps)throw new FeedException("The calendar is too large to read.");
+                var day=week.AddDays(i);
+                if(day<first || !days.Contains((int)day.DayOfWeek))continue;
+                var wall=day+start.Wall.TimeOfDay;
+                if(until!=null && After(start,wall,until))return found;
+                if(count>0 && ++n>count)return found;
+                if(wall>=from.Date)found.Add(wall);
+            }
+        return found;
+    }
+    bool After(Stamp start,DateTime wall,Stamp until){
+        if(start.AllDay || until.AllDay)return wall.Date>until.Wall.Date;
+        if(!until.Utc)return wall>until.Wall;
+        bool unknown;
+        return Local(start,wall,out unknown)>Local(until);
     }
 
     // ---- what an item is called

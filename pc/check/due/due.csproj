@@ -16,6 +16,7 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)../../features/CalendarFeed.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/DueLinkRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/FeedZone.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/KeyRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />
   </ItemGroup>
