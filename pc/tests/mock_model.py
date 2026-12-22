@@ -12,9 +12,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class MockModel:
-    def __init__(self, plan=('done "ok"',), done=0.95, risk=0, redirect=None):
+    def __init__(self, plan=('done "ok"',), done=0.95, risk=0, redirect=None, error=None):
         self.plan = list(plan)
         self.done, self.risk, self.redirect = done, risk, redirect
+        self.error = error  # (status, body): the answer once the plan has run out
         self.requests = []
         self.turn = 0
         owner = self
@@ -35,6 +36,15 @@ class MockModel:
                     self.send_header("location", owner.redirect)
                     self.send_header("content-length", "0")
                     self.end_headers()
+                    return
+                if owner.error and owner.turn >= len(owner.plan):
+                    status, body = owner.error
+                    data = json.dumps(body).encode()
+                    self.send_response(status)
+                    self.send_header("content-type", "application/json")
+                    self.send_header("content-length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
                     return
                 text = owner.answer(payload or {})
                 events = [{"choices": [{"delta": {"content": text}, "finish_reason": None}]},

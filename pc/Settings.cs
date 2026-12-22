@@ -17,35 +17,25 @@ partial class Desktop {
     CheckBox Speak, Marks, Startup;
 
     bool syncingVendor;
-
-    // Unambiguous API key prefixes: pasting a key for another service switches to it
-    // automatically instead of failing with a 401 on the user's first task.
-    // Bare "sk-" is intentionally not matched (shared by DeepSeek and custom servers).
-    static int DetectKeyVendor(string raw){
-        string k=(raw??"").Trim();
-        if(k.Length<20)return -1;
-        if(k.StartsWith("AIza",StringComparison.Ordinal) && k.Length>=30)return 3;        // Google Gemini
-        if(k.StartsWith("AQ.",StringComparison.Ordinal))return 3;                         // Google Gemini, keys made since 28 May 2026
-        if(k.StartsWith("sk-ant-",StringComparison.Ordinal))return 2;                     // Anthropic
-        if(k.StartsWith("sk-or-v1-",StringComparison.Ordinal))return 4;                   // OpenRouter
-        if(k.StartsWith("sk-proj-",StringComparison.Ordinal) || k.StartsWith("sk-svcacct-",StringComparison.Ordinal))return 1; // OpenAI
-        if(k.StartsWith("vck_",StringComparison.Ordinal))return 9;                        // Vercel AI Gateway
-        return -1;
-    }
+    UnsavedServices unsaved;   // null while Settings is closed: no typed key stays in memory
 
     void CoreSettings(){
         AddSettingsSection("Model",100,delegate{
             Vendor=Ui.Choice("Model service",Names);
-            Vendor.SelectionChanged+=delegate{SelectVendor();};
+            Vendor.SelectionChanged+=delegate{if(unsaved!=null)unsaved.Selected(Vendor.SelectedIndex);SelectVendor();};
             Model=Ui.TextField("Model name",160);
+            Model.TextChanged+=delegate{if(!syncingVendor && unsaved!=null)unsaved.Models[Vendor.SelectedIndex]=Model.Text;};
             Secret=Ui.SecretField("Key",1024);
             Secret.PasswordChanged+=delegate{
                 if(syncingVendor)return;
                 int v=Vendor.SelectedIndex;
-                if(v==10)return; // Custom server may legitimately use any provider key
                 string pasted=Secret.Password;
-                int detected=DetectKeyVendor(pasted);
-                if(detected>0 && detected!=v){
+                // Custom server may legitimately use any provider key
+                int detected=v==10?-1:KeyRules.Vendor(pasted);
+                if(detected<=0 || detected==v){
+                    if(unsaved!=null)unsaved.Keys[v]=pasted;
+                }else{
+                    if(unsaved!=null)unsaved.Move(v,detected,pasted);
                     syncingVendor=true;
                     try{
                         Vendor.SelectedIndex=detected;
@@ -58,15 +48,25 @@ partial class Desktop {
             Privacy=Ui.Note("");
             modelField=Ui.Field("Model name",Model);
             keyField=Ui.Field("Key",Secret);
+            // Save, Cancel and Esc all close Settings. Not IsVisibleChanged: that also fires when
+            // the window is minimized to the tray, with Settings still open.
+            System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty,typeof(UIElement))
+                .AddValueChanged(Prefs,delegate{if(Prefs.Visibility!=Visibility.Visible){unsaved=null;liveKeyBox.Clear();}});
             return Ui.Rows(Ui.Field("Model service",Vendor),modelField,keyField,Privacy);
         },delegate(Profile p){
+            unsaved=new UnsavedServices(p.Vendor,p.Models,p.Keys,p.Addresses);
             Vendor.SelectedIndex=p.Vendor; SelectVendor();
         },delegate(Profile p){
-            int v=Vendor.SelectedIndex;
-            p.Vendor=v; p.Models[v]=Model.Text.Trim(); p.Keys[v]=Secret.Password.Trim();
+            p.Vendor=unsaved.Chosen;
+            foreach(int v in unsaved.ToSave()){
+                p.Models[v]=(unsaved.Models[v]??"").Trim(); p.Keys[v]=KeyRules.Clean(unsaved.Keys[v]);
+            }
         },delegate{
-            int v=Vendor.SelectedIndex;
-            if(v!=0 && String.IsNullOrWhiteSpace(Model.Text))return SettingProblem(Model,"Enter the model name.");
+            if(unsaved==null)return null;   // Settings is closed: nothing was typed
+            foreach(int v in unsaved.ToSave()){
+                if(v!=0 && String.IsNullOrWhiteSpace(unsaved.Models[v]))return ServiceProblem(v,Model,"Enter the model name.");
+                if(!KeyRules.Plain(KeyRules.Clean(unsaved.Keys[v])))return ServiceProblem(v,Secret,KeyRules.NotPlain);
+            }
             // A key that looks like another service's is still saved: the paste above already
             // offered the switch, and a server that takes such a key must stay usable.
             return null;
@@ -92,21 +92,13 @@ partial class Desktop {
     // shown about sharing. Not in the self-test, which never touches settings.dat.
     bool SaveProfile(){
         if(testing)return true;
-        string temp=FileName+"."+Guid.NewGuid().ToString("N");
-        string backup=temp+".previous";
-        try{
-            Directory.CreateDirectory(Folder);
-            File.WriteAllBytes(temp,ProtectedData.Protect(Encoding.UTF8.GetBytes(json.Serialize(cfg)),null,DataProtectionScope.CurrentUser));
-            if(File.Exists(FileName)){
-                File.Replace(temp,FileName,backup);
-                try{File.Delete(backup);}catch(IOException){}catch(UnauthorizedAccessException){}
-            }else File.Move(temp,FileName);
-            return true;
-        }catch(Exception e){
-            try{if(!File.Exists(FileName) && File.Exists(backup))File.Move(backup,FileName);}catch(Exception){}
-            Add("Issue","Could not save settings. "+e.Message);return false;
-        }
-        finally{try{if(File.Exists(temp))File.Delete(temp);}catch(Exception){}}
+        try{WriteProfile(cfg);return true;}
+        catch(Exception e){Add("Issue","Could not save settings. "+e.Message);return false;}
+    }
+    // Protected by Windows for this user before anything reaches the disk.
+    void WriteProfile(Profile p){
+        Directory.CreateDirectory(Folder);
+        SettingsFile.Write(FileName,ProtectedData.Protect(Encoding.UTF8.GetBytes(json.Serialize(p)),null,DataProtectionScope.CurrentUser));
     }
     void Edit(){
         if(Busy || paused)return;
@@ -119,12 +111,18 @@ partial class Desktop {
         RefreshSection();
         Provider.IsEnabled=false;
     }
+    // A problem at one service: its fields are shown for it, and the service for tasks stays.
+    string ServiceProblem(int v,Control field,string message){
+        unsaved.Shown=v;
+        Vendor.SelectedIndex=v;
+        return SettingProblem(field,unsaved.Problem(v,message,Names));
+    }
     void SelectVendor(){
         int v=Vendor.SelectedIndex; if(v<0)return;
         bool wasSyncing=syncingVendor;
         syncingVendor=true;
         try{
-            Model.Text=cfg.Models[v]; Secret.Password=cfg.Keys[v]??"";
+            Model.Text=unsaved==null?cfg.Models[v]:unsaved.Models[v]; Secret.Password=(unsaved==null?cfg.Keys[v]:unsaved.Keys[v])??"";
             Model.IsEnabled=v!=0 && v!=7; Secret.IsEnabled=TakesKey(v);
             modelField.Visibility=Show(Model.IsEnabled);keyField.Visibility=Show(Secret.IsEnabled);
             Privacy.Text=VendorNote(v);
@@ -135,8 +133,7 @@ partial class Desktop {
             if(!ReadyToStore())return;
             var next=json.Deserialize<Profile>(json.Serialize(cfg));
             SaveSettings(next);
-            Directory.CreateDirectory(Folder);
-            File.WriteAllBytes(FileName,ProtectedData.Protect(Encoding.UTF8.GetBytes(json.Serialize(next)),null,DataProtectionScope.CurrentUser));
+            WriteProfile(next);
             if(!DesktopPreview)SaveStartup();
             cfg=next; ReturnHome(); RegisterTalk();
             Raise(SettingsSaved);

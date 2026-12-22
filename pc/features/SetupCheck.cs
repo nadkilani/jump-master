@@ -145,15 +145,12 @@ partial class Desktop {
         if(modelNote==null || Vendor==null)return;
         int v=Vendor.SelectedIndex;
         modelTest.Visibility=Show(v>=0 && v!=7);
-        modelNote.Text=v==0?"Test model connection runs the offline demo. Nothing leaves this PC.":
-            v==7?"Local commands use no model.":
-            v>=5?"Test model connection sends one short text message to "+Names[v]+" on this PC, with no screenshot.":
-            v>0?"Test model connection sends one short text message to "+Names[v]+", with no screenshot. It may use a few tokens.":"";
+        modelNote.Text=ModelTestRules.Note(v,Names);
     }
     // The request for the worker's model check (setup_check.py). Uses what Settings shows now.
     Dictionary<string,object> PingRequest(){
         int v=Vendor.SelectedIndex;
-        string key=Secret.Password.Trim();
+        string key=KeyRules.Clean(Secret.Password);
         // A custom server's key is the one typed for the address shown (Models.cs clears it when the address changes).
         if(key=="" && cfg.Keys[v]!=null && v!=VendorCustom)key=cfg.Keys[v];
         var request=new Dictionary<string,object>{{"vendor",Vendors[v]},{"model",v==0?"demo":Model.Text.Trim()},{"key",TakesKey(v)?key:""},
@@ -169,7 +166,8 @@ partial class Desktop {
         if(setupBusy || Busy)return;
         int v=Vendor.SelectedIndex;
         if(v<0 || v==7)return;
-        if(NeedsKey(v) && Secret.Password.Trim()=="" && String.IsNullOrWhiteSpace(cfg.Keys[v])){ShowModelResult(SetupResult.Problem("Add your key above, then test again."));return;}
+        if(NeedsKey(v) && KeyRules.Clean(Secret.Password)=="" && String.IsNullOrWhiteSpace(cfg.Keys[v])){ShowModelResult(SetupResult.Problem("Add your key above, then test again."));return;}
+        if(!KeyRules.Plain(KeyRules.Clean(Secret.Password))){ShowModelResult(SetupResult.Problem(KeyRules.NotPlain));return;}
         if(v>0 && String.IsNullOrWhiteSpace(Model.Text)){ShowModelResult(SetupResult.Problem("Enter the model name above, then test again."));return;}
         setupBusy=true;modelTest.IsEnabled=setupRun.IsEnabled=false;
         ShowModelResult(SetupResult.NotChecked("Waiting for the model"));
@@ -374,6 +372,17 @@ partial class Desktop {
         Vendor.SelectedIndex=0;
         var demo=await Ping(PingRequest());
         if(demo.State!="ready")throw new Exception("The offline model check failed: "+demo.Text);
+        // The note under the button: a cloud service is never said to be on this PC.
+        Vendor.SelectedIndex=8;
+        if(modelNote.Text.Contains("on this PC") || !modelNote.Text.Contains("tokens"))throw new Exception("The model test says a cloud service is on this PC: "+modelNote.Text);
+        Vendor.SelectedIndex=VendorOllama;
+        if(!modelNote.Text.Contains("on this PC"))throw new Exception("The model test does not say a local model is on this PC");
+        // A key copied with quotes goes without them, and one that is not plain text stops a save.
+        Vendor.SelectedIndex=8;Secret.Password="\u201Csk-test\u201D";Model.Text="m";
+        if((string)PingRequest()["key"]!="sk-test")throw new Exception("The model test sends the quotes around a key");
+        if(ValidateSettings()!=null)throw new Exception("A key in quotes stopped a save: "+ValidateSettings());
+        Secret.Password="sk-\u201Dtest";
+        if(ValidateSettings()!=KeyRules.NotPlain)throw new Exception("A key that is not plain text could be saved");
         // Every service that takes a key gets it, and a server address goes with the test.
         Vendor.SelectedIndex=8;Secret.Password="sk-test";Model.Text="m";
         if((string)PingRequest()["key"]!="sk-test")throw new Exception("The model test sends no key for "+Names[8]);

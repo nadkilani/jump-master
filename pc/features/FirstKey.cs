@@ -31,12 +31,12 @@ static class FirstKeyRules {
 
     // Text with the shape of a Gemini key: the only text taken from the clipboard without a press on Paste.
     public static bool LooksLikeKey(string text){
-        return text!=null && shape.IsMatch(text.Trim());
+        return text!=null && shape.IsMatch(KeyRules.Clean(text));
     }
     // Text worth a check when the person pasted or typed it themselves: one word, long enough to be a key.
     public static bool WorthChecking(string text){
         if(text==null)return false;
-        text=text.Trim();
+        text=KeyRules.Clean(text);
         return text.Length>=20 && text.Length<=1024 && text.IndexOfAny(new[]{' ','\t','\r','\n'})<0;
     }
     // Why the microphone did not open, with what to do. Live goes on muted: requests can still be typed.
@@ -76,10 +76,11 @@ partial class Desktop {
     bool keySetting;              // the field is being filled by PutKey, which starts the check itself
     string keyTried="";           // the last text checked: the same text is not checked twice in a row
     int keyLength;                // the field's length before its last change (a paste arrives at once)
-    // The check, the browser and the clipboard. The self-test swaps all three.
+    // The check, the browser, the clipboard and the save. The self-test swaps all four.
     System.Threading.CancellationTokenSource keyAttempt;
     Func<string,System.Threading.CancellationToken,Task<SetupResult>> keyCheck;
     Action<string> openLink=delegate(string url){Process.Start(new ProcessStartInfo(url){UseShellExecute=true}).Dispose();};
+    Func<bool> saveKey;
     Func<string> copiedText=delegate{return Clipboard.ContainsText()?Clipboard.GetText():"";};
 
     // Nothing under the field until there is something to say: the first screen stays one action.
@@ -96,8 +97,10 @@ partial class Desktop {
 
     void Init_FirstKey(){
         keyCheck=delegate(string key,System.Threading.CancellationToken token){return Ping(KeyRequest(key),100000,token);};
+        saveKey=SaveProfile;
         KeyBlock.IsVisibleChanged+=delegate{if(!KeyBlock.IsVisible)CancelKeyCheck();};
         AppClosing+=CancelKeyCheck;
+        SettingsSaved+=ForgetTypedKey;
         Ui.Role(KeyPaste,Ui.RolePlain);
         KeyPaste.ToolTip="Paste the key you copied";
         KeyBox.Resources["RadiusControl"]=Theme.RadiusSurface;
@@ -114,12 +117,23 @@ partial class Desktop {
             }
             // A whole key arriving at once is a paste: it is checked without another press.
             if(FirstKeyRules.LooksLikeKey(KeyBox.Password))CheckKey(KeyBox.Password);
-            else if(FirstKeyRules.WorthChecking(KeyBox.Password))SayKey("Press Enter to check this key.",false);
+            else if(FirstKeyRules.WorthChecking(KeyBox.Password)){
+                string why=KeyRules.NotForGoogle(KeyBox.Password,Names);
+                SayKey(why??"Press Enter to check this key.",why!=null);
+            }
         };
         KeyBox.KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e){
             if(e.Key!=System.Windows.Input.Key.Enter)return;
             e.Handled=true;
             if(FirstKeyRules.WorthChecking(KeyBox.Password)){keyTried="";CheckKey(KeyBox.Password);}
+        };
+        // Use another service (App.cs opened Settings just now): a key for another service goes
+        // along, and the key field in Settings selects its service.
+        TrySecond.Click+=delegate{
+            string key=KeyBox.Password;
+            if(Prefs.Visibility!=Visibility.Visible || !KeyRules.ForAnother(key))return;
+            KeyBox.Clear();
+            Secret.Password=key;
         };
         // Back from the browser with a key copied: it is read and checked, once.
         win.Activated+=delegate{if(keyAsked)TakeCopiedKey();};
@@ -165,12 +179,14 @@ partial class Desktop {
         ShowHome();
         KeyBox.Focus();
     }
+    // Settings saved: a key still in this hidden field, or checked last, has no use any more.
+    void ForgetTypedKey(){KeyBox.Clear();keyTried="";}
     // Back in the window after the key page was opened: a copied Gemini key is taken as it is.
     // Anything else on the clipboard is left alone and never shown.
     void TakeCopiedKey(){
         if(keyChecking || Busy || !OfflineStart || !Home.IsVisible)return;
         string text;
-        try{text=(copiedText()??"").Trim();}
+        try{text=KeyRules.Clean(copiedText());}
         catch(Exception){return;}   // another program holds the clipboard: Paste still works
         if(!FirstKeyRules.LooksLikeKey(text) || text==keyTried)return;
         PutKey(text);
@@ -178,7 +194,7 @@ partial class Desktop {
     void PasteKey(){
         if(keyChecking)return;
         string text;
-        try{text=(copiedText()??"").Trim();}
+        try{text=KeyRules.Clean(copiedText());}
         catch(Exception){text="";}
         if(text==""){SayKey("Nothing is copied yet. Copy the key in Google AI Studio first.",true);KeyBox.Focus();return;}
         if(!FirstKeyRules.WorthChecking(text)){SayKey("What is copied does not look like a key. Copy the key in Google AI Studio and try again.",true);KeyBox.Focus();return;}
@@ -199,8 +215,11 @@ partial class Desktop {
         if(KeyBlock.IsVisible)KeyBox.Focus();
     }
     async void CheckKey(string key){
-        key=(key??"").Trim();
+        key=KeyRules.Clean(key);
         if(keyChecking || key=="" || key==keyTried)return;
+        // Another service's key never goes to Google. It stays in the field.
+        string why=KeyRules.NotForGoogle(key,Names);
+        if(why!=null){SayKey(why,true);KeyBox.Focus();return;}
         var attempt=keyAttempt=new System.Threading.CancellationTokenSource();
         keyChecking=true;keyTried=key;
         ShowHome();
@@ -229,13 +248,15 @@ partial class Desktop {
         cfg.Keys[VendorGemini]=key;
         if(cfg.Vendor==0)cfg.Vendor=VendorGemini;
         if(LiveRules.KeyVendor[LiveRules.ProviderIndex(cfg.LiveProvider)]!=VendorGemini)cfg.LiveProvider=0;
-        bool saved=SaveProfile();
         keyAsked=false;keyTried="";
         KeyBox.Clear();
         SayKey(KeyIdle,false);
         Back();
+        // After Back, which empties the activity: what went wrong with the save must stay in sight.
+        bool saved=saveKey();
+        if(!saved)Add("Issue",KeyRules.NotSaved(saved));
         if(!testing){RegisterTalk();Raise(SettingsSaved);}
-        if(saved)Status.Text="Key saved on this PC";
+        Status.Text=KeyRules.SavedStatus(saved);
         Go.Focus();
     }
 
@@ -257,6 +278,7 @@ partial class Desktop {
             throw new Exception("First key: why the microphone did not open");
 
         var savedCfg=cfg;
+        var savedSave=saveKey;
         var savedCheck=keyCheck;var savedLink=openLink;var savedCopied=copiedText;
         try{
             cfg=json.Deserialize<Profile>(json.Serialize(savedCfg));
@@ -307,6 +329,26 @@ partial class Desktop {
             TakeCopiedKey();
             if(asked.Count!=1)throw new Exception("First key: a refused key was checked twice");
 
+            // Settings saved with that key still in the field: it is gone from the field and from memory.
+            ForgetTypedKey();
+            if(KeyBox.Password!="" || keyTried!="")throw new Exception("First key: a refused key stayed after Settings was saved");
+
+            // A key for another service: nothing is sent, it is said, and Use another service takes it along.
+            string other="sk-"+"proj-"+new string('x',40);
+            copied=other;
+            PasteKey();
+            if(asked.Count!=1 || keyChecking || KeyBox.Password!=other || !KeyStatus.Text.StartsWith("This key is for OpenAI, not Google Gemini."))
+                throw new Exception("First key: another service's key was sent to Google, or not named: "+asked.Count+" checks");
+            TrySecond.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if(!Prefs.IsVisible || Vendor.SelectedIndex!=1 || Secret.Password!=other || KeyBox.Password!="")
+                throw new Exception("First key: Use another service did not take the pasted key along");
+            ReturnHome();
+
+            // A key with a curly quote inside is not sent, and the line says what to do.
+            copied="AIza"+new string('x',20)+"\u201D"+new string('x',14);
+            PasteKey();
+            if(asked.Count!=1 || KeyStatus.Text!=KeyRules.NotPlain)throw new Exception("First key: a key that is not plain text was sent");
+
             // A late success must never save a key or reset new settings.
             var normalCheck=keyCheck;
             var late=new TaskCompletionSource<SetupResult>();
@@ -324,14 +366,24 @@ partial class Desktop {
             keyCheck=normalCheck;
             // A key that works: saved, Gemini becomes the service, and Start Live is the button.
             string good="AQ.Ab8"+new string('c',40);
-            copied=good;answers.Enqueue(SetupResult.Ready("Google Gemini answered in 0.4 s."));
+            copied=" \u201C"+good+"\u201D\r\n";answers.Enqueue(SetupResult.Ready("Google Gemini answered in 0.4 s."));
             PasteKey();
             await Task.Yield();
             if(asked.Count!=2 || asked[1]!=good)throw new Exception("First key: the pasted key was not checked");
             if(cfg.Keys[VendorGemini]!=good || cfg.Vendor!=VendorGemini || !LiveReady || OfflineStart)throw new Exception("First key: the key was not saved");
             if(KeyBlock.IsVisible || !TaskField.IsVisible || GoText.Text!="Start Live" || KeyBox.Password!="")
                 throw new Exception("First key: the home screen is not ready after the key");
+            // The same key when the settings cannot be written: it works, and the screen says it was not saved.
+            cfg.Vendor=0;cfg.Keys[VendorGemini]="";
+            Back();
+            saveKey=delegate{return false;};
+            answers.Enqueue(SetupResult.Ready("Google Gemini answered in 0.4 s."));
+            PasteKey();
+            await Settle();
+            if(!LiveReady || Status.Text!="Key not saved" || !Scroll.IsVisible || !FindAll<TextBlock>(Feed).Any(t=>t.IsVisible && t.Text==KeyRules.NotSaved(false)))
+                throw new Exception("First key: a key that was not saved looks saved");
         }finally{
+            saveKey=savedSave;
             keyCheck=savedCheck;openLink=savedLink;copiedText=savedCopied;
             keyAsked=keyChecking=false;keyTried="";KeyBox.Clear();SayKey(KeyIdle,false);
             cfg=savedCfg;Back();

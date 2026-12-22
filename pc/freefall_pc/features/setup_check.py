@@ -68,6 +68,11 @@ def scrub_key(text, key):
     return text
 
 
+# The network's own proxy refused, in words a service uses for a key ("407 Proxy Authentication
+# Required", "403 Forbidden"): asked before those.
+PROXY = re.compile(r"^proxyerror\b|\bhttp 407\b|proxy authentication")
+
+
 def reason_for(exc, key):
     """Why the check failed, as one word the first screen acts on: "key" (refused,
     worth one more try for a new key), "location", "billing", "access", "model",
@@ -80,6 +85,8 @@ def reason_for(exc, key):
         return "location"
     if "free tier is not available" in low or "set up billing" in low:
         return "billing"
+    if PROXY.search(low):
+        return "network"
     if re.search(r"\b401\b|unauthori[sz]ed|unauthenticated|invalid[ _-]?(api[ _-]?)?key|incorrect[ _-]?(api[ _-]?)?key|"
                  r"api[ _]key[ _]not[ _]valid|api_key_invalid|access_token_type_unsupported|authentication", low):
         return "key"
@@ -96,31 +103,108 @@ def reason_for(exc, key):
     return "other"
 
 
+# Each service as it reads inside a sentence, in the app's own names (pc/App.cs, Names and ServiceWords).
+SERVICES = {"openai": "OpenAI", "anthropic": "Anthropic", "gemini": "Google Gemini", "openrouter": "OpenRouter",
+            "ollama": "Ollama", "lmstudio": "LM Studio", "deepseek": "DeepSeek", "vercel": "Vercel AI Gateway",
+            "openai-compatible": "the server you set", "fake": "the offline demo"}
+OTHER_SERVICE = "the model service"
+
+
+def sentence(text):
+    return text[0].upper() + text[1:]
+
+
 def explain(exc, service, key):
     """One or two sentences: what went wrong and the one thing to do."""
     from freefall.redact import error_text
 
     detail = scrub_key(error_text(exc, limit=200), key)
+    return sentence(plain(detail, service, "test again") or (
+        f"{service} did not answer the check ({detail}). Check the model name and key, then test again."))
+
+
+def plain(detail, service, again):
+    """The plain words for a known failure, or None. `detail` is error_text's line with the key
+    scrubbed; `again` ends the advice: "test again" for the check, "try again" for a task."""
     low = detail.lower()
-    name = type(exc).__name__
+    if PROXY.search(low):
+        return ("The network's proxy did not let the request through. "
+                f"Use another network or ask whoever runs this one, then {again}.")
+    if re.search(r"certificate[ _]verify|\[ssl\b|\bssl:", low):
+        return (f"The secure connection to {service} failed, which a company network or a wrong clock on this PC can "
+                f"cause. Check the PC's date and time or use another network, then {again}.")
     if "location is not supported" in low:
         return f"{service} is not offered from this location. A VPN or a cloud address can cause this."
     if "free tier is not available" in low or "set up billing" in low:
-        return f"{service} has no free use for this account. Set up billing with the service, then test again."
+        return f"{service} has no free use for this account. Set up billing with the service, then {again}."
     if re.search(r"\b401\b|unauthori[sz]ed|invalid[ _-]?(api[ _-]?)?key|incorrect[ _-]?(api[ _-]?)?key|"
                  r"api[ _]key[ _]not[ _]valid|api_key_invalid|authentication", low):
-        return f"{service} refused the key. Paste the key again in Settings, then test again."
+        return f"{service} refused the key. Paste the key again in Settings, then {again}."
     if "only available through" in low:
         return f"{service} serves this model for Live voice only. Choose another model for typed tasks in Settings."
     if re.search(r"\b403\b|forbidden|permission", low):
-        return f"{service} refused this key for this model. Check the key's access, then test again."
+        return f"{service} refused this key for this model. Check the key's access, then {again}."
+    if re.search(r"no endpoints found (that|matching)", low):
+        return None  # OpenRouter knows the model: what it says is missing (pictures, a data policy) is the reason
     if re.search(r"\b404\b|not[ _]found|does not exist|no such model|model_not_found|unknown model", low):
         return f"{service} does not know this model name. Check the model name in Settings."
-    if re.search(r"\b429\b|rate.?limit|quota|insufficient", low):
-        return f"{service} is limiting this key or it has no credit left. Check your account, then test again."
-    if name in ("ConnectError", "ConnectTimeout", "ReadTimeout", "TimeoutError", "OSError") or "connect" in low:
-        return f"Could not reach {service}. Check that it is running or that this PC is online, then test again."
-    return f"{service} did not answer the check ({detail}). Check the model name and key, then test again."
+    if re.search(r"\b429\b|rate.?limit|quota|insufficient[ _](\w+[ _])?(credit|balance|funds)", low):
+        return (f"{service} is limiting this key or it has no credit left. Wait a minute, then {again}. "
+                "If it happens again, check the account's limit or credit.")
+    if re.search(r"\bhttp 5(03|29)\b|overloaded|error: unavailable", low):
+        return f"{service} is too busy to answer right now. Wait a minute, then {again}."
+    if re.match(r"(connecterror|connecttimeout|readerror|readtimeout|timeouterror|writeerror|oserror)\b", low) or "connect" in low:
+        return f"Could not reach {service}. Check that it is running or that this PC is online, then {again}."
+    return None
+
+
+# The brain's line for a planner call that failed (freefall/server/session.py, failure_message),
+# which it cuts at 300 characters.
+CALL_FAILED = re.compile(r"Model call failed \(([^():]*)[^()]*\)(?:: (.*))?$", re.S)
+BRAIN_CUT = 300
+REASON_CHARS = 160
+# Words of a service that may hold a key or an address: never shown.
+HOLDS_KEY = re.compile(r"://|\[redacted\]|\[key\]|\*{3}|[\w-]{24,}")
+
+
+def task_problem(message, key):
+    """The brain's error as the person reads it: when a model call ended the task, what went
+    wrong and what to do, in the words of the check above. Any other message stays as it is."""
+    found = CALL_FAILED.match(message)
+    if not found:
+        return message
+    vendor, detail = found[1], scrub_key(found[2] or "", key)
+    cut = len(message) >= BRAIN_CUT
+    if vendor == "chatgpt" and detail:
+        # The ChatGPT plan has no key here, and Codex's messages say what to do themselves.
+        return sentence(detail.rsplit(" ", 1)[0] + "\u2026" if cut else detail)
+    service = SERVICES.get(vendor, OTHER_SERVICE)
+    known = plain(detail, service, "try again")
+    if known:
+        return sentence(known)
+    status = re.match(r"(HTTP \d{3})(?: from [^\s:]+(?::\d+)?)?(?:: |$)", detail)
+    said = detail[status.end():] if status else re.sub(r"^\w+(Error|Exception): ", "", detail)
+    why = "" if HOLDS_KEY.search(said) else whole_sentences(said, cut)
+    why = ": ".join(filter(None, (status and status[1], why)))
+    return sentence(f"{service} could not answer{f' ({why})' if why else ''}. "
+                    "Try again, or choose another model in Settings.")
+
+
+def whole_sentences(text, cut):
+    """The first sentences of `text` that fit, never part of one, without what is in brackets and
+    without an advice to try again (the caller gives it). `cut`: the end of `text` is missing."""
+    while re.search(r" ?\([^()]*\)", text):
+        text = re.sub(r" ?\([^()]*\)", "", text)
+    text, bracket, _ = text.partition(" (")  # the cut came inside a bracket: the words before it are whole
+    parts = re.split(r"(?<=[.!?]) +", text.strip())
+    if cut and not bracket:
+        parts.pop()
+    out = ""
+    for part in parts:
+        if len(out) + len(part) > REASON_CHARS or re.match(r"(please )?try again", part.lower()):
+            break
+        out = f"{out} {part}".strip()
+    return out.rstrip(".")
 
 
 async def ping(req, cfg):
@@ -148,8 +232,7 @@ async def _ping_once(req, cfg):
     from freefall.providers import Message, get_provider
 
     vendor = req["vendor"]
-    service = {"openai": "OpenAI", "anthropic": "Anthropic", "gemini": "Google Gemini", "openrouter": "OpenRouter",
-               "ollama": "Ollama", "lmstudio": "LM Studio", "fake": "The offline demo"}.get(vendor, "The model")
+    service = sentence(SERVICES.get(vendor, OTHER_SERVICE))
     key = req.get("key", "") or ""
     if vendor in DEFAULT_KEY_ENVS and key.strip():
         os.environ[DEFAULT_KEY_ENVS[vendor][0]] = key.strip()
@@ -167,7 +250,7 @@ async def _ping_once(req, cfg):
     except asyncio.TimeoutError:
         return False, f"{service} did not answer within {int(TIMEOUT_S)} seconds. Check that it is running, then test again.", "network"
     except Exception as exc:  # noqa: BLE001 - every failure is reported, scrubbed
-        return False, explain(exc, service, key), reason_for(exc, key)
+        return False, explain(exc, SERVICES.get(vendor, OTHER_SERVICE), key), reason_for(exc, key)
     took = time.perf_counter() - started
     if not text.strip():
         return False, f"{service} answered with no text. Check that the model name is a chat model.", "model"
