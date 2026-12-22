@@ -186,6 +186,9 @@ def guide_brain(script, elements=None):
         async def wait_for(self, seq, w, h):
             return elements
 
+        def for_frame(self, width, height):
+            return elements
+
     brain = Brain(
         provider=FakeProvider(script=script),
         decider=None,
