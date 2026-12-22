@@ -438,6 +438,10 @@ static class Program {
             Expect(says(pair[0],pair[1])==false,"a number is found in what the page denies: "+pair[0]+" / "+pair[1]);
         foreach(var pair in new[]{new[]{"14-day trial","14-day trial, no credit card required"},new[]{"24/7 support","24/7 support\tYes\nSSO\tNo"},new[]{"SOC 2","No ads. SOC 2 certified."},new[]{"5 users","No contract, 5 users"},new[]{"$12","$12 a month, not billed yearly"}})
             Expect(says(pair[0],pair[1])==true,"a denial of something else hides a number: "+pair[0]+" / "+pair[1]);
+        // A line that only denies speaks of the line before it.
+        foreach(var pair in new[]{new[]{"Free plan","Free plan\nNo longer available"},new[]{"SSO","SSO\nNot available on this plan"},new[]{"SSO","SSO\nNot yet supported"},new[]{"SSO","SSO\nNot currently offered."},new[]{"SOC 2","SOC 2\nNot included in Team"},new[]{"SSO","SSO\nUnavailable on Free"}})
+            Expect(says(pair[0],pair[1])==false,"a value is found though the next line denies it: "+pair[0]+" / "+pair[1]);
+        Expect(says("SSO","SSO\nNot sure which plan to take? Ask us.")==true && says("Free plan","Free plan\nNo ads and no tracking")==true,"a line that denies something of its own hides the line before it");
         // The closing aside is the answer itself for a value that names what it is about.
         foreach(var pair in new[]{new[]{"Contract","Is there a contract?\nPay monthly, no contract."},new[]{"Contracts","Contracts, no contract"},new[]{"Credit card required","Credit card required?\nStart free, no credit card required."},
             new[]{"Setup fee","Setup fee - no fee"},new[]{"Annual commitment","Annual commitment, no commitment"},new[]{"Free plan","We don't have a free plan with no credit card required"}})

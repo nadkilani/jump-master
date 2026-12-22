@@ -140,7 +140,7 @@ static class DeskProof {
         About=new Regex(@"\b(?:"+Charges+@")\b",Plain),
         Aside=new Regex(@"(?:[,(]|\s[-\u2013]|\u2014|\swith\b)\s*"+NoCharge+
             @"(?:\s+(?:is\s+|are\s+)?(?:required|needed|necessary))?[\s).!]*\z",Plain),
-        BareDenial=new Regex(@"\A\W*(?:no|none|never|unavailable|not\s+\w+)\W*\z",Plain);
+        BareDenial=new Regex(@"\A\W*(?:(?:no|none|never|not\s+\w+)\W*\z|(?:no\s+longer|unavailable|not\s+(?:yet|currently|available|included|offered|supported|provided|possible))\b)",Plain);
     // Text as Flat compares it, with its breaks kept, so that "SSO: No" and the "Free plan"
     // under it never read as "no free plan".
     static string Said(string text){return String.Join(" | ",Breaks.Split(text).Select(Flat).Where(s=>s!=""));}
