@@ -133,7 +133,7 @@ static class Theme {
     public static readonly string[,] TextOn={
         {"Ink","Ground"},{"Ink","Raised"},{"InkSoft","Ground"},{"InkSoft","Raised"},
         {"InkFaint","Ground"},{"InkFaint","Raised"},{"Signal","Ground"},{"Signal","Raised"},
-        {"OnSignal","Signal"},{"Ground","Ink"},{"Ink","Line"},
+        {"OnSignal","Signal"},{"Ground","Ink"},{"Ink","Line"},{"InkSoft","Line"},
     };
     public const double MinContrast=4.5;
     // The edge of a field or menu against the page and its own fill: at least 3 to 1

@@ -107,7 +107,28 @@ jobs:
             verify.log
 
   tests:
-    name: brain and client tests on Windows
+    name: brain tests on Windows
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Brain tests
+        run: |
+          python -m pip install --disable-pip-version-check -e ".[dev]"
+          python -m pytest -p no:cacheprovider -q --no-header 2>&1 | tee pytest.log || {
+            grep -E "^(FAILED|ERROR)" pytest.log | head -30 | while read -r l; do echo "::error title=pytest::$l"; done; exit 1; }
+
+  # Beside the brain tests, not after them: each takes several minutes.
+  clients:
+    name: client tests on Windows
     runs-on: windows-latest
     timeout-minutes: 50
     defaults:
@@ -122,11 +143,8 @@ jobs:
           python-version: "3.14"
       - name: Rust toolchain (pinned)
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --no-self-update
-      - name: Brain tests
-        run: |
-          python -m pip install --disable-pip-version-check -e ".[dev]"
-          python -m pytest -p no:cacheprovider -q --no-header 2>&1 | tee pytest.log || {
-            grep -E "^(FAILED|ERROR)" pytest.log | head -30 | while read -r l; do echo "::error title=pytest::$l"; done; exit 1; }
+      - name: The brain, which the client and desk tests start
+        run: python -m pip install --disable-pip-version-check -e ".[dev]"
       - name: Clippy and client tests
         env:
           # The desk test must find Microsoft Edge on the runner and drive it.

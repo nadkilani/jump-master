@@ -1,0 +1,24 @@
+<!-- The calendar reader (pc/features/CalendarFeed.cs) and the rules beside it (DueLinkRules.cs, DueCommand.cs) run on any OS:
+     the same C# 5 source the app compiles, built for .NET 8 with the scripted cases in Program.cs.
+     pc/tests/test_due.py builds and runs it. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>DueFeed</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/CalendarFeed.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/DueLinkRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/FeedZone.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/DueCommand.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/KeyRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />
+  </ItemGroup>
+</Project>

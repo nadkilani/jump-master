@@ -66,6 +66,10 @@ sealed class CountTable {
         if(percent<0 || percent>100)throw new ArgumentOutOfRangeException();
         return Total(i)-PartOf(i)+(int)((PartOf(i)*(long)percent+50)/100);
     }
+    // A lower-case word that opens a sentence gets a capital. "iPhone" stays as the person wrote it.
+    static string Opening(string label){
+        return label.Split(' ')[0].Any(Char.IsUpper)?label:Char.ToUpperInvariant(label[0])+label.Substring(1);
+    }
     public string Caption(int i,int? baseline=null,bool brief=false){
         if(baseline==i)throw new ArgumentException("Choose two different rows.");
         if(brief && (baseline.HasValue || i>0)){
@@ -73,16 +77,16 @@ sealed class CountTable {
             return String.Format("{0} vs {1} · {2} {3:+#,0;-#,0;0} · {4} {5:+#,0;-#,0;0}",
                 Name(i),Name(reference),Whole,Total(i)-Total(reference),Part,PartOf(i)-PartOf(reference));
         }
-        if(baseline.HasValue){
-            int b=baseline.Value;
-            int difference=Total(i)-Total(b),included=PartOf(i)-PartOf(b);
-            return String.Format("{0} compared with {1}. {2} {3:N0} vs {4:N0} ({5:+#,0;-#,0;0}). {6} {7:N0} vs {8:N0} ({9:+#,0;-#,0;0}). Change outside {6} {10:+#,0;-#,0;0}.",
-                Name(i),Name(b),Whole,Total(i),Total(b),difference,Part,PartOf(i),PartOf(b),included,difference-included);
+        if(!baseline.HasValue){
+            if(week!=null)return week.Caption(i);
+            if(i==0)return Summary(i);
         }
-        if(week!=null)return week.Caption(i);
-        if(i==0)return Summary(i);
-        return String.Format("{0} to {1}. {2} went from {3:N0} to {4:N0} ({5:+#,0;-#,0;0}). {6} went from {7:N0} to {8:N0} ({9:+#,0;-#,0;0}).",
-            Name(i-1),Name(i),Whole,Total(i-1),Total(i),Total(i)-Total(i-1),Part,PartOf(i-1),PartOf(i),PartOf(i)-PartOf(i-1));
+        // Any two rows, the one above when none was named. Only a week's days follow each other in
+        // time, so nothing here says that one thing changed into the other.
+        int b=baseline??(i-1);
+        int difference=Total(i)-Total(b),included=PartOf(i)-PartOf(b);
+        return String.Format("{0} compared with {1}. {2} {3:N0} vs {4:N0} ({5:+#,0;-#,0;0}). {6} {7:N0} vs {8:N0} ({9:+#,0;-#,0;0}). Difference outside {10} {11:+#,0;-#,0;0}.",
+            Opening(Name(i)),Name(b),Opening(Whole),Total(i),Total(b),difference,Opening(Part),PartOf(i),PartOf(b),included,Part,difference-included);
     }
     public bool SameAs(CountTable other){
         return other!=null && Key==other.Key && Whole==other.Whole && Part==other.Part &&

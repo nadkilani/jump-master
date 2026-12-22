@@ -134,6 +134,7 @@ partial class Desktop {
         if(DesktopPreview)win.Title+=" (preview)";
         Bind();
         StyleCore();
+        if(!test)SettingsFile.Recover(FileName);   // never the self-test: this is the person's own folder
         if(!test && File.Exists(FileName)) try {
             var data=ProtectedData.Unprotect(File.ReadAllBytes(FileName),null,DataProtectionScope.CurrentUser);
             var profile=json.Deserialize<Profile>(Encoding.UTF8.GetString(data));
@@ -211,7 +212,7 @@ partial class Desktop {
             var demoItem=new Forms.ToolStripMenuItem("Run the demo",null,async delegate{Restore();await RunDemo();});
             menu.Items.Add(demoItem);
             menu.Opening+=delegate{demoItem.Visible=OfflineStart && !Busy && !paused;};
-            trayOpenItem=menu.Items.Add("Open companion",null,delegate{Compact();}) as Forms.ToolStripMenuItem;
+            trayOpenItem=menu.Items.Add("Open companion",null,delegate{if(workspaceOpen || Summoned())Compact();}) as Forms.ToolStripMenuItem;
             if(trayOpenItem!=null)trayOpenItem.ShortcutKeyDisplayString=summon;
             menu.Items.Add("Stop task",null,delegate{Stop();});
             foreach(var item in trayItems){var click=item.Item2;menu.Items.Add(item.Item1,null,delegate{click();});}
@@ -268,7 +269,7 @@ partial class Desktop {
     }
     bool OfflineStart{get{return Demo && !LiveReady && !liveOn && !livePending;}}
     // A demo run from the first screen: while it runs and after it ends, its result takes
-    // the key screen's place until Done (NewChat) or Back.
+    // the key screen's place until Add your key (NewChat) or Back.
     bool demoRan;
     // A task that is not the demo or Live ended: its outcome in one line is the heading
     // (features/TaskReport.cs, OutcomeHeading) until the activity is cleared or a task starts.
@@ -289,7 +290,7 @@ partial class Desktop {
     // colour. Nothing else does. (`live` is the hands-free session, HandsFree.cs.)
     bool taskLive, activity;
     // "Clear activity" is there only when there is activity and nothing runs. After the demo
-    // Done does the same.
+    // Add your key does the same.
     void ShowClear(){Clear.Visibility=Show(activity && !taskLive && !liveOn && !livePending && !DemoDone);ShowLinks();}
     // The row of links under the activity: there when one of its links is, never during Live.
     void ShowLinks(){
@@ -344,6 +345,7 @@ partial class Desktop {
         bool hot=taskLive || liveNow;
         LiveMeter.Visibility=Show(liveOn && !liveMuted);
         ShowPracticeButton();
+        ShowDueHome();   // features/DueHome.cs
         bool demoDone=DemoDone;
         Headline.Text=liveNow?liveWord:Busy && cancelled?(paused?"Pausing":"Stopping"):paused?"Paused":task?(OfflineStart?"Running demo":"Working"):
             demoDone?(cancelled?"Demo stopped":failed?"Demo did not finish":"Demo finished"):
@@ -365,7 +367,7 @@ partial class Desktop {
         // except while the demo runs and after it, when its result replaces the key screen.
         bool keyFirst=OfflineStart && !task && !demoDone;
         // Nothing can be typed while a task runs (Prompt is disabled; changes go through the
-        // companion, a question has its own box), and after the demo Done is the next step: the
+        // companion, a question has its own box), and after the demo adding a key is the next step: the
         // field gives its room to the activity then. It stays while paused, where the draft waits.
         bool running=task && !paused;
         TaskField.Visibility=Show(!liveNow && !keyFirst && !running && !demoDone);
@@ -375,14 +377,14 @@ partial class Desktop {
         // never be out of sight (features/TestLog.cs).
         Foot.Visibility=Show(!keyFirst || cfg.TestLog);
         bool fresh=!activity && !task && !liveNow;
-        TryBlock.Visibility=Show(fresh);
+        homeFresh=fresh;ShowExamples();
         Scroll.Visibility=Show(!fresh);
         FitFeed(!fresh && !liveNow);
         // Before you start the buttons sit under the heading; during Live, under the activity.
         Grid.SetRow(StartRow,liveNow?6:2);
         StartRow.Margin=liveNow?Theme.LiveStartGap:Theme.StartGap;
-        GoText.Text=stop?"Stop":demoDone?"Done":keyChecking?"Stop check":OfflineStart?"Get a free key":LiveReady?"Start Live":"Set up Live";
-        Go.ToolTip=demoDone?"Clear the demo and go back to adding a key":OfflineStart && !stop && !keyChecking?"Open Google AI Studio in your browser":GoText.Text;
+        GoText.Text=stop?"Stop":demoDone?"Add your key":keyChecking?"Stop check":OfflineStart?"Get a free key":LiveReady?"Start Live":"Set up Live";
+        Go.ToolTip=demoDone?"Clear the demo and add a Gemini key":OfflineStart && !stop && !keyChecking?"Open Google AI Studio in your browser":GoText.Text;
         GoGlyph.Visibility=Show(!stop && !OfflineStart);
         Go.Padding=stop?Theme.LargeTextPad:Theme.LargePad;
         Ui.Role(Go,stop?Ui.RoleLive:Ui.RolePrimary);
@@ -439,6 +441,10 @@ partial class Desktop {
         if(n!=1 && guideTargets.Count!=0)ForgetGuideTargets();
         ModeMenu.Content=ModeNames[mode];
     }
+    // The examples make way for the line that offers a web search: the window keeps its height, and
+    // that line would leave their heading alone at its foot.
+    bool homeFresh;
+    void ShowExamples(){TryBlock.Visibility=Show(homeFresh && (webCard==null || webCard.Visibility!=Visibility.Visible));}
     // The heading over the two example requests (not shown before a key is saved).
     void ShowExamplesTitle(){
         ExamplesTitle.Text=cfg.Vendor!=7?"Try a task":
@@ -707,6 +713,8 @@ partial class Desktop {
         if(task.Equals("clear annotations",StringComparison.OrdinalIgnoreCase) ||
            task.Equals("clear drawings",StringComparison.OrdinalIgnoreCase)){ClearMark();Prompt.Clear();return;}
         if(!liveRun && !reviewPointer && !fromPause && TryUpdateCommand(task,false))return;
+        if(!liveRun && !reviewPointer && !resume && TryDueCommand(task))return;
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryWebSearch(task))return;   // features/WebSearch.cs
         int index=Scope.SelectedIndex;
         // A Live key alone starts Live: the model service the request names (features/Live.cs).
         int vendor=liveRun?LivePlanner():cfg.Vendor;
@@ -885,7 +893,7 @@ partial class Desktop {
                 previous=RecentContext(previous,turn);
             }
             if(cancelled){ClearMark();Silence();response="";}
-            if(failed && guideActRun==null && Prompt.Text=="")Prompt.Text=task;
+            if(failed && guideActRun==null && Prompt.Text=="" && RoutineRules.Refill(RoutineRuns(plan),plan.Mode,completed,lastError))Prompt.Text=task;
             if(Floating && !replacing)Expand(true);
             Clear.IsEnabled=Settings.IsEnabled=Provider.IsEnabled=Options.IsEnabled=Prompt.IsEnabled=Mic.IsEnabled=SendTask.IsEnabled=true;
             SetLive(false);if(!paused && guideActRun==null)SetMode(Demo?0:mode,!replaying);

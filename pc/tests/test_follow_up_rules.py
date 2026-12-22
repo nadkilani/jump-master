@@ -1,8 +1,9 @@
-"""The follow-up rules of issues 9 and 11 in C# (pc/features/GuideActRules.cs,
-HandoffRules.cs): built for .NET 8 with the scripted cases in
+"""The follow-up rules of issues 9, 11 and 41 in C# (pc/features/GuideActRules.cs,
+HandoffRules.cs, RoutineRules.cs): built for .NET 8 with the scripted cases in
 pc/check/followup/Program.cs and run here. The texts the UI builds and the
 worker requires (the step's task text, the carried items) are compared with
 the worker's own rendering, so the two sides cannot drift."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -14,7 +15,7 @@ from freefall_pc import hooks
 
 hooks.load_features()
 
-from freefall_pc.features import guide_act, handoff  # noqa: E402
+from freefall_pc.features import guide_act, handoff, routines  # noqa: E402
 
 PC = Path(__file__).resolve().parents[1]
 ROOT = PC.parent
@@ -38,7 +39,7 @@ def rules_output():
                             "--artifacts-path", str(out)], capture_output=True, text=True, env=env, timeout=300)
     assert build.returncode == 0, build.stdout + build.stderr
     run = subprocess.run([exe, str(out / "bin" / "followup" / "debug" / "FollowUpRules.dll")],
-                         capture_output=True, text=True, env=env, timeout=60)
+                         capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
     assert run.returncode == 0, run.stdout + run.stderr
     return run.stdout
 
@@ -54,3 +55,25 @@ def test_the_ui_and_the_worker_render_the_same_texts(rules_output):
     # The C# program writes a newline as \n to keep each text on one line; the step's text has none.
     assert texts[0] == guide_act.act_text(step)
     assert texts[1] == handoff.compose("Prepare a calendar draft", "notepad", items)
+
+
+@pytest.mark.parametrize("sent,over,names", [
+    ("notepad", {"app": "notepad"}, ["Weekly report"]),
+    ("whole", {"whole": True}, ["Weekly report", "Mail Ana"]),
+    ("hidden", {"whole": True}, ["Weekly report"]),
+])
+def test_the_routines_the_ui_sends_to_live_are_ones_the_worker_offers(rules_output, sent, over, names):
+    [line] = [text for text in rules_output.splitlines() if text.startswith(f"live {sent}: ")]
+    req = dict(over, mode="drive", live={}, live_routines=json.loads(line.split(": ", 1)[1]))
+    routines.check_live(req["live_routines"], req)
+    assert [name for name, _ in routines.for_live(req).values()] == names
+
+
+def test_every_task_a_routine_would_run_is_one_the_brain_reads(rules_output):
+    """The brain fills the blank itself from the task the UI sends, and refuses what it would not type."""
+    from freefall.tasks.routines import Routine
+    filled = {line[len("routine: "):] for line in rules_output.splitlines() if line.startswith("routine: search for ")}
+    assert {"search for Ben in customers", "search for ben in customers", "search for Zo\u00eb in customers"} <= filled
+    for request in filled:
+        step = dict(action="type", role="field", label="Search", word=3)
+        assert Routine.read(dict(request=request, target="notepad", steps=[step])).request == request

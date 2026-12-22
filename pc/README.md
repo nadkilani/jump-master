@@ -40,7 +40,7 @@ The demo needs no key. While no key is saved, right-click the Jump Master icon i
 4. To use another model, click the service name at the bottom of the window or the gear to open Settings. **Local commands** handles simple tasks with no model and no network. For tasks that need ordinary language or reading the screen, choose OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Vercel AI Gateway, Ollama, LM Studio, a custom server or your ChatGPT plan (see Models and services). Replace the suggested ID with a model that can read images and that your account or server actually serves. Hosted models need their own API key and may charge you. Local servers use localhost on port 11434 for Ollama or 1234 for LM Studio.
 5. Choose what to share. Open an app with nothing private in it, click refresh, and select it in the list. The number beside the name is its process ID. Sharing one app can include every visible window of that app. If several copies are open, Jump Master keeps to the copy you selected, and a closed or replaced copy is never swapped for another. Restore a minimized window before sharing it. Windows Terminal cannot be chosen. Store apps that Windows draws inside a shared frame, such as Calculator and Settings, cannot be chosen. **Whole desktop** shares the display with the window in front, on any of your displays, including other applications.
 6. To be careful, start with **Dry run** and a request like “Find the Name field and show me the steps to fill it.” Read the sharing dialog before you approve it. A real session can send screen images, the text of the app's controls and your request to the provider you chose, even in Dry run. Keep sensitive windows closed. Password fields are blacked out in every screen image and their values are left out of the text, but only in apps that mark them as password fields. Other secrets on screen can still be sent (see Hidden apps and password fields).
-7. Move on to Guide or Background when you are ready. **Guide** explains and points, and never types or clicks. **Background** can type and press controls in the one app you selected without moving your mouse, and it asks for permission for each task. **Drive** uses your real mouse pointer and keyboard, on the whole desktop or in one app (see Drive). When a step needs your approval, a review window appears beside the app. It shows the step, where it goes (recipient, address or path, when Jump Master can tell) and the visible fields, never password values. If the app is minimized or not on the main screen, the review appears by Jump Master's own window instead and says so. Check the step and the fields against the app, then choose Allow once, Decline or Stop task. A changed screen or an expired review needs a fresh request.
+7. Move on to Guide or Background when you are ready. **Guide** explains and points, and never types or clicks. **Background** can type and press controls in the one app you selected without moving your mouse, and it asks for permission for each task. **Drive** uses your real mouse pointer and keyboard, on the whole desktop or in one app (see Drive). When a step needs your approval, a review window appears beside the app. It shows the step, where it goes (recipient, address or path, when Jump Master can tell) and up to five visible fields with their names, never password values, and says when fields are missing from it: more than five, private ones, or ones it could not read. If the app is minimized or not on the main screen, the review appears by Jump Master's own window instead and says so. Check the step and the fields against the app, then choose Allow once, Decline or Stop task. A changed screen or an expired review needs a fresh request.
 
 Choose Local commands and an app. Try **List controls** or **Find controls save**. Selecting an example fills the task field. Press **Ctrl + Z** before sending to restore your previous draft.
 
@@ -111,9 +111,15 @@ A task runs for up to 2 minutes unless you choose 5, 10, 15 or 30 in Settings, *
 
 ## Routines
 
-After a Background task in one app finishes, the home screen offers **Save as routine**. It shows the steps first (for example `Press button "Export"`) and a name you can change; nothing is kept until you choose **Save routine**. A routine keeps each step as the kind of control and its name, never screen positions, screenshots, field values or what was typed. A task that typed into a password field or anywhere but a search box, or that needed a step Jump Master cannot name, offers no routine. Routines are saved on this PC in `%LOCALAPPDATA%\FreefallPC\routines.dat`, encrypted for your Windows account.
+After a Background task in one app finishes, the home screen offers **Save as routine**. It shows the steps first (for example `Press button "Export"`) and a name you can change; nothing is kept until you choose **Save routine**. If a routine for that app already has the same words, it is not saved and the dialog names that routine. A routine keeps your task in your own words, including any word it typed for you, and each step as the kind of control and its name. It never keeps screen positions, screenshots or other text in the app. A task that typed into a password field or anywhere but a search box, or that needed a step Jump Master cannot name, offers no routine. Routines are saved on this PC in `%LOCALAPPDATA%\FreefallPC\routines.dat`, encrypted for your Windows account.
 
-To run one, type `run` and its name ("run weekly report") on the home screen or in the companion. It is a new task: you approve it as usual, and the same step checks, confirmations, Stop and Esc twice apply. It runs only in the app it was saved for, in Background or as a dry run, never in Guide. Before each step Jump Master checks the control again on a fresh screen; if one changed or is gone, the routine stops there and says which step, without guessing and without asking a model. Settings, **Routines**, lists them to rename or delete (then **Save settings**).
+To run one, type `run` and its name ("run weekly report") on the home screen or in the companion. It is a new task: you approve it as usual, and the same step checks, confirmations, Stop and Esc twice apply. It runs only in the app it was saved for, in Background or as a dry run, never in Guide. Before each step Jump Master checks the control again on a fresh screen and waits up to about 5 seconds for one that is slow to appear; if it changed or is gone, the routine stops there and says which step, without guessing and without asking a model. It also says what already ran, so you can ask for only what is left as an ordinary task; the task field then stays empty, so Enter cannot repeat the finished steps. If the app does not confirm a step, Jump Master says that it may have run: look in the app first. A dry run presses nothing, so it stops at the first control that only appears after an earlier step. Settings, **Routines**, lists them to rename or delete (then **Save settings**).
+
+You can also ask in the words you saved, without `run`. A routine never runs this way unasked: Jump Master shows its name and steps and asks **Run it**, **Do as a task** or **Cancel** (Esc). The question also says when a step presses a checkbox, because that turns the setting off if it is already on, and that a routine gives no answer. Windows lists many switches as buttons, so when a step presses a button the question says once that this may turn something off. Enter means **Cancel**. If you add a few words ("export the weekly report for June") or leave a small one out, the question shows them. An exception or more to do ("export the weekly report but not the drafts", "open Reports and tell me the total") is an ordinary task, and so is anything else, and a request that fits two routines. In hands-free, on **Resume** and for an MCP client, only `run` and the name works.
+
+In **Live**, say "run my weekly report". A card shows the routine's name, its app and every step. Nothing runs until you press **Allow once**: saying yes is not enough, and saying anything, a new request, **Stop** or Esc twice closes the card. The steps then run one by one with the usual checks and questions, and stop at the first control that does not match; the companion says which step and how many ran. They count as one act for **Undo**. The routine's app must be the shared one or, on the whole desktop, the one in front. If it is not, Live tells you which app to open and does not switch for you. The voice service gets the names of the routines you could run there (for the shared app, or on the whole desktop for every app you have not hidden), whether a routine ran, how many steps, why it stopped (for example that it types into a search box) and the app to open. It never gets the steps or saved words from the routine; it still sees the screen you share. Live cannot record a routine, change a word in one, or run one in Guide or a dry run. On the whole desktop Live does not start a routine that types into a search box: choose its app from the app list and start Live again. There, a taskbar button with exactly the name of a missing control could be pressed instead; share the one app to rule that out.
+
+A word that a routine types into a search box can change from one time to the next. The save dialog says which one ("Ana can change each time"), and "search for Ben in customers" then offers the routine you saved as "search for Ana in customers". The limits: one word per blank, letters only, nothing private or risky and no word like "all" or "another"; the word you saved stands only once in the task; one app; Background or a dry run; and only an empty search box whose name starts with "Search" (or "Type here to search"). An address bar, a box in a dialog, a box that also does something else ("Search or start a new chat") and one with a private or risky word in its name offer no routine. If the box still holds text when the routine runs, it stops there. **Pressing Enter is not saved yet:** a task that pressed Enter to search offers no routine. It works where the results appear as you type, or with a button to press such as **Find**.
 
 ## Local MCP client
 
@@ -122,6 +128,19 @@ A coding agent or another program on this PC that speaks MCP can ask Jump Master
 The client has three tools: the status (app, mode and the last result, as text), run a task, and stop that task. Each task it asks for waits for your approval in Jump Master, like a task you typed, and the approval says an MCP client asked. Steps that need a separate approval are asked in Jump Master too; Guide and Dry run never click or type. The client cannot approve anything, change settings, read your keys, pick another app or mode, or see the screen; results are the outcome, the reply and any problem, with key-like text removed.
 
 Jump Master listens only on this PC (127.0.0.1), with a new random key each time you connect, kept in `%LOCALAPPDATA%\FreefallPC\mcp-endpoint.json` while connected. Disconnect, Stop, Esc twice, hiding the companion, opening the main window, another app or mode, locking or suspending the PC, closing Jump Master or turning the setting off disconnects it and removes the key. A program that sends a wrong key 5 times disconnects it too.
+
+## Due this week
+
+Jump Master can list what is due in the next seven days, read from the calendar link of Canvas. In Canvas, open **Calendar**, choose **Calendar Feed** and copy the link. In Jump Master, open **Workspace, Today, Due this week**, paste the link and press **Show what is due**. After that, `what is due this week` typed on the home screen opens the list too. No model and no key are needed.
+
+- Each item says its day, its time and its course. An item with no time is due that day: Canvas sends work due at 11:59 pm without a time. Times are in your PC's time zone. **Open** shows the item in your browser.
+- With a link saved, the home screen has one line, such as "3 due this week. Next: Problem set 4, tomorrow", in place of the second example. When some items could not be read, it says so.
+- The course site decides what its calendar holds. Work without a due date is not in it, and the list does not know what you have handed in. What the calendar does not call an assignment or due is shown as an event.
+- Events that repeat weekly are followed. Of any other repeating event only the first date can show, and the list says so.
+- The calendar is read when the list opens and every 30 minutes while Jump Master runs. If a read fails, the list says why and when it was last read. It is not kept when Jump Master closes.
+- Anyone with the link can read your calendar. It is encrypted on this PC with your keys and is sent to no one but its own site. Nothing on the list goes to a model: its window is left out of screen captures and closes when a task or Live shares a whole screen. **Remove link** deletes the link and the list. The link itself goes on working until the site gives you a new one.
+- The https link of another calendar, such as the secret iCal address in Google Calendar, works too. Times are read with the time zones the calendar describes. A time in a zone that neither it nor your PC describes is shown as written and marked **time zone not known**.
+- A link to an address inside a private network is not read, and neither is one that only works through a proxy.
 
 ## Marks and pinned answers
 
@@ -198,7 +217,7 @@ Choose Excel in **Local commands** and switch to Background or Drive. Type **“
 
 The practice window is **JumpMasterPractice.exe**, which comes with the installer and the portable ZIP.
 
-In the offline demo, leave the draft empty and choose **Try real controls**. Confirm to save Local commands and Guide as your defaults. You can change them in Settings. If you already use Local commands, choose **Open practice window**. Jump Master selects the sample process and fills in the first request. You still choose when to run it. Keep the sample visible beside Jump Master.
+In the offline demo, or with Local commands, leave the draft empty and choose **Open practice window**. In the demo, confirm to save Local commands and Guide as your defaults. You can change them in Settings. Jump Master selects the sample process and fills in the first request. You still choose when to run it. Keep the sample visible beside Jump Master.
 
 | Try this in Jump Master | What to look for |
 |---|---|
@@ -218,7 +237,7 @@ Windows English speech recognition runs locally. The provider gets accepted requ
 
 ## Drive
 
-**Drive** is the fourth mode. It moves your real mouse pointer and types with your real keyboard, on the whole desktop or in the one app you chose. A marker shows where the next click goes. The review window for a step that needs your approval does not take the focus from the app being driven. Sending, deleting, paying and entering a password still ask every time. Esc twice or Stop ends it. Use Drive for apps that Background cannot reach.
+**Drive** is the fourth mode. It moves your real mouse pointer and types with your real keyboard, on the whole desktop or in the one app you chose. A marker shows where the next click goes. The review window for a step that needs your approval does not take the focus from the app being driven. On the whole desktop an approved step goes only to the app that was in front when you were asked: if you switched to another, it is not sent, and Jump Master says so. Sending, deleting, paying and entering a password still ask every time. Esc twice or Stop ends it. Use Drive for apps that Background cannot reach.
 
 ## Live voice
 
@@ -238,7 +257,7 @@ Click **Live** on the home screen or in the companion, or press the talk shortcu
 
 ## Desks
 
-Choose a model, then open **Desks** from the home screen or tray. Write one question, list the items to research on separate lines and name the fields you want in the table. Each desk runs in its own signed-out copy of Microsoft Edge while you keep using your PC. Press **Esc** twice within a second to stop all desks.
+Choose a model, then type what you want looked up on the home screen, such as “hotel in Lisbon 12 to 15 February under $200 a night”. Press Enter, read what is shared and choose **Search the web**. The results come back as one table. To set up a search yourself, open **Desks** from the home screen or tray. Write one question, list the items to research on separate lines and name the fields you want in the table. Each desk runs in its own signed-out copy of Microsoft Edge while you keep using your PC. Press **Esc** twice within a second to stop all desks.
 
 After the searches finish, select **Show only results to review** to see failed searches and answers with missing or unmatched values. A reported gain of 12% needs review if the source shows −12%. Check the context even when a number matches.
 
@@ -271,7 +290,7 @@ Jump Master opens only an app the Start menu lists, by its name; a folder on thi
 - Ctrl + Enter runs your request. Press Stop, use the tray menu, or press Esc twice within a second during a real task, in any app or in Jump Master's own windows. One Esc in a text box that holds text closes nothing and clears nothing: press Esc again to close. Esc twice is not heard while an elevated window has focus. Use Stop in that case.
 - Hold the shortcut shown by the mic (Ctrl + Alt + Space, with V or F as fallback keys) or hold the dashboard mic button to dictate using the installed Windows desktop speech recognizer. Release, check the text, then run it. Windows needs a supported speech language and microphone access. Change the shortcut, enable local spoken replies, or opt into sign-in launch in Settings.
 - Minimize hides the window in the tray. Double-click the tray icon to reopen. Close the main window or choose Exit to quit.
-- Settings and keys are encrypted with Windows user data protection in %LOCALAPPDATA%\FreefallPC\settings.dat. To forget a provider key, clear it and save. To reset all settings, turn off sign-in launch, exit, and remove that file. The installer leaves preferences in place. Each task starts a new session and the activity feed is held in memory.
+- Settings and keys are encrypted with Windows user data protection in %LOCALAPPDATA%\FreefallPC\settings.dat. To forget a provider key, clear it and save. To reset all settings, turn off sign-in launch, exit, and remove that file, and settings.dat.previous if it is there. The installer leaves preferences in place. Each task starts a new session and the activity feed is held in memory.
 
 ## Updates
 
@@ -310,7 +329,7 @@ When you ask a task to take information from one app to another ("take the dates
 ## Limits
 
 - Background never moves your real mouse pointer; Drive does.
-- By default, Gemini Live gets the list of controls and can receive a picture if the list is empty or the app stops responding. **Follow visual changes** lets it receive pictures alongside the controls. OpenAI Realtime uses pictures.
+- By default, Gemini Live gets the list of controls and can receive a picture if the list is empty or the app stops responding, or if a document is open that the list cannot hold (Word, Excel, PowerPoint, a document whose text is longer than 200 characters, or a page with a Google Docs, Sheets or Slides title). **Follow visual changes** lets it receive pictures alongside the controls. OpenAI Realtime uses pictures.
 - Live voice sends your microphone audio to the Live service while a session is on. Hands-free requests and dictation send only the text Windows or the offline model makes of your speech.
 - Hands-free requests and dictation use Windows English speech recognition.
 - With speakers, the microphone is not sent while a Live reply plays. Wear headphones and turn on **Headphones: talk over the reply** (Settings, Live voice timing) to interrupt.
@@ -411,7 +430,7 @@ Under Workspace, choose **Files**. **Read into draft** reads a selected local UT
 
 The app takes an exclusive handle and checks the bytes against the preview. It stores a Windows-encrypted checkpoint before writing through that same handle. This is an in-place write. A power loss can leave a partial file. Keep separate backups. If the bytes no longer match, use **Open original as draft** to inspect and recover earlier text. **Preview restore** requires an exact match and creates another checkpoint. Recovery of the original is byte for byte. History holds up to 20 changes within the shared storage limit. Each stored change includes the path and both versions. **Clear file history** clears all checkpoints without altering any external files. Removing a note does not clear file history.
 
-Use ordinary files on a fixed local drive. The workspace refuses multiple hard links, reparse points, alternate streams and unsupported formats. A local folder can still sync through other software. Close other editors and check that you trust the destination folder.
+Use ordinary files on a fixed local drive. The workspace refuses multiple hard links, symbolic links and junctions, files that are only online, alternate streams and unsupported formats. Files that OneDrive keeps on this PC work. A local folder can still sync through other software. Close other editors and check that you trust the destination folder.
 
 ### Project recall
 
@@ -553,18 +572,18 @@ omits the original formatting. No printer or document editor is used.
 
 ### Dictate a question or interrupt a reply
 
-Choose **Dictate** in Ask or **Ask in your words**. Windows English speech
+Choose **Dictate** in Ask or **Ask a local model**. Windows English speech
 recognition listens for one question for up to 12 seconds. A recognized
 phrase replaces the draft. Check it before pressing **Try** or **Ask model**.
 Dictation alone cannot send a request or approve a change. Typing, switching
 apps, **Stop** or Esc cancels the microphone. Dictating while waiting for a
 model stops that request first. A late reply cannot replace the new draft.
 
-### Ask in your words
+### Ask a local model
 
 **Try** still runs the built-in previews without a model. For other questions,
 set up Ollama or LM Studio on this PC and select a local model in Settings.
-Choose **Ask in your words** from Ask, a chart or a budget. Check the service
+Choose **Ask a local model** from Ask, a chart or a budget. Check the service
 and expand the material before choosing **Ask model**. Each request sends
 the displayed snapshot, your question and up to four previous turns from
 this dialog to that loopback service. Check its retention and forwarding

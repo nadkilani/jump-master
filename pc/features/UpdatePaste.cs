@@ -16,7 +16,7 @@ partial class Desktop {
     }
 
     void OpenUpdatePaste(){
-        if(savingUpdate || !UpdateReviewAllowed())return;
+        if(UpdateMustWait())return;
         int startedIn=epoch;
         if(updatePasteWindow!=null){
             if(updatePasteWindow.WindowState==WindowState.Minimized)updatePasteWindow.WindowState=WindowState.Normal;

@@ -60,6 +60,14 @@ partial class Desktop {
             Snapshot("question-short-caption",page);
             page.Content=new ArrivalView();
             Snapshot("arrival-rehearsal",page);
+            // The plan, each slider, the tick box and the request sit 12 below what is above them.
+            ExpectRowGap(TextIn(page,t=>t.Contains(" at the main entrance. ")),TextIn(page,t=>t=="Main entrance"),"Main entrance");
+            Func<string,Slider> dial=name=>FindAll<Slider>(page).First(s=>AutomationProperties.GetName(s).StartsWith(name));
+            ExpectRowGap(dial("Second bus delay"),TextIn(page,t=>t.StartsWith("People per bus")),"People per bus");
+            ExpectRowGap(dial("People per bus"),TextIn(page,t=>t.StartsWith("Admissions per minute")),"Admissions per minute");
+            ExpectRowGap(dial("Admissions per minute"),FindAll<CheckBox>(page).First(),"Use the side entrance");
+            ExpectRowGap(ButtonIn(page,"Clear walkway"),TextIn(page,t=>t=="Change the rehearsal"),"Change the rehearsal");
+            ExpectBeside(FindAll<TextBox>(page).First(t=>t.IsVisible),ButtonIn(page,"Try"),"Try");
         }finally{page.Close();}
         return Task.FromResult(0);
     }

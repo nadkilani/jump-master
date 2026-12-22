@@ -1,8 +1,10 @@
 """Per-run bridge from the streaming planner to an acknowledging client."""
 
 import base64
+import asyncio
 import math
 import re
+import time
 import uuid
 from contextlib import suppress
 from io import BytesIO
@@ -11,7 +13,7 @@ from PIL import Image
 from .. import draw
 from ..act.quartz import DryRunBackend
 from ..act.executor import Executor, ExecResult
-from ..brain.loop import NO_ACKNOWLEDGEMENT, STOPPED_BEFORE_SEND, Brain
+from ..brain.loop import FOCUS_CHANGED, NO_ACKNOWLEDGEMENT, STOPPED_BEFORE_SEND, Brain
 from ..clock import ActionTiming
 from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Command, describe_command, parse_line
 from ..elements import _clean_text
@@ -19,7 +21,19 @@ from ..platforms import resolve_platform
 from ..act.events import sync_held
 from ..act.keys import normalize_key
 from ..redact import redact
-from ..safety.gate import MODIFIER_KEYS, SafetyGate, Verdict, _unside
+from ..safety.gate import (
+    MODIFIER_KEYS,
+    WINDOWS_EDITOR_APPS,
+    SafetyGate,
+    Verdict,
+    _unside,
+    is_focus_key,
+    may_open_late,
+    presses_focus,
+    rests_on_document,
+    secure_field,
+    windows_app,
+)
 from ..tasks.routines import Recording
 
 
@@ -125,6 +139,13 @@ def _reported_name(name: str) -> str:
 RECHECK_REASON = "this step may already have run before the task was changed"
 
 
+def keys_bound(s) -> bool:
+    """Keys go to the target app's process only: Background mode with a target
+    app, or Private capture. In Drive with Screen capture they go to whatever
+    is in front, target app or not."""
+    return bool(s.target_app) and (s.mode == "background" or bool(s.private_capture))
+
+
 class WireGate(SafetyGate):
     def __init__(self, session, decider):
         self.s = session
@@ -148,6 +169,11 @@ class WireGate(SafetyGate):
 
         self.held = session.held
         self.line = session.typed_line
+        self.asked_in = None  # the app in front when the person was asked about this line
+
+    @property
+    def one_app(self) -> bool:
+        return keys_bound(self.s) and not self.s.local
 
     def reported_held(self) -> set[str]:
         """Keys the client says are down (client.state `held`), named as the
@@ -197,6 +223,7 @@ class WireGate(SafetyGate):
     async def ask(self, cmd, verdict):
         s = self.s
         key = uuid.uuid4().hex
+        self.asked_in = await self._app_in_front()
         await s.label("Waiting for you")
         # A floor on the target names what the line lands on: `press space
         # (button "Delete selected")`, `press #2 (button "OK" in dialog ...)`.
@@ -219,6 +246,20 @@ class WireGate(SafetyGate):
         )
         await s.label("Working")
         return approved is True
+
+    async def _app_in_front(self) -> str | None:
+        """On the whole desktop, the app the client reports in front, once a report
+        came after the last line that may have brought another one there. None when
+        a target app takes the input, or when it cannot be told."""
+        s = self.s
+        until = time.monotonic() + FRONT_WAIT_S
+        while not s.local and not s.target_app and isinstance(app := s.state.get("frontmost_bundle"), str):
+            if s.state_t >= s.focus_moved_t + FOCUS_REPORT_LAG_S:
+                return app
+            if time.monotonic() >= until or s.stopping:
+                break
+            await asyncio.sleep(0.05)
+        return None
 
     async def finalize(self, cmd, v):
         v = self.ordered_verdict(cmd, v)
@@ -318,6 +359,10 @@ class WireSink(Executor):
         # last await before a line is posted.
         self.stopping = lambda: False
         self.releasing = lambda: False
+        # The brain's last look at the keyboard focus before a line is posted
+        # (SessionBrain sets both): wait for the report, then compare.
+        self.settle_focus = None
+        self.focus_changed = lambda: False
 
     async def execute(self, cmd, frame):
         s = self.s
@@ -370,6 +415,8 @@ class WireSink(Executor):
                 # The line took the gate's fast path: no click or keys at the
                 # element's centre if AX focus fails (ax_focus_failed).
                 item["ax_only"] = True
+        if self.settle_focus is not None:
+            await self.settle_focus()
         decided = s.clock.now()
         await s.label("Working")
         if self.stopping():
@@ -379,6 +426,10 @@ class WireSink(Executor):
             # A hold can arrive during the gate, confirmation or label. Even
             # after recovery this line still belongs to its pre-hold frame.
             return ExecResult(cmd, error=s.held_message())
+        if self.focus_changed():
+            # Judged for another window or control than the one these keys
+            # would reach now. Nothing awaits between this and the post.
+            return ExecResult(cmd, error=FOCUS_CHANGED)
         s.sent_cmd_id = s.cmd_id
         reply = await s.request(s.cmd_id, "computer.commands", 30, cmds=[item])
         if reply is None:
@@ -449,6 +500,9 @@ RECOVERY_HINTS = {
     "network path or another kind of link.",
     "open_unavailable": "this session cannot open apps, folders or links. Do the task in the shared app, or "
     "tell the user with say what to open.",
+    # A desk's browser (clients/windows/src/desk.rs): a site that is down or slow is no reason to end the task.
+    "page_not_opened": "the page did not open: the address may be wrong, or the site down or slow. Open it once "
+    "more, or go on with another page. Never say what was on a page that did not open.",
     # Windows keys: "delete" means Backspace in some places and Delete in others.
     "ambiguous_key": "write backspace to remove the character before the cursor, or del for the one after it.",
 }
@@ -463,6 +517,15 @@ FOCUS_REPORT_LAG_S = 0.2
 # How long a Space, Return or spaced text whose focus is unknown waits for the
 # client's next focus report before it asks (Brain._with_fresh_focus).
 FOCUS_WAIT_S = 3.0
+# How long a line the person was asked about waits for the app it was asked in to
+# be in front again (Jump Master's own window may be there for a moment).
+FRONT_WAIT_S = 2.0
+# A dialog a key opened (F12, Ctrl+P) is taken to have the focus in a report
+# that came this long after the key; the client's last one comes at 1.2 s.
+OPENS_LATE_S = 1.0
+FRONT_CHANGED = "another app came to the front, so it was not sent"
+# In every mode, unlike RECOVERY_HINTS: the brain itself held the line back.
+FRONT_HINT = "look at the screenshot for the app in front now and decide again; the user is asked again if needed."
 
 
 def _cmd_serial(cmd_id) -> int:
@@ -477,6 +540,13 @@ def recoverable(error, mode):
     if not isinstance(error, str) or mode not in ("background", "dry-run"):
         return None
     return RECOVERY_HINTS.get(error.split(":")[0].strip())
+
+
+def unposted(error) -> bool:
+    """Whether this client refusal says for certain, in any mode, that nothing was
+    posted. Not `off_target_window` or `bad_command`: both can end a line half typed."""
+    code = error.split(":")[0].strip() if isinstance(error, str) else ""
+    return code in RECOVERY_HINTS or code == "no_frame_mapping"
 
 
 _ERROR_CODE = re.compile(r"^([a-z][a-z0-9_]{0,63}):")
@@ -526,12 +596,17 @@ def client_to_session(at, frame):
     return at + (frame.t - client_ts)
 
 
+def _same_element(a: dict, b: dict) -> bool:
+    return all((a.get(k) or None) == (b.get(k) or None) for k in ("role", "title", "dialog"))
+
+
 class SessionBrain(Brain):
     executor: WireSink
     recording: Recording | None = None
     _recoveries = 0
     stops_on_refused_line = False  # _dispatch below stops or recovers on each line
     state_hint_index: int | None = None
+    in_place = None  # a routine's own check that its app takes the input, read right before each line is sent
 
     def turn_hints(self) -> list[str]:
         hints = self.hints.copy()
@@ -544,6 +619,26 @@ class SessionBrain(Brain):
         if isinstance(self.executor, WireSink):
             self.executor.stopping = self._stopping
             self.executor.releasing = lambda: self._releasing
+            self.executor.settle_focus = self._settle_focus
+            self.executor.focus_changed = self._focus_changed
+
+    async def _still_in_front(self, cmd):
+        """On the whole desktop a line lands in the app in front, and the person may
+        have switched while the question was open: it is sent only to the app it was
+        asked in. An app nobody could name when it was asked is not checked."""
+        s = self.executor.s
+        if s.local:
+            return await super()._still_in_front(cmd)
+        asked, self.gate.asked_in = getattr(self.gate, "asked_in", None), None
+        in_place = self.in_place or (lambda: asked is None or s.state.get("frontmost_bundle") == asked)
+        if cmd.verb in ("open", "release"):
+            return None
+        until = time.monotonic() + FRONT_WAIT_S
+        while not in_place() and not self.executor.stopping():
+            if time.monotonic() >= until:
+                return FRONT_CHANGED
+            await asyncio.sleep(0.05)
+        return None
 
     def frontmost_app(self):
         """The client's last report (client.state); None in Private mode when
@@ -562,8 +657,70 @@ class SessionBrain(Brain):
         target's pid there). In Drive with Screen capture, or without a
         target, keys follow the app in front or the app last pointed at, and a
         click on a covered part of a window moves them."""
+        return keys_bound(self.executor.s)
+
+    def _keys_app(self) -> str | None:
+        """The app key lines go to, as the client names it. A Windows client
+        bound to one app names none in client.state (it is always that one:
+        its keys and its focus report reach no other process), so that app's
+        own name counts there if it is Word; without it every Return in a
+        shared Word asked. Every other shared app asks as before (a file open
+        in Notepad may be a script, and its window's title is not sent)."""
         s = self.executor.s
-        return bool(s.target_app) and (s.mode == "background" or bool(s.private_capture))
+        app = s.state.get("frontmost_bundle")
+        if app is None and keys_bound(s) and resolve_platform(s.platform) == "windows":
+            app = s.target_app if windows_app(s.target_app) == "winword" else None
+        return app if isinstance(app, str) and len(app) <= 255 else None
+
+    def _dialog_may_be_opening(self, app: str) -> bool:
+        """A line that can open a menu or a dialog (may_open_late) went to this
+        document or editor app, and what the client says has the focus may be
+        from before it opened: for the rest of that turn, and after it until a
+        report came OPENS_LATE_S later."""
+        s = self.executor.s
+        if resolve_platform(s.platform) != "windows" or windows_app(app) not in WINDOWS_EDITOR_APPS:
+            return False
+        return self._opens_late or getattr(s, "state_t", 0.0) < getattr(s, "opens_late_t", 0.0) + OPENS_LATE_S
+
+    async def _settle_focus(self):
+        """Before a line that may run only because it lands in a document
+        (rests_on_document): wait for the report read after the last command
+        sent, as for an unknown focus (`_with_fresh_focus`)."""
+        if self._judged is None or not rests_on_document(*self._judged, self.gate.platform):
+            return
+        s = self.executor.s
+        until = time.monotonic() + self.focus_wait_s()
+        while time.monotonic() < until and not self.executor.stopping():
+            f = s.state.get("ax_focus")
+            if not isinstance(f, dict) or _cmd_serial(f.get("after_cmd")) == _cmd_serial(s.sent_cmd_id):
+                return
+            await asyncio.sleep(0.05)
+
+    def _focus_changed(self):
+        """Whether a Space, Return or typed text about to be posted would land
+        elsewhere than where it was judged to, as far as the client has
+        reported. A line that rests on being in a document needs a report read
+        after the last command sent that names that document and app; any
+        other line is judged again when a report names something new."""
+        if self._judged is None:
+            return False
+        cmd, targets, app = self._judged
+        if cmd.verb != "type" and not is_focus_key(cmd):
+            return False  # `type #N` goes to an element the client reads again itself
+        now = self.client_focus()
+        known = now is not None and any(_same_element(now, t) for t in targets)
+        if not presses_focus(cmd):  # one word: only a password field matters
+            return now is not None and secure_field(now) and not known
+        if rests_on_document(cmd, targets, app, self.gate.platform):
+            return not known or self._fresh_app() != app
+        front = self.executor.s.state.get("frontmost_bundle")
+        if app is not None and isinstance(front, str) and front != app:
+            return True
+        if now is None:
+            # Nothing has the focus now, and it was judged on a report (an
+            # element of the table, where a click put the focus, has a place).
+            return any("x" not in t for t in targets) and self.focus_reported()
+        return not known
 
     async def front_bundle(self):
         """The bundle id the client reports for the app input goes to
@@ -574,8 +731,8 @@ class SessionBrain(Brain):
         to Slack (a move or scroll does not mark focus as moved). No report
         that fresh: None, and Return asks."""
         s = self.executor.s
-        bundle = s.state.get("frontmost_bundle")
-        if not isinstance(bundle, str) or len(bundle) > 255 or self.client_focus() is None:
+        bundle = self._keys_app()
+        if bundle is None or self.client_focus() is None or self._dialog_may_be_opening(bundle):
             return None
         focus = s.state.get("ax_focus")
         if not isinstance(focus, dict) or _cmd_serial(focus.get("after_cmd")) != s.serial:
@@ -656,9 +813,12 @@ class SessionBrain(Brain):
         """front_bundle for a line about to go out: the app named by a report
         whose focus was read after the last command the client was sent ran
         (`sent_cmd_id`; the line being checked already has its own id)."""
+        return self._fresh_app()
+
+    def _fresh_app(self) -> str | None:
         s = self.executor.s
-        bundle = s.state.get("frontmost_bundle")
-        if not isinstance(bundle, str) or len(bundle) > 255 or self.client_focus() is None:
+        bundle = self._keys_app()
+        if bundle is None or self.client_focus() is None or self._dialog_may_be_opening(bundle):
             return None
         focus = s.state.get("ax_focus")
         if not isinstance(focus, dict) or _cmd_serial(focus.get("after_cmd")) != _cmd_serial(s.sent_cmd_id):
@@ -691,6 +851,9 @@ class SessionBrain(Brain):
         try:
             await super()._dispatch(cmd, timing, frame, assessment, plan)
         finally:
+            seen = cmd.args.get("element") or next(iter((plan or {}).get("targets") or []), None)
+            if may_open_late(cmd, seen, self.gate.one_app) and s.sent_cmd_id == s.cmd_id:
+                s.opens_late_t = time.monotonic()
             if preview and s.sent_cmd_id != s.cmd_id:
                 # It showed where it would act but never went out (blocked,
                 # declined, stale target, repeat guard, stopped): the client
@@ -719,9 +882,13 @@ class SessionBrain(Brain):
             if error == "stale_target":
                 if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
                     self.killswitch.trigger(f"{stop_reason(cmd, timing.extra)} and no fresh frame arrived")
-            elif (hint := recoverable(error, s.mode)) and self._recoveries < MAX_RECOVERIES:
-                # The client refused the line and posted nothing: tell the
-                # planner why and let it try another way on the next turn.
+            elif (
+                hint := FRONT_HINT
+                if error == FRONT_CHANGED and s.sent_cmd_id != s.cmd_id
+                else recoverable(error, s.mode)
+            ) and self._recoveries < MAX_RECOVERIES:
+                # Nothing was posted: tell the planner why and let it try
+                # another way on the next turn.
                 self._recoveries += 1
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             else:

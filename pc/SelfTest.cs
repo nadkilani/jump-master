@@ -124,15 +124,16 @@ partial class Desktop {
 
         // The single-use review of one action (Session.cs): one filled button, and declining closes it.
         var region=json.Deserialize<Dictionary<string,object>>("{\"region\":[110.0,120.0,440.0,200.0]}");
-        ReviewAction("Fixture","Send draft\n\nVisible fields\nrecipient@example.test","test",(System.Collections.IList)region["region"]);
+        ReviewAction("Fixture","Send draft\n\nVisible fields\nTo: recipient@example.test","test",(System.Collections.IList)region["region"]);
         await Settle();
         string reviewName=Theme.Look+"-"+Theme.Current.Name+"-review";
         Snapshot(reviewName,actionReview);
         int reviewFilled=FindAll<Button>(actionReview).Count(b=>b.IsVisible && Ui.Filled(b));
         if(reviewFilled!=1)throw new Exception(reviewName+": "+reviewFilled+" filled buttons in view, want 1");
+        if(FindAll<Button>(actionReview).Single(b=>b.IsDefault).Content as string!="Decline")throw new Exception("Enter does not decline a review");
         // The heading is the step as a question; the fields stay under it; the note says what doing nothing does.
         var reviewTexts=FindAll<TextBlock>(actionReview).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
-        if(!reviewTexts.Contains("Send draft?") || !reviewTexts.Contains("Visible fields\nrecipient@example.test") ||
+        if(!reviewTexts.Contains("Send draft?") || !reviewTexts.Contains("Visible fields\nTo: recipient@example.test") ||
            !reviewTexts.Any(t=>t.EndsWith("If you do nothing, this is declined in "+ReviewSeconds+" seconds.")) ||
            FindAll<Button>(actionReview).Count(b=>b.IsVisible)!=3 ||
            new[]{"Stop task","Decline","Allow once"}.Any(label=>!reviewTexts.Contains(label)))
@@ -169,10 +170,10 @@ partial class Desktop {
             if(!cancelled || Busy)throw new Exception("Stop failed");
             await Run();
             if(!finished || failed)throw new Exception("Demo failed after a stop");
-            // Done goes back to the first screen.
+            // Add your key goes back to the first screen.
             Go.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Settle();
-            if(!KeyBlock.IsVisible || GoText.Text!="Get a free key" || activity)throw new Exception("Done after the demo did not go back to the first screen");
+            if(!KeyBlock.IsVisible || GoText.Text!="Get a free key" || activity)throw new Exception("Add your key after the demo did not go back to the first screen");
             await LookPillStates();
         }else{
             var pending=Run();
@@ -207,15 +208,19 @@ partial class Desktop {
     }
 
     // A finished demo replaces the key screen: its heading, button and field are gone, the
-    // task field too (Done is the next step), and the activity reads from its first rows:
+    // task field too (adding a key is the next step), and the activity reads from its first rows:
     // at least the first two are whole inside the visible part of the list.
     void DemoResultShown(){
-        if(KeyBlock.IsVisible || Headline.Text!="Demo finished" || GoText.Text!="Done" || !Scroll.IsVisible || Clear.IsVisible)
+        if(KeyBlock.IsVisible || Headline.Text!="Demo finished" || GoText.Text!="Add your key" || !Scroll.IsVisible || Clear.IsVisible)
             throw new Exception("home-done: the key screen stays above the demo's result ("+Headline.Text+", "+GoText.Text+")");
         if(TaskField.Visibility==Visibility.Visible)throw new Exception("home-done: the task field is shown under the demo's result");
         win.UpdateLayout();
         var rows=Feed.Children.OfType<FrameworkElement>().Where(r=>r.Visibility==Visibility.Visible).Take(2).ToList();
         if(rows.Count<2)throw new Exception("home-done: the demo left fewer than two activity rows");
+        if(resultLine.IsVisible)throw new Exception("home-done: a line repeats what the heading and the rows say: "+resultLine.Text);
+        double end=rows[0].TranslatePoint(new Point(rows[0].ActualWidth,0),Scroll).X;
+        if(Scroll.ComputedVerticalScrollBarVisibility==Visibility.Visible && end>Scroll.ViewportWidth-Theme.S2+0.5)
+            throw new Exception("home-done: the rows end at "+end+", against the scroll bar at "+Scroll.ViewportWidth);
         foreach(var row in rows){
             double top=row.TranslatePoint(new Point(),Scroll).Y, bottom=top+row.ActualHeight;
             if(top<-0.5 || bottom>Scroll.ViewportHeight+0.5)
@@ -392,6 +397,17 @@ partial class Desktop {
         }
     }
 
+    // The same state in the dark and the light palette, for windows the two passes do not open.
+    async Task LookBoth(string state,Window window,int budget,bool idle,FrameworkElement[] live){
+        string first=Theme.Current.Name;
+        try{
+            foreach(var palette in new[]{"dark","light"}){
+                Theme.Use(palette);await Settle();
+                Look(state,window,budget,idle,live);
+            }
+        }finally{Theme.Use(first);}
+    }
+
     // The pill (Companion.cs ShowWorkBar): a capsule 48 high and 240 to 420 wide, no filled
     // button (Stop and End are quiet outlined buttons at least 32 high), the word budget, and
     // the signal colour only on the meter or the state dot, and only while something is live.
@@ -408,6 +424,13 @@ partial class Desktop {
             throw new Exception(name+": the pill is "+card.ActualWidth+" wide, not "+Theme.PillMinWidth+" to "+Theme.PillMaxWidth);
         if(Math.Abs(card.ActualHeight-Theme.PillHeight)>0.5 || Math.Abs(card.CornerRadius.TopLeft-card.ActualHeight/2)>0.5)
             throw new Exception(name+": the pill is not a capsule "+Theme.PillHeight+" high: "+card.ActualHeight);
+        // The line has the whole width its text needs: nothing that would fit ends in an ellipsis.
+        if(workLine.IsVisible){
+            var whole=new TextBlock{Text=workLine.Text,FontFamily=workLine.FontFamily,FontSize=workLine.FontSize,FontWeight=workLine.FontWeight};
+            whole.Measure(new Size(Double.PositiveInfinity,Double.PositiveInfinity));
+            double given=System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(workWords).Width-workWords.Margin.Left-workWords.Margin.Right;
+            if(given<whole.DesiredSize.Width)throw new Exception(name+": the pill gives \""+workLine.Text+"\" "+given+" of the "+whole.DesiredSize.Width+" it needs");
+        }
         double middle=card.TranslatePoint(new Point(card.ActualWidth/2,0),bubble).X;
         if(Math.Abs(middle-bubble.ActualWidth/2)>1)throw new Exception(name+": the pill is not centred in its window");
         foreach(var b in new[]{workEnd,workMute,workUndo,workResume})
@@ -491,6 +514,11 @@ partial class Desktop {
     static void ExpectRowGap(FrameworkElement upper,FrameworkElement lower,string what){
         double gap=GapBelow(upper,lower);
         if(gap<Theme.S3-0.5)throw new Exception(what+" is "+gap.ToString("0.#")+" below the line above it, want "+Theme.S3);
+    }
+    // Two controls on one line, the second 8 or more to the right of the first.
+    static void ExpectBeside(FrameworkElement left,FrameworkElement right,string what){
+        double gap=right.TranslatePoint(new Point(),left).X-left.ActualWidth;
+        if(gap<Theme.S2-0.5)throw new Exception(what+" is "+gap.ToString("0.#")+" to the right of the control before it, want "+Theme.S2);
     }
     // The visible text block with these words, or the field it labels.
     static TextBlock TextIn(DependencyObject root,Func<string,bool> words){

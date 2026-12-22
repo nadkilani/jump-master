@@ -37,10 +37,25 @@ sealed class ReportWatch {
         }
     }
 
-    static string Short(string s){
+    static string Short(string s,int start=0){
+        if(start>0)s="…"+s.Substring(start);
         if(s.Length>140)s=s.Substring(0,Char.IsHighSurrogate(s[139])?139:140)+"…";
+        return Visible(s);
+    }
+    static string Visible(string s){
         return new string(s.Select(c=>Char.IsControl(c) || Char.GetUnicodeCategory(c)==
             System.Globalization.UnicodeCategory.Format?' ':c).ToArray());
+    }
+    static string Words(string s){return String.Join(" ",Visible(s).Split((char[])null,StringSplitOptions.RemoveEmptyEntries));}
+    // Both versions from a little before the first place they look different, so the edit itself is on screen.
+    static string Edit(string old,string value){
+        if(Words(old)==Words(value))return "Only spaces or hidden characters changed: "+Short(value);
+        string a=Visible(old),b=Visible(value);
+        int at=0,most=Math.Min(a.Length,b.Length);
+        while(at<most && a[at]==b[at])at++;
+        int start=Math.Max(a.Length,b.Length)<=140 || at<=100?0:at-60;
+        if(start>0 && Char.IsLowSurrogate(a[start]))start--;
+        return Short(old,start)+"  →  "+Short(value,start);
     }
     void Difference(Dictionary<string,string> before,Dictionary<string,string> after,CancellationToken stop){
         Changes.Clear();
@@ -55,7 +70,7 @@ sealed class ReportWatch {
             else continue;
             after.TryGetValue(key,out value);
             if(Changes.Count<25)Changes.Add(new KeyValuePair<string,string>(Short(key),
-                old==null?"Added    "+Short(value):value==null?"Removed    "+Short(old):Short(old)+"  →  "+Short(value)));
+                old==null?"Added    "+Short(value):value==null?"Removed    "+Short(old):Edit(old,value)));
         }
         Headline=Ui.Facts(edited==0?"":edited+" changed",added==0?"":added+" added",removed==0?"":removed+" removed");
         if(Headline=="")Headline="No visible text changes";
@@ -82,12 +97,19 @@ sealed class ReportWatch {
             var book=ProjectEvidence.Read(version,stop);
             if(book.Sheets.Count==0 || book.Skipped.Count!=0 || book.Partial.Count!=0)
                 throw new InvalidDataException();
+            int room=48000000;
             foreach(var sheet in book.Sheets)foreach(var cell in sheet.Cells){
                 stop.ThrowIfCancellationRequested();
                 if(cell.Hidden)continue;
                 string key=sheet.Name+" / "+cell.Address;
                 if(rows.ContainsKey(key) || rows.Count>=50000)throw new InvalidDataException();
-                rows.Add(key,(cell.Formula==null?"":"="+cell.Formula+"   ")+cell.Value);
+                string value=cell.FullValue;
+                if(cell.Formula!=null){
+                    // A shared formula is written once: the cells that follow it carry a copy in Formula.
+                    value="="+(cell.FullFormula==""?cell.Formula:cell.FullFormula)+"   "+value;
+                    if((room-=value.Length)<0)throw new InvalidDataException();
+                }
+                rows.Add(key,value);
             }
             if(rows.Count==0)throw new InvalidDataException();
             var issues=WorkbookAudit.Review(book,stop);
@@ -125,6 +147,8 @@ sealed class ReportWatch {
             return report;
         }catch(FileNotFoundException){
             candidate=null;return "Waiting for the selected file to appear.";
+        }catch(OnlineOnlyException e){
+            candidate=null;return e.Message;
         }catch(InvalidDataException){
             candidate=null;return "Check the file format and size. The limit is 8 MB and 50,000 lines or visible cells.";
         }catch(DecoderFallbackException){

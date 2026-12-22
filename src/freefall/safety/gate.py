@@ -69,6 +69,7 @@ from ..commands import (
     element_describe,
     element_dialog,
     element_name,
+    element_role,
     element_names,
     quote,
 )
@@ -1415,6 +1416,23 @@ def element_surroundings(el: dict) -> list[str]:
     return out
 
 
+# Word's page as the Windows client names it. The search boxes and address
+# lines of Word's own dialogs can be documents too ("Find what:"), so the role
+# is not enough; a page with any other name (another language) asks.
+WORD_PAGE = re.compile(r"(?i)^page \d+ content$")
+
+
+def word_page(el: dict) -> bool:
+    """The page of a Word document, in no dialog."""
+    names = element_names(el)
+    return (
+        str(el.get("role") or "") == "document"
+        and bool(names)
+        and all(WORD_PAGE.match(n) for n in names)
+        and not element_dialog(el)
+    )
+
+
 def editor_text_area(el: dict, app: str | None, platform: str | None = None) -> bool:
     """A multi-line text area or document where Return starts a new line:
     in a document app (`app` is its bundle id, on Windows its process name),
@@ -1462,6 +1480,50 @@ def return_may_send(el: object, app: str | None = None, platform: str | None = N
     return not editor_text_area(el, app, platform)
 
 
+def writes_document(cmd: Command, targets: Sequence[dict], app: str | None, platform: str | None) -> bool:
+    """Plain text typed into the page of a Word document on Windows: every
+    element it may land on is that page, and the text holds no control
+    character but line breaks. Nothing in it can send, pay or delete.
+
+    Word only. A file open in Notepad may be one that runs (x.bat), and the
+    client does not send the window's title, so nobody here can tell; a line
+    typed in Excel may be a formula that sends (=WEBSERVICE)."""
+    if platform != "windows" or cmd.verb != "type" or windows_app(app) != "winword":
+        return False
+    return bool(targets) and all(word_page(el) for el in targets) and leaves_field_at(cmd.args["text"]) < 0
+
+
+def rests_on_document(cmd: Command, targets: Sequence[dict], app: str | None, platform: str | None) -> bool:
+    """A Space, Return or text on Windows that may run only because it lands
+    in the document of `app`: anywhere else the same line asks."""
+    if platform != "windows" or not presses_focus(cmd):
+        return False
+    return any(editor_text_area(el, app, platform) for el in targets)
+
+
+def may_open_late(cmd: Command, target: object = None, one_app: bool = False) -> bool:
+    """A line that can open a menu or a dialog the client's next focus report
+    may come too early to show: Alt, a function key, a chord with Ctrl or Alt
+    (F12 and Ctrl+P in Word), or a click or press on anything but text.
+    `target` is the element it lands on. When that is unknown it counts only
+    where the session is bound to one app (`one_app`), as line breaks run
+    there without a look at the window in front."""
+    pressed = cmd.verb in ("click", "el_press", "drag", "double") or (
+        cmd.verb == "release" and cmd.args.get("key") in ("mouse", "all")
+    )
+    if pressed:
+        if not isinstance(target, dict):
+            return one_app
+        return element_role(target) not in ("field", "document") or (one_app and cmd.verb == "double")
+    if cmd.verb == "press":
+        keys = set(cmd.args["keys"])
+    elif cmd.verb == "hold":
+        keys = {cmd.args.get("key")}
+    else:
+        return False
+    return bool(keys & {"option", "control"}) or any(re.fullmatch(r"f\d+", str(k)) for k in keys)
+
+
 def is_focus_key(cmd: Command) -> bool:
     """`press` or `hold` of Space or Return: it presses whatever has focus."""
     if cmd.verb == "press":
@@ -1471,6 +1533,9 @@ def is_focus_key(cmd: Command) -> bool:
 
 MODIFIER_KEYS = {"cmd", "control", "option", "shift", "fn"}
 CHORD_MODIFIERS = {"cmd", "control", "option"}
+
+
+MULTILINE_REASON = "multiline text presses Return"
 
 
 def has_line_break(text: str) -> bool:
@@ -1700,6 +1765,115 @@ PRICE = re.compile(r"[$€£¥]\s?\d|\d(?:[\d.,]*\d)?\s?(?:[$€£¥]|(?:usd|eur
 _PRESS_ROLES = ("button", "menuitem", "menubaritem")
 
 
+# Whole names of things to press that order, subscribe, book, hand in, wipe or
+# switch the PC off. The words mean something else inside a longer name ("Order history",
+# "How to subscribe") or on something else (a column "Order"), so the whole
+# name must match, and only the name that shows, not an id or a help text.
+PRESS_NAMES = re.compile(
+    r"(?:(?:re-?|pre-?|complete |finish )?order(?: now| again)?|(?:re)?subscribe(?: now| to \S.*)?|"
+    r"start (?:(?:my|your|a|the) )?(?:\S+ ){0,2}trial|(?:book|reserve|rent) (?:it|now)|reserve|"
+    r"empty (?:the )?(?:recycle bin|trash|bin)|overwrite(?: \S.*)?|replace the files? in the destination|"
+    r"factory reset|reset (?:this |your )?(?:pc|computer|device)|erase all .*|"
+    r"(?:update and )?(?:shut ?down|restart)(?: now)?(?: (?:this |your )?(?:pc|computer|device))?|"
+    # Travel and restaurants: takes, completes or cancels a booking. "Book" alone is a tab on
+    # an airline's page and "Book a table" opens a form, so neither asks here.
+    r"(?:book|reserve) (?:this|my|your|the|with) \S.*|i['’]ll reserve|request to book|"
+    r"(?:complete|finish|finali[sz]e|make|place)(?: (?:my|your|the|this))? (?:booking|reservation)|"
+    r"cancel(?: (?:my|your|the|this))? (?:booking|reservation|trip|flight|stay|appointment)|"
+    r"join(?: the)? wait ?list|"
+    # Coursework: hands work in, starts a test that may be timed, or changes who is in a course.
+    r"(?:turn|hand)(?: it| this)? in|un-?submit|"
+    r"(?:take|start|begin)(?: (?:the|this|my|your))? (?:quiz|exam|test|midterm|final)(?: now)?|"
+    r"(?:drop|leave|un-?enrol?l from)(?: (?:the|this))? course|enrol?l(?: now| in (?:the |this )?course)?|"
+    # Google Drive opens a file to everyone as soon as "Anyone with the link" is chosen
+    # (press_name takes a last word "link" for the kind of control).
+    r"anyone with the(?: link)?)[.…!]*",
+    re.I,
+)
+# "control": found only in the picture and named by the model, "the Restart button".
+_NAMED_ROLES = (*_PRESS_ROLES, "link", "control")
+_NAMED_AS = re.compile(r"^the |(?<=\S) (?:button|link|menu item)$", re.I)
+
+
+def press_name(el: object) -> bool:
+    """Something to press whose whole visible name is in PRESS_NAMES."""
+    if not isinstance(el, dict) or str(el.get("role") or "").lower().removeprefix("ax") not in _NAMED_ROLES:
+        return False
+    name = " ".join(normalize(element_name(el)).split())
+    return bool(PRESS_NAMES.fullmatch(_NAMED_AS.sub("", name)))
+
+
+# What the offline check may judge by its name alone, whatever words the task has.
+# Fields and pages: what is written there is read as part of the step. Not one for a card, an
+# account or a code: many of those go off by themselves at the last digit.
+_FIELDS = frozenset({"field", "document", "combobox", "textfield", "textarea", "searchfield"})
+_NUMBERS = re.compile(
+    r"\b(?:cards?|cv[vc]2?|csc|iban|bic|swift|routing|sort code|accounts?|amount|expir\w*|codes?|otp|pin|pass\w*|ssn|"
+    r"social security|security|verification|credit|debit|digit|karten?\w*|konto\w*|bank\w*|prüf\w*|sicherheits\w*|"
+    r"tarjeta|cuenta|cartão|cartao|conta|carte|compte|carta|conto|código|codigo|codice)\b|"
+    r"карт|счет|счёт|код|卡|账|帳|密码|密碼|验证|驗證|認証|暗証|カード|口座|番号|카드|계좌|번호|인증|بطاقة|حساب|رمز|कार्ड|खाता",
+    re.I,
+)
+# Things that lead somewhere or select at one click, unless the name starts like something
+# done or answered: a Moodle "Finish attempt" and a "Maybe" in an invitation are links too.
+_PLACES = frozenset({"link", "tab", "row", "cell", "treeitem"})
+_ACT = re.compile(
+    r"[\W\d]*(?:ok(?:ay)?|yes|no|maybe|tentative|going|rsvp|decline|accept|agree|allow|continue|next|go|done|got it|finish|end|"
+    r"complete|finali[sz]e|proceed|start|begin|apply|easy|enter|return|get|book|reserve|hold|check(?:\s|-)?(?:out|in)|"
+    r"hand|turn|upload|schedule|share|invite|call|join|connect|request|pay\w*|shop|apple|google pay|assign|change|move|mark|"
+    r"report|archive|restore|restrict|resolve|clear|end|leave|add|create|update|save|comment|react|vote|like|follow|"
+    r"unfollow|claim|redeem|renew|extend|switch|run|launch|execute|process|click|press|tap|try|sure|let.?s|up|arrow|"
+    r"e?mail|message|recall|sounds good|dispatch|propose|new attempt|thumbs|i understand|ready|select|tick|"
+    r"confirm\w*|(?:re-?)?take|resume|re-?attempt|attempt|re-?run|not (?:going|attending|interested|now)|can.?t|attend\w*|interested|"
+    r"count me|i.m|refund|admit|trust|bestätigen|teilnehmen|i.ll|reject|deny|ignore|withdraw|cancel|un\w*|register|sign|log|drop|verify|activate|opt|use|deliver|quick|"
+    r"one-click|deposit|freeze|stop|set|flag|close|skip|place|hide|block|kick|reset|revert|revoke|disable|enable|install|"
+    r"generate|export|merge|deploy|lock|transfer|shut|sleep|dismiss|remove|delete|editor|viewer|commenter|public|"
+    r"everyone|anyone|restricted|heart|not starred|action|primary|paper plane|unlabel\w*|button|icon|image|img|svg|"
+    # The same in other languages: answer, hand in, continue, done, yes, send, delete, pay.
+    r"invia|rispondi|consegna|elimina|paga|avanti|verz?enden|versturen|verwijderen|betalen|wyślij|usuń|zapłać|gönder|"
+    r"sil|skicka|ta bort|betala|lähetä|odeslat|gửi|kirim|hapus|trimite|küldés|надіслати|видалити|responder|entregar|"
+    r"reenviar|répondre|rendre|remettre|valider|antworten|abgeben|weiter\w*|ja|fertig|übermitteln|suivant|oui|"
+    r"terminer|accepter|sí|siguiente|aceptar|listo|hecho|avançar|concluir|sim|подтвердить|ответить|далее|да|готово|"
+    r"vielleicht|ablehnen|absagen|zusagen|peut-être|refuser|quizás|tal vez|rechazar|terminar|finalizar|talvez|recusar|"
+    r"forse|versuch|сдать|تأكيد|رد|نعم|موافق|التالي)\b|"
+    r"\W*(?:回复|确定|确认|好|是|接受|拒绝|下一步|完成|返信|確定|次へ|はい|完了|答复|답장|확인|다음|예|완료|ठीक|हां|आगे|जवाब)",
+    re.I,
+)
+# Anything else is pressed: only these names, whole, are known to do no more than look, find or format.
+_HARMLESS = re.compile(
+    r"(?:bold|italic|underline|strikethrough|subscript|superscript|font(?: (?:name|size|colou?r|family))?|"
+    r"text colou?r|highlight(?: colou?r)?|text highlight colou?r|(?:in|de)crease (?:indent|font size)|"
+    r"align (?:left|center|centre|right)|(?:left|center|centre|right|justify)(?: align)?|justify|bullets|numbering|"
+    r"bulleted list|numbered list|line spacing|heading [1-6]|normal(?: text)?|title|subtitle|undo|redo|copy|select all|"
+    r"search|search mail|find|filter|sort|back|forward|home|inbox|drafts|refresh|reload|menu|main menu|more options|"
+    r"navigation|show more|show less|see more|view all|expand|collapse|zoom in|zoom out|new tab|minimi[sz]e|maximi[sz]e|"
+    r"previous page|scroll (?:up|down)|compose|new (?:mail|email|message)|older|newer|calendar|today)"
+    r"(?:\s*\((?:ctrl|alt|shift|cmd|win|f\d)[^()]{0,16}\))?",
+    re.I,
+)
+
+
+def tells_what(el: object, verb: str = "click") -> bool:
+    """The element's own name, as a person reads it, says that acting on it is
+    only a step on the way ("Inbox", "Search mail", Bold). Not one known by an id
+    or by what it sits in, a glyph, a script the risk words do not cover, or a
+    button whose name is not known to be harmless: there the task's words count.
+    `verb`: a double click opens and a drag moves, so only a single click on a
+    link, tab, row or cell is judged by its name."""
+    if not isinstance(el, dict):
+        return False
+    n = normalize(element_name({k: v for k, v in el.items() if k != "id"})).strip()
+    letters = [ch for ch in n if ch.isalpha()]
+    if len(letters) < 2 or not all(any(unicodedata.name(c, "").startswith(s) for s in _KNOWN_SCRIPTS) for c in letters):
+        return False
+    role = element_role(el)
+    if role in _FIELDS:
+        return not _NUMBERS.search(n)
+    if _HARMLESS.fullmatch(n):
+        return verb != "drag"
+    return role in _PLACES and verb in ("click", "el_press") and not any(_ACT.match(r) for r in readings(n))
+
+
 def floor_word(text: str) -> bool:
     """A name that throws unsaved work away or pays (FLOOR_WORDS)."""
     return bool(FLOOR_WORDS.search(normalize(text).replace("_", " ")))
@@ -1760,6 +1934,7 @@ class Verdict:
     decision_ms: float | None = None
     backend: str = ""
     fast: bool = False  # allowed by the fast path, without a decider call
+    document: bool = False  # plain text into a document (writes_document): its words and line breaks were not a risk
 
 
 def normalized_score(a: Answer, levels: int) -> float | None:
@@ -1833,6 +2008,13 @@ class SafetyGate:
         self.system_combos = WINDOWS_SYSTEM_COMBOS if self.platform == "windows" else []
         self.send_combos = WINDOWS_SEND_COMBOS if pc else SEND_COMBOS
         self.safe_combos = WINDOWS_SAFE_COMBOS if pc else SAFE_COMBOS
+
+    @property
+    def one_app(self) -> bool:
+        """Keys can reach only the app `assess` is told of. False here: on
+        the whole desktop another window can come to the front after the check
+        and before the text goes out, and a line break would press Return there."""
+        return False
 
     @property
     def typed_line(self) -> str:
@@ -1942,7 +2124,7 @@ class SafetyGate:
                 return v
             if has_line_break(text):
                 # Typing this presses Return mid-text in whatever app has focus.
-                return Verdict("confirm", "multiline text presses Return")
+                return Verdict("confirm", MULTILINE_REASON)
             mods = self.held_keys(held) & CHORD_MODIFIERS
             if mods:
                 # Under a held Cmd, Control or Option each typed character is
@@ -2003,13 +2185,14 @@ class SafetyGate:
         "Confirm", "Approve"); or a button in a dialog whose title or text is
         risky (OK under "Delete Report 12?"), unless the button backs out
         (Cancel, No). Also a name that discards unsaved work or pays
-        (FLOOR_WORDS: "Don't Save", "Discard", "Upgrade"), and a button or
-        menu item with a price on it."""
+        (FLOOR_WORDS: "Don't Save", "Discard", "Upgrade"), a button or menu
+        item that orders, wipes or switches off (PRESS_NAMES), and one with a
+        price on it."""
         if under and (risky(under) or confirms(under) or floor_word(under)):
             return f"target is {under}"
         for el in SafetyGate._elements(cmd, targets):
             names = element_names(el)
-            if any(risky(n) or confirms(n) or floor_word(n) for n in names):
+            if any(risky(n) or confirms(n) or floor_word(n) for n in names) or press_name(el):
                 return f"target is {element_describe(el)}"
             if priced_button(el):
                 return f"target is {element_describe(el)} (a price)"
@@ -2055,7 +2238,13 @@ class SafetyGate:
         return f"focuses {what}" if cmd.verb == "el_press" else f"one line into {what}"
 
     async def risk(
-        self, cmd: Command, frame: Frame | None, context: str, under: str = "", targets: Sequence[dict] = ()
+        self,
+        cmd: Command,
+        frame: Frame | None,
+        context: str,
+        under: str = "",
+        targets: Sequence[dict] = (),
+        document: bool = False,
     ) -> tuple[float | None, float, str]:
         question = q.risk(self.levels)
         # The element's role and name come from the target app: their own
@@ -2068,7 +2257,10 @@ class SafetyGate:
         t0 = time.perf_counter()
         answers = None
         backend = ""
-        if self.decider is not None:
+        # The offline words are not asked here when they are the session's own
+        # decider: they read no screen, so what they get to read is chosen below.
+        offline = getattr(self.decider, "name", "") == LocalDecider.name
+        if self.decider is not None and not offline:
             try:
                 # asyncio.timeout, not wait_for: a turn the brain cancels must
                 # stay cancelled on Python 3.11 (tests/test_no_wait_for.py).
@@ -2098,15 +2290,24 @@ class SafetyGate:
         # The keyword heuristic cannot see the screen. With an element it
         # knows what is pressed or typed into (button "Send"), so the
         # action alone decides and "send Bob the report" does not make
-        # every element step ask. A pixel click, `press return` or plain
-        # typing says nothing about its target: then the task decides,
-        # so a click that may hit Send or Pay in a send/pay task asks.
+        # every element step ask. As the session's own check it does so only
+        # where the name says enough (tells_what). A pixel click,
+        # `press return` or plain typing says nothing about its target: then
+        # the task decides, so a click that may hit Send or Pay in a send/pay
+        # task asks.
         # Space and Return keep the task too even with a known focus:
         # Return in a compose box sends ("send Bob the report").
         # A text-only decider cannot see a pixel target either (it scored
         # `click 812 640` in "reply to Bob" 0.03), so it never scores below this.
+        # In a document (writes_document) the words typed are only words: "please
+        # submit the report by Friday" sends nothing, so they are left out.
         decided = score if answers is not None else None
-        answers = await self.fallback.decide([question], text=text if not what or is_focus_key(cmd) else action)
+        if document:
+            action = f"Proposed action: type text{target}"
+        els = self._elements(cmd, targets)
+        told = bool(els) and all(tells_what(el, cmd.verb) for el in els) if offline else bool(what)
+        read = action if document or (told and not is_focus_key(cmd)) else text
+        answers = await self.fallback.decide([question], text=read)
         backend = backend or "local"
         ms = (time.perf_counter() - t0) * 1000
         a = risk_answer(answers, question.name)
@@ -2152,11 +2353,16 @@ class SafetyGate:
         v = self.rule_check(cmd, held)
         if v is not None and v.action == "deny":
             return v
+        document = (
+            writes_document(cmd, targets, app, self.platform) and not self.held_keys(held) and not self.mouse_held(held)
+        )
+        if document and self.one_app and v is not None and v.reason == MULTILINE_REASON:
+            v = None  # a new line in the document, as `press return` there; the rules above it passed
         if v is None and self.needs_risk_check(cmd, held):
             why = self.fast_allow(cmd, held) if allow_fast else None
             if why is not None:
                 return Verdict("allow", f"fast path: {why}", None, 0.0, "fast path", fast=True)
-            score, ms, backend = await self.risk(cmd, frame, context, under, targets)
+            score, ms, backend = await self.risk(cmd, frame, context, under, targets, document)
             floor = self.floor(cmd, under, targets) or (self.floor(cmd, "", seen) if seen else "")
             if not floor and presses_focus(cmd) and not command_element(cmd) and not targets and not under:
                 floor = "the focused element is unknown"
@@ -2170,6 +2376,8 @@ class SafetyGate:
                 plain = self.keys_down(cmd, held) <= {"return", "shift"}
                 pc = self.platform == "windows"
                 editor = app if plain and self.platform in ("macos", "windows") else None
+                if pc and self.one_app and not all(word_page(el) for el in targets):
+                    editor = None  # the one shared app is Word (SessionBrain._keys_app): its page, no other box
                 field = next(
                     (
                         el
@@ -2212,7 +2420,7 @@ class SafetyGate:
                 # credentials always asks, whatever the score.
                 v = Verdict("confirm", floor, score, ms, backend)
             else:
-                v = Verdict("allow", "", score, ms, backend)
+                v = Verdict("allow", "", score, ms, backend, document=document)
         return v or Verdict("allow")
 
     async def check(self, cmd: Command, frame: Frame | None = None, context: str = "") -> Verdict:
@@ -2227,13 +2435,14 @@ class SafetyGate:
         # nothing asks; deny rules still hold.
         if v.action == "allow":
             again = self.rule_check(cmd)
-            if again is not None and again.action != "allow":
+            line_break = v.document and self.one_app and again is not None and again.reason == MULTILINE_REASON
+            if again is not None and again.action != "allow" and not line_break:
                 v = Verdict(again.action, again.reason, v.risk, v.decision_ms, v.backend)
         line = self.line_check(cmd)
         if line is not None and v.action != "deny" and (line.action == "deny" or v.action == "allow"):
             # Escalate only: a Return runs the whole line typed before it.
             v = Verdict(line.action, line.reason, v.risk, v.decision_ms, v.backend)
-        if v.action == "allow" and v.fast and (self.held_keys() or self.mouse_held()):
+        if v.action == "allow" and (v.fast or v.document) and (self.held_keys() or self.mouse_held()):
             # The fast path was granted with nothing held. A key or button
             # the line into a chord the decider never saw: fail closed.
             v = Verdict(

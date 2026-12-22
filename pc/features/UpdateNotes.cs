@@ -21,17 +21,20 @@ partial class Desktop {
         return null;
     }
 
-    bool NotesDraftBusy(){
-        return UpdateCommandBusy() || sessionLocked || live || mcpTaskId>0 || savingUpdate ||
-            updateEditor!=null || actionReview!=null || consentWindow!=null ||
-            desks.Any(d=>d.Active || d.State==DeskWaiting);
+    bool NotesDraftBusy(){return NotesDraftWait()!=null;}
+    // The notes page has a microphone of its own, so hands-free has to end first.
+    string NotesDraftWait(){
+        return UpdateWait.Words(liveOn || livePending,paused,
+            UpdateCommandBusy() || sessionLocked || mcpTaskId>0 || savingUpdate || actionReview!=null || consentWindow!=null,
+            desks.Any(d=>d.Active || d.State==DeskWaiting),updateEditor!=null,live);
     }
 
     void OpenNotesDraft(){
         if(reviewing || deskWindow==null)return;
         string problem=NotesDraftProblem(null);
         if(problem!=null){DeskSay(problem);return;}
-        if(NotesDraftBusy()){DeskSay("Finish the current task or review first.");return;}
+        string wait=NotesDraftWait();
+        if(wait!=null){DeskSay(wait);return;}
         DeskSay(null);
         int startedIn=epoch;
         var page=new Window{
@@ -57,16 +60,18 @@ partial class Desktop {
             var token=stop.Token;
             Button draft=null;
             draft=Ui.Primary("Draft update","Send notes to OpenAI and draft an update",async delegate{
-                if(!draft.IsEnabled || token.IsCancellationRequested || startedIn!=epoch || NotesDraftBusy())return;
+                if(!draft.IsEnabled || token.IsCancellationRequested || startedIn!=epoch)return;
                 string text=notes.Text;
-                string issue=NotesDraftProblem(text);
+                string issue=NotesDraftWait()??NotesDraftProblem(text);
                 if(issue!=null){status.Text=issue;return;}
                 draft.IsEnabled=false;
                 notes.IsReadOnly=true;
                 status.Text="Organizing notes into a table.";
                 try{
                     string table=await ProposeNotesAsync(text,token);
-                    if(token.IsCancellationRequested || startedIn!=epoch || NotesDraftBusy() || NotesDraftProblem(text)!=null)return;
+                    if(token.IsCancellationRequested || startedIn!=epoch || NotesDraftProblem(text)!=null)return;
+                    string late=NotesDraftWait();
+                    if(late!=null){status.Text=late;return;}
                     proposal=ReadLiveDraft(table,NotesDraftOrigin);
                     if(proposal!=null){page.DialogResult=true;return;}
                     status.Text="Could not read the table. Try shorter notes.";

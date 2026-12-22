@@ -19,6 +19,7 @@ import pytest
 from freefall.live.base import resample_pcm16
 from freefall_pc import hooks, request
 
+import live_desktop_test as ldt
 from harness import script_client
 
 posix = pytest.mark.skipif(sys.platform == "win32", reason="stand-in clients are POSIX scripts")
@@ -105,6 +106,42 @@ def test_a_spoken_request_acts_speaks_and_ends_on_live_stop(bridge, tmp_path):
     report = next(e for e in w.events if e["kind"] == "task_report")
     assert kinds.index("task_report") < kinds.index("done")
     assert "Live requests (1)\nHeard to press: " in report["report"]
+
+
+@posix
+def test_a_saved_routine_runs_on_the_whole_desktop_once_its_card_is_allowed(bridge, tmp_path):
+    """The real worker: `live_routines` in, the tool offered, the card out, its answer in, clicks out."""
+    # A backend by a name of its own, as in pc/live_desktop_test.py: the demo's may not act here.
+    scripted = tmp_path / "scripted.py"
+    scripted.write_text("import freefall.live\nfrom freefall.live.fake import FakeLiveBackend\n"
+                        "def make(spec, config, silence_ms=300, **kw):\n"
+                        "    b = FakeLiveBackend('x', script=[[('run_routine', {'name': 'Weekly report'})]], silence_ms=300)\n"
+                        "    b.name = 'test-script:routine'\n"
+                        "    return b\n"
+                        "freefall.live.make_backend = make\n")
+    elements = [dict(n=1, role="button", title="Export", x=10, y=2, w=20, h=8),
+                dict(n=2, role="button", title="Next", x=10, y=22, w=30, h=8)]
+    plan = dict(request="export the weekly report", target="notepad",
+                steps=[dict(action="press", role="button", label=e["title"]) for e in elements])
+    client, log = standin(tmp_path)
+    req = ldt.request("drive")
+    w = bridge.start(client=client, features=[scripted], **dict(req, live_routines=[dict(name="Weekly report", plan=plan)]),
+                     env=dict(STANDIN_LOG=str(log), STANDIN_ELEMENTS=json.dumps(elements), STANDIN_FRONT="notepad"))
+    w.wait_for(lambda e: e["kind"] == "live_state" and e["on"], timeout=30)
+    talk(w, speech())
+    card = w.wait_kind("review", timeout=30)
+    assert card["text"] == ('Run the routine Weekly report\n\nIn notepad\n1. Press button "Export"\n2. Press button "Next"')
+    time.sleep(0.5)
+
+    def clicks():
+        return [c["line"] for s in seen(log) if s.get("type") == "computer.commands" for c in s["data"]["cmds"]]
+
+    assert clicks() == []
+    w.send("review", id=card["id"], approve=True)
+    w.wait_for(lambda e: len(clicks()) == 2 or e["kind"] == "declined", timeout=30)
+    w.send("live_stop")
+    assert w.finish(timeout=30) == 0, (w.events, w.stderr)
+    assert clicks() == ["click 20 6", "click 25 26"], w.events
 
 
 @posix

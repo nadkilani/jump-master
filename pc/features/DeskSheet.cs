@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Packaging;
 using System.Linq;
@@ -34,6 +35,9 @@ static class DeskSheet {
         // A local table and finished research combined (pc/features/UpdateCombine.cs). Review holds
         // every figure the two give differently, in full: both are kept and nothing picks a winner.
         public string CombinedFrom;
+        // How many figures both gave. With none there is nothing to agree or differ, and every file says so.
+        public int Compared;
+        public const string NothingCompared="No figures were compared: no item has the same fact from both sources.";
         public readonly List<string> Review=new List<string>();
         public readonly List<Row> Rows=new List<Row>();
         // The table as rows of text, header first: what a spreadsheet gets.
@@ -55,13 +59,25 @@ static class DeskSheet {
     }
 
     // A first task nobody has to write: three lines, pages anyone can read, a couple of minutes.
+    // Trips are a month ahead of today, so an example never asks for a day that has passed.
     public sealed class Example {public string Name, Task, Columns; public string[] Lines;}
     public const int ExampleMinutes=5;
-    public static readonly Example[] Examples={
-        new Example{Name="Compare three countries",Task="Find the capital city, the population and the currency of this country on en.wikipedia.org.",
-            Lines=new[]{"Portugal","Japan","Kenya"},Columns="capital, population, currency"},
-        new Example{Name="Compare three project tools",Task="Find the cheapest paid plan and whether there is a free plan, on this product's own pricing page.",
-            Lines=new[]{"Trello","Asana","Notion"},Columns="cheapest paid plan, free plan"}};
+    static string Day(DateTime day){return day.ToString("dddd d MMMM yyyy",CultureInfo.InvariantCulture);}
+    public static Example[] Examples(DateTime today){
+        var friday=today.Date.AddDays(28);
+        while(friday.DayOfWeek!=DayOfWeek.Friday)friday=friday.AddDays(1);
+        return new[]{
+            new Example{Name="Hotels",Task="Find the cheapest hotel rated 4 or higher in this part of Lisbon for 2 adults, from "+Day(friday)+" to "+Day(friday.AddDays(3))+".",
+                Lines=new[]{"Baixa","Chiado","Alfama"},Columns="hotel, price a night, rating, stars"},
+            new Example{Name="Restaurants",Task="Find the best rated restaurant in this part of Lisbon that is open for dinner on a "+friday.DayOfWeek+".",
+                Lines=new[]{"Baixa","Chiado","Alfama"},Columns="restaurant, cuisine, price level, rating, "+friday.DayOfWeek+" hours"},
+            new Example{Name="Flights",Task="Find the cheapest flight from Seattle (SEA) to Boston (BOS) on this day, one way, 1 adult, with 1 stop at most.",
+                Lines=new[]{Day(friday),Day(friday.AddDays(1)),Day(friday.AddDays(2))},Columns="airline, price, leaves, arrives, stops"},
+            new Example{Name="Countries",Task="Find the capital city, the population and the currency of this country on en.wikipedia.org.",
+                Lines=new[]{"Portugal","Japan","Kenya"},Columns="capital, population, currency"},
+            new Example{Name="Project tools",Task="Find the cheapest paid plan and whether there is a free plan, on this product's own pricing page.",
+                Lines=new[]{"Trello","Asana","Notion"},Columns="cheapest paid plan, free plan"}};
+    }
 
     // "Price, free plan; founded" or one per line: the facts every desk reports.
     public static string[] Columns(string text){
@@ -181,9 +197,10 @@ static class DeskSheet {
 
     // ---- the plan
     public sealed class Plan {public string Task; public string[] Columns, Lines;}
-    public static string PlanTask(string goal){
+    public static string PlanTask(string goal,bool pages=true){
         return "Plan a piece of research that several assistants will do at the same time, one item each. Do not do the research itself. "+
-            "If the goal does not name the items, search the web for them."+
+            (pages?"If the goal does not name the items, search the web for them.":
+                "Do not open any page and do not search: answer at once, from the goal alone.")+
             "\n\nThe goal: "+(goal??"").Trim()+
             "\n\nFinish with done and give the plan in exactly this form, on one line: "+
             TaskName+": what to find out for one item, as one instruction; "+
@@ -197,7 +214,8 @@ static class DeskSheet {
         if(pieces.Length==1 && pieces[0].Contains(","))pieces=pieces[0].Split(',');
         var lines=new List<string>();
         foreach(var piece in pieces){
-            string item=Regex.Replace(piece,@"^\s*(?:[-*\u2022]|\d+[.)])\s*","").Trim();
+            // The list's own mark or number goes. "2.4 GHz" and "8.8.8.8" begin with a number of the item's.
+            string item=Regex.Replace(piece,@"^\s*(?:[-*\u2022]|\d+(?:\)|\.(?!\d)))\s*","").Trim();
             if(item.Length>DeskRules.LineChars)item=item.Substring(0,DeskRules.LineChars);
             if(item!="" && !lines.Contains(item) && lines.Count<DeskRules.MostLines)lines.Add(item);
         }
@@ -329,7 +347,7 @@ static class DeskFiles {
             about[2][1]="Jump Master: "+table.CombinedFrom+" and browser research";
             about[3][1]=table.Rows.Count.ToString();
             about[4][1]="Values are stored as text and compared as written. "+Caution;
-            about.Add(new[]{"Review",table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+". Both are kept."});
+            about.Add(new[]{"Review",table.Compared==0?DeskSheet.Table.NothingCompared:table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+". Both are kept."});
             foreach(var line in table.Review)about.Add(new[]{"",line});
         }
         int edited=table.Rows.Count(r=>r.Edited);
@@ -417,7 +435,7 @@ static class DeskFiles {
             Box(3,"Facts",Edge,4150000,wide,700000,Para(count+(finished<table.Rows.Count?", "+finished+" finished":"")+
                 (table.Columns.Length>0?". Compared: "+Short(String.Join(", ",table.Columns),140):""),18,false,Soft))+
             Box(4,"Note",Edge,5650000,wide,700000,Para(table.CombinedFrom!=null?"Combined from "+Short(table.CombinedFrom,60)+" and browser research on "+when.ToString("yyyy-MM-dd")+". "+
-                (table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+" and both are shown for review."):
+                (table.Compared==0?DeskSheet.Table.NothingCompared:table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+" and both are shown for review."):
                 table.FromFile?table.LocalOrigin+" · "+when.ToString("yyyy-MM-dd"):
                 "Researched by Jump Master desks on "+when.ToString("yyyy-MM-dd")+". "+Caution,12,false,Soft))));
         // The comparison: the item and up to TableColumns facts on a slide, TableRows rows on a slide.

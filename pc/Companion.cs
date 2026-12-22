@@ -285,8 +285,12 @@ partial class Desktop {
         var inf=new Size(Double.PositiveInfinity,Double.PositiveInfinity);
         string words=String.Join(" ",line.Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
         workLine.Text=theirs && words.Length>0?Quoted(words):words;
+        // Layout rounding takes up to a pixel at each level, and a line a fraction too narrow loses its
+        // last word to an ellipsis, so the words get two to spare.
+        const double spare=2;
+        MeasureAgain();
         workBar.Measure(inf);workWords.Measure(inf);workLine.Measure(inf);
-        double chrome=card.Padding.Left+card.Padding.Right+card.BorderThickness.Left+card.BorderThickness.Right;
+        double chrome=card.Padding.Left+card.Padding.Right+card.BorderThickness.Left+card.BorderThickness.Right+spare;
         double room=Theme.PillMaxWidth-chrome-(workBar.DesiredSize.Width-workWords.DesiredSize.Width);
         int n=words.Length;
         while(n>2 && room>0 && workLine.DesiredSize.Width>room){
@@ -295,12 +299,19 @@ partial class Desktop {
             workLine.Text=theirs?Quoted(cut):cut;
             workLine.Measure(inf);
         }
+        MeasureAgain();
         workBar.Measure(inf);
         double want=DisplayLayout.Fit(workBar.DesiredSize.Width+chrome,Theme.PillMinWidth,Theme.PillMaxWidth);
         if(pillHeld && workBar.IsVisible)return;
         if(Math.Abs(want-pillWidth)<0.5)return;
         pillWidth=want;
         if(workBar.IsVisible && bubble.IsVisible)PositionBar();
+    }
+    // A changed text marks only itself for measuring. Its parents would answer a second measure
+    // before the next layout with the size of the words before.
+    void MeasureAgain(){
+        foreach(UIElement text in new[]{workState,workLine})
+            for(var e=text;e!=null && e!=card;e=VisualTreeHelper.GetParent(e) as UIElement)e.InvalidateMeasure();
     }
     // The start of a line, at most `max` characters, cut at a word, with an ellipsis.
     static string Head(string text,int max){

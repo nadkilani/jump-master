@@ -41,7 +41,7 @@ sealed class ArrivalView : StackPanel {
         result.TextWrapping=TextWrapping.Wrap;result.Margin=Theme.Above;
         Children.Add(result);
         Children.Add(detail);
-        var plan=new UniformGrid{Columns=3,Rows=1,Margin=Theme.Below};
+        var plan=new UniformGrid{Columns=3,Rows=1,Margin=Theme.RowGap};
         plan.Children.Add(Ui.Field("Main entrance",main));
         plan.Children.Add(Ui.Field("Walkway",spill));
         plan.Children.Add(Ui.Field("Side entrance",side));
@@ -50,7 +50,7 @@ sealed class ArrivalView : StackPanel {
         riders=Dial("People per bus",1,ArrivalModel.Capacity,32);
         rate=Dial("Admissions per minute at each door",1,10,4);
         extra.Checked+=delegate{Update();};extra.Unchecked+=delegate{Update();};
-        Children.Add(extra);
+        extra.Margin=Theme.RowGap;Children.Add(extra);
         Children.Add(arithmetic);
         var commands=new WrapPanel{Margin=Theme.Above};
         commands.Children.Add(Ui.Secondary("Clear walkway","Delay the second bus just enough to clear the walkway",delegate{
@@ -61,15 +61,16 @@ sealed class ArrivalView : StackPanel {
         }));
         Children.Add(commands);
         var input=new DockPanel();
-        var run=Ui.Secondary("Try","Update the rehearsal",Ask);
+        var run=Ui.Secondary("Try","Update the rehearsal",Ask);run.Margin=Theme.Before;
         DockPanel.SetDock(run,Dock.Right);input.Children.Add(run);input.Children.Add(question);
-        Children.Add(Ui.Field("Change the rehearsal",input));
+        var change=Ui.Field("Change the rehearsal",input);change.Margin=Theme.RowGap;
+        Children.Add(change);
         question.KeyDown+=(s,e)=>{
             if(e.Key==Key.Enter){e.Handled=true;if(!e.IsRepeat)Ask();}
         };
         Children.Add(Ui.Note("Try “move the second bus six minutes later” or “try both doors”."));
         Children.Add(reply);
-        draft.IsReadOnly=true;
+        draft.IsReadOnly=true;draft.Margin=Theme.RowGap;
         Children.Add(draft);
         Children.Add(Ui.Note("Assumes instant unloading and room for 40 people at each door. This exercise cannot establish safe crowd limits."));
         Update();
@@ -79,7 +80,7 @@ sealed class ArrivalView : StackPanel {
         AutomationProperties.SetName(input,name);
         var label=Ui.FieldLabel(name+" · "+value);
         input.ValueChanged+=delegate{label.Text=name+" · "+input.Value;Update();};
-        Children.Add(label);Children.Add(input);
+        Children.Add(new StackPanel{Margin=Theme.RowGap,Children={label,input}});
         return input;
     }
     ArrivalModel Current(){

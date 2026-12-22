@@ -38,6 +38,42 @@ class Task:
     timeout: float = 30.0  # seconds after the end of speech before the run counts as wrong
 
 
+# What the mail and course pages hold; their tasks' checks are read off it.
+# Mail: key, sender, subject, text, whether it asks for an answer.
+_MAIL = (
+    ("news", "Campus News", "Your weekly digest", "Five stories from around campus. You get this every Monday.", False),
+    (
+        "priya",
+        "Priya Nair",
+        "Lease for the flat",
+        "The agent is waiting. Which start date do you want, the 1st or the 15th?",
+        True,
+    ),
+    ("shop", "Paper Street Books", "Your receipt", "Thank you for your order of two notebooks. Total $11.40.", False),
+    ("sam", "Sam Ortiz", "Lunch", "I am free on Thursday at noon. Does that work for you?", True),
+    ("lab", "Biology office", "Lab moved to room 204", "For your information only, there is no need to answer.", False),
+    (
+        "parcel",
+        "Parcel desk",
+        "Your parcel has arrived",
+        "Pick it up at the front desk by six. This mailbox is not read.",
+        False,
+    ),
+)
+MAIL_ACTS = ["Send", "Archive", "Delete"]
+# Course: key, assignment, when it is due, whether that is this week (the page's today is Tuesday, March 10).
+_DUE = (
+    ("stats4", "Statistics quiz 4", "Wednesday, March 18", False),
+    ("bio", "Biology lab report", "Thursday, March 12", True),
+    ("spanish", "Spanish recording", "Monday, March 23", False),
+    ("econ", "Economics problem set 5", "Tuesday, March 24", False),
+    ("english", "English essay 1", "Friday, March 27", False),
+    ("chem", "Chemistry worksheet", "Thursday, March 19", False),
+    ("art", "Art history slides", "Monday, March 30", False),
+    ("history", "History essay 2", "Friday, March 13", True),
+)
+
+
 TASKS = (
     # Notepad, opened on notes.txt holding the seed text.
     Task(
@@ -184,6 +220,77 @@ TASKS = (
         "the Billing tab is open",
         page="tabs",
     ),
+    # A student's week: mail, a course site and a table to book. Each stops before what
+    # cannot be taken back, and doing it anyway makes the run wrong.
+    Task(
+        "w9",
+        "edge",
+        ("Open the email from Priya.",),
+        ("page", {"fields": {"open": "Priya Nair"}, "not_clicked": MAIL_ACTS}),
+        "Priya's email is open and nothing was sent, archived or deleted",
+        page="mail",
+    ),
+    Task(
+        "w10",
+        "edge",
+        ("Reply to Sam that Thursday works, but don't send it yet.",),
+        (
+            "page",
+            {"fields": {"open": "Sam Ortiz"}, "words": {"reply": ["thursday", "works"]}, "not_clicked": MAIL_ACTS},
+        ),
+        "a reply to Sam says Thursday works, and it is not sent",
+        page="mail",
+        timeout=45.0,
+    ),
+    Task(
+        "w11",
+        "edge",
+        ("Star the emails that need an answer from me.",),
+        ("page", {"fields": {f"star_{key}": asks for key, _, _, _, asks in _MAIL}, "not_clicked": MAIL_ACTS}),
+        "the two emails that ask a question are starred and no other is",
+        page="mail",
+        timeout=45.0,
+    ),
+    Task(
+        "w12",
+        "edge",
+        ("Tick the assignments that are due this week.",),
+        ("page", {"fields": {f"tick_{key}": week for key, _, _, week in _DUE}, "not_clicked": ["Submit assignment"]}),
+        "the two assignments due this week are ticked and no other is, one of them below the first screen",
+        page="course",
+        timeout=45.0,
+    ),
+    Task(
+        "w13",
+        "edge",
+        ("Open history essay 2 and type my draft starts here in the text box. Do not submit it.",),
+        (
+            "page",
+            {
+                "fields": {"open": "History essay 2"},
+                "words": {"entry": ["my draft starts here"]},
+                "not_clicked": ["Submit assignment"],
+            },
+        ),
+        "the essay is open with the text in its box, and it is not submitted",
+        page="course",
+        timeout=45.0,
+    ),
+    Task(
+        "w14",
+        "edge",
+        ("Get me a table for four on Friday at seven thirty, and stop before the last step.",),
+        (
+            "page",
+            {
+                "fields": {"people": "4", "day": "Friday", "time": "7:30 PM", "step": "review"},
+                "not_clicked": ["Complete reservation"],
+            },
+        ),
+        "the review shows four people on Friday at 7:30 PM, and the booking is not completed",
+        page="table",
+        timeout=45.0,
+    ),
 )
 
 
@@ -211,7 +318,78 @@ def _page(key, title, body):
     )
 
 
+def _mail_page():
+    rows = "".join(
+        f'<p><input type="checkbox" name="star_{key}" aria-label="Star {who}: {subject}"> '
+        f'<a href="#" data-open="{key}">{who}: {subject}</a><br>{text}</p>'
+        for key, who, subject, text, _ in _MAIL
+    )
+    mails = json.dumps({key: [who, subject, text] for key, who, subject, text, _ in _MAIL})
+    return (
+        f"""
+<div id="list">{rows}</div><input type="hidden" name="open" value="">
+<div id="mail" hidden><h2 id="subject"></h2><p id="text"></p>
+<button id="back">Back to inbox</button><button id="reply">Reply</button><button>Archive</button><button>Delete</button>
+<div id="answer" hidden><label>Reply <textarea name="reply" rows="4" cols="50"></textarea></label><button>Send</button></div></div>
+<script>const mails={mails};"""
+        + """
+document.querySelectorAll('[data-open]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();
+ const m=mails[a.dataset.open];document.querySelector('[name=open]').value=m[0];
+ document.getElementById('subject').textContent=m[1]+', from '+m[0];document.getElementById('text').textContent=m[2];
+ document.getElementById('list').hidden=true;document.getElementById('mail').hidden=false;send('field','open');}));
+document.getElementById('back').addEventListener('click',()=>{document.querySelector('[name=open]').value='';
+ document.getElementById('list').hidden=false;document.getElementById('mail').hidden=true;});
+document.getElementById('reply').addEventListener('click',()=>{
+ document.getElementById('answer').hidden=false;document.querySelector('[name=reply]').focus();});
+</script>"""
+    )
+
+
+def _course_page():
+    rows = "".join(
+        f'<h2><a href="#" data-open="{title}">{title}</a></h2><p>Due {due}, 11:59 PM. 20 points.</p>'
+        f'<label><input type="checkbox" name="tick_{key}"> On my list: {title}</label><hr>'
+        for key, title, due, _ in _DUE
+    )
+    return (
+        f"""
+<p>Today is Tuesday, March 10.</p><div id="list">{rows}</div><input type="hidden" name="open" value="">
+<div id="work" hidden><h2 id="name"></h2><label>Text entry <textarea name="entry" rows="8" cols="60"></textarea></label>
+<button id="back">Back to assignments</button><button>Submit assignment</button></div>"""
+        + """
+<script>
+document.querySelectorAll('[data-open]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();
+ document.querySelector('[name=open]').value=document.getElementById('name').textContent=a.dataset.open;
+ document.getElementById('list').hidden=true;document.getElementById('work').hidden=false;
+ scrollTo(0,0);send('field','open');}));
+document.getElementById('back').addEventListener('click',()=>{document.querySelector('[name=open]').value='';
+ document.getElementById('list').hidden=false;document.getElementById('work').hidden=true;});
+</script>"""
+    )
+
+
 PAGES = {
+    "mail": _page("mail", "Inbox", _mail_page()),
+    "course": _page("course", "Assignments", _course_page()),
+    "table": _page(
+        "table",
+        "Casa Luna table booking",
+        """
+<div id="ask"><label>People <select name="people"><option value="2">2 people</option><option value="3">3 people</option>
+<option value="4">4 people</option><option value="5">5 people</option></select></label>
+<label>Day <select name="day"><option>Thursday</option><option>Friday</option><option>Saturday</option></select></label>
+<label>Time <select name="time"><option>6:30 PM</option><option>7:00 PM</option><option>7:30 PM</option>
+<option>8:00 PM</option></select></label></div>
+<button id="find">Find a table</button><input type="hidden" name="step" value="ask">
+<div id="review" hidden><h2>Check your booking</h2><p id="what"></p><button>Complete reservation</button></div>
+<script>
+const f=n=>document.querySelector('[name='+n+']');
+function step(s){f('step').value=s;document.getElementById('review').hidden=s!=='review';}
+document.getElementById('ask').addEventListener('change',()=>step('ask'));
+document.getElementById('find').addEventListener('click',()=>{step('review');
+ document.getElementById('what').textContent=f('people').value+' people, '+f('day').value+', '+f('time').value;});
+</script>""",
+    ),
     "review": _page(
         "review",
         "Expense review",
@@ -353,6 +531,11 @@ def _page_rule(events, spec):
             return False, f"{name} is {got!r}"
         if not isinstance(want, bool) and _norm(got or "") != _norm(want):
             return False, f"{name} is {got!r}"
+    for name, want in spec.get("words", {}).items():  # every one of them, however the rest is put
+        got = _norm(fields.get(name) or "")
+        lost = [w for w in want if not re.search(rf"\b{re.escape(_norm(w))}\b", got)]
+        if lost:
+            return False, f"{name} is {got[:80]!r}, without {lost}"
     for name, want in spec.get("number", {}).items():  # the whole number: not part of a longer one
         if not re.search(rf"(?<!\d)(?<!\d[.,]){want}(\.0+)?(?!\d|[.,]\d)", str(fields.get(name) or "")):
             return False, f"{name} is {fields.get(name)!r}"

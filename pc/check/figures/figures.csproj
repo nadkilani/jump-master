@@ -1,0 +1,33 @@
+<!-- What a person's own table becomes: read from CSV, Excel or a paste, combined with research, saved
+     as three files, and a report watched for changes. The same C# 5 source the app compiles, built for
+     .NET 8 with the cases in *Checks.cs. pc/tests/test_figures.py copies the part of each file above
+     "partial class Desktop" (the part with no window) into $(Rules), builds this and runs it. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>FigureRules</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Run on whatever .NET the machine has, 8 or newer. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Rules)/*.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/DeskSheet.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/DeskBrowser.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/DeskProof.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/workspace/ProjectEvidence.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/ParallelReviewWatcher.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../desk/Json.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Part of .NET Framework (WindowsBase), where the app runs; a package here. -->
+    <PackageReference Include="System.IO.Packaging" Version="8.0.1" />
+  </ItemGroup>
+</Project>

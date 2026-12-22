@@ -14,7 +14,7 @@ from freefall.server import Hub, OWNER_APP_ROLE, OWNER_BRAIN_ROLE, listen, owner
 from freefall.server.session import MAX_MEMORY_CHARS
 
 from . import STARTED, hooks
-from .activity import Activity
+from .activity import Activity, say_problem
 from .context import TaskContext
 from .control import ControlChannel, LineReader
 from .events import log, report
@@ -27,6 +27,10 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 # Set by importing this module (pc/tests/launch.py). Never read from the
 # environment or the request.
 _client_path = None
+
+# The native client's word for a task the brain ended (clients/core/src/runner.rs, outcome):
+# no reason in it, because the brain says the reason itself.
+CLIENT_STOPPED = "task stopped"
 
 # Native clients still running, ended when the UI goes away.
 _children = set()
@@ -142,6 +146,7 @@ async def run(req, control=None):
         return 0 if outcome != "error" else 1
     finally:
         ctx.outcome = outcome
+        say_problem(ctx)  # still there when the wait for the client timed out
         if control is not None:
             control.detach()
         await lifecycle(registry.end, ctx, outcome)
@@ -229,12 +234,14 @@ async def session(req, ctx, cfg, stop):
             _children.discard(proc.pid)
         out, err = talk.result() if talk.done() and not talk.cancelled() else (b"", b"")
         if ctx.stopping:
+            say_problem(ctx)
             report("stopped", "Stopped.")
             return "stopped"
         # A Live session: command failures were the model's to handle while it ran
         # (it told the person or tried again), and a step not done was shown when
         # it happened (features/live.py). Its end is one plain line.
         live = isinstance(req.get("live"), dict)
+        said = next((s[7:] for s in err.decode(errors="replace").splitlines() if s.startswith("error: ")), None)
         stopped = False
         for line in out.decode(errors="replace").splitlines():
             if line.startswith("stopped:"):
@@ -246,17 +253,18 @@ async def session(req, ctx, cfg, stop):
                 report("error", "A step was declined because it needs a separate approval.")
             elif " ok=false" in line or line.startswith(("capture:", "first capture", "log: error")):
                 report("error", line)
+        say_problem(ctx)  # after the steps: the UI's heading is the last error
         why = live_end(ctx) if live else None
         if why and not stopped:
             report("error", why)
             return "error"
         if proc.returncode:
-            detail = err.decode(errors="replace").splitlines()
-            said = next((s[7:] for s in detail if s.startswith("error: ")), None)
             if live:
                 log("client error: " + (said or "")[:300])
                 said = live_plain(ctx, said or "")
-            report("error", said or "The Windows client could not complete this task.")
+            # Nothing covers a reason already given, by a feature in full (routines.py) or by the brain.
+            if not (ctx.state.get("problem_said") or (said == CLIENT_STOPPED and ctx.state.get("brain_said"))):
+                report("error", said or "The Windows client could not complete this task.")
             return "error"
         elif stopped:
             report("stopped", "Stopped with Esc.")

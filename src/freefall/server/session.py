@@ -296,6 +296,7 @@ class Session:
         # (SessionBrain); a focus report older than that does not count.
         self.focus_moved_t = 0.0
         self.focus_moved_serial = 0
+        self.opens_late_t = 0.0  # when a key that can open a menu or dialog last went out (may_open_late)
         self.held = set()
         # Text typed since the last Return, for the whole session: every task,
         # MCP act and Live act gets a fresh gate, and a command typed in one
@@ -1686,8 +1687,9 @@ class Session:
         finally:
             self.acting, self.acting_owner = False, None
 
-    async def live_act(self, lines, rects=None):
+    async def live_act(self, lines, rects=None, run=None):
         """Live tool `act`: the same path as MCP act (safety gate, modes).
+        `run(brain)`: what to do instead of the lines (a saved routine).
         `rects`: line index -> the rectangle of the element a `step` line's
         point came from (Live draw), for the app to outline.
 
@@ -1717,7 +1719,7 @@ class Session:
             # A control's name asks even when no table shows it (gate `seen`).
             brain.named_target = getattr(self.live, "line_target", None)
             try:
-                return await brain.raw(lines, rects=rects)
+                return await (run(brain) if run else brain.raw(lines, rects=rects))
             finally:
                 await self.label("Listening")
 

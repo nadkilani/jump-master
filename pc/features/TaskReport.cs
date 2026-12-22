@@ -47,10 +47,11 @@ partial class Desktop {
         });
         TaskStarting+=delegate{reportText=reportDetailed=null;reportLive=false;ShowResult(null);ShowReportCard(false);};
         // The heading says the outcome (OutcomeHeading, App.cs ShowHome). The line under the field
-        // says it in full only when the heading had to shorten it, so no fact shows twice.
+        // says it in full only when the heading had to shorten it, so no fact shows twice. The demo's
+        // heading and its rows say that it finished and sent nothing.
         TaskEnded+=r=>{
             string sentence=ResultSentence(r);
-            ShowResult(sentence,doneHeading==null || (r.Outcome!="stopped" && !HeadingSaysAll(doneHeading,sentence)));
+            ShowResult(sentence,!(demoRan && r.Outcome=="done") && (doneHeading==null || (r.Outcome!="stopped" && !HeadingSaysAll(doneHeading,sentence))));
             ShowReportCard(OfferReport(r.Outcome));ShowHome();
         };
         SettingsSaved+=delegate{ShowReportCard(false);};
@@ -63,7 +64,7 @@ partial class Desktop {
     bool OfferReport(string outcome){
         return (outcome!="stopped" || reportLive) && reportText!=null;
     }
-    // "Dry run finished, nothing was sent to your apps." from the task's answer or problem.
+    // "The demo is over, nothing was clicked or typed." from the task's answer or problem.
     string ResultSentence(TaskResult r){
         string said=r.Outcome=="stopped"?(reportLive?"Live ended":"You stopped the task"):r.Outcome=="done"?r.Answer:lastError;
         if(String.IsNullOrWhiteSpace(said))said=r.Outcome=="done"?"Done":"The task did not finish";
@@ -203,7 +204,7 @@ partial class Desktop {
         // line. The sentence under the field shows only when the heading shortened it.
         string want=demoRan?"Demo finished":OutcomeHeading(new TaskResult{Outcome="done",Answer=answer},"");
         if(Headline.Text!=want || (!demoRan && doneHeading!=want))throw new Exception("After a finished task the heading is "+Headline.Text+", want "+want);
-        if(resultLine.Text.Length==0 || (resultLine.Visibility==Visibility.Visible)==(!demoRan && HeadingSaysAll(Headline.Text,resultLine.Text)))
+        if(resultLine.Text.Length==0 || (resultLine.Visibility==Visibility.Visible)==(demoRan || HeadingSaysAll(Headline.Text,resultLine.Text)))
             throw new Exception("The result sentence is missing or repeats the heading: "+Headline.Text+" / "+resultLine.Text);
         // The activity does not end with the same words again.
         var shownRows=Feed.Children.OfType<FrameworkElement>().Where(r=>r.Visibility==Visibility.Visible).ToList();

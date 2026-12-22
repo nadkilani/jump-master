@@ -35,16 +35,13 @@ partial class Desktop {
     void ShowPracticeButton(){
         if(practiceButton==null)return;
         practiceButton.Visibility=Show(!liveOn && !livePending && !paused && !Busy && !taskLive && (Demo || cfg.Vendor==7));
-        string label=Demo?"Try real controls":"Open practice window";
-        practiceButton.Content=label;
-        System.Windows.Automation.AutomationProperties.SetName(practiceButton,label);
     }
     bool ConfirmLocalPractice(){
         return MessageBox.Show(win,
             "Switch to Local commands and open a sample window?\n\n"+
             "Jump Master will save Local commands and Guide as your defaults. No key or network is needed. "+
             "The sample counts stars. You decide when to run the task.",
-            "Try real controls",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
+            "Open practice window",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
     }
     async Task PreparePractice(Func<bool> consent){
         if(PracticeBusy() || !Home.IsVisible)return;
@@ -114,7 +111,7 @@ partial class Desktop {
         int savedVendor=cfg.Vendor;
         try{
             cfg.Vendor=0;Back();
-            if(practiceButton.Visibility!=Visibility.Visible)throw new Exception("Practice missing in the demo");
+            if(practiceButton.Visibility!=Visibility.Visible || (string)practiceButton.Content!="Open practice window")throw new Exception("Practice missing in the demo");
             bool asked=false;
             await PreparePractice(delegate{asked=true;return false;});
             if(!asked || !Demo || practiceWindow!=null)throw new Exception("Practice ignored a decline");
@@ -166,6 +163,7 @@ partial class Desktop {
                     if(cfg.Vendor!=7 || practiceWindow==null || Scope.SelectedIndex<1 || mode!=1 || Prompt.Text!="Show me Add star" ||
                        !identities[Scope.SelectedIndex].StartsWith(practiceWindow.Id+"-") || Busy)
                         throw new Exception("Wrong practice target, task or mode.");
+                    if((AppMenu.Content as string)!="Jump Master practice")throw new Exception("The practice window is named "+AppMenu.Content);
                     win.Width=win.MinWidth;await Settle();
                     // At minimum width the status must still fit beside or below the target.
                     var label=new TextBlock{Text=Status.Text,FontFamily=Status.FontFamily,FontSize=Status.FontSize};

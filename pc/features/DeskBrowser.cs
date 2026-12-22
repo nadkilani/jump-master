@@ -33,6 +33,21 @@ static class DeskRules {
     public static string[] Lines(string text){
         return (text??"").Replace("\r","").Split('\n').Select(l=>l.Trim()).Where(l=>l.Length>0).ToArray();
     }
+    // A step that asks first, as its tile shows it. Its lines stay lines: one field must not read as several.
+    public const int ReviewChars=600;   // the worker fits what it asks into this (review.py, DESK_CHARS)
+    // Where the step goes ("To · bob@example.com") stands over them, whole, when they do not hold it (tile_shows there).
+    public static string Review(string text,string where){
+        var lines=(text??"").Replace("\r","").Split('\n').Select(l=>String.Join(" ",l.Split((char[])null,StringSplitOptions.RemoveEmptyEntries)));
+        text=String.Join("\n",lines).Trim();
+        string first="";
+        if(!String.IsNullOrEmpty(where)){
+            int dot=where.IndexOf(" \u00B7 ",StringComparison.Ordinal);
+            string value=dot<0?where:where.Substring(dot+3);
+            if(!text.Contains("\""+value+"\"") && !text.Split('\n').Any(l=>l.EndsWith(": "+value,StringComparison.Ordinal)))first=where+"\n";
+        }
+        int most=Math.Max(0,ReviewChars-first.Length);
+        return first+(text.Length<=most?text:text.Substring(0,most).TrimEnd()+"\n(cut)");
+    }
     public static string TaskFor(string task,string line){
         task=(task??"").Trim();
         return String.IsNullOrEmpty(line)?task:task+"\n\nDo this for: "+line;
@@ -69,12 +84,88 @@ static class DeskRules {
     public static string Total(int lines,int atOnce,int minutes){
         if(lines<=1)return "1 desk, up to "+minutes+" minutes.";
         int together=Math.Max(1,Math.Min(atOnce,lines)), rounds=(lines+together-1)/together;
-        return lines+" lines, "+together+" at a time, up to "+minutes+" minutes each. This can take up to "+rounds*minutes+" minutes.";
+        // One round takes as long as one desk, which is already said.
+        return lines+" lines, "+together+" at a time, up to "+minutes+" minutes each."+(rounds==1?"":" This can take up to "+rounds*minutes+" minutes.");
     }
     // A desk the person holds, and a desk whose browser went away: what to do next, by its name.
     public static string YourTurn(string desk){return "Your turn. Click and type in "+desk+".";}
     public const string ClosedWords="The desk's browser closed.";   // what the link says when the browser goes
-    public static string BrowserClosed(string name){return name+"'s browser closed. Run it again from its tile.";}
+    public static string BrowserClosed(string name){return name+"'s browser closed. Run it again.";}
+    // A desk that asks first, or asks something: whose turn it is, on its tile, in its row and over the table.
+    public const string Ok="your OK", Answer="your answer";
+    public static string InRow(string need){return "Waits for "+need+(need==Ok?". Allow or decline the step on its tile.":". Write it on its tile.");}
+    // The line over the table while desks wait: the first by name, then how many more. `need` is what the first
+    // waits for ("your OK"), or "you" at a site's check.
+    public static string Calls(string name,string need,int more){
+        return name+(more==0?" waits for "+need:" and "+more+" more wait for you")+".";
+    }
+    // The worker's words for a step it did not run after its question (freefall_pc/features/review.py). The
+    // same words end a step the person declined, so the app says which it was.
+    public const string NotRun="Review cancelled or expired. The action was declined.";
+    // `kind` is what StepKind says of the step, never the step itself: these words go on to the table, the
+    // files and the test log.
+    public static string NobodyAnswered(string kind,int seconds){
+        return "Nobody answered in "+seconds+" seconds, so this step was not done"+(String.IsNullOrEmpty(kind)?"":": "+kind)+". Run it again.";
+    }
+    // Why a desk ended without finishing, with what running it again can do: the steps the person allowed in
+    // this run may be done already. Said before the words that send the person to Run again; plain "Run it
+    // again." makes way for it. Every such end passes here once (DeskEnd).
+    static readonly Regex runAgain=new Regex("(?:^|(?<=[.] ))[^.]*\\brun (?:it|this desk) again\\b[^.]*[.]$",RegexOptions.IgnoreCase);
+    public static string MayRepeat(string problem,int allowed){
+        problem=(problem??"").Trim();
+        if(allowed<=0)return problem;
+        string sentence="You allowed "+(allowed==1?"1 step":allowed+" steps")+(problem==""?"":" before that")+". Running it again may repeat "+(allowed==1?"it.":"them.");
+        var m=runAgain.Match(problem);
+        string before=(m.Success?problem.Substring(0,m.Index):problem).Trim(), after=m.Success && m.Value!="Run it again."?" "+m.Value:"";
+        if(before!="" && !before.EndsWith(".",StringComparison.Ordinal))before+=".";
+        return (before==""?"":before+" ")+sentence+after;
+    }
+    // What kind of step the worker's question is about, and on what: "typing into Password", "pressing Send".
+    // A control can go by what was typed ("Search for hunter2"), so its name is given only when every word of
+    // it is one of these. "" when that cannot be told for certain. The question holds what is typed, which may be a password, so
+    // the whole line must have the one form the brain writes (commands.py, describe_command) to be read at all.
+    const string quoted="\"((?:[^\"\\\\]|\\\\.)*)\"";
+    const string target=" \\((?:target is )?([a-z]+) "+quoted+"(?: in dialog "+quoted+")?(?: \\(a price\\))?\\)(?: \\((?:held: |may already have run )[^\"]*\\))?$";
+    static readonly Regex typing=new Regex("^type #[0-9]+ "+quoted+target), pressing=new Regex("^(?:press|click) (?:#[0-9]+|[0-9]+ [0-9]+|space)"+target);
+    public static string StepKind(string step){
+        step=(step??"").Trim();
+        var m=typing.Match(step);
+        if(m.Success){
+            string typed=m.Groups[1].Value.Trim(), name=StepName(m.Groups[3].Value);
+            // A field can go by what is in it, in common words too.
+            bool holds=typed!="" && (name.IndexOf(typed,StringComparison.OrdinalIgnoreCase)>=0 || typed.IndexOf(name,StringComparison.OrdinalIgnoreCase)>=0);
+            return name=="" || holds?"typing":"typing into "+name;
+        }
+        if(step.StartsWith("type ",StringComparison.Ordinal))return "typing";
+        m=pressing.Match(step);
+        if(!m.Success || m.Groups[1].Value.Contains("field") || m.Groups[1].Value=="document")return "";
+        string pressed=StepName(m.Groups[2].Value);
+        return "pressing "+(pressed==""?"a button":pressed);
+    }
+    static readonly HashSet<string> controlWords=new HashSet<string>((
+        "send submit save delete remove pay buy order book reserve post share publish reply forward sign log in up out continue next back ok yes no "+
+        "cancel close confirm accept agree apply add create edit update upload search find go done finish start stop open print subscribe unsubscribe "+
+        "checkout check place request contact join register login message comment password email e mail address name first last full user username phone "+
+        "number card security code subject to cc bcc recipient recipients title body text note notes date time city country zip postal company amount "+
+        "quantity your the a and for now all my").Split(' '),StringComparer.OrdinalIgnoreCase);
+    static string StepName(string name){
+        name=new string(name.Replace("\\n"," ").Replace("\\t"," ").Replace("\\","").Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.Format && !Char.IsControl(c)).ToArray());
+        name=String.Join(" ",name.Split((char[])null,StringSplitOptions.RemoveEmptyEntries)).TrimEnd('.','?',':');
+        return name.Length<=60 && name.Split(' ','-').All(w=>controlWords.Contains(w))?name:"";
+    }
+    // Allow once counts for a question the person has had in front of them: it was asked, and its button has
+    // stood where it is, for this long. A second press meant for another desk's step finds it not enabled.
+    public const double StandSeconds=1;
+    // Whether it moved: half its height from where it began to stand. Less, also in several steps, leaves the
+    // pointer on the same button, so a busy tile over it does not keep holding it back.
+    public static bool Moved(double x,double y,double height){return Math.Max(Math.Abs(x),Math.Abs(y))>=height/2;}
+    public static bool MayAllow(double sinceAsked,double sinceMoved){return sinceAsked>=StandSeconds && sinceMoved>=StandSeconds;}
+    // The window moves by itself only when nobody is pressing in it.
+    public static bool MayMove(bool pressed,double sincePress){return !pressed && sincePress>=StandSeconds;}
+    // The brain counts turns, which the window shows nowhere: the desk used up the steps it may take.
+    static readonly Regex turnsOut=new Regex("^Stopped after [0-9]+ turns? without finishing$");
+    public const string StepsOutWords="It used all the steps it may take before it had an answer. Run it again, or ask it for less.";
+    public static string Plain(string problem){return turnsOut.IsMatch(problem??"")?StepsOutWords:problem;}
 
     // The browser's command line. Headless: a real window takes the foreground and stops
     // painting when it is minimised or off screen (measured on a Windows runner, pc/DESKS.md).
@@ -580,20 +671,50 @@ class DeskLink {
     }
     public Task Go(string url){return Call("Page.navigate",Args("url",url),true);}
 
+    // The text of the page a desk named as its source, or null when it does not open in time. `enough`:
+    // whether that text answers. A results page writes its facts after it has loaded, so one that had
+    // to be opened again is read until they are there or the time is up.
+    public async Task<string> SourceText(string source,int most,Func<string,bool> enough){
+        string page=DeskProof.Address(source), text=null;
+        bool opened=DeskProof.Address(Address)!=page;
+        string left=Address;
+        if(opened)await Go(source);
+        var clock=Stopwatch.StartNew();
+        while(true){
+            // Opened just now, it may have been renamed by its site already. The page that was there before is not it.
+            Func<bool> here=()=>DeskProof.Address(Address)==page || (opened && Address!=left && DeskProof.Renamed(source,Address));
+            bool there=here();
+            if(there && await ReadApart("document.readyState")=="complete"){
+                text=await ReadApart(DeskProof.ReadText);
+                there=here();   // a page may send its reader on while it is read: then this is another page's text
+                if(!there)text=null;
+                else if(!opened || enough(text))return text;
+            }
+            if(clock.ElapsedMilliseconds>most)return text;
+            await Task.Delay(there && text!=null?500:100);
+        }
+    }
+
     // ---- the person's own input during a takeover
+    // A press lasts until its release and a move with a button down is a drag, as with a real pointer.
+    public DateTime Touched;   // the person's last press or key; a pointer passing over the page is neither
     public void Mouse(string type,double x,double y,string button,int buttons,int clicks,int modifiers){
+        if(type!="mouseMoved" || buttons!=0)Touched=DateTime.UtcNow;
+        if(type=="mouseMoved" && button=="none")button=(buttons&1)!=0?"left":(buttons&2)!=0?"right":(buttons&4)!=0?"middle":"none";
         Post("Input.dispatchMouseEvent",Args("type",type,"x",x,"y",y,"button",button,"buttons",buttons,"clickCount",clicks,"modifiers",modifiers));
     }
     public void Wheel(double x,double y,double dy,int modifiers){
         Post("Input.dispatchMouseEvent",Args("type","mouseWheel","x",x,"y",y,"deltaX",0,"deltaY",dy,"modifiers",modifiers));
     }
     public void Key(bool down,int vk,string key,string code,string text,int modifiers,string command){
+        Touched=DateTime.UtcNow;
         var a=Args("type",!down?"keyUp":text!=null?"keyDown":"rawKeyDown","windowsVirtualKeyCode",vk,"key",key,"code",code,"modifiers",modifiers);
         if(down && text!=null)a["text"]=text;
         if(down && command!=null)a["commands"]=new[]{command};
         Post("Input.dispatchKeyEvent",a);
     }
     public void Type(string text){
+        Touched=DateTime.UtcNow;
         if(!String.IsNullOrEmpty(text))Post("Input.insertText",Args("text",text));
     }
 

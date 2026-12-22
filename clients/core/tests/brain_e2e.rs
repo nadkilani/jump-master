@@ -139,7 +139,7 @@ fn dry_run_demo_with_the_real_brain_posts_nothing() {
             .is_some_and(|o| o["planned"].to_string().contains("mouse_down"))
     });
     assert!(click.is_some(), "the demo click was planned: {:?}", c.results);
-    assert!(c.said.iter().any(|s| s.contains("dry run")), "{:?}", c.said);
+    assert!(c.said.iter().any(|s| s.contains("This is a demo") && s.contains("click and type nothing")), "{:?}", c.said);
     assert!(h.posted.borrow().is_empty(), "dry-run posts nothing");
 }
 
