@@ -51,7 +51,7 @@ Add a row when you add an op or a kind.
 | worker to UI | `stopped` | `text` | The task was stopped (Stop, Esc twice) | core |
 | worker to UI | `done` | `text` | The task finished | core |
 | UI to worker | `review` | `id`, `approve` | The answer to one open review challenge. Unknown, repeated and late answers are ignored | review (issue 1) |
-| worker to UI | `review` | `text`, `id`, `region` | Ask to allow one sensitive step once: the step and visible field values, the app's screen region | review (issue 1) |
+| worker to UI | `review` | `text`, `id`, `region` | Ask to allow one sensitive step once: the step, up to five visible fields as "Name: value" and how many more there are, the app's screen region | review (issue 1) |
 | worker to UI | `dismiss` | `id` | Close that review window (answered or expired after 45 s) | review (issue 1) |
 | worker to UI | `paused` | | The user took over the selected app; the client ended. The UI offers Resume | pause (issue 2) |
 | worker to UI | `completed` | `text` | A step the client acknowledged; Resume passes these to the next task | pause (issue 2) |

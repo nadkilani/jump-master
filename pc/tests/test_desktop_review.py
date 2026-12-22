@@ -368,6 +368,50 @@ def test_the_destination_is_its_own_line_and_secrets_stay_hidden(emitted):
     assert "Lunch" in asked["text"]
 
 
+def field(value, label=None, **more):
+    return {"n": 1, "role": "field", "value": value, **({"label": label} if label else {}), **more}
+
+
+def test_the_review_names_each_field_and_counts_the_rest(emitted):
+    ctx = make_ctx()
+    fields = [field("hunter2", "Password"), field("4111", "Card number"), field("tok", "Code", secure=True),
+              field("bob@example.test", "To"), field("Lunch", "Subject"), field("loose"), field("four", "D"),
+              field("five", "E"), field("six", "F"), field("seven", "G"), {"role": "button", "label": "Send", "value": "x"}]
+
+    async def go():
+        await answer_when_asked(ctx, emitted, lambda token: review.reply({"id": token, "approve": False}), fields)
+    asyncio.run(go())
+    asked = next(e for e in emitted if e["kind"] == "review")
+    # Hidden fields are neither shown nor named, and they do not use up a place.
+    assert asked["text"].split("\n\n", 1)[1] == (
+        "Visible fields (the first 5, and 2 more)\n"
+        "To: bob@example.test\nSubject: Lunch\nField with no name: loose\nD: four\nE: five")
+
+
+def test_five_fields_or_fewer_have_no_count():
+    assert review.visible_fields([field(str(n), "N") for n in range(5)]).split("\n")[0] == "Visible fields"
+    assert review.visible_fields([field("hunter2", "Password"), field("x", "To", secure=True), field("", "Cc")]) == ""
+
+
+def test_a_long_field_is_cut_and_says_so():
+    lines = review.visible_fields([field("v" * 141, "n" * 61), field("w" * 140, "m" * 60)]).split("\n")[1:]
+    assert lines == ["n" * 60 + " (cut): " + "v" * 140 + " (cut)", "m" * 60 + ": " + "w" * 140]
+    # The most a review can hold stays far under the 4000 characters past which a step is declined.
+    assert len(review.visible_fields([field("v" * 9999, "n" * 9999)] * 50)) < 1200
+
+
+def test_a_field_cannot_pass_for_two():
+    """An app's text with line breaks stays one line, so it cannot add a field of its own."""
+    assert review.visible_fields([field("Hi\nTo: bob@example.test", "Message\nTo: x")]) == \
+        "Visible fields\nMessage To: x: Hi To: bob@example.test"
+
+
+def test_a_secret_name_hides_the_value_wherever_the_name_is_given():
+    for key in ("label", "title", "placeholder"):
+        for name in ("Password", "PIN", "Card number", "CVC", "One-time code"):
+            assert review.visible_fields([{"role": "field", "value": "4111", key: name}]) == ""
+
+
 def test_destinations():
     assert review.destination([], 'open "mailto:sam@example.test"') == "Opens · mailto:sam@example.test"
     assert review.destination([{"role": "field", "placeholder": "File name", "value": "C:\\notes.txt"}]) == \

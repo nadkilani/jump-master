@@ -124,7 +124,7 @@ partial class Desktop {
 
         // The single-use review of one action (Session.cs): one filled button, and declining closes it.
         var region=json.Deserialize<Dictionary<string,object>>("{\"region\":[110.0,120.0,440.0,200.0]}");
-        ReviewAction("Fixture","Send draft\n\nVisible fields\nrecipient@example.test","test",(System.Collections.IList)region["region"]);
+        ReviewAction("Fixture","Send draft\n\nVisible fields\nTo: recipient@example.test","test",(System.Collections.IList)region["region"]);
         await Settle();
         string reviewName=Theme.Look+"-"+Theme.Current.Name+"-review";
         Snapshot(reviewName,actionReview);
@@ -133,7 +133,7 @@ partial class Desktop {
         if(FindAll<Button>(actionReview).Single(b=>b.IsDefault).Content as string!="Decline")throw new Exception("Enter does not decline a review");
         // The heading is the step as a question; the fields stay under it; the note says what doing nothing does.
         var reviewTexts=FindAll<TextBlock>(actionReview).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
-        if(!reviewTexts.Contains("Send draft?") || !reviewTexts.Contains("Visible fields\nrecipient@example.test") ||
+        if(!reviewTexts.Contains("Send draft?") || !reviewTexts.Contains("Visible fields\nTo: recipient@example.test") ||
            !reviewTexts.Any(t=>t.EndsWith("If you do nothing, this is declined in "+ReviewSeconds+" seconds.")) ||
            FindAll<Button>(actionReview).Count(b=>b.IsVisible)!=3 ||
            new[]{"Stop task","Decline","Allow once"}.Any(label=>!reviewTexts.Contains(label)))

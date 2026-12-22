@@ -5,7 +5,8 @@ Drive, with or without Live), this worker does not pass `confirm.request` to
 the native client (which declines every one). It waits for the next
 accessibility table (at most 4 s with a shared app, 1 s on a display or the
 whole desktop), sends the UI a `review`
-event with the step, up to five visible non-secret field values and the
+event with the step, up to five visible non-secret fields by name with their
+values, how many more there are, and the
 screen region (none when the app is minimized, off screen or on another
 display: the UI then shows the review by its own window) and the destination
 when the step or a visible field names one, and waits up to 45 s for the
@@ -102,6 +103,30 @@ def _shown(el):
             and not SECRET.search(_name(el)))
 
 
+MOST_FIELDS = 5   # the fields a review shows; the rest are counted
+NAME_CHARS = 60
+VALUE_CHARS = 140
+
+
+def _short(text, most):
+    """One line, so what an app puts in a field cannot look like another field; a cut is said."""
+    text = " ".join(str(text).split())
+    return text if len(text) <= most else text[:most].rstrip() + " (cut)"
+
+
+def visible_fields(elements):
+    """The fields the review shows, one per line as "Name: value". Those past MOST_FIELDS are counted in the
+    heading, which stays when a desk cuts a long text (pc/features/Desks.cs). Secret fields are not here at all."""
+    shown = [el for el in elements if _shown(el)]
+    if not shown:
+        return ""
+    more = len(shown) - MOST_FIELDS
+    lines = ["Visible fields" + (f" (the first {MOST_FIELDS}, and {more} more)" if more > 0 else "")]
+    for el in shown[:MOST_FIELDS]:
+        lines.append(_short(_name(el) or "Field with no name", NAME_CHARS) + ": " + _short(el["value"], VALUE_CHARS))
+    return "\n".join(lines)
+
+
 def destination(elements, summary=""):
     """Where the step goes, when the step or a visible field names it ("To · bob@example.com"), else None."""
     opened = re.match(r'open "([^"]{1,200})"', summary)
@@ -186,10 +211,10 @@ async def review(ctx, event):
             # sit beside): the UI shows the review by its own window instead.
             # Same token and expiry.
             region = _region(frames.get(seq)) if bound else None
-            fields = [str(el["value"])[:140] for el in elements if _shown(el)]
             summary = data["summary"]
+            fields = visible_fields(elements)
             if fields:
-                summary += "\n\nVisible fields\n" + "\n".join(fields[:5])
+                summary += "\n\n" + fields
             if len(summary) <= 4000 and data.get("cmd_id"):
                 approved = await ask(ctx, summary, region, destination(elements, data["summary"]))
                 if approved:
