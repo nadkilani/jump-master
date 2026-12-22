@@ -2127,6 +2127,7 @@ class SafetyGate:
         held: Iterable[str] = (),
         allow_fast: bool = True,
         app: str | None = None,
+        seen: Sequence[dict] = (),
     ) -> Verdict:
         """Rules + risk score, no user interaction. Safe to run concurrently for
         several streamed commands so risk latency overlaps model writing.
@@ -2144,7 +2145,10 @@ class SafetyGate:
         lets Return in a text area run without asking. On Windows `app` is
         the process name of the app in front (WINDOWS_EDITOR_APPS), and a
         search box or File Explorer's address bar takes Return without
-        asking (windows_search_field)."""
+        asking (windows_search_field). `seen`: what else is known to be where
+        a pixel click or drop lands when the planner has no table (the whole
+        desktop). It can only make the line ask, by its name (`floor`); the
+        score is the one the line would have had without it."""
         v = self.rule_check(cmd, held)
         if v is not None and v.action == "deny":
             return v
@@ -2153,7 +2157,7 @@ class SafetyGate:
             if why is not None:
                 return Verdict("allow", f"fast path: {why}", None, 0.0, "fast path", fast=True)
             score, ms, backend = await self.risk(cmd, frame, context, under, targets)
-            floor = self.floor(cmd, under, targets)
+            floor = self.floor(cmd, under, targets) or (self.floor(cmd, "", seen) if seen else "")
             if not floor and presses_focus(cmd) and not command_element(cmd) and not targets and not under:
                 floor = "the focused element is unknown"
             if not floor and presses_return(cmd):
