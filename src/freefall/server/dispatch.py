@@ -886,8 +886,10 @@ class SessionBrain(Brain):
                         # client pushed, not the one the batch started with.
                         newest = self.ring.newest() or frame
                         self.table = await self.elements.wait_for(newest.seq, frame.width, frame.height)
-                    else:
-                        await self._read_gate_table(self.ring.newest() or frame)
+                    elif self.gate_elements is not None and cmd.verb in ("click", "double", "drag"):
+                        # A moment for the table of a dialog that just opened.
+                        newest = self.ring.newest() or frame
+                        await self.gate_elements.wait_for(newest.seq, frame.width, frame.height, timeout=0.1)
                     t = self.clock.now()
                     await self._dispatch(cmd, ActionTiming(1, i, cmd.raw, frame.t, t, t, t, t), frame)
                     last = self.timings[-1].extra

@@ -11,7 +11,6 @@ from freefall.elements import ElementStore, parse_table
 from freefall.live import agent as live_agent
 from freefall.live.base import LiveEvent
 from freefall.live.resolve import Found
-from freefall.commands import parse_line
 from brain_host import as_brain_host
 from test_brain import make
 from test_desktop_elements import desktop_session, el, push, table
@@ -59,8 +58,9 @@ def test_live_asks_before_it_clicks_a_button_that_sends_pays_or_deletes(monkeypa
     assert (kind, said) == ("confirm.request", f'click 140 112 (button "{name}")')
 
 
-def test_live_asks_before_ok_in_a_dialog_that_deletes(monkeypatch):
-    kind, said = live_click(monkeypatch, 'click @"OK"', [OK], pushed=[OK])
+@pytest.mark.parametrize("pushed", [[OK], []])  # the app's table may come after the click
+def test_live_asks_before_ok_in_a_dialog_that_deletes(monkeypatch, pushed):
+    kind, said = live_click(monkeypatch, 'click @"OK"', [OK], pushed=pushed)
     assert kind == "confirm.request" and "Delete Report 12?" in said
 
 
@@ -77,40 +77,71 @@ def test_what_only_a_picture_showed_is_judged_by_the_words_it_was_described_with
     assert (
         live_agent._gate_target([Found(1, 2, 'button "Bold"', "list", 1.0), seen])["title"] == "the Send button"
     )  # a drop
+    for place in ("the message box above Send", "reply field"):
+        assert live_agent._gate_target([Found(1, 2, place, "grounder:x", 1.0)]) is None
     assert live_agent._gate_target([]) is None and live_agent._gate_target([None]) is None
 
 
-@pytest.mark.parametrize(
-    "line, asks",
-    [
-        ("click 140 112", True),
-        ("double 140 112", True),
-        ("drag 340 112 140 112", True),
-        ("click 340 112", False),
-        ("click 900 400", False),  # nothing listed there: judged as before
-    ],
-)
-def test_a_typed_task_asks_too_and_the_model_is_not_shown_the_table(monkeypatch, line, asks):
+def typed_task(monkeypatch, lines, elements, later=None):
+    """What the gate decided for each click of a typed task. `later`: the
+    table that comes once the model has begun to write."""
     as_brain_host(monkeypatch, "windows")
+    decided = []
 
     async def run():
-        brain, provider, backend, _ = make(f'{line}\ndone "x"\n', platform="windows")
-        brain.gate_elements = ElementStore()
-        brain.gate_elements.put(parse_table(table(SEND, BOLD)))
-        verdicts = []
+        brain, _, _, _ = make(f'{lines}\ndone "x"\n', platform="windows", delay=0.02)
+        store = brain.gate_elements = ElementStore()
+        store.put(parse_table(table(*elements)))
+        if later is not None:
+            asyncio.get_running_loop().call_later(0.1, store.put, parse_table(table(*later, name="t2")))
         finalize = brain.gate.finalize
 
         async def watched(cmd, verdict):
-            verdicts.append((cmd.verb, verdict.action, verdict.reason))
+            if cmd.verb in ("click", "double", "drag"):
+                decided.append((verdict.action, verdict.reason))
             return await finalize(cmd, verdict)
 
         brain.gate.finalize = watched
         await brain.run("tidy up")
-        assert brain.table is None
-        return next(v for v in verdicts if v[0] == parse_line(line).verb)
+        assert brain.table is None  # the model is not shown the table
 
-    _, action, reason = asyncio.run(run())
-    assert (action, reason) == (("confirm", 'target is button "Send"') if asks else ("allow", ""))
+    asyncio.run(run())
+    return decided
+
+
+ASKS = [("confirm", 'target is button "Send"')]
+FINE = [("allow", "")]
+
+
+@pytest.mark.parametrize(
+    "line, expected",
+    [
+        ("click 140 112", ASKS),
+        ("double 140 112", ASKS),
+        ("drag 340 112 140 112", ASKS),
+        ("click 340 112", FINE),
+        ("click 900 400", FINE),  # nothing listed there: judged as before
+    ],
+)
+def test_a_typed_task_asks_too(monkeypatch, line, expected):
+    assert typed_task(monkeypatch, line, [SEND, BOLD]) == expected
+
+
+def test_a_dialog_that_opened_since_the_turn_began_is_seen(monkeypatch):
+    ((action, reason),) = typed_task(monkeypatch, "wait 0.3\nclick 540 112", [BOLD], later=[BOLD, OK])
+    assert action == "confirm" and "Delete Report 12?" in reason
+
+
+def test_an_open_menu_covers_the_smaller_things_under_it(monkeypatch):
+    delete = dict(el(1, "menuitem", "Delete", 100, 100, 200, 30), layer="menu")
+    under = el(2, "text", "report.pdf", 120, 105, 60, 14)
+    ((action, reason),) = typed_task(monkeypatch, "click 140 112", [delete, under])
+    assert (action, reason) == ("confirm", 'target is menuitem "Delete"')
+
+
+def test_the_title_of_a_page_is_no_reason_to_ask_about_a_click_in_it(monkeypatch):
+    page = el(1, "document", "How to delete a file", 0, 0, 1200, 700)
+    assert typed_task(monkeypatch, "click 600 400", [page]) == FINE
 
 
 def test_only_the_whole_desktop_reads_tables_for_the_gate_alone():

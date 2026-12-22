@@ -410,17 +410,23 @@ def _target_name(found: list[Found | None]) -> str:
     return rn[1].strip() if rn is not None else ""
 
 
+_TYPED_INTO = re.compile(r"(?i)\b(?:field|box|input|editor|text ?area|composer|cell)\b")
+_PRESSED = re.compile(r"(?i)\b(?:button|link|icon|menu|tab|checkbox)\b")
+
+
 def _gate_target(found: list[Found | None]) -> dict | None:
     """What a pointer line was looked up as, for the safety gate: the control
     it lands on (a drag: the one it drops on), or the words the model described
-    it with when only a picture showed it."""
+    it with when only a picture showed it. Those words also say where a thing
+    is ("the message box above Send"), so a place to type in is left out."""
     last = found[-1] if found else None
     if last is None or not last.label:
         return None
-    # resolve.describe() does not escape a quote: button 'Don't Save'.
-    m = re.fullmatch(r"(\S+) '(.*)'", last.label, re.S)
-    role, name = m.groups() if m else role_and_name(last.label) or (last.role or "control", last.label)
-    return {"role": role, "title": name.strip()}
+    if last.element is not None:
+        return last.element
+    if _TYPED_INTO.search(last.label) and not _PRESSED.search(last.label):
+        return None
+    return {"role": last.role or "control", "title": last.label}
 
 
 def same_named_target(a: str, b: str) -> bool:
@@ -2137,7 +2143,7 @@ class LiveAgent:
         x, y = pt
         r.stats["list"] += 1
         ms = (time.perf_counter() - t0) * 1000
-        f = Found(x, y, entry.describe(), "list", ms, 1.0, c.get("role", ""), rect_of(c))
+        f = Found(x, y, entry.describe(), "list", ms, 1.0, c.get("role", ""), rect_of(c), element=c)
         self._timed(f)
         return f, None
 
@@ -2153,7 +2159,7 @@ class LiveAgent:
             if len(shown) == 1:
                 x, y = centre(shown[0])
                 f = Found(x, y, entry.describe(), "list", (time.perf_counter() - t0) * 1000, 1.0)
-                f.role, f.rect = shown[0].get("role", ""), rect_of(shown[0])
+                f.role, f.rect, f.element = shown[0].get("role", ""), rect_of(shown[0]), shown[0]
                 self._timed(f)
                 return f, None
             return None, f"#{n} ({entry.describe()}) is no longer in the app; the newest screen list shows what is there"
@@ -2202,7 +2208,7 @@ class LiveAgent:
         await self.s.ring.wait_for(lambda f: f.seq > seq, REVEAL_FRAME_WAIT_S)
         x, y = centre(shown)
         self.resolver.stats["list"] += 1
-        return Found(x, y, label, via, (time.perf_counter() - t0) * 1000, 1.0, shown.get("role", ""), rect), ""
+        return Found(x, y, label, via, (time.perf_counter() - t0) * 1000, 1.0, shown.get("role", ""), rect, element=shown), ""
 
     async def _in_lists(self, target: str, weak: dict | None) -> Found | None:
         """Look for `target`, a row the screen does not hold (or holds only
@@ -2276,6 +2282,7 @@ class LiveAgent:
                 f = Found(x, y, f"{rn[0]} {quote(rn[1][:60])}", "list", (time.perf_counter() - t0) * 1000, 1.0)
                 f.role = c.get("role", "")
                 f.rect = rect_of(c)
+                f.element = c
                 self._timed(f)
                 return f, None
         t0 = time.perf_counter()
@@ -2392,7 +2399,7 @@ class LiveAgent:
         if best is None:
             return None
         _, entry, cx, cy = best
-        f = Found(cx, cy, entry.describe(), "list", (time.perf_counter() - t0) * 1000)
+        f = Found(cx, cy, entry.describe(), "list", (time.perf_counter() - t0) * 1000, element=c)
         self._timed(f)
         self._ref(f)
         return cx, cy
