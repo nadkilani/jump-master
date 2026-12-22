@@ -316,7 +316,7 @@ When you ask a task to take information from one app to another ("take the dates
 ## Limits
 
 - Background never moves your real mouse pointer; Drive does.
-- By default, Gemini Live gets the list of controls and can receive a picture if the list is empty or the app stops responding, or if a document is open that the list cannot hold (Word, Excel, PowerPoint, Google Docs, Sheets and Slides, or a long text). **Follow visual changes** lets it receive pictures alongside the controls. OpenAI Realtime uses pictures.
+- By default, Gemini Live gets the list of controls and can receive a picture if the list is empty or the app stops responding, or if a document is open that the list cannot hold (Word, Excel, PowerPoint, a document whose text is longer than 200 characters, or a page with a Google Docs, Sheets or Slides title). **Follow visual changes** lets it receive pictures alongside the controls. OpenAI Realtime uses pictures.
 - Live voice sends your microphone audio to the Live service while a session is on. Hands-free requests and dictation send only the text Windows or the offline model makes of your speech.
 - Hands-free requests and dictation use Windows English speech recognition.
 - With speakers, the microphone is not sent while a Live reply plays. Wear headphones and turn on **Headphones: talk over the reply** (Settings, Live voice timing) to interrupt.
