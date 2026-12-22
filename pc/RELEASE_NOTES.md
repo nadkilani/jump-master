@@ -6,7 +6,7 @@ Type what you want looked up on the home screen, such as “hotel in Lisbon 12 t
 
 **Desks** now starts with examples for hotels, restaurants and flights. It never books or pays. When a site asks for a check that you’re a person, the desk stops and calls you: do the check yourself and hand it back, or open the site in your own browser. Some sites don’t allow automated tools, so look at a site’s terms if you use it often.
 
-A desk that needs your OK now says so and comes into view. If nobody answers in 45 seconds, the step isn’t done, and the table says which one.
+A desk that needs your OK now says so and comes into view. If nobody answers in 45 seconds, the step isn’t done, and the table says so.
 
 ## See what is due this week
 
