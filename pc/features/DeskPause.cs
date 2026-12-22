@@ -4,6 +4,9 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
 
 // A desk whose page asks for a check that a person is there (pc/DESKS.md). While desks work the app
 // looks at their pages once a second (DeskPerson.cs). A desk that meets such a check stops its task,
@@ -46,21 +49,93 @@ partial class Desktop {
         if(d.State!=DeskWorking || d.Stopping)return null;
         return d.ReviewId!=null?DeskRules.Ok:d.QuestionId!=null?DeskRules.Answer:null;
     }
+    partial class Desk {
+        public string ReviewStep, Missed;     // the kind of step it asks for (DeskRules.StepKind); that of the one nobody answered for in time
+        public DateTime ReviewSince;
+        public int Allowed;                   // steps the person allowed in this run
+        public Button Allow;                  // Allow once, while a step waits for it
+        public Point AllowAt;                 // where that stands in the window, and on deskWatch: since when, and since when it asks
+        public double StoodAt, AskedAt;
+        public bool AllowFocus;               // it had the keyboard when it was held back
+    }
+    readonly Stopwatch deskWatch=Stopwatch.StartNew();
+    double deskPressAt=-60;                   // the last mouse press or release in the window
+    readonly DispatcherTimer deskHold=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};
+    bool deskHomeDue;
+    double DeskNow(){return deskWatch.Elapsed.TotalSeconds;}
+    // From DeskView: the window as the rules below need to see it.
+    void DeskHoldInit(Window view,ScrollViewer list){
+        view.PreviewMouseDown+=delegate{deskPressAt=DeskNow();};
+        view.PreviewMouseUp+=delegate{deskPressAt=DeskNow();};
+        view.StateChanged+=delegate{
+            if(view.WindowState==WindowState.Minimized)return;
+            foreach(var d in desks)d.StoodAt=DeskNow();   // nobody saw it while the window was away
+            DeskHold();
+        };
+        // However it moved: the window went to it, the table over it grew, a line wrapped, somebody scrolled.
+        list.LayoutUpdated+=delegate{
+            if(deskWindow!=view)return;
+            bool moved=false;
+            foreach(var d in desks){
+                if(d.Allow==null || !d.Allow.IsVisible)continue;
+                var at=d.Allow.TranslatePoint(new Point(0,0),view);
+                if(Math.Abs(at.X-d.AllowAt.X)<=1 && Math.Abs(at.Y-d.AllowAt.Y)<=1)continue;
+                d.AllowAt=at;d.StoodAt=DeskNow();moved=true;
+            }
+            if(moved)DeskHold();
+        };
+    }
+    bool DeskMayAllow(Desk d){double now=DeskNow();return DeskRules.MayAllow(now-d.AskedAt,now-d.StoodAt);}
+    bool DeskMayMove(){
+        return DeskRules.MayMove(Mouse.LeftButton==MouseButtonState.Pressed || Mouse.RightButton==MouseButtonState.Pressed,DeskNow()-deskPressAt);
+    }
+    // Shows Allow once as enabled or not, and goes back to the table when the desks have ended, as soon as each may.
+    void DeskHold(){
+        bool wait=false;
+        if(deskWindow!=null){
+            foreach(var d in desks){
+                if(d.Allow==null)continue;
+                bool may=DeskMayAllow(d);
+                wait|=!may;
+                if(d.Allow.IsEnabled==may)continue;
+                if(!may)d.AllowFocus=d.Allow.IsKeyboardFocused;
+                d.Allow.IsEnabled=may;
+                if(may && d.AllowFocus && (Keyboard.FocusedElement==null || Keyboard.FocusedElement==deskWindow))d.Allow.Focus();
+            }
+            if(deskHomeDue && DeskMayMove()){deskHomeDue=deskMoved=false;deskList.ScrollToHome();}
+            wait|=deskHomeDue;
+        }
+        if(wait)deskHold.Start();else deskHold.Stop();
+    }
+    // A step waits for the person's OK.
+    void DeskAsks(Desk d,string text){
+        d.ReviewStep=DeskRules.StepKind(text.Split('\n')[0]);
+        d.ReviewSince=DateTime.UtcNow;d.AskedAt=DeskNow();d.Called=false;
+        DeskHold();
+    }
+    // The worker takes its question back. After its whole time with no answer, nobody came.
+    void DeskUnanswered(Desk d,string id){
+        if(d.ReviewId==null || id!=d.ReviewId || d.Stopping || d.Taken)return;
+        if((DateTime.UtcNow-d.ReviewSince).TotalSeconds>=ReviewSeconds-1)d.Missed=d.ReviewStep??"";
+    }
     bool deskMoved;   // the window went to a desk's choices by itself, and goes back to the table when all have ended
     // Once a second. A desk's choices can be below the edge of the window, so the window goes to them,
     // once, and not away from another desk that waits: the person may be reading that one. When that one
     // has its answer, the next is shown. The taskbar button calls for as long as a desk waits where the
-    // person does not see its choices.
+    // person does not see its choices. Not while they press: the press would land on another desk's buttons.
     void DesksCall(){
         foreach(var d in desks)if(DeskNeeds(d)==null)d.Called=false;
         var waits=desks.Where(d=>DeskNeeds(d)!=null).ToList();
         if(deskWindow==null || deskList==null)return;
-        if(!waits.Any(d=>d.Called) && waits.Count>0){
+        if(!waits.Any(d=>d.Called) && waits.Count>0 && DeskMayMove()){
             var next=waits[0];
             next.Called=deskMoved=true;
             DeskBring(next);
         }
-        DeskSignal(waits.Any(d=>!DeskChoicesSeen(d)));
+        DeskAlert();
+    }
+    void DeskAlert(){
+        if(deskWindow!=null && deskList!=null)DeskSignal(desks.Any(d=>DeskNeeds(d)!=null && !DeskChoicesSeen(d)));
     }
     // The question with its buttons, or the buttons alone where both do not fit.
     void DeskBring(Desk d){

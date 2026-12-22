@@ -53,8 +53,27 @@ static class Program {
         // A desk that waits for the person says for what, and one that nobody answered says what was not done.
         Expect(DeskRules.InRow(DeskRules.Ok).StartsWith("Waits for your OK. ") && DeskRules.InRow(DeskRules.Answer).StartsWith("Waits for your answer. "),"a row that waits");
         Expect(DeskRules.Calls("Acme",DeskRules.Ok,0)=="Acme waits for your OK." && DeskRules.Calls("Acme",DeskRules.Ok,2)=="Acme and 2 more wait for you.","the line over the table");
-        Expect(DeskRules.NobodyAnswered("Press \"Buy\"?",45)=="Nobody answered in 45 seconds, so this step was not done: Press \"Buy\". Run it again." &&
-            DeskRules.NobodyAnswered(null,45)=="Nobody answered in 45 seconds, so this step was not done. Run it again.","a step nobody answered for");
+        Expect(DeskRules.NobodyAnswered("pressing Buy",45,0)=="Nobody answered in 45 seconds, so this step was not done: pressing Buy. Run it again." &&
+            DeskRules.NobodyAnswered("",45,0)=="Nobody answered in 45 seconds, so this step was not done. Run it again." &&
+            DeskRules.NobodyAnswered("",45,1).EndsWith("not done. You allowed 1 step before that. Running it again may repeat it.") &&
+            DeskRules.NobodyAnswered("",45,3).EndsWith("You allowed 3 steps before that. Running it again may repeat them."),"a step nobody answered for");
+        // The kind of step, never what it types. A line that has not exactly the brain's form gives no name.
+        foreach(var c in new[]{
+            new[]{"type #3 \"hunter2\" (field \"Password\")","typing into Password"},
+            new[]{"type #3 \"a \\\"hunter2\\\" (field \\\"x\\\")\" (field \"Password\" in dialog \"Sign in\")","typing into Password"},
+            new[]{"type #3 \"a \\\"hunter2\\\"\" (target is field \"Password\" in dialog \"Sign in\") (held: shift)","typing into Password"},
+            new[]{"type #3 \"a\" (field \"hunter2\") b\" (field \"Password\")","typing"},
+            new[]{"type \"a\" (field \"hunter2\")","typing"},new[]{"type hunter2","typing"},new[]{"type #3 \"hunter2\"","typing"},
+            new[]{"type #3 \"hunter2\" (field \"Note hunter2\")","typing"},new[]{"type #3 \"hunter2 for Ann\" (field \"Ann\")","typing"},
+            new[]{"type #3 \"hunter2\" (field in \"Sign in\")","typing"},
+            new[]{"press #2 (button \"Send\")","pressing Send"},new[]{"click 412 318 (target is button \"Pay\\nnow\" (a price))","pressing Pay now"},
+            new[]{"press space (button \"Delete \\\"A\\\"\") (may already have run before you changed the task)","pressing Delete \"A\""},
+            new[]{"press h","" },new[]{"press return (field \"hunter2\")",""},new[]{"press #4 (field \"hunter2\")",""},new[]{"open \"https://a.example/?q=hunter2\"",""},
+            new[]{"drag 1 2 3 4",""},new[]{"",""},new[]{null,""}})
+            Expect(DeskRules.StepKind(c[0])==c[1] && !DeskRules.StepKind(c[0]).Contains("hunter2"),c[0]+" is said as "+DeskRules.StepKind(c[0]));
+        // A press counts for a question that was there, and stood still, for a second. The window keeps still under a press.
+        Expect(!DeskRules.MayAllow(0,9) && !DeskRules.MayAllow(9,0) && !DeskRules.MayAllow(0.99,0.99) && DeskRules.MayAllow(1,1),"when Allow once counts");
+        Expect(!DeskRules.MayMove(true,9) && !DeskRules.MayMove(false,0.99) && DeskRules.MayMove(false,1),"when the window may move by itself");
         Expect(DeskRules.Plain("Stopped after 15 turns without finishing")==DeskRules.StepsOutWords && DeskRules.Plain("Stopped after 1 turn without finishing")==DeskRules.StepsOutWords &&
             !DeskRules.StepsOutWords.Contains("turn") && DeskRules.Plain("task stopped")=="task stopped" && DeskRules.Plain(null)==null,"the brain's turns in the window's words");
         // A step that failed on the way to an answer is the model's to get past (seen with a real

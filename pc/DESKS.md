@@ -123,7 +123,10 @@ boxes for you to read and change. No desk starts from a plan by itself.
 - A desk whose browser closes says so by its name and what to do: "Hooli's browser closed.
   Run it again."
 - A step that sends, deletes, pays or types into a password field asks first in the desk's
-  tile and waits 45 seconds. No answer is a no, and the row then says which step was not done.
+  tile and waits 45 seconds. No answer is a no. The row then says what kind of step was not done,
+  never what it would have typed, and whether you allowed one before it that running again may repeat.
+  **Allow once** can be pressed a second after the question appears or its button moves, so a second
+  press meant for one desk does not allow another's step.
 - A desk that waits for your OK or your answer is called for like one at a site's check: the
   line over the table names it ("Acme waits for your OK"), its row says so, and the window goes
   to its question once, unless another desk waits in front of you.

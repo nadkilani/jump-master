@@ -87,10 +87,43 @@ static class DeskRules {
     // The worker's words for a step it did not run after its question (freefall_pc/features/review.py). The
     // same words end a step the person declined, so the app says which it was.
     public const string NotRun="Review cancelled or expired. The action was declined.";
-    public static string NobodyAnswered(string step,int seconds){
-        step=(step??"").Trim().TrimEnd('.','?',':');
-        return "Nobody answered in "+seconds+" seconds, so this step was not done"+(step==""?"":": "+step)+". Run it again.";
+    // `kind` is what StepKind says of the step, never the step itself: these words go on to the table, the
+    // files and the test log. `allowed` is how many steps the person allowed in this run: they may be done.
+    public static string NobodyAnswered(string kind,int seconds,int allowed){
+        return "Nobody answered in "+seconds+" seconds, so this step was not done"+(String.IsNullOrEmpty(kind)?"":": "+kind)+". "+
+            (allowed<=0?"Run it again.":"You allowed "+(allowed==1?"1 step":allowed+" steps")+" before that. Running it again may repeat "+(allowed==1?"it.":"them."));
     }
+    // What kind of step the worker's question is about, and on what: "typing into Password", "pressing Send".
+    // "" when that cannot be told for certain. The question holds what is typed, which may be a password, so
+    // the whole line must have the one form the brain writes (commands.py, describe_command) to be read at all.
+    const string quoted="\"((?:[^\"\\\\]|\\\\.)*)\"";
+    const string target=" \\((?:target is )?([a-z]+) "+quoted+"(?: in dialog "+quoted+")?(?: \\(a price\\))?\\)(?: \\((?:held: |may already have run )[^\"]*\\))?$";
+    static readonly Regex typing=new Regex("^type #[0-9]+ "+quoted+target), pressing=new Regex("^(?:press|click) (?:#[0-9]+|[0-9]+ [0-9]+|space)"+target);
+    public static string StepKind(string step){
+        step=(step??"").Trim();
+        var m=typing.Match(step);
+        if(m.Success){
+            string typed=m.Groups[1].Value, name=StepName(m.Groups[3].Value);
+            // A field can go by what is in it.
+            bool holds=typed.Trim()!="" && (name.IndexOf(typed.Trim(),StringComparison.OrdinalIgnoreCase)>=0 || typed.IndexOf(name,StringComparison.OrdinalIgnoreCase)>=0);
+            return name=="" || holds?"typing":"typing into "+name;
+        }
+        if(step.StartsWith("type ",StringComparison.Ordinal))return "typing";
+        m=pressing.Match(step);
+        string pressed=m.Success && !m.Groups[1].Value.Contains("field") && m.Groups[1].Value!="document"?StepName(m.Groups[2].Value):"";
+        return pressed==""?"":"pressing "+pressed;
+    }
+    static string StepName(string name){
+        name=new string(name.Replace("\\n"," ").Replace("\\t"," ").Replace("\\","").Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.Format && !Char.IsControl(c)).ToArray());
+        name=String.Join(" ",name.Split((char[])null,StringSplitOptions.RemoveEmptyEntries)).TrimEnd('.','?',':');
+        return name.Length<=60?name:name.Substring(0,60).TrimEnd()+" (cut)";
+    }
+    // Allow once counts for a question the person has had in front of them: it was asked, and its button has
+    // stood where it is, for this long. A second press meant for another desk's step finds it not enabled.
+    public const double StandSeconds=1;
+    public static bool MayAllow(double sinceAsked,double sinceMoved){return sinceAsked>=StandSeconds && sinceMoved>=StandSeconds;}
+    // The window moves by itself only when nobody is pressing in it.
+    public static bool MayMove(bool pressed,double sincePress){return !pressed && sincePress>=StandSeconds;}
     // The brain counts turns, which the window shows nowhere: the desk used up the steps it may take.
     static readonly Regex turnsOut=new Regex("^Stopped after [0-9]+ turns? without finishing$");
     public const string StepsOutWords="It used all the steps it may take before it had an answer. Run it again, or ask it for less.";
