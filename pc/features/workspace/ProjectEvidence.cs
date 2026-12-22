@@ -17,6 +17,8 @@ sealed class ProjectEvidence {
     }
     public sealed class Cell {
         public string Address,Value,Formula,Kind;
+        // Uncut, for telling one version from the next: Value and Formula stop after a few hundred characters.
+        public string FullValue,FullFormula;
         public int Row;
         public bool Hidden;
     }
@@ -180,7 +182,8 @@ sealed class ProjectEvidence {
                             if(kind=="inlineStr")raw=Words(c);
                             if(raw=="" && formula==null)continue;
                             var cell=new Cell{Row=number,Hidden=hidden,Address=address,Kind=kind,
-                                Value=Clip(raw,300),Formula=formula==null?null:Clip(formula.InnerText,500)};
+                                Value=Clip(raw,300),Formula=formula==null?null:Clip(formula.InnerText,500),
+                                FullValue=raw,FullFormula=formula==null?null:formula.InnerText};
                             if(formula!=null && formula.GetAttribute("t")=="shared" && formula.HasAttribute("si")){
                                 string group=formula.GetAttribute("si");
                                 Cell master;

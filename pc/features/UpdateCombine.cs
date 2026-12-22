@@ -44,7 +44,7 @@ static class UpdateCombine {
                     // Named only where the other side has the fact too but did not give it.
                     row.Cells[c]=x!=""?(b==null || Value(research,b,columns[c],true)==null?x:x+" ("+label+")"):
                         y!=""?(a==null || Value(file,a,columns[c],true)==null?y:y+" ("+Research+")"):"";
-                }else if(Same(x,y)){
+                }else if(SameFigure(x,y)){
                     row.Cells[c]=x;agree++;
                 }else{
                     row.Cells[c]="Differs \u2013 "+label+": "+x+" | "+Research+": "+y;differ++;
@@ -53,6 +53,7 @@ static class UpdateCombine {
                 }
                 Fits(row.Cells[c],CellChars,row.Item,columns[c]);
             }
+            table.Compared+=differ+agree;
             row.Source=Join(label,a,b,r=>r.Source);
             row.Notes=Join(label,a,b,r=>r.Notes);
             Fits(row.Item,ItemChars,row.Item,file.ItemHeading);
@@ -91,8 +92,8 @@ static class UpdateCombine {
         int at=Array.FindIndex(table.Columns,c=>Same(c,column));
         if(asked && at<0)return null;
         string value=at<0 || at>=row.Cells.Length?"":row.Cells[at].Trim();
-        // The desks are told to write "not found" rather than guess: that is no figure.
-        return value.Equals("not found",StringComparison.OrdinalIgnoreCase)?"":value;
+        // The desks are told to write "not found" rather than guess: that is no figure. In the person's file it is their word.
+        return !table.FromFile && value.Equals("not found",StringComparison.OrdinalIgnoreCase)?"":value;
     }
     // An item in both keeps each side's words under its name; an item from one side keeps them as they are.
     static string Join(string label,DeskSheet.Row a,DeskSheet.Row b,Func<DeskSheet.Row,string> part){
@@ -107,6 +108,13 @@ static class UpdateCombine {
     static string Words(string text){return Regex.Replace(DeskFiles.Clean(text),@"\s+"," ").Trim();}
     // Compared as written, ignoring case and spacing: "$12" and "12 USD" differ and go to review.
     static bool Same(string a,string b){return String.Equals(Words(a),Words(b),StringComparison.OrdinalIgnoreCase);}
+    // Units of an amount that mean something else in the other case: mega, not milli (MW), and bytes,
+    // not bits (MBps). Written all in small letters, "mhz" is still mega and "gb" is still bytes.
+    static readonly Regex CaseUnit=new Regex(@"(?<=\d[ -]?|/ ?|\b[Pp]er )(?:M(?:(?i:wh?|wp|va?|a|pa|hz|j|l|ev)|[gt])|mhz|(?i:[kmgtpe]i?)B(?i:p?s)?|[mgtpe]i?bs?)(?!\p{L})",RegexOptions.CultureInvariant);
+    // Case is wording ("Yes", "12 usd") except in those units, which are marked before comparing.
+    static bool SameFigure(string a,string b){
+        return String.Equals(CaseUnit.Replace(Words(a),"$0\u0001"),CaseUnit.Replace(Words(b),"$0\u0001"),StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 partial class Desktop {
@@ -186,8 +194,9 @@ partial class Desktop {
         int both=table.Rows.Count(r=>!r.Outcome.StartsWith("Only in",StringComparison.Ordinal));
         stack.Children.Add(Ui.FactLine(table.CombinedFrom+" + "+UpdateCombine.Research,
             table.Rows.Count+(table.Rows.Count==1?" item":" items"),both+" in both",
-            table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")));
+            table.Compared==0?"nothing compared":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")));
         stack.Children.Add(Ui.Note(both==0?"No item is in both, so no figures were compared. Items are listed side by side.":
+            table.Compared==0?DeskSheet.Table.NothingCompared+" Check that the headings match and the cells are filled in.":
             table.Review.Count==0?"Every figure given by both matches as written.":
             "Both values are kept with their sources and flagged. Nothing is chosen for you."));
         if(table.Review.Count>0){
