@@ -432,6 +432,12 @@ static class Program {
             Expect(says("Free plan",text)==true,"a denial of something else hides a value: "+text);
         Expect(says("$12","Team is $12 a month, no contract")==true && says("$12","No contract, $12 a month")==true && says("14-day trial","No 14-day trial")==false && says("14-day trial","We don't have a 14-day trial")==false &&
             says("$12","No contract - $12 a month")==true && says("No.",page)==null && says("None",page)==null && says("Not found.",page)==null,"a number is found unless its own words are denied");
+        // The closing aside is the answer itself for a value that names what it is about.
+        foreach(var pair in new[]{new[]{"Contract","Is there a contract?\nPay monthly, no contract."},new[]{"Contracts","Contracts, no contract"},new[]{"Credit card required","Credit card required?\nStart free, no credit card required."},
+            new[]{"Setup fee","Setup fee - no fee"},new[]{"Annual commitment","Annual commitment, no commitment"},new[]{"Free plan","We don't have a free plan with no credit card required"}})
+            Expect(says(pair[0],pair[1])==false,"a value is found in what an aside denies: "+pair[0]+" / "+pair[1]);
+        foreach(string text in new[]{"Free plan with no credit card required","Free plan, no sign-up fee","Free plan, no signup fees"})
+            Expect(says("Free plan",text)==true,"an aside hides the value before it: "+text);
         var names=new[]{"Capital","Population","Free plan"};
         Expect(DeskProof.Words(names,new[]{"Lisbon","10,639,726","yes"},page)=="2 values found on its source page","every value that can be looked for is there: "+DeskProof.Words(names,new[]{"Lisbon","10,639,726","yes"},page));
         Expect(DeskProof.Words(names,new[]{"Lisbon","10.6 million","no"},page)=="Not on its source page as written: Population","a value that is not there as written is named");

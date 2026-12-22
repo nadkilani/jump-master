@@ -128,13 +128,17 @@ static class DeskProof {
     const string Denies=@"(?:\b(?:no|not|none|nor|neither|never|without|cannot|non|unavailable)\b|n['\u2019]t\b)";
     // Where one thing said ends and the next begins. Not inside a number.
     const string Break=@"(?:(?<![0-9])[,.:;]|[,.:;](?![0-9])|[!?()\[\]|\t\r\n\u2014]|(?<=\S[ \u00A0])[-\u2013](?=\s))";
+    const string Charges="cards?|contracts?|commitments?|obligations?|fees?";
+    const string NoCharge=@"\bno\s+(?:(?:credit|payment|long-term|annual|hidden|set-?up|sign-?up|extra)\s+)*(?:"+Charges+@")\b";
     const RegexOptions Plain=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     static readonly Regex Denial=new Regex(Denies,Plain), Breaks=new Regex(Break,Plain),
         Denied=new Regex(Denies+"(?:(?!"+Break+").)*",Plain),
         // A stop before a small letter is an abbreviation's more often than a sentence's.
         Sentence=new Regex(@"(?<=[.!?;])\s+(?![\p{Ll}\s])|[\r\n]+",RegexOptions.CultureInvariant),
-        // "Free plan available, no credit card required": a price page's closing aside says nothing of what is before it.
-        Aside=new Regex(@"(?:[,(]|\s[-\u2013]|\u2014)\s*no\s+(?:(?:credit|payment|long-term|annual|hidden|setup|extra)\s+)*(?:cards?|contracts?|commitments?|obligations?|fees?)"+
+        // "Free plan available, no credit card required": a price page's closing aside says nothing of what
+        // is before it, unless that is the card, the contract or the fee itself.
+        About=new Regex(@"\b(?:"+Charges+@")\b",Plain),
+        Aside=new Regex(@"(?:[,(]|\s[-\u2013]|\u2014|\swith\b)\s*"+NoCharge+
             @"(?:\s+(?:is\s+|are\s+)?(?:required|needed|necessary))?[\s).!]*\z",Plain),
         BareDenial=new Regex(@"\A\W*(?:no|none|never|unavailable|not\s+\w+)\W*\z",Plain);
     // Text as Flat compares it, with its breaks kept, so that "SSO: No" and the "Free plan"
@@ -142,8 +146,9 @@ static class DeskProof {
     static string Said(string text){return String.Join(" | ",Breaks.Split(text).Select(Flat).Where(s=>s!=""));}
     // A page's text without the sentences and table rows that deny something, and without a line or a
     // question that the next one answers with a no.
-    static string Undenied(string text){
-        var said=Sentence.Split(text).Where(s=>s.Trim()!="").Select(s=>Aside.Replace(s,"")).ToArray();
+    static string Undenied(string text,string value){
+        bool asides=!About.IsMatch(value);
+        var said=Sentence.Split(text).Where(s=>s.Trim()!="").Select(s=>asides?Aside.Replace(s,""):s).ToArray();
         return String.Join("\n",said.Where((s,i)=>!Denial.IsMatch(s) &&
             (i+1==said.Length || !(BareDenial.IsMatch(said[i+1]) || (s.TrimEnd().EndsWith("?",StringComparison.Ordinal) && Denial.IsMatch(said[i+1]))))));
     }
@@ -163,7 +168,7 @@ static class DeskProof {
         if(Denial.IsMatch(value))return (" "+Said(text)+" ").IndexOf(" "+Said(value)+" ",StringComparison.Ordinal)>=0;
         // The words around a number are the model's own, so there only the number must stand undenied:
         // what a denial says to the end of its part of the sentence is left out.
-        string page=" "+Flat(words.Any(w=>w.Any(Char.IsDigit))?Denied.Replace(text,"no "):Undenied(text))+" ", bare=Bare(page);
+        string page=" "+Flat(words.Any(w=>w.Any(Char.IsDigit))?Denied.Replace(text,"no "):Undenied(text,value))+" ", bare=Bare(page);
         Func<string,bool> has=w=>(w.Any(Sign)?page:bare).IndexOf(" "+w+" ",StringComparison.Ordinal)>=0;
         // A page's own spaces are not joined, so digits grouped with them are looked for as written too.
         Func<string,bool> on=w=>has(w) || (joined!=value && has(Thousands.Replace(w," ")));
