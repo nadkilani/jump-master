@@ -100,8 +100,7 @@ partial class Desktop {
         saveKey=SaveProfile;
         KeyBlock.IsVisibleChanged+=delegate{if(!KeyBlock.IsVisible)CancelKeyCheck();};
         AppClosing+=CancelKeyCheck;
-        // Settings saved: a key still in this hidden field, or checked last, has no use any more.
-        SettingsSaved+=delegate{KeyBox.Clear();keyTried="";};
+        SettingsSaved+=ForgetTypedKey;
         Ui.Role(KeyPaste,Ui.RolePlain);
         KeyPaste.ToolTip="Paste the key you copied";
         KeyBox.Resources["RadiusControl"]=Theme.RadiusSurface;
@@ -180,6 +179,8 @@ partial class Desktop {
         ShowHome();
         KeyBox.Focus();
     }
+    // Settings saved: a key still in this hidden field, or checked last, has no use any more.
+    void ForgetTypedKey(){KeyBox.Clear();keyTried="";}
     // Back in the window after the key page was opened: a copied Gemini key is taken as it is.
     // Anything else on the clipboard is left alone and never shown.
     void TakeCopiedKey(){
@@ -329,7 +330,7 @@ partial class Desktop {
             if(asked.Count!=1)throw new Exception("First key: a refused key was checked twice");
 
             // Settings saved with that key still in the field: it is gone from the field and from memory.
-            Raise(SettingsSaved);
+            ForgetTypedKey();
             if(KeyBox.Password!="" || keyTried!="")throw new Exception("First key: a refused key stayed after Settings was saved");
 
             // A key for another service: nothing is sent, it is said, and Use another service takes it along.
