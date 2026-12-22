@@ -40,6 +40,8 @@ Live now sees documents in Word, Excel, PowerPoint and Google’s editors as a p
 
 ## More careful research
 
+A page that won’t open no longer ends a search. The desk tries it once more or goes to another page.
+
 Desks no longer counts “No free plan” as found on a page that says there is one. When a page has the value only beside a “no”, it says that the page may say otherwise.
 
 ## Clearer when something goes wrong
