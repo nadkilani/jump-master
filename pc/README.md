@@ -417,7 +417,7 @@ Under Workspace, choose **Files**. **Read into draft** reads a selected local UT
 
 The app takes an exclusive handle and checks the bytes against the preview. It stores a Windows-encrypted checkpoint before writing through that same handle. This is an in-place write. A power loss can leave a partial file. Keep separate backups. If the bytes no longer match, use **Open original as draft** to inspect and recover earlier text. **Preview restore** requires an exact match and creates another checkpoint. Recovery of the original is byte for byte. History holds up to 20 changes within the shared storage limit. Each stored change includes the path and both versions. **Clear file history** clears all checkpoints without altering any external files. Removing a note does not clear file history.
 
-Use ordinary files on a fixed local drive. The workspace refuses multiple hard links, reparse points, alternate streams and unsupported formats. A local folder can still sync through other software. Close other editors and check that you trust the destination folder.
+Use ordinary files on a fixed local drive. The workspace refuses multiple hard links, symbolic links and junctions, files that are only online, alternate streams and unsupported formats. Files that OneDrive keeps on this PC work. A local folder can still sync through other software. Close other editors and check that you trust the destination folder.
 
 ### Project recall
 
@@ -559,18 +559,18 @@ omits the original formatting. No printer or document editor is used.
 
 ### Dictate a question or interrupt a reply
 
-Choose **Dictate** in Ask or **Ask in your words**. Windows English speech
+Choose **Dictate** in Ask or **Ask a local model**. Windows English speech
 recognition listens for one question for up to 12 seconds. A recognized
 phrase replaces the draft. Check it before pressing **Try** or **Ask model**.
 Dictation alone cannot send a request or approve a change. Typing, switching
 apps, **Stop** or Esc cancels the microphone. Dictating while waiting for a
 model stops that request first. A late reply cannot replace the new draft.
 
-### Ask in your words
+### Ask a local model
 
 **Try** still runs the built-in previews without a model. For other questions,
 set up Ollama or LM Studio on this PC and select a local model in Settings.
-Choose **Ask in your words** from Ask, a chart or a budget. Check the service
+Choose **Ask a local model** from Ask, a chart or a budget. Check the service
 and expand the material before choosing **Ask model**. Each request sends
 the displayed snapshot, your question and up to four previous turns from
 this dialog to that loopback service. Check its retention and forwarding

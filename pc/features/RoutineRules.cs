@@ -175,7 +175,7 @@ static class RoutineRules {
         // Windows lists many switches as a button or a menu item, so a step cannot say which it is.
         if(steps.Any(s=>Regex.IsMatch(s??"","^Press (button|menuitem|AXButton|AXMenuItem)\\b")))
             notes.Add("Pressing a button that turns something on may turn it off if it is already on.");
-        notes.Add("It repeats these steps and gives no answer.");
+        notes.Add("This only repeats the steps. It does not answer a question.");
         return notes.ToArray();
     }
 

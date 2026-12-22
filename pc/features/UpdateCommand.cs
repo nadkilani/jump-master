@@ -65,10 +65,11 @@ partial class Desktop {
         bool playback=fromVoice && !closing && (overlap || DateTime.UtcNow<quietAfter ||
             (speaker!=null && speaker.State==System.Speech.Synthesis.SynthesizerState.Speaking));
         if(!UpdateCommand.Allowed(fromVoice,live && ScopeAlive(),muted,playback,
-            UpdateCommandBusy(),sessionLocked,UpdateCommandReviewing(),savingUpdate,mcpTaskId>0)){
+            UpdateCommandBusy(),sessionLocked,UpdateCommandReviewing(),
+            savingUpdate || (intent==UpdateIntent.Correct && updateEditor!=null && updateEditor.Saving),mcpTaskId>0)){
             // Say why, except to a locked screen or to words that were not meant for the app.
             if(!closing && !sessionLocked && !(fromVoice && (muted || playback)))
-                Add("Issue","Wait for the current task or review to finish, then try again.");
+                Add("Issue",UpdateWait.Busy);
             return true;
         }
         if(!fromVoice)Prompt.Clear();
@@ -78,7 +79,8 @@ partial class Desktop {
         else if(intent==UpdateIntent.Recall)RecallLastUpdate();
         else if(intent==UpdateIntent.Correct){
             if(updateEditor!=null){
-                updateEditor.Window.Activate();
+                // The words stay in the field unless the change is in the open table.
+                if(!CorrectOpenUpdate(text) && !fromVoice)Prompt.Text=text;
                 return true;
             }
             OpenDesks();

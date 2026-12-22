@@ -21,6 +21,11 @@ static partial class Program {
         Expect(t.Resolve("keep half",0,out row,out percent,out intent,out baseline,true)==null && percent==50);
         Expect(t.Resolve("keep 101%",0,out row,out percent,out intent,out baseline,true)!=null);
         Expect(t.Resolve("remove returns",0,out row,out percent,out intent,out baseline,true)!=null);
+        // Two rows of a table are compared. They are not one thing that changed over time.
+        var regions=new CountTable("Region\torders\treturns\nNorth\t460\t65\nwest\t650\t80\niOS\t540\t23");
+        Expect(regions.Caption(1)=="West compared with North. Orders 650 vs 460 (+190). Returns 80 vs 65 (+15). Difference outside returns +175.");
+        Expect(regions.Caption(1)==regions.Caption(1,0) && regions.Caption(2).StartsWith("iOS compared with west."));
+        Expect(regions.Caption(0)==regions.Summary(0) && VisitWeek.Sample().Caption(5).StartsWith("Friday to Saturday. Visits went from "));
         var week=new CountTable(VisitWeek.Sample());
         Expect(week.Resolve("Compare Saturday with Thursday?",-1,out row,out percent,out intent,out baseline)==null &&
             intent==ChartCommand.Intent.Explain && row==5 && baseline==3);

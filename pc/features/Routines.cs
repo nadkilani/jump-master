@@ -150,7 +150,10 @@ partial class Desktop {
         return routineList.FirstOrDefault(r=>RoutineKey(r.Name)==key);
     }
     static string StepCount(int n){return n==1?"1 step":n+" steps";}
-    static string RoutineTitle(RoutineMatch m){return m.Routine.Name+(m.Values.Length>0?" with "+String.Join(" and ",m.Values):"");}
+    static string RoutineTitle(RoutineMatch m){
+        Func<string,string> quoted=s=>"\u201c"+s+"\u201d";
+        return quoted(m.Routine.Name)+(m.Values.Length>0?" with "+String.Join(" and ",m.Values.Select(quoted)):"");
+    }
     bool RoutineRuns(RunPlan plan){return routineRun!=null && plan.Task==routineRunTask && plan.App==routineRun.App;}
 
     // ---- the saved task asked for again in the person's words (RoutineRules.cs)
@@ -468,7 +471,7 @@ partial class Desktop {
                 await Settle();
                 if(want[1]=="")Look("routine-question",dialog,0,true);
                 var words=FindAll<TextBlock>(dialog).Select(t=>t.Text??"").ToList();
-                if(!words.Contains("Run find a person with ben?") || !words.Contains("Type \"ben\" into field \"search\"") || !RoutineRules.Notes(match,entry.Steps).All(words.Contains))
+                if(!words.Contains("Run \u201cfind a person\u201d with \u201cben\u201d?") || !words.Contains("Type \"ben\" into field \"search\"") || !RoutineRules.Notes(match,entry.Steps).All(words.Contains))
                     throw new Exception("The routine question does not say what would happen: "+String.Join(" | ",words));
                 string enter=(string)FindAll<Button>(dialog).Single(b=>b.IsDefault).Content,esc=(string)FindAll<Button>(dialog).Single(b=>b.IsCancel).Content;
                 if(esc!="Cancel" || enter!="Cancel")throw new Exception("Enter is "+enter+" and Esc is "+esc+" in the routine question");

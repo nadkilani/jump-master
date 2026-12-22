@@ -45,8 +45,8 @@ $ico=[Drawing.Icon]::FromHandle($img.GetHicon())
 $file=[IO.File]::Create("$PWD\.tools\app.ico")
 $ico.Save($file);$file.Close();$ico.Dispose();$g.Dispose();$img.Dispose()
 if(!$WorkspacePreview){
-# The practice window is its own small program (pc/Practice.cs and pc/Practice.xaml).
-& "$fx\csc.exe" /nologo /target:winexe /optimize+ /platform:x64 /codepage:65001 /win32icon:.tools\app.ico /resource:pc\Practice.xaml,Practice.xaml "/out:$stage\JumpMasterPractice.exe" /r:System.Xaml.dll "/r:$wpf\PresentationCore.dll" "/r:$wpf\PresentationFramework.dll" "/r:$wpf\WindowsBase.dll" pc\Practice.cs
+# The practice window is its own small program (pc/Practice.cs and pc/Practice.xaml), in the app's colours and sizes (pc/Theme.cs).
+& "$fx\csc.exe" /nologo /target:winexe /optimize+ /platform:x64 /codepage:65001 /win32icon:.tools\app.ico /resource:pc\Practice.xaml,Practice.xaml "/out:$stage\JumpMasterPractice.exe" /r:System.Xaml.dll "/r:$wpf\PresentationCore.dll" "/r:$wpf\PresentationFramework.dll" "/r:$wpf\WindowsBase.dll" pc\Practice.cs pc\Theme.cs
 if($LASTEXITCODE){throw "Practice build failed"}
 }
 # Every .cs under pc except the compile-check projects and the practice window.

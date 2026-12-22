@@ -549,29 +549,58 @@ partial class Desktop {
         int version=updateReviewVersion;
         var resolved=UpdateCorrection.Resolve(text,table);
         if(!resolved.Ok){
-            DeskSay("Check the change",resolved.Error);
+            DeskSay(resolved.Error);
             return;
         }
 
-        Button accept, cancel;
-        var dialog=CreateUpdateCorrectionDialog(title,table,resolved.Proposal,out accept,out cancel);
-        bool accepted=false;
-        reviewing=true;
-        consentWindow=dialog;
-        try{
-            accepted=dialog.ShowDialog()==true;
-        }finally{
-            consentWindow=null;
-            reviewing=false;
-        }
-        if(!accepted || version!=updateReviewVersion || !UpdateReviewAllowed() || recentUpdate!=table)return;
+        if(!ConfirmCorrection(title,table,resolved.Proposal,null) || version!=updateReviewVersion || !UpdateReviewAllowed() || recentUpdate!=table)return;
 
         var revised=UpdateCorrection.Apply(table,resolved.Proposal);
         OpenUpdateEditor(title,table,revised);
     }
 
-    Window CreateUpdateCorrectionDialog(string title,DeskSheet.Table table,UpdateCorrection.Proposal proposal,out Button accept,out Button cancel){
-        Window ownerWindow=Floating?bubble:(win!=null && win.IsVisible?win:(deskWindow!=null && deskWindow.IsVisible?deskWindow:null));
+    // The same review while the last update is open: the change goes into that table, beside the
+    // edits already there. False when nothing changed; the reason is then under the table.
+    bool CorrectOpenUpdate(string text){
+        var editor=updateEditor;
+        if(editor.Window.WindowState==WindowState.Minimized)editor.Window.WindowState=WindowState.Normal;
+        editor.Window.Activate();
+        if(!editor.Edits(recentUpdate)){
+            editor.Say("Nothing changed, because your request is for the last saved update and this is another table. Save or close this one, then try again.");
+            return false;
+        }
+        int version=updateReviewVersion;
+        var table=editor.Current();
+        var resolved=UpdateCorrection.Resolve(text,table);
+        if(!resolved.Ok){editor.Say(resolved.Error);return false;}
+        if(!ConfirmCorrection(recentUpdateTitle,table,resolved.Proposal,editor.Window))return false;
+        if(updateEditor!=editor)return false;
+        if(version!=updateReviewVersion || !UpdateReviewAllowed() || !editor.Edits(recentUpdate)){
+            editor.Say("Nothing changed. Jump Master was interrupted during the review. Try again.");
+            return false;
+        }
+        editor.Prefill(UpdateCorrection.Apply(table,resolved.Proposal));
+        editor.Say("");
+        editor.InputAt(resolved.Proposal.RowIndex,resolved.Proposal.ColumnIndex).Focus();
+        return true;
+    }
+
+    // over: the open revision editor the change goes into, or null when accepting opens it.
+    bool ConfirmCorrection(string title,DeskSheet.Table table,UpdateCorrection.Proposal proposal,Window over){
+        Button accept, cancel;
+        var dialog=CreateUpdateCorrectionDialog(title,table,proposal,out accept,out cancel,over);
+        reviewing=true;
+        consentWindow=dialog;
+        try{
+            return dialog.ShowDialog()==true;
+        }finally{
+            consentWindow=null;
+            reviewing=false;
+        }
+    }
+
+    Window CreateUpdateCorrectionDialog(string title,DeskSheet.Table table,UpdateCorrection.Proposal proposal,out Button accept,out Button cancel,Window over=null){
+        Window ownerWindow=over!=null?over:Floating?bubble:(win!=null && win.IsVisible?win:(deskWindow!=null && deskWindow.IsVisible?deskWindow:null));
         var dialog=new Window{
             Title="Confirm update change",
             Owner=ownerWindow,
@@ -599,11 +628,13 @@ partial class Desktop {
         details.Children.Add(Ui.Row("Current value",String.IsNullOrEmpty(proposal.OldValue)?"Empty":proposal.OldValue));
         details.Children.Add(Ui.Row("New value",proposal.NewValue));
         stack.Children.Add(new ScrollViewer{Content=details,MaxHeight=Theme.ReviewMax,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=Theme.Above});
-        stack.Children.Add(Ui.Note("Opens the revision editor with this change. Nothing is saved or sent yet."));
+        stack.Children.Add(Ui.Note(over!=null?"Puts this change in the open table. Nothing is saved or sent yet.":
+            "Opens the revision editor with this change. Nothing is saved or sent yet."));
 
         var cancelButton=Ui.Secondary("Cancel","Cancel this change",delegate{dialog.DialogResult=false;});
         cancelButton.IsCancel=true;cancelButton.IsDefault=true;cancelButton.Margin=Theme.After;
-        var acceptButton=Ui.Primary("Open editor","Open the revision editor with this change",delegate{dialog.DialogResult=true;});
+        var acceptButton=Ui.Primary(over!=null?"Change value":"Open editor",
+            over!=null?"Put this change in the open table":"Open the revision editor with this change",delegate{dialog.DialogResult=true;});
         cancel=cancelButton;accept=acceptButton;
 
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
@@ -666,6 +697,7 @@ partial class Desktop {
             if(filled!=1 || !cancel.IsDefault || !cancel.IsCancel || cancel.Tag as string!=Ui.RoleSecondary ||
                 !texts.Contains("Website") || !texts.Contains("Progress") || !texts.Contains("85%") || !texts.Contains("92%"))
                 throw new InvalidOperationException("Update correction confirmation did not show expected details and default cancel");
+            await LookBoth("update-correction",confirm,UpdateWords,true,null);
 
             var revised=UpdateCorrection.Apply(table,one.Proposal);
             if(table.Rows[0].Cells[0]!="85%" || revised.Rows[0].Cells[0]!="92%" ||
@@ -676,11 +708,71 @@ partial class Desktop {
             editor.Window.ShowInTaskbar=false;editor.Window.ShowActivated=false;editor.Window.Show();editor.Window.UpdateLayout();
             if(editor.InputAt(0,0)==null || editor.InputAt(0,0).Text!="92%" || table.Rows[0].Cells[0]!="85%")
                 throw new InvalidOperationException("Revision editor did not display the proposed change");
+            await LookBoth("update-corrected",editor.Window,UpdateWords,true,null);
             editor.Discard();
         }finally{
             if(confirm!=null && confirm.IsVisible)confirm.Close();
-            if(editor!=null && !editor.Cleared)editor.Window.Close();
+            if(editor!=null && !editor.Cleared)editor.CloseNow();
         }
-        await Task.Yield();
+    }
+
+    // With the last update open, a second correction goes through the same review into the open table.
+    // One that cannot be applied says why under the table and leaves the words in the task field.
+    async Task Check_UpdateCorrectionWhileOpen(){
+        const string first="In my last update change mobile app progress to 70 percent";
+        var table=new DeskSheet.Table{ItemHeading="Project",FromFile=true,Columns=new[]{"Progress"}};
+        table.Rows.Add(new DeskSheet.Row{Item="Website",Cells=new[]{"85%"},Finished=true});
+        table.Rows.Add(new DeskSheet.Row{Item="Mobile app",Cells=new[]{"60%"},Finished=true});
+        Restore();Back();
+        try{
+            RememberUpdate("launch",table);
+            OpenUpdateEditor("launch",table);
+            var editor=updateEditor;
+            if(editor==null)throw new InvalidOperationException("The last update did not open");
+            editor.InputAt(0,0).Text="90%";
+            editor.InputAt(1,0).Text="65%";
+
+            // Presses a button of the review by its words, once the review is open. A review without that
+            // button is closed, so that a fault fails the check and does not stop it.
+            var seen=new List<string>();
+            Func<string,System.Windows.Threading.DispatcherOperation> press=label=>win.Dispatcher.BeginInvoke(
+                System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(delegate{
+                    var review=consentWindow;
+                    if(review==null)return;
+                    seen=FindAll<TextBlock>(review).Select(t=>t.Text??"").ToList();
+                    var button=FindAll<Button>(review).FirstOrDefault(b=>b.Content as string==label);
+                    if(button==null)review.Close();else button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }));
+
+            Prompt.Text=first;
+            var pressed=press("Cancel");
+            bool taken=TryUpdateCommand(Prompt.Text,false);
+            pressed.Abort();
+            if(!taken || editor.InputAt(1,0).Text!="65%" || Prompt.Text!=first)
+                throw new InvalidOperationException("A cancelled second correction changed the table or lost the words");
+
+            pressed=press("Change value");
+            taken=TryUpdateCommand(Prompt.Text,false);
+            pressed.Abort();
+            if(!taken || !seen.Contains("65%") || !seen.Contains("70%") || updateEditor!=editor)
+                throw new InvalidOperationException("A second correction was not reviewed against the open table: "+String.Join(" / ",seen));
+            if(editor.InputAt(1,0).Text!="70%" || editor.InputAt(0,0).Text!="90%" || Prompt.Text!="" || table.Rows[1].Cells[0]!="60%")
+                throw new InvalidOperationException("A second correction did not reach the open table, or took another edit with it");
+
+            Prompt.Text="In my last update change budget owner to next week";
+            if(!TryUpdateCommand(Prompt.Text,false) || consentWindow!=null || editor.Status=="" || Prompt.Text=="")
+                throw new InvalidOperationException("A correction that matches no cell said nothing or lost the words");
+
+            // A newer update was saved meanwhile: the open table is not the last one, so it is left alone.
+            RememberUpdate("other",UpdateRevision.Clone(table));
+            Prompt.Text=first;
+            if(!TryUpdateCommand(Prompt.Text,false) || !editor.Status.Contains("another table") || Prompt.Text!=first ||
+                editor.InputAt(1,0).Text!="70%")
+                throw new InvalidOperationException("A correction for the last update went to another table, or said nothing");
+        }finally{
+            ClearRecentUpdate();
+            Prompt.Clear();
+        }
+        await Settle();
     }
 }

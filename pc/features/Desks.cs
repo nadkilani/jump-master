@@ -102,7 +102,7 @@ partial class Desktop {
     string deskTopic="";               // and their task, for the files' first lines
     ComboBox deskCount, deskMinutes;
     Expander deskOptions;   // Desks at once and Time for each desk, closed
-    Button deskButton, deskStart, deskPlan, deskStopAll, deskSave, deskDeck, deskCopy, deskNew, deskClear;
+    Button deskButton, deskStart, deskPlan, deskStopAll, deskSave, deskMore, deskClear;
     CheckBox deskReviewOnly;
     bool deskEditing;      // results are in, and the person asked for the boxes again
     string deskOutFolder;  // where results are saved; the self-test names its own
@@ -110,6 +110,7 @@ partial class Desktop {
     TextBlock deskFacts, deskEmpty, deskClosing, deskHomeFacts, deskDoing, deskTotal;
     StackPanel deskForm;
     ScrollViewer deskFormScroll; RowDefinition deskFormRow;   // the boxes scroll when the window is short
+    ScrollViewer deskList;   // the table and the tiles, once there are desks
     Grid deskGrid; string deskGridShape;   // the table the desks fill, as the window shows it
     FrameworkElement deskProblem, deskHome;
     Panel deskRows;   // one tile for each desk, side by side
@@ -162,7 +163,11 @@ partial class Desktop {
         DeskStyle(view);
         view.Content=DeskView();
         // Closing the window stops every desk (the note under the buttons says so); results stay for the next time it opens.
-        view.Closing+=delegate{DesksStopAll(null);};
+        // It takes an update table opened from it along, so that table's question comes first.
+        view.Closing+=(s,e)=>{
+            if(updateEditor!=null && updateEditor.Window.Owner==view && updateEditor.HoldsClose(view.Close))e.Cancel=true;
+            else DesksStopAll(null);
+        };
         view.Closed+=delegate{
             deskWindow=null;
             DeskSpareDrop();
@@ -255,39 +260,59 @@ partial class Desktop {
         deskStopAll=Ui.Role(Ui.Secondary("Stop all desks","Stop all desks",delegate{DesksStopAll(null);}),Ui.RoleLive);deskStopAll.Margin=Theme.After;
         deskPlan=Ui.Plain("Plan it for me","Turn what you wrote into a task, a list and columns. No other desk starts until you start them",DesksPlan);deskPlan.Margin=Theme.After;
         deskSave=Ui.Secondary("Open spreadsheet","Save the table as a workbook in your documents and open it",delegate{DeskOpen(false);});deskSave.Margin=Theme.After;
-        deskDeck=Ui.Secondary("Open presentation","Save the table as slides in your documents and open them",delegate{DeskOpen(true);});deskDeck.Margin=Theme.After;
-        deskNew=Ui.Plain("New task","Show the boxes again. The results stay until a different task starts or you clear the list",delegate{deskEditing=true;DesksShow();deskTask.Focus();});
-        deskCopy=Ui.Plain("Copy results","Copy the results as a table",DesksCopy);
+        deskMore=Ui.Plain("More","More to do with the results",delegate{DeskMoreMenu().IsOpen=true;});
         deskClear=Ui.Plain("Clear list","Remove the desks that ended",DesksClear);
         deskUpdate=Ui.Secondary("Create update","Save a workbook, slides and an email draft from the results",delegate{CreateDeskUpdate(null);});
         deskUpdate.Margin=Theme.After;
-        deskCombine=Ui.Secondary("Combine","Compare research with a local table",ChooseCombinedSource);
-        deskCombine.Margin=Theme.After;
         deskImport=Ui.Secondary("Create update","Choose a file or spreadsheet cells for your update",ShowUpdateSources);
         deskImport.Margin=Theme.After;
         editRecent=Ui.Secondary("Edit last update","Revise the last update in this chat",ReviseLastUpdate);
         editRecent.Margin=Theme.After;
-        editRecent.Visibility=Show(recentUpdate!=null);
+        EditRecentShow();
         var actions=new WrapPanel();
-        foreach(var b in new[]{deskStart,deskPlan,deskImport,editRecent,deskStopAll,deskUpdate,deskCombine,deskSave,deskDeck,deskCopy,deskNew,deskClear})actions.Children.Add(b);
+        foreach(var b in new[]{deskStart,deskPlan,deskImport,editRecent,deskStopAll,deskSave,deskUpdate,deskMore,deskClear})actions.Children.Add(b);
         DeskPlace(pane,actions,Theme.Above);
         deskReviewOnly=Ui.Toggle("Show only results to review");
         deskReviewOnly.Click+=delegate{DesksShow();};
         DeskPlace(pane,deskReviewOnly,Theme.NoteGap);
+        // Under Create update while there are no desks, in a row of its own, so it is never cut in half.
+        deskEmpty=Ui.Note("Each update includes a workbook, slides and an email draft.");
+        DeskPlace(pane,deskEmpty,Theme.NoteGap);
         deskClosing=Ui.Note("Esc twice or closing this window stops every desk. Minimise it to keep them working.");
         DeskPlace(pane,deskClosing,Theme.NoteGap);
         deskProblemHost=new StackPanel();
         DeskPlace(pane,deskProblemHost,Theme.NoteGap);
 
         deskRows=new WrapPanel{ItemWidth=Theme.DeskTileWidth};
-        // The empty list says what desks are for.
-        deskEmpty=Ui.Note("Each update includes a workbook, slides and an email draft.");
         var list=new StackPanel();
         deskGrid=new Grid{Margin=Theme.Below};deskGridShape=null;
-        list.Children.Add(deskEmpty);list.Children.Add(deskGrid);list.Children.Add(deskRows);
-        DeskPlace(pane,new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},Theme.Above,new GridLength(1,GridUnitType.Star));
+        list.Children.Add(deskGrid);list.Children.Add(deskRows);
+        deskList=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        DeskPlace(pane,deskList,Theme.Above,new GridLength(1,GridUnitType.Star));
         return pane;
     }
+    // What else the results allow, one press away under More. Built as it opens, like the app's other
+    // menus, so it is in the palette and the state of that moment. Empty with no results.
+    ContextMenu DeskMoreMenu(){
+        var menu=new ContextMenu{PlacementTarget=deskMore,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
+        if(!DeskHasResults())return menu;
+        bool busy=desks.Any(d=>d.Active || d.State==DeskWaiting), done=!busy && !deskEditing;
+        Action<bool,bool,string,string,Action> add=(offered,ready,text,name,click)=>{
+            if(!offered)return;
+            var item=new MenuItem{Header=text,ToolTip=name,IsEnabled=ready};
+            System.Windows.Automation.AutomationProperties.SetName(item,name);
+            item.Click+=delegate{click();};
+            menu.Items.Add(item);
+        };
+        add(true,true,"Open presentation","Save the table as slides in your documents and open them",delegate{DeskOpen(true);});
+        add(true,true,"Copy results","Copy the results as a table",DesksCopy);
+        add(done,!savingUpdate,"Combine","Compare research with a local table",ChooseCombinedSource);
+        add(recentUpdate!=null,!savingUpdate,"Edit last update","Revise the last update in this chat",ReviseLastUpdate);
+        add(done,true,"New task","Show the boxes again. The results stay until a different task starts or you clear the list",delegate{deskEditing=true;DesksShow();deskTask.Focus();});
+        add(!busy,true,"Clear list","Remove the desks that ended",DesksClear);
+        return menu;
+    }
+    bool DeskHasResults(){return desks.Any(d=>d.Ended && !d.Plan);}
     void DeskTotalShow(){
         if(deskTotal==null)return;
         deskTotal.Text=DeskRules.Total(DeskRules.Lines(deskLines.Text).Length,deskCount.SelectedIndex+1,DeskRules.Minutes[Math.Max(0,deskMinutes.SelectedIndex)]);
@@ -341,7 +366,7 @@ partial class Desktop {
         // Three views. Nothing yet, or the person asked for the boxes: the boxes and Start desks.
         // Desks at work: their task in a line, and Stop all desks. Desks ended: how it went, the
         // table, and the table as a file as the one filled button.
-        bool results=desks.Any(d=>d.Ended && !d.Plan);
+        bool results=DeskHasResults();
         bool done=!busy && results && !deskEditing;
         deskStart.Visibility=deskPlan.Visibility=deskForm.Visibility=deskTotal.Visibility=Show(!busy && !done);
         DeskFormFit();
@@ -349,17 +374,18 @@ partial class Desktop {
         deskDoing.Text=done?DeskDoneWords():DeskShort(deskTask.Text,300);
         deskStopAll.Visibility=Show(busy);
         deskClosing.Visibility=Show(busy);
-        deskSave.Visibility=deskDeck.Visibility=deskCopy.Visibility=Show(results);
+        deskSave.Visibility=deskMore.Visibility=Show(results);
         deskImport.Visibility=Show(!busy && !done);
-        deskUpdate.Visibility=deskCombine.Visibility=Show(done);
+        deskUpdate.Visibility=Show(done);
+        EditRecentShow();
         Ui.Role(deskSave,done?Ui.RolePrimary:Ui.RoleSecondary);
-        deskNew.Visibility=Show(done);
         deskTry.Visibility=Show(!busy && desks.Count==0);
-        deskClear.Visibility=Show(!busy && desks.Count>0);
+        // With results it is under More. A plan that ended alone has no results, so no More.
+        deskClear.Visibility=Show(!busy && desks.Count>0 && !results);
         deskTask.IsEnabled=deskLines.IsEnabled=deskColumns.IsEnabled=deskCount.IsEnabled=deskMinutes.IsEnabled=!busy;
-        deskEmpty.Visibility=Show(desks.Count==0);
+        deskEmpty.Visibility=Show(desks.Count==0);deskList.Visibility=Show(desks.Count>0);
         int review=desks.Count(DeskNeedsReview);
-        bool offer=done && review>0;
+        bool offer=done && review>0 && desks.Any(d=>!d.Plan && !DeskNeedsReview(d));   // only when it would hide something
         if(!offer)deskReviewOnly.IsChecked=false;
         deskReviewOnly.Visibility=Show(offer);
         deskReviewOnly.Content="Show only results to review ("+review+"). Copies and files include all results.";
@@ -405,9 +431,15 @@ partial class Desktop {
             bool said=line.Cells.Any(x=>x!="");
             string state=DeskStateWords(d);
             string plain=d.State==DeskFinished?line.Notes:line.Notes!=""?state.TrimEnd('.')+". "+line.Notes:state;
-            if(!named){cell(r,1,plain,Theme.Body,d.State==DeskFinished?Token.Ink:Token.InkSoft);continue;}
-            for(int c=0;c<deskCols.Length;c++)cell(r,c+1,said?line.Cells[c]:c>0?"":plain,Theme.Body,said?Token.Ink:Token.InkSoft);
-            cell(r,head.Count-1,line.Source,Theme.Small,Token.InkSoft);
+            // A desk that waits for the person says so in the text colour. Its state is no fact of the first column, so it takes the empty ones.
+            string quiet=d.State==DeskYours && !d.Stopping?Token.Ink:Token.InkSoft;
+            if(!named){cell(r,1,plain,Theme.Body,d.State==DeskFinished?Token.Ink:quiet);continue;}
+            if(said)for(int c=0;c<deskCols.Length;c++)cell(r,c+1,line.Cells[c],Theme.Body,Token.Ink);
+            else{
+                cell(r,1,plain,Theme.Body,quiet);
+                Grid.SetColumnSpan(deskGrid.Children[deskGrid.Children.Count-1],line.Source==""?head.Count-1:deskCols.Length);
+            }
+            if(said || line.Source!="")cell(r,head.Count-1,line.Source,Theme.Small,Token.InkSoft);
         }
     }
     static string DeskCountWords(int n){return n==1?"1 desk":n+" desks";}
@@ -910,7 +942,9 @@ partial class Desktop {
             await Task.Delay(100);
         }
         string text=await link.ReadApart(DeskProof.ReadText);
-        return DeskProof.Words(columns,cells.Take(columns.Length).ToArray(),text);
+        var values=cells.Take(columns.Length).ToArray();
+        // Off the window's thread: a long page takes a while to look through.
+        return await Task.Run(()=>DeskProof.Words(columns,values,text));
     }
     static string DeskWord(Dictionary<string,object> data,string key){
         object v;
@@ -1550,6 +1584,8 @@ partial class Desktop {
         }
         if(failure!=null)failure.Throw();
     }
+    // What More offers under these words, or null. The menu is built, not opened: a popup needs the foreground.
+    MenuItem DeskMoreItem(string words){return DeskMoreMenu().Items.OfType<MenuItem>().FirstOrDefault(i=>(string)i.Header==words);}
     async Task Check_Desks(){
         // The rules.
         DeskExpect(DeskRules.Lines(" Acme \r\n\r\nGlobex\n").SequenceEqual(new[]{"Acme","Globex"}),"lines are not read one per desk");
@@ -1753,7 +1789,7 @@ partial class Desktop {
             // A first task nobody has to write: an example fills the boxes and starts nothing.
             var offered=DeskSheet.Examples.Select(e=>FindAll<Button>(deskTry).FirstOrDefault(b=>(string)b.Content==e.Name)).ToList();
             DeskExpect(deskTry.IsVisible && offered.All(b=>b!=null && b.IsVisible) &&
-                !deskSave.IsVisible && !deskDeck.IsVisible && !deskNew.IsVisible,"the empty window does not offer its examples, or offers results it does not have");
+                !deskSave.IsVisible && !deskMore.IsVisible && DeskMoreItem("Open presentation")==null && DeskMoreItem("New task")==null,"the empty window does not offer its examples, or offers results it does not have");
             // Nothing a first run needs is under the fold, whatever the screen: the examples and Start are in view as the window opens.
             double floor=((FrameworkElement)deskWindow.Content).ActualHeight;
             DeskExpect(offered.Concat(new[]{deskStart}).All(b=>b.TransformToAncestor((Visual)deskWindow.Content).Transform(new Point(0,b.ActualHeight)).Y<=floor),
@@ -1779,6 +1815,10 @@ partial class Desktop {
             DeskExpect(deskTotal.Text==DeskRules.Total(DeskSheet.Examples[0].Lines.Length,deskCount.SelectedIndex+1,DeskSheet.ExampleMinutes),
                 "the total over the start button did not follow the example: "+deskTotal.Text);
             deskWindow.UpdateLayout();
+            // The line about updates shows whole: no scroller of its own, and inside the window.
+            floor=((FrameworkElement)deskWindow.Content).ActualHeight;
+            double noteEnd=deskEmpty.TransformToAncestor((Visual)deskWindow.Content).Transform(new Point(0,deskEmpty.ActualHeight)).Y;
+            DeskExpect(deskEmpty.IsVisible && !deskList.IsVisible && noteEnd<=floor+0.5,"the line about updates is cut off: it ends at "+noteEnd+" of "+floor);
             Look("desks-example",deskWindow,0,true);
             deskTask.Text="Find the price of the cheapest paid plan";deskLines.Text="Acme\nGlobex\nInitech";deskColumns.Text="Price, free plan";
             deskCols=DeskSheet.Columns(deskColumns.Text);deskTopic=deskTask.Text;
@@ -1801,14 +1841,21 @@ partial class Desktop {
             DeskExpect(rows.Count==3 && rows[0].SequenceEqual(new[]{"Item","Price","Free plan","Source","Notes","Outcome"}) &&
                 rows[1].SequenceEqual(new[]{"Initech","12 USD a month","yes, for 3 users","https://initech.example/pricing","",DeskFinished}) &&
                 rows[2].SequenceEqual(new[]{"Hooli","","","","Hooli's browser closed. Run it again from its tile.",DeskFailed}),"the results table is not the ended desks, read by name");
-            DeskExpect(deskSave.IsEnabled && deskDeck.IsEnabled && deskPlan.Visibility!=Visibility.Visible,"results cannot be saved while desks work, or a plan can be started");
-            // The table in the window: a header and 5 desks, each with an item, 2 facts and a source.
-            var shownCells=deskGrid.Children.OfType<Border>().Select(b=>((TextBlock)b.Child).Text).ToList();
-            DeskExpect(deskGrid.IsVisible && shownCells.Count==6*4 && shownCells.Take(4).SequenceEqual(new[]{"Item","Price","Free plan","Source"}) &&
-                shownCells.Skip(4).Take(2).SequenceEqual(new[]{"Acme",DeskWorking}) && shownCells.Skip(12).Take(4).SequenceEqual(new[]{"Initech","12 USD a month","yes, for 3 users","https://initech.example/pricing"}) &&
-                shownCells[17]==DeskFailed+". Hooli's browser closed. Run it again from its tile." &&
-                shownCells[9]==DeskRules.YourTurn("Desk 2") && !deskTotal.IsVisible && yours.Facts.Text.StartsWith(DeskRules.YourTurn("Desk 2")) && deskForm.Visibility!=Visibility.Visible && deskDoing.IsVisible,
+            DeskExpect(deskSave.IsEnabled && deskMore.IsVisible && deskMore.IsEnabled && DeskMoreItem("Open presentation")!=null && DeskMoreItem("Open presentation").IsEnabled &&
+                DeskMoreItem("Clear list")==null && deskPlan.Visibility!=Visibility.Visible,"results cannot be saved while desks work, or a plan can be started");
+            // The table in the window: a header and 5 desks. One that reported has an item, 2 facts and a source;
+            // the others have an item and one line across the 3 empty columns.
+            var tableCells=deskGrid.Children.OfType<Border>().ToList();
+            var shownCells=tableCells.Select(b=>((TextBlock)b.Child).Text).ToList();
+            Func<int,string[],bool> rowIs=(n,want)=>tableCells.Where(b=>Grid.GetRow(b)==n).Select(b=>((TextBlock)b.Child).Text).SequenceEqual(want) &&
+                tableCells.Where(b=>Grid.GetRow(b)==n).Sum(b=>Grid.GetColumnSpan(b))==4;
+            DeskExpect(deskGrid.IsVisible && deskGrid.RowDefinitions.Count==6 && rowIs(0,new[]{"Item","Price","Free plan","Source"}) &&
+                rowIs(1,new[]{"Acme",DeskWorking}) && rowIs(3,new[]{"Initech","12 USD a month","yes, for 3 users","https://initech.example/pricing"}) &&
+                rowIs(4,new[]{"Hooli",DeskFailed+". Hooli's browser closed. Run it again from its tile."}) && rowIs(5,new[]{"Umbrella",DeskWaiting}) &&
+                rowIs(2,new[]{"Globex",DeskRules.YourTurn("Desk 2")}) && !deskTotal.IsVisible && yours.Facts.Text.StartsWith(DeskRules.YourTurn("Desk 2")) && deskForm.Visibility!=Visibility.Visible && deskDoing.IsVisible,
                 "the window's table is not the desks and what they reported: "+String.Join(" | ",shownCells));
+            var turn=(TextBlock)tableCells.First(b=>Grid.GetRow(b)==2 && Grid.GetColumn(b)==1).Child;
+            DeskExpect(((SolidColorBrush)turn.Foreground).Color==Theme.Current.Ink.Color,"a desk that waits for the person says so in the quiet colour");
             // The two files, written and opened again.
             string folder=Path.Combine(Path.GetTempPath(),"desk-files-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
@@ -1850,9 +1897,20 @@ partial class Desktop {
             // Desks ended: the window says how it went and keeps the table in view, and the one filled button opens it as a file.
             deskWindow.UpdateLayout();
             DeskExpect(!deskForm.IsVisible && !deskStart.IsVisible && deskDoing.IsVisible && deskDoing.Text.StartsWith("1 of 5 desks finished.") && deskGrid.IsVisible &&
-                deskSave.IsVisible && Ui.Filled(deskSave) && deskDeck.IsVisible && !Ui.Filled(deskDeck) && deskNew.IsVisible && !deskTry.IsVisible,
+                deskSave.IsVisible && Ui.Filled(deskSave) && deskMore.IsVisible && !Ui.Filled(deskMore) && DeskMoreItem("Open presentation")!=null && DeskMoreItem("New task")!=null && !deskTry.IsVisible,
                 "ended desks do not show how it went with the table and its files: "+deskDoing.Text);
-            Look("desks-done",deskWindow,0,true);
+            // Two actions and More, which Tab reaches; everything else is in More, enabled and under its full name.
+            var toolbar=((Panel)deskSave.Parent).Children.OfType<Button>().Where(b=>b.IsVisible).ToList();
+            DeskExpect(toolbar.Select(b=>(string)b.Content).SequenceEqual(new[]{"Open spreadsheet","Create update","More"}) && toolbar.All(b=>b.IsEnabled && b.Focusable && b.IsTabStop),
+                "the toolbar of ended desks shows "+String.Join(" | ",toolbar.Select(b=>b.Content)));
+            foreach(var tucked in new[]{new[]{"Open presentation","Save the table as slides in your documents and open them"},new[]{"Copy results","Copy the results as a table"},
+                new[]{"Combine","Compare research with a local table"},new[]{"New task","Show the boxes again. The results stay until a different task starts or you clear the list"},
+                new[]{"Clear list","Remove the desks that ended"}}){
+                var item=DeskMoreItem(tucked[0]);
+                DeskExpect(item!=null && item.IsEnabled && System.Windows.Automation.AutomationProperties.GetName(item)==tucked[1],"More lost "+tucked[0]+", or its accessible name");
+            }
+            DeskExpect(desks.Where(d=>!d.Plan).All(DeskNeedsReview) && !deskReviewOnly.IsVisible,"a table that is all to review offers to hide the rest");
+            await LookBoth("desks-done",deskWindow,0,true,null);
             string savedProof=done.Proof;
             done.Proof=DeskProof.FoundWords(1);
             DeskExpect(DeskNeedsReview(done),"a partial source match still needs review");
@@ -1873,9 +1931,9 @@ partial class Desktop {
                 deskOutFolder=null;
             }
             // New task: the boxes come back with Start desks, and the results stay.
-            deskNew.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            DeskMoreItem("New task").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             deskWindow.UpdateLayout();
-            DeskExpect(deskForm.IsVisible && deskStart.IsVisible && deskSave.IsVisible && !Ui.Filled(deskSave) && deskGrid.IsVisible && !deskNew.IsVisible,"New task did not bring the boxes back beside the results");
+            DeskExpect(deskForm.IsVisible && deskStart.IsVisible && deskSave.IsVisible && !Ui.Filled(deskSave) && deskGrid.IsVisible && DeskMoreItem("New task")==null && DeskMoreItem("Clear list")!=null,"New task did not bring the boxes back beside the results");
         }finally{
             desks.Clear();
             if(deskWindow!=null)deskWindow.Close();

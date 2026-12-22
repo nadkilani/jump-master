@@ -7,11 +7,14 @@ static partial class Program {
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         CheckReport();
         CheckArrivals();
+        CheckWaiting();
         CheckBudget();
         CheckSelection();
+        CheckCloud();
         CheckQuestions();
         CheckConversation();
         CheckQuantities();
+        CheckLeaving();
         CheckTrial();
         CheckWriting();
         CheckTime();

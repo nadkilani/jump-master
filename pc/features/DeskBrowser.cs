@@ -69,7 +69,8 @@ static class DeskRules {
     public static string Total(int lines,int atOnce,int minutes){
         if(lines<=1)return "1 desk, up to "+minutes+" minutes.";
         int together=Math.Max(1,Math.Min(atOnce,lines)), rounds=(lines+together-1)/together;
-        return lines+" lines, "+together+" at a time, up to "+minutes+" minutes each. This can take up to "+rounds*minutes+" minutes.";
+        // One round takes as long as one desk, which is already said.
+        return lines+" lines, "+together+" at a time, up to "+minutes+" minutes each."+(rounds==1?"":" This can take up to "+rounds*minutes+" minutes.");
     }
     // A desk the person holds, and a desk whose browser went away: what to do next, by its name.
     public static string YourTurn(string desk){return "Your turn. Click and type in "+desk+".";}
@@ -266,18 +267,20 @@ class DeskBrowser {
         string dir=Profile;Profile=null;
         if(dir!=null)Task.Run(delegate{Remove(dir);});
     }
-    // Delete one profile folder. Its files stay locked for a moment after the browser ends.
+    // Delete one profile folder. Its files stay locked for a moment after the browser ends, and a
+    // process of the browser that ends last can make the folder again, so it has to stay gone for a second.
     public static bool Remove(string dir){
         if(!DeskRules.ProfileName(Path.GetFileName(dir)))return false;
-        for(int i=0;i<40;i++){
+        int gone=0;
+        for(int i=0;i<44 && gone<5;i++){
+            if(i>0)Thread.Sleep(250);
             try{
-                if(Directory.Exists(dir))Directory.Delete(dir,true);
-                return true;
+                if(Directory.Exists(dir)){gone=0;Directory.Delete(dir,true);}
+                gone++;
             }catch(IOException){}
             catch(UnauthorizedAccessException){}
-            Thread.Sleep(250);
         }
-        return false;
+        return gone>=5;
     }
     // Profiles left by a run that ended without closing its desks. No desk is open when this runs.
     public static void Sweep(string folder){
