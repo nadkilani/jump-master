@@ -26,7 +26,7 @@ partial class Desktop {
         string value=text??"";
         if(value.Length>65536)return null;
         try{
-            foreach(string key in (cfg.Keys??new string[0]).Concat(new[]{cfg.LiveKey}))
+            foreach(string key in (cfg.Keys??new string[0]).Concat(new[]{cfg.LiveKey,cfg.DueLink}))
                 if(!String.IsNullOrWhiteSpace(key) && key.Trim().Length>=8)
                     value=value.Replace(key.Trim(),"[hidden]");
             value=CredentialText.Replace(value,"[hidden]");

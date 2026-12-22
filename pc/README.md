@@ -129,6 +129,18 @@ The client has three tools: the status (app, mode and the last result, as text),
 
 Jump Master listens only on this PC (127.0.0.1), with a new random key each time you connect, kept in `%LOCALAPPDATA%\FreefallPC\mcp-endpoint.json` while connected. Disconnect, Stop, Esc twice, hiding the companion, opening the main window, another app or mode, locking or suspending the PC, closing Jump Master or turning the setting off disconnects it and removes the key. A program that sends a wrong key 5 times disconnects it too.
 
+## Due this week
+
+Jump Master can list what is due in the next seven days, read from the calendar link of Canvas. In Canvas, open **Calendar**, choose **Calendar Feed** and copy the link. In Jump Master, open **Workspace, Today, Due this week**, paste the link and press **Show what is due**. No model and no key are needed.
+
+- Each item says its day, its time and its course. An item with no time is due that day: Canvas sends work due at 11:59 pm without a time. Times are in your PC's time zone. **Open** shows the item in your browser.
+- The course site decides what its calendar holds. Work without a due date is not in it, and the list does not know what you have handed in. What the calendar does not call an assignment or due is shown as an event.
+- Events that repeat are not followed. Only the first date can show, and the list says so. When a site sends each date as an item of its own, all of them show.
+- The calendar is read when the list opens. If a read fails, the list says why and when it was last read. It is not kept when Jump Master closes.
+- Anyone with the link can read your calendar. It is encrypted on this PC with your keys and is sent to no one but its own site. Nothing on the list goes to a model: its window is left out of screen captures and closes when a task or Live shares a whole screen. **Remove link** deletes the link and the list. The link itself goes on working until the site gives you a new one.
+- The https link of another calendar, such as the secret iCal address in Google Calendar, works too. A time in a zone your PC does not know by name is shown as written and marked **time zone not known**.
+- A link to an address inside a private network is not read, and neither is one that only works through a proxy.
+
 ## Marks and pinned answers
 
 - In Guide, with pointers on in Settings, a vision model can circle a control, draw a box around an area or number the steps on the app you shared. Marks sit over that app only, follow it when it moves or its display scaling changes, hide while another app is in front and go when it changes size or closes. They never take a click: the app underneath works as usual. Jump Master hides them over a password field.

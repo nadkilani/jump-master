@@ -253,6 +253,12 @@ The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
 
+**22 December 2026. Due this week.** Picked: one list with no headings and no filters. Each row
+says the day and the time first, because that is what the list is for, and calls only what the
+course calls due "due". The link is pasted and removed in the same window, with no second field in
+Settings. Rejected: a heading per day, which says the day twice, and a badge or a colour on what
+is due today. Not seen on a real PC yet.
+
 **22 December 2026. A desk at a check for a person.** Picked: two bordered buttons side by side,
 Open in my browser and Take over, with the same weight, since a site's terms may not allow the second
 and the choice is the person's; Hand back and Close desk as text. One line says that some sites

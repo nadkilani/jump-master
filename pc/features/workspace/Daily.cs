@@ -115,6 +115,7 @@ partial class Desktop {
             DockTop(pane,Ui.Field("Find a project or task",filter));
             var options=new WrapPanel();DockTop(pane,options);
             options.Children.Add(Ui.Plain("What needs me?","Review marked lines across all saved notes",()=>Decisions(page)));
+            if(!standalone)options.Children.Add(Ui.Plain("Due this week","See what is due from your calendar link",()=>host.OpenDue(page)));
             var due=Ui.Toggle("Due or overdue");due.Margin=Theme.After;options.Children.Add(due);
             var suggestions=Ui.Toggle("Include possible follow-ups");options.Children.Add(suggestions);
             var summary=Ui.FactLine("");DockTop(pane,summary);
