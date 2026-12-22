@@ -262,7 +262,7 @@ def compare(workflow: str, left: Path, right: Path):
         tasks.append(Task("check-" + side, "fresh", deps=(side, "compare"), params=params))
     tasks.append(Task("compare", "review", deps=("left", "right"), params={"workflow": workflow}))
     scheduler = Scheduler({"load": _load, "review": _compare, "fresh": _fresh}, workers=2)
-    run = scheduler.run(tasks, None)
+    run = scheduler.run(tasks)
     if not run.all_succeeded() or not run.met(("left", "right")):
         raise WorkerFailed(next((r.reason for r in run.records if r.reason in MESSAGES), FAILED))
     return run.results["compare"]["review"], run

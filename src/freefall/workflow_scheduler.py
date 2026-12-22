@@ -1,13 +1,13 @@
 """A small offline dependency scheduler with real concurrent local workers.
 
 A run is a fixed graph of tasks. Each task names a worker from a fixed
-allowlist of in-process functions, the tasks it depends on, and constant
-parameters written in the workflow definition. Nothing in a task comes from a
-trace: the scheduler never runs a command, evaluates code, opens a socket or
-takes a path from outside. Workers see only a sandbox handle (workflow_sandbox)
-and the results of the tasks they depend on.
+allowlist of in-process functions, the tasks it depends on, and its
+parameters. The caller checks those: parallel_review passes the two paths a
+person chose. The scheduler itself never runs a command, evaluates code, opens
+a file or opens a socket. A worker is given its parameters and the results of
+the tasks it depends on.
 
-What the scheduler guarantees, and the tests check:
+What the scheduler guarantees:
 
 - independent tasks run at the same time on a thread pool, and a rendezvous
   proves it: every task in a group must be in flight together or none passes;
@@ -97,7 +97,6 @@ class Context:
     task: str
     params: Mapping[str, Any]
     inputs: Mapping[str, Any]
-    sandbox: Any
     cancel_event: threading.Event
     _rendezvous: threading.Barrier | None
     _cancel_run: Callable[[str], None]
@@ -232,7 +231,7 @@ class Scheduler:
         for barrier in getattr(self, "_barriers", {}).values():
             barrier.abort()
 
-    def run(self, tasks: tuple[Task, ...] | list[Task], sandbox: Any) -> RunResult:
+    def run(self, tasks: tuple[Task, ...] | list[Task]) -> RunResult:
         tasks = tuple(tasks)
         order = _check(tasks, self._registry)
         if self._used:
@@ -268,7 +267,6 @@ class Scheduler:
                 task=task.name,
                 params=MappingProxyType(dict(task.params)),
                 inputs=MappingProxyType({d: results[d] for d in task.deps}),
-                sandbox=sandbox,
                 cancel_event=self._cancel,
                 _rendezvous=self._barriers.get(task.rendezvous) if task.rendezvous else None,
                 _cancel_run=self.cancel,
