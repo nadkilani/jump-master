@@ -442,6 +442,14 @@ static class Program {
         foreach(var pair in new[]{new[]{"Free plan","Free plan\nNo longer available"},new[]{"SSO","SSO\nNot available on this plan"},new[]{"SSO","SSO\nNot yet supported"},new[]{"SSO","SSO\nNot currently offered."},new[]{"SOC 2","SOC 2\nNot included in Team"},new[]{"SSO","SSO\nUnavailable on Free"}})
             Expect(says(pair[0],pair[1])==false,"a value is found though the next line denies it: "+pair[0]+" / "+pair[1]);
         Expect(says("SSO","SSO\nNot sure which plan to take? Ask us.")==true && says("Free plan","Free plan\nNo ads and no tracking")==true,"a line that denies something of its own hides the line before it");
+        // An amount and the denial after it may have the words of a price between them, and no other plan's.
+        foreach(string text in new[]{"Team\n$12 per user\nmonth\nNo contract","Team $12 per user / month\nNo contract","$12/mo, no contract"})
+            Expect(says("$12, no contract",text)==true && says("$12 per month, no contract",text)==true,"an amount and the denial under it are missing: "+text);
+        foreach(string text in new[]{"Starter $12 a month\nYearly contract\nTeam $20 a month\nNo contract","No contract\nTeam $20\n$12 setup","$12 a month\nNo trial. Contract needed.","$20 per user\nNo contract"})
+            Expect(says("$12, no contract",text)==false,"an amount and another plan's denial are found as one: "+text);
+        // "Non-" is a part of its word, and a fee that is not charged is not the amount after it.
+        Expect(says("$15","Non-members $15")==true && says("$12","No setup fee and $12 a month")==true && says("Refundable","Non-refundable")==false && says("Members","Non-members $15")==false &&
+            says("$12","Not $12 and $15")==false && says("$15","Not $12 and $15")==false && says("$12","No Basic and $12 plans")==false,"an amount after a denial of something else");
         // The closing aside is the answer itself for a value that names what it is about.
         foreach(var pair in new[]{new[]{"Contract","Is there a contract?\nPay monthly, no contract."},new[]{"Contracts","Contracts, no contract"},new[]{"Credit card required","Credit card required?\nStart free, no credit card required."},
             new[]{"Setup fee","Setup fee - no fee"},new[]{"Annual commitment","Annual commitment, no commitment"},new[]{"Free plan","We don't have a free plan with no credit card required"}})

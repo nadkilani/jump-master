@@ -125,14 +125,20 @@ static class DeskProof {
     // Words that deny what stands with them. "No free plan" and "Free plan" are opposites, and so
     // is a page's "Free plan" with "No" in the next cell. Which words a denial reaches is not
     // always sure; then the value is not said to be found.
-    const string Denies=@"(?:\b(?:no|not|none|nor|neither|never|without|cannot|non|unavailable)\b|n['\u2019]t\b)";
+    const string Denies=@"(?:\b(?:no|not|none|nor|neither|never|without|cannot|unavailable)\b|n['\u2019]t\b)";
     // Where one thing said ends and the next begins. Not inside a number.
     const string Break=@"(?:(?<![0-9])[,.:;]|[,.:;](?![0-9])|[!?()\[\]|\t\r\n\u2014]|(?<=\S[ \u00A0])[-\u2013](?=\s))";
     const string Charges="cards?|contracts?|commitments?|obligations?|fees?";
     const string NoCharge=@"\bno\s+(?:(?:credit|payment|long-term|annual|hidden|set-?up|sign-?up|extra)\s+)*(?:"+Charges+@")\b";
     const RegexOptions Plain=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-    static readonly Regex Denial=new Regex(Denies,Plain), Breaks=new Regex(Break,Plain),
-        Denied=new Regex(Denies+"(?:(?!"+Break+").)*",Plain), NumberDenied=new Regex(@"\A[^0-9]*[0-9].*?"+Denies,Plain),
+    // "Non-refundable" denies its word and no more: a price for non-members is a price.
+    const string AnyDenial="(?:"+Denies+@"|\bnon\b)";
+    // An amount in Flat text, and the words of a price that may stand between it and "no contract".
+    const string Amount="(?: -?["+Money+"][0-9.]+| -?[0-9.]+["+Money+"%])";
+    static readonly Regex Denial=new Regex(AnyDenial,Plain), Breaks=new Regex(Break,Plain),
+        // What a denial says, to the end of its part. "No setup fee and $12 a month" ends before the "and".
+        Denied=new Regex("(?:"+NoCharge+@"(?=\s+and\s+["+Money+"])|"+Denies+"(?:(?!"+Break+").)*)",Plain), NumberDenied=new Regex(@"\A[^0-9]*[0-9].*?"+AnyDenial,Plain),
+        PriceWords=new Regex("(?<="+Amount+@")(?: (?:\||per|an?|each|every|users?|seats?|members?|month|monthly|mo|year|yearly|annually|yr|billed))+ (?=(?:no|without) )",Plain),
         // A stop before a small letter is an abbreviation's more often than a sentence's.
         Sentence=new Regex(@"(?<=[.!?;])\s+(?![\p{Ll}\s])|[\r\n]+",RegexOptions.CultureInvariant),
         // "Free plan available, no credit card required": a price page's closing aside says nothing of what
@@ -142,8 +148,9 @@ static class DeskProof {
             @"(?:\s+(?:is\s+|are\s+)?(?:required|needed|necessary))?[\s).!]*\z",Plain),
         BareDenial=new Regex(@"\A\W*(?:(?:no|none|never|not\s+\w+)\W*\z|(?:no\s+longer|unavailable|not\s+(?:yet|currently|available|included|offered|supported|provided|possible))\b)",Plain);
     // Text as Flat compares it, with its breaks kept, so that "SSO: No" and the "Free plan"
-    // under it never read as "no free plan".
-    static string Said(string text){return String.Join(" | ",Breaks.Split(text).Select(Flat).Where(s=>s!=""));}
+    // under it never read as "no free plan". "$12 per user / month" with "No contract" under it is
+    // "$12 | no contract".
+    static string Said(string text){return PriceWords.Replace(" "+String.Join(" | ",Breaks.Split(text).Select(Flat).Where(s=>s!=""))+" "," | ");}
     // A page's text without the sentences and table rows that hold such a denial, and without a line or a
     // question that the next one answers with a no.
     static string Undenied(string text,string value,Regex denial){
@@ -165,7 +172,7 @@ static class DeskProof {
         string joined=Spaced.Replace(value??"",m=>m.Value.Replace(' ','\u00A0')), v=Flat(joined);
         var words=v.Split(' ').Where(w=>w.Any(Char.IsDigit) || (w.Length>=3 && !Small.Contains(w))).Distinct().ToArray();
         if(words.Length==0)return null;
-        if(Denial.IsMatch(value))return (" "+Said(text)+" ").IndexOf(" "+Said(value)+" ",StringComparison.Ordinal)>=0;
+        if(Denial.IsMatch(value))return Said(text).IndexOf(Said(value),StringComparison.Ordinal)>=0;
         // The words around a number are the model's own, so there only the number must stand undenied:
         // what a denial says to the end of its part of the sentence is left out. Beside an amount a
         // later no is about something else ("$12, no contract"). Any other number names a thing the
