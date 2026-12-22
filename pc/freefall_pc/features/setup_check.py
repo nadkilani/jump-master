@@ -96,31 +96,86 @@ def reason_for(exc, key):
     return "other"
 
 
+SERVICES = {"openai": "OpenAI", "anthropic": "Anthropic", "gemini": "Google Gemini", "openrouter": "OpenRouter",
+            "ollama": "Ollama", "lmstudio": "LM Studio", "fake": "The offline demo"}
+
+
 def explain(exc, service, key):
     """One or two sentences: what went wrong and the one thing to do."""
     from freefall.redact import error_text
 
     detail = scrub_key(error_text(exc, limit=200), key)
+    return plain(detail, service, "test again") or (
+        f"{service} did not answer the check ({detail}). Check the model name and key, then test again.")
+
+
+def plain(detail, service, again):
+    """The plain words for a known failure, or None. `detail` is error_text's line with the key
+    scrubbed; `again` ends the advice: "test again" for the check, "try again" for a task."""
     low = detail.lower()
-    name = type(exc).__name__
     if "location is not supported" in low:
         return f"{service} is not offered from this location. A VPN or a cloud address can cause this."
     if "free tier is not available" in low or "set up billing" in low:
-        return f"{service} has no free use for this account. Set up billing with the service, then test again."
+        return f"{service} has no free use for this account. Set up billing with the service, then {again}."
     if re.search(r"\b401\b|unauthori[sz]ed|invalid[ _-]?(api[ _-]?)?key|incorrect[ _-]?(api[ _-]?)?key|"
                  r"api[ _]key[ _]not[ _]valid|api_key_invalid|authentication", low):
-        return f"{service} refused the key. Paste the key again in Settings, then test again."
+        return f"{service} refused the key. Paste the key again in Settings, then {again}."
     if "only available through" in low:
         return f"{service} serves this model for Live voice only. Choose another model for typed tasks in Settings."
     if re.search(r"\b403\b|forbidden|permission", low):
-        return f"{service} refused this key for this model. Check the key's access, then test again."
+        return f"{service} refused this key for this model. Check the key's access, then {again}."
     if re.search(r"\b404\b|not[ _]found|does not exist|no such model|model_not_found|unknown model", low):
         return f"{service} does not know this model name. Check the model name in Settings."
     if re.search(r"\b429\b|rate.?limit|quota|insufficient", low):
-        return f"{service} is limiting this key or it has no credit left. Check your account, then test again."
-    if name in ("ConnectError", "ConnectTimeout", "ReadTimeout", "TimeoutError", "OSError") or "connect" in low:
-        return f"Could not reach {service}. Check that it is running or that this PC is online, then test again."
-    return f"{service} did not answer the check ({detail}). Check the model name and key, then test again."
+        return f"{service} is limiting this key or it has no credit left. Check your account, then {again}."
+    if re.search(r"\bhttp 5(03|29)\b|overloaded|error: unavailable", low):
+        return f"{service} is too busy to answer right now. Wait a minute, then {again}."
+    if re.match(r"(connecterror|connecttimeout|readerror|readtimeout|timeouterror|writeerror|oserror)\b", low) or "connect" in low:
+        return f"Could not reach {service}. Check that it is running or that this PC is online, then {again}."
+    return None
+
+
+# The brain's line for a planner call that failed (freefall/server/session.py, failure_message),
+# which it cuts at 300 characters.
+CALL_FAILED = re.compile(r"Model call failed \(([^():]*)[^()]*\)(?:: (.*))?$", re.S)
+BRAIN_CUT = 300
+REASON_CHARS = 160
+# Words of a service that may hold a key or an address: never shown.
+HOLDS_KEY = re.compile(r"://|\[redacted\]|\[key\]|\*{3}|[\w-]{24,}")
+
+
+def task_problem(message, key):
+    """The brain's error as the person reads it: when a model call ended the task, what went
+    wrong and what to do, in the words of the check above. Any other message stays as it is."""
+    found = CALL_FAILED.match(message)
+    if not found:
+        return message
+    vendor, detail = found[1], scrub_key(found[2] or "", key)
+    cut = len(message) >= BRAIN_CUT
+    if vendor == "chatgpt" and detail:
+        # The ChatGPT plan has no key here, and Codex's messages say what to do themselves.
+        return detail[0].upper() + (detail[1:].rsplit(" ", 1)[0] + "\u2026" if cut else detail[1:])
+    service = SERVICES.get(vendor, "The model")
+    known = plain(detail, service, "try again")
+    if known:
+        return known
+    status = re.match(r"(HTTP \d{3})(?: from [^\s:]+(?::\d+)?)?(?:: |$)", detail)
+    said = detail[status.end():] if status else re.sub(r"^\w+(Error|Exception): ", "", detail)
+    why = "" if HOLDS_KEY.search(said) else first_sentence(said, cut)
+    why = ": ".join(filter(None, (status and status[1], why)))
+    return f"{service} could not answer{f' ({why})' if why else ''}. Try again, or choose another model in Settings."
+
+
+def first_sentence(text, cut):
+    """The first sentence of `text` without what it says in brackets, or "" when it is too long
+    or not all there. `cut`: the end of `text` is missing."""
+    while re.search(r" ?\([^()]*\)", text):
+        text = re.sub(r" ?\([^()]*\)", "", text)
+    text, bracket, _ = text.partition(" (")  # the cut came inside a bracket: the words before it are whole
+    parts = re.split(r"(?<=[.!?]) +", text.strip())
+    if len(parts[0]) > REASON_CHARS or (cut and not bracket and len(parts) == 1):
+        return ""
+    return parts[0].rstrip(".")
 
 
 async def ping(req, cfg):
@@ -148,8 +203,7 @@ async def _ping_once(req, cfg):
     from freefall.providers import Message, get_provider
 
     vendor = req["vendor"]
-    service = {"openai": "OpenAI", "anthropic": "Anthropic", "gemini": "Google Gemini", "openrouter": "OpenRouter",
-               "ollama": "Ollama", "lmstudio": "LM Studio", "fake": "The offline demo"}.get(vendor, "The model")
+    service = SERVICES.get(vendor, "The model")
     key = req.get("key", "") or ""
     if vendor in DEFAULT_KEY_ENVS and key.strip():
         os.environ[DEFAULT_KEY_ENVS[vendor][0]] = key.strip()

@@ -13,10 +13,26 @@ pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="stand-in client
 
 TASK = "Find where this document is saved"  # not one the app runs without a model
 KEY = "AIzaSy" + "SENTINELab12cd34ef56gh78ij90kl12m"
+
+
+def refused(code, status, message):
+    return code, {"error": {"code": code, "message": message, "status": status}}
+
+
+# What Google answers, and what the person reads: the setup check's words (setup_check.py).
 FAILURES = {
-    "bad key": (400, {"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT"}}),
-    "no such model": (404, {"error": {"code": 404, "message": "models/m is not found for API version v1beta", "status": "NOT_FOUND"}}),
-    "busy": (503, {"error": {"code": 503, "message": "The model is overloaded. Please try again later.", "status": "UNAVAILABLE"}}),
+    "bad key": refused(400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key."),
+    "no such model": refused(404, "NOT_FOUND", "models/m is not found for API version v1beta"),
+    "used up": refused(429, "RESOURCE_EXHAUSTED", "You exceeded your current quota, please check your plan and billing "
+                       "details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. "
+                       "* Quota exceeded for metric: generate_content_free_tier_requests, limit: 20, model: m"),
+    "busy": refused(503, "UNAVAILABLE", "The model is overloaded. Please try again later."),
+}
+SAYS = {
+    "bad key": "Google Gemini refused the key. Paste the key again in Settings, then try again.",
+    "no such model": "Google Gemini does not know this model name. Check the model name in Settings.",
+    "used up": "Google Gemini is limiting this key or it has no credit left. Check your account, then try again.",
+    "busy": "Google Gemini is too busy to answer right now. Wait a minute, then try again.",
 }
 
 
@@ -35,7 +51,7 @@ def test_a_task_that_failed_ends_with_the_reason_and_not_with_task_stopped(bridg
         w = gemini(bridge, tmp_path, m.url)
         assert w.finish() == 1
         assert m.requests, w.events
-    assert len(w.texts("error")) == 1 and "task stopped" not in w.texts("error"), w.events
+    assert w.texts("error") == [SAYS[name]], w.events
     assert "stopped" not in w.kinds() and "done" not in w.kinds()
     assert w.ended()["outcome"] == "error"
 
@@ -50,7 +66,7 @@ def test_a_step_that_failed_on_the_way_does_not_cover_the_reason(bridge, tmp_pat
     with MockModel(plan=[], error=FAILURES["no such model"]) as m:
         w = gemini(bridge, tmp_path, m.url, client=client)
         assert w.finish() == 1
-    assert len(w.texts("error")) == 1 and "ok=false" not in w.texts("error")[0], w.events
+    assert w.texts("error") == [SAYS["no such model"]], w.events
 
 
 def test_a_task_the_person_stops_still_says_it_was_stopped(bridge, tmp_path):
@@ -62,3 +78,46 @@ def test_a_task_the_person_stops_still_says_it_was_stopped(bridge, tmp_path):
         assert w.finish(timeout=10) == 0
     assert w.kinds()[-1] == "stopped" and w.texts("stopped") == ["Stopped."], w.events
     assert not w.texts("error") and w.ended()["outcome"] == "stopped"
+
+
+def test_a_service_that_cannot_be_reached_is_said_plainly(bridge, tmp_path):
+    with MockModel() as gone:
+        pass  # closed: nothing listens at this address any more
+    w = gemini(bridge, tmp_path, gone.url)
+    assert w.finish() == 1
+    assert w.texts("error") == [
+        "Could not reach Google Gemini. Check that it is running or that this PC is online, then try again."], w.events
+
+
+def test_an_unknown_error_that_echoes_the_key_never_shows_it(bridge, tmp_path):
+    with MockModel(plan=[], error=refused(400, "ODD", f"Odd request {KEY[:14]} at https://api.example.com/v1?key={KEY}")) as m:
+        w = gemini(bridge, tmp_path, m.url)
+        assert w.finish() == 1
+    assert w.texts("error") == ["Google Gemini could not answer (HTTP 400). Try again, or choose another model in Settings."]
+
+
+OTHER = ". Try again, or choose another model in Settings."
+
+
+@pytest.mark.parametrize("message, says", [
+    # An unknown error keeps its first sentence, whole, without the server's name.
+    ("Model call failed (gemini:m): HTTP 500 from g.example: Internal error encountered. (500)",
+     "Google Gemini could not answer (HTTP 500: Internal error encountered)" + OTHER),
+    ("Model call failed (ollama:qwen3:8b): HTTP 500 from localhost: model requires more system memory (8 GiB) than is available",
+     "Ollama could not answer (HTTP 500: model requires more system memory than is available)" + OTHER),
+    ("Model call failed (gemini:m): JSONDecodeError: the reply was not valid JSON (Expecting value: line 1 (char 0))",
+     "Google Gemini could not answer (the reply was not valid JSON)" + OTHER),
+    # The brain cuts its line at 300 characters: half a sentence is not shown.
+    (("Model call failed (gemini:m): HTTP 400 from g.example: " + "Bad words and " * 40)[:300],
+     "Google Gemini could not answer (HTTP 400)" + OTHER),
+    ("Model call failed (the model)", "The model could not answer" + OTHER),
+    # Codex says what to do itself.
+    ("Model call failed (chatgpt:default): the Codex CLI is not signed in. Run `codex login` in Terminal.",
+     "The Codex CLI is not signed in. Run `codex login` in Terminal."),
+    # Not a model call: as it is.
+    ("Stopped after 15 turns without finishing", "Stopped after 15 turns without finishing"),
+])
+def test_other_problems_keep_a_short_whole_reason(message, says):
+    from freefall_pc.features.setup_check import task_problem
+
+    assert task_problem(message, KEY) == says

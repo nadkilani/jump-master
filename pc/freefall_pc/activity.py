@@ -308,7 +308,8 @@ class Activity:
             events.report("summary", data["notes"][-1])
         elif kind == "error":
             if not self.ctx.stopping:  # stopping a task can race the brain's last answer
-                events.report("error", data.get("message", "The task failed."))
+                from .features.setup_check import task_problem
+                events.report("error", task_problem(str(data.get("message", "The task failed.")), self.ctx.request.get("key")))
                 self.ctx.state["brain_problem"] = True  # worker.py: the client's "task stopped" adds nothing
         elif kind == "computer.commands":
             for cmd in data["cmds"]:
