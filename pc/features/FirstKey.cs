@@ -179,8 +179,9 @@ partial class Desktop {
         ShowHome();
         KeyBox.Focus();
     }
-    // Settings saved: a key still in this hidden field, or checked last, has no use any more.
-    void ForgetTypedKey(){KeyBox.Clear();keyTried="";}
+    // Settings saved: a key still in this hidden field has no use any more. keyTried stays, or a
+    // refused key that is still copied would go to Google again when the window comes back.
+    void ForgetTypedKey(){KeyBox.Clear();}
     // Back in the window after the key page was opened: a copied Gemini key is taken as it is.
     // Anything else on the clipboard is left alone and never shown.
     void TakeCopiedKey(){
@@ -329,9 +330,11 @@ partial class Desktop {
             TakeCopiedKey();
             if(asked.Count!=1)throw new Exception("First key: a refused key was checked twice");
 
-            // Settings saved with that key still in the field: it is gone from the field and from memory.
+            // Settings saved with that key still in the field: the field is empty, and the copied key is not checked again.
             ForgetTypedKey();
-            if(KeyBox.Password!="" || keyTried!="")throw new Exception("First key: a refused key stayed after Settings was saved");
+            if(KeyBox.Password!="")throw new Exception("First key: a refused key stayed after Settings was saved");
+            TakeCopiedKey();
+            if(asked.Count!=1 || KeyBox.Password!="")throw new Exception("First key: a refused key was checked again after Settings was saved");
 
             // A key for another service: nothing is sent, it is said, and Use another service takes it along.
             string other="sk-"+"proj-"+new string('x',40);
