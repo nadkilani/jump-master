@@ -24,8 +24,8 @@ static class UpdateCombine {
         var deskRows=ByItem(research,"the research");
 
         var columns=new List<string>(file.Columns);
-        foreach(var c in research.Columns)if(!columns.Any(x=>Same(x,c)))columns.Add(c);
-        int shared=file.Columns.Count(c=>research.Columns.Any(r=>Same(r,c)));
+        foreach(var c in research.Columns)if(!columns.Any(x=>SameFigure(x,c)))columns.Add(c);
+        int shared=file.Columns.Count(c=>research.Columns.Any(r=>SameFigure(r,c)));
         if(shared==0)throw new InvalidDataException("No fact is named the same in the file and the research ("+
             String.Join(", ",research.Columns)+"). Rename a column to match, then try again.");
         if(columns.Count>DeskSheet.MostColumns)throw new InvalidDataException("Together the file and the research have "+columns.Count+
@@ -89,7 +89,7 @@ static class UpdateCombine {
     // A row's figure for a fact, "" when it gave none. asked: null when its table has no such fact.
     static string Value(DeskSheet.Table table,DeskSheet.Row row,string column,bool asked=false){
         if(row==null)return "";
-        int at=Array.FindIndex(table.Columns,c=>Same(c,column));
+        int at=Array.FindIndex(table.Columns,c=>SameFigure(c,column));
         if(asked && at<0)return null;
         string value=at<0 || at>=row.Cells.Length?"":row.Cells[at].Trim();
         // The desks are told to write "not found" rather than guess: that is no figure. In the person's file it is their word.
@@ -110,7 +110,7 @@ static class UpdateCombine {
     static bool Same(string a,string b){return String.Equals(Words(a),Words(b),StringComparison.OrdinalIgnoreCase);}
     // Units of an amount that mean something else in the other case: mega, not milli (MW), and bytes,
     // not bits (MBps). Written all in small letters, "mhz" is still mega and "gb" is still bytes.
-    static readonly Regex CaseUnit=new Regex(@"(?<=\d[ -]?|/ ?|\b[Pp]er )(?:M(?:(?i:wh?|wp|va?|a|pa|hz|j|l|ev)|[gt])|mhz|(?i:[kmgtpe]i?)B(?i:p?s)?|[mgtpe]i?bs?)(?!\p{L})",RegexOptions.CultureInvariant);
+    static readonly Regex CaseUnit=new Regex(@"(?<=\d\+?[ -]?|\(|/ ?|\b(?i:per|million|billion) )(?:M(?:(?i:wh?|wp|va?|a|pa|hz|j|l|ev|sv|\u03c9|\u2126)|[gt])|mhz|(?i:[kmgtpe]i?)B(?i:p?s)?|[mgtpe]i?bs?)(?!\p{L})",RegexOptions.CultureInvariant);
     // Case is wording ("Yes", "12 usd") except in those units, which are marked before comparing.
     static bool SameFigure(string a,string b){
         return String.Equals(CaseUnit.Replace(Words(a),"$0\u0001"),CaseUnit.Replace(Words(b),"$0\u0001"),StringComparison.OrdinalIgnoreCase);

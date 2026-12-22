@@ -25,7 +25,7 @@ static class SeparatorChecks {
         Is("Region,Revenue; net\r\nNorth,\"1,5\"\r\n","Region|Revenue; net / North|1,5");
         Is("Region, Revenue\r\nNorth; East, 7\r\n","Region| Revenue / North; East| 7");
         // Not plain: refused with the reason, never guessed.
-        foreach(var headings in new[]{"Region;Revenue,EUR;Cost,EUR","Region; Revenue, EUR; Cost, EUR","Region;Revenue, EUR;Cost,EUR","Region\tRevenue;Cost"})
+        foreach(var headings in new[]{"Region;Revenue,EUR;Cost,EUR","Region; Revenue, EUR; Cost, EUR","Region;Revenue, EUR;Cost,EUR","Region\tRevenue;Cost","Project, Progress, Owner;Team"})
             Is(headings+"\r\nNorth;1,5;2,5\r\n","refused: The headings mix commas, semicolons or tabs...");
         Is("Region;Revenue\r\nNorth,5\r\n","refused: Row 2 needs 2 columns to match the header. The headings use semicolons between columns.");
         Is("Region,Revenue\r\nNorth,1,5\r\n","refused: Row 2 needs 2 columns to match the header.");
