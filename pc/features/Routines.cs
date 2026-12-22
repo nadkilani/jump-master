@@ -11,8 +11,9 @@ using System.Windows.Controls;
 
 // Routines (#41). After a Background task in one app finishes, the home screen
 // offers "Save as routine" (pc/freefall_pc/features/routines.py sends the steps:
-// control role and label only, never coordinates, field values or typed text,
-// and nothing at all after typing into a password field). Nothing is kept
+// control role and label only, never coordinates or field values, and nothing at
+// all after typing into a password field). The plan also holds the task in the
+// person's words: a typed step names one word of it by position. Nothing is kept
 // unless the person saves it, with a name they can edit. Routines are stored
 // in routines.dat in the app's data folder, encrypted for the Windows account.
 //
@@ -188,7 +189,8 @@ partial class Desktop {
         var steps=new StackPanel{Margin=Theme.Above};
         for(int i=0;i<routineOfferSteps.Length;i++)steps.Children.Add(Ui.Row("Step "+(i+1),routineOfferSteps[i]));
         stack.Children.Add(new ScrollViewer{MaxHeight=Theme.MenuMax,Content=steps,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        stack.Children.Add(Ui.Note(RoutinesWhere+" It keeps the steps, never screenshots or what you typed."));
+        stack.Children.Add(Ui.Row("Your words",task));
+        stack.Children.Add(Ui.Note(RoutinesWhere+" It keeps your words and the steps shown here, never screenshots or other text in the app."));
         var problem=Ui.Note("");problem.Visibility=Visibility.Collapsed;stack.Children.Add(problem);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=Theme.ActionsRow};
         var cancel=Ui.Secondary("Don't save","Don't save this routine",delegate{dialog.DialogResult=false;});
