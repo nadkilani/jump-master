@@ -62,6 +62,7 @@ partial class Desktop {
                 p.Models[v]=(unsaved.Models[v]??"").Trim(); p.Keys[v]=KeyRules.Clean(unsaved.Keys[v]);
             }
         },delegate{
+            if(unsaved==null)return null;   // Settings is closed: nothing was typed
             // A problem at a service that is not shown now: its fields come back with it.
             foreach(int v in unsaved.ToSave(Vendor.SelectedIndex)){
                 if(v!=0 && String.IsNullOrWhiteSpace(unsaved.Models[v])){Vendor.SelectedIndex=v;return SettingProblem(Model,"Enter the model name.");}

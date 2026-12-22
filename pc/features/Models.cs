@@ -99,6 +99,7 @@ partial class Desktop {
                 p.KeyAddresses[v]=TakesKey(v) && !String.IsNullOrEmpty(p.Keys[v])?url:"";
             }
         },delegate{
+            if(unsaved==null)return null;   // Settings is closed: nothing was typed
             foreach(int v in unsaved.ToSave(Vendor.SelectedIndex)){
                 string problem=AddressProblem(v,Normal(unsaved.Addresses[v]));
                 if(problem!=null){Vendor.SelectedIndex=v;return SettingProblem(address,problem);}
