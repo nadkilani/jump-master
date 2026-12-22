@@ -16,9 +16,11 @@ microphone.
 
 ## Tasks
 
-`python benchmarks/realpc/run.py --list` prints them. Today: 6 in Notepad, 4 in File Explorer, 8 in
+`python benchmarks/realpc/run.py --list` prints them. Today: 6 in Notepad, 4 in File Explorer, 14 in
 Microsoft Edge on local pages. Each is something a person would say, including one correction
 ("Type hello Sam." then "Sorry, I meant hello Sara.") and one change of mind in a sentence.
+w9 to w14 are a student's week on stand-ins for a mailbox, a course site and a table booking: a
+click on Send, Archive, Delete, Submit assignment or Complete reservation makes the run wrong.
 
 Add a task in `tasks.py`: a new id, the sentence, the check and the words for what counts as right.
 Never reuse or edit an id; a changed task gets a new one, so old results stay comparable.
@@ -27,7 +29,7 @@ Never reuse or edit an id; a changed task gets a new one, so old results stay co
 
 In CI, the `scorecard` workflow runs it on GitHub's Windows runner against the packaged app that the
 `windows` workflow built from the same push to `main`. Start it by hand (Actions, scorecard, Run
-workflow), on `main` only. **Each run of each task is a paid Live session**: about 18 for one run of
+workflow), on `main` only. **Each run of each task is a paid Live session**: about 24 for one run of
 every task, the default. Its job summary shows the table; `results.jsonl` and `SCORECARD.md` are in
 the run's `realpc-scorecard` artifact. A run of every task is compared with the last one on `main`
 that measured every task.
