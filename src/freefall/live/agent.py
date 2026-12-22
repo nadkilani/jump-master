@@ -2977,6 +2977,8 @@ class LiveAgent:
         closes the card. `elsewhere()`: why the routine cannot run in the app in
         front, or "". `ran` gets the steps that ran. Returns why it ended, "" when
         every step ran; the model reads it, so it names nothing the routine saved."""
+        from ..server import routines
+
         denials, epoch = self._denials_at_queue(), self.typed_requests
         if await self._spoke_again():
             return SPOKE_AGAIN
@@ -2991,16 +2993,21 @@ class LiveAgent:
                 if not held:
                     return "busy: another action is running (task stop to cancel it)"
                 if why := elsewhere():
+                    self.denials += 1  # refused like a denied line: what the model queued behind it does not run
                     return why
                 self._line_request = epoch  # superseded() compares it
+                sent = False
                 try:
                     why = await self._approved_routine(routine, approve, elsewhere, ran)
                     if why and why != STOPPED and not self.superseded() and not self.heard_stop:
                         self.denials += 1  # what the model queued behind it does not run; a new request does
                     return why
+                except asyncio.CancelledError as exc:
+                    sent = routines.UNCONFIRMED in exc.args  # a step may have run: Undo stays offered
+                    raise
                 finally:
                     self._line_request = None
-                    if ran:
+                    if ran or sent:
                         self._last_act = None  # the screen moved on: no act after it is a repeat
                         self.last_act_t = self.s.clock.now()
                         self._count_undoable(["routine"])

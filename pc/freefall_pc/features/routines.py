@@ -38,7 +38,7 @@ import asyncio
 import re
 
 from freefall.redact import redact
-from freefall.server.routines import MAX_ROUTINES, _key, catalog, one_click
+from freefall.server.routines import MAX_ROUTINES, UNCONFIRMED, _key, catalog, one_click
 from freefall.types import ToolSpec
 
 from freefall_pc import hooks
@@ -174,6 +174,8 @@ def live_tool(ctx, saved):
         lines = [readable(step.payload(), routine.request) for step in routine.steps]
 
         def elsewhere():
+            if why := not_here(agent.s, routine):
+                return why
             front = agent.s.target_app or agent.s.state.get("frontmost_bundle")
             there = isinstance(front, str) and app_key(front) == app_key(routine.target)
             return "" if there else f"this routine runs in {routine.target}. Open {routine.target} in front first"
@@ -199,9 +201,10 @@ def live_tool(ctx, saved):
 
         seen = None
         try:
-            why = not_here(agent.s, routine) or await agent.run_routine(routine, approve, elsewhere, ran)
-        except asyncio.CancelledError:
-            tell("you stopped it or said something else")
+            why = await agent.run_routine(routine, approve, elsewhere, ran)
+        except asyncio.CancelledError as exc:
+            sent = ", and the app had not confirmed this step, so it may have run" if UNCONFIRMED in exc.args else ""
+            tell("you stopped it or said something else" + sent)
             raise
         except Exception as exc:  # noqa: BLE001 - the person who approved it sees why it did not run
             why, seen = "it could not run", str(exc)[:200]

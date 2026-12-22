@@ -238,6 +238,7 @@ def test_an_unknown_name_and_a_wrong_app_are_refused_without_a_card(tmp_path, mo
                 pc.show()
                 await call(pc, cid=f"c{front}")
                 assert "Open notepad in front first" in (await done(pc))["error"]
+                await pc.agent._on_event(LiveEvent("turn_complete"))  # it asks again in a turn of its own
             assert pc.lines == [] and "review" not in [kind for kind, *_ in ctx.said]
 
     run(go())
@@ -290,7 +291,8 @@ def test_a_new_request_or_a_stop_ends_it(tmp_path, monkeypatch, how, when):
             elif how == "spoken":
                 await pc.agent._on_event(LiveEvent("activity", active=True))
             else:
-                await pc.receive("computer.input.nack", scope="escape", cmd_ids=[], released=[])
+                dropped = [c["cmd_id"] for c in pc.commands]
+                await pc.receive("computer.input.nack", scope="escape", cmd_ids=dropped, released=[])
             if when == "step":
                 await pc.receive(
                     "computer.command.results", results=[dict(cmd_id=pc.commands[0]["cmd_id"], ok=True, at=0.5)]
@@ -299,7 +301,13 @@ def test_a_new_request_or_a_stop_ends_it(tmp_path, monkeypatch, how, when):
             assert pc.lines == (["press #2"] if when == "step" else [])
             assert pc.data("confirm.request") == []  # nor is anyone asked about the next step
             assert ("dismiss", "", {"id": more["id"]}) in ctx.said and review._pending == {}
-            assert ("1 of 2 steps ran" if when == "step" else "Nothing ran") in rows_said(ctx)[0]
+            [row] = rows_said(ctx)
+            if when == "card":
+                assert row.endswith("Nothing ran.")
+            elif how == "typed":  # its answer was waited for
+                assert row.endswith("1 of 2 steps ran.")
+            else:
+                assert "at step 1 of 2" in row and row.endswith("so it may have run. No step ran before it.")
             assert pc.agent.acted_count == (when == "step")
             review.reply(dict(id=more["id"], approve=True))  # a late press of the button
             await asyncio.sleep(0.05)
@@ -398,6 +406,31 @@ def test_the_request_that_interrupts_a_routine_runs(tmp_path, monkeypatch, when)
             assert rows_said(ctx)[0].endswith(
                 "you asked for something else. " + ("1 of 2 steps ran." if when == "step" else "Nothing ran.")
             )
+
+    run(go())
+
+
+@pytest.mark.parametrize("why", ["it types", "wrong app"])
+def test_what_the_model_queued_behind_a_routine_refused_before_its_card_does_not_run(tmp_path, monkeypatch, why):
+    async def go():
+        rows = [saved(steps=[press("Export"), TYPING] if why == "it types" else None)]
+        async with talking(tmp_path, monkeypatch, rows, app=None, mode="drive") as (pc, ctx):
+            if why == "wrong app":
+                pc.front = "calc"
+                pc.show()
+
+            async def act(cid):
+                await pc.agent._on_event(LiveEvent("tool_call", name="act", args={"lines": ["press tab"]}, call_id=cid))
+
+            await call(pc)
+            await act("n1")
+            await done(pc)
+            assert pc.lines == [] and "review" not in [kind for kind, *_ in ctx.said]
+            await pc.agent._on_event(LiveEvent("turn_complete"))  # the next turn is free again
+            await act("n2")
+            await done(pc)
+            [queued, later] = [result for name, result in pc.voice.results if name == "act"]
+            assert not queued["ok"] and later["ok"] and pc.lines == ["press tab"]
 
     run(go())
 

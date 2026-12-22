@@ -10,7 +10,7 @@ from ..clock import ActionTiming
 from ..commands import command_element, parse_line
 from ..safety.gate import windows_single_line
 from ..tasks.routines import Routine, RoutineError
-from .dispatch import recoverable
+from .dispatch import unposted
 
 
 def _key(name: str) -> str:
@@ -22,7 +22,8 @@ MAX_ROUTINES = 32
 # (Config.routine_handoff off): a page or a menu can take a moment to show it.
 STEP_WAIT_S = 5.0
 # How _replay says why it ended, besides a stop: the gate or the person refused the
-# step (RunResult.summary), or it was sent and may have run (RunResult.error).
+# step (RunResult.summary), or it was sent and may have run (RunResult.error, or the
+# argument of the CancelledError when a stop or a new request cancels the wait).
 REFUSED = "routine action refused"
 UNCONFIRMED = "sent, not confirmed"
 
@@ -178,7 +179,7 @@ async def _replay(brain, routine: Routine, here) -> RunResult | None:
             await brain._dispatch(cmd, timing, frame)
         except asyncio.CancelledError:
             if session.sent_cmd_id != last:
-                brain.ran.append(step)  # sent; only its answer was not waited for
+                raise asyncio.CancelledError(UNCONFIRMED) from None  # sent, and nobody waits for its answer
             raise
         posted_t = time.monotonic()
         error = timing.extra.get("error")
@@ -193,12 +194,12 @@ async def _replay(brain, routine: Routine, here) -> RunResult | None:
         # Before the kill switch: the dispatcher sets it for each of these errors.
         if error and error != "stale_target" and session.sent_cmd_id == last:
             return RunResult("stopped", _at(brain, routine, f"was not sent: {error}"), error=error)
-        if error and error != "stale_target" and not recoverable(error, session.mode):
+        if error and error != "stale_target" and not unposted(error):
             what = "was sent, but the app did not confirm it, so it may have run"
             return RunResult("stopped", _at(brain, routine, what), error=UNCONFIRMED)
         if error and _halted(session, brain):
             # A refusal that posted nothing, and no fresh screen or no try left to repeat it.
-            what = "did not run: the app changed or refused it"
+            what = "was not sent: the app changed or the step was refused"
             return RunResult("stopped", _at(brain, routine, what), error="the app changed or refused the next step")
         if not error and _stopped(session, brain):
             return RunResult("stopped")  # sent, then stopped: no next step
