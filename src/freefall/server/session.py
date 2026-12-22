@@ -1705,8 +1705,15 @@ class Session:
             if self.frames_held is not None:
                 # The last frame may be stale: nothing acts on it.
                 return [self.held_message()]
+            # A newer request may replace this line while the frame, the gate or
+            # the user's yes is waited for: asked again right before it is sent.
+            superseded = getattr(self.live, "superseded", lambda: False)
             await self.fresh()
+            if superseded():
+                return [f"{lines[0]} (skipped: interrupted)"]
             brain = self.brain()
+            stopping = brain.executor.stopping
+            brain.executor.stopping = lambda: stopping() or superseded()
             # A control's name asks even when no table shows it (gate `seen`).
             brain.named_target = getattr(self.live, "line_target", None)
             try:

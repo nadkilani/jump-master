@@ -19,6 +19,7 @@ import re
 import time
 import unicodedata
 from collections import deque
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Awaitable, Callable
@@ -793,6 +794,30 @@ def clear_point(
     return int(sq_x + sq_px // 2), int(sq_y + sq_px // 2)
 
 
+# True while tool_draw looks up its targets (see aim).
+DRAWING: ContextVar[bool] = ContextVar("live_drawing", default=False)
+
+
+def aim(c: dict, elements: list[dict] | None) -> tuple[tuple[int, int] | None, str]:
+    """Where a line aimed at `c` goes, or None and why it cannot. A click
+    needs a clear spot (clear_point). A drawing marks the control itself: its
+    centre, also when a part of it is covered, but not when none of it shows."""
+    if not DRAWING.get():
+        pt = clear_point(c, elements)
+        return pt, "" if pt is not None else "is covered by another control on screen"
+    on_top = [o for o in elements or () if isinstance(o, dict) and o.get("layer")]
+    x, y = centre(c)
+    if clear_point(c, on_top, min_side=1) is not None:
+        return (x, y), ""
+    over = "window"
+    for o in on_top:
+        r = rect_of(o)
+        if r is not None and r[0] <= x < r[0] + r[2] and r[1] <= y < r[1] + r[3]:
+            over = o["layer"]
+            break
+    return None, f"is hidden behind an open {over}, so it cannot be marked until that is closed"
+
+
 def _reading_order(c: dict) -> tuple[int, int]:
     return round(c.get("y", 0) / 8), c.get("x", 0)
 
@@ -1283,7 +1308,7 @@ class Resolver:
     def _found(
         self, c: dict, via: str, t0: float, score: float, *, elements: list[dict] | None = None
     ) -> Found:
-        pt = clear_point(c, elements) if elements and not c.get("side") else centre(c)
+        pt, why = aim(c, elements) if elements and not c.get("side") else (centre(c), "")
         if pt is None:
             return Found(
                 -1,
@@ -1294,7 +1319,7 @@ class Resolver:
                 score,
                 c.get("role", ""),
                 rect_of(c),
-                error=f"{describe(c)} is covered by another control on screen",
+                error=f"{describe(c)} {why}",
             )
         return Found(
             pt[0],
