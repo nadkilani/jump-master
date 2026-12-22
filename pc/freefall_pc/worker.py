@@ -256,7 +256,8 @@ async def session(req, ctx, cfg, stop):
             if live:
                 log("client error: " + (said or "")[:300])
                 said = live_plain(ctx, said or "")
-            report("error", said or "The Windows client could not complete this task.")
+            if not ctx.state.get("problem_said"):  # a feature already said why, in full (routines.py)
+                report("error", said or "The Windows client could not complete this task.")
             return "error"
         elif stopped:
             report("stopped", "Stopped with Esc.")
