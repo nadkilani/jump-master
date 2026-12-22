@@ -112,7 +112,7 @@ static class UpdateCombine {
 partial class Desktop {
     void ChooseCombinedSource(){
         if(recentUpdate==null || !recentUpdate.FromFile){CombineWithDesks(false);return;}
-        var menu=new ContextMenu{PlacementTarget=deskCombine,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
+        var menu=new ContextMenu{PlacementTarget=deskMore,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
         var last=new MenuItem{Header="Use last table ("+DeskShort(recentUpdateTitle,40)+")"};
         last.Click+=delegate{CombineWithDesks(true);};
         var file=new MenuItem{Header="Choose CSV or TSV"};

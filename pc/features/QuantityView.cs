@@ -30,7 +30,7 @@ sealed class QuantityView : StackPanel {
         Children.Add(Ui.Field("Exact second value",b));
         Children.Add(before);Children.Add(after);
         Children.Add(Ui.Secondary("Reset values","Use the original numbers",delegate{tool.Reset();Sync();}));
-        askButton=Ui.Plain("Ask in your words","Review a different calculation with a local model",delegate{
+        askButton=Ui.Plain("Ask a local model","Review a different calculation with a local model",delegate{
             string material=QuantityTool.Material(text)+"\nCurrent #"+(tool.Left+1)+" and #"+(tool.Right+1)+"\n"+before.Text+"\n"+after.Text;
             var check=new QuantityTool(text);
             string request=ask(page,"",QuantityTool.Syntax,material,q=>QuantityTool.Accepts(q) && check.Parse(q));

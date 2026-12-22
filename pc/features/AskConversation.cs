@@ -10,7 +10,7 @@ partial class Desktop {
     // The dialog has no connection to the desktop worker. A suggestion returns
     // only after the person chooses a preview. The caller parses it again.
     string Converse(Window owner,string initial,string syntax,string material,Func<string,bool> valid){
-        var page=PreviewPage(owner,"Ask in your words");
+        var page=PreviewPage(owner,"Ask a local model");
         var body=new StackPanel{Margin=Theme.WindowPad};
         var targets=new[]{VendorOllama,VendorLmStudio}.Where(v=>
             QuestionWords.Port(v,AddressFor(v))!=0 && !String.IsNullOrWhiteSpace(cfg.Models[v])).ToArray();
@@ -32,7 +32,7 @@ partial class Desktop {
         var stop=Ui.Secondary("Stop","Stop this model request",null);
         var open=Ui.Secondary("Preview","Open the proposed preview",null);
         stop.Visibility=open.Visibility=Visibility.Collapsed;
-        body.Children.Add(Ui.Text("Ask in your words",Theme.SayLarge,Token.Ink));
+        body.Children.Add(Ui.Text("Ask a local model",Theme.SayLarge,Token.Ink));
         body.Children.Add(choice);
         body.Children.Add(Ui.Note("Ask model sends your question, this source and up to four recent turns to the selected service. It may keep or forward them. Replies can be wrong."));
         body.Children.Add(new Expander{Header="Review what goes to the model",Content=context,Margin=Theme.Above});
@@ -120,7 +120,7 @@ delegate string AskInWords(Window page,string input,string syntax,string snapsho
 
 sealed partial class VisitPreview {
     public void AddConversation(Window page,AskInWords ask){
-        requests.Children.Add(Ui.Plain("Ask in your words","Review a question for a local model",delegate{
+        requests.Children.Add(Ui.Plain("Ask a local model","Review a question for a local model",delegate{
             EndListening();
             int expected=revision;
             var snapshot=data.Rows()+"\nSelected row: "+(Selected<0?"none":data.Name(Selected))+

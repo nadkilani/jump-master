@@ -82,7 +82,9 @@ partial class Desktop {
                         if(pages.PageCount==1)frame=stream.ToArray();
                     }
                 }
-                summary.Text=spacing.Value+"% · "+(pages.PageCount==1?"All text fits on one page.":pages.PageCount+" pages. Showing the first.");
+                summary.Text=spacing.Value+"% · "+(pages.PageCount==1?"All text fits on one page.":pages.PageCount+" pages. Showing the first."+
+                    // More than two pages do not fit at any spacing.
+                    (pages.PageCount==2 && spacing.Value>spacing.Minimum?" Less line spacing may fit it on one page.":""));
                 if(pages.PageCount>1){
                     using(var second=pages.GetPage(1)){
                         var at=pages.GetPagePosition(second) as TextPointer;
@@ -116,6 +118,7 @@ partial class Desktop {
             var overflow=new PaperPreview(String.Join("\n",Enumerable.Repeat("Line",105)),"Sample",page,()=>Task.FromResult(false));
             overflow.spacing.Value=100;
             if(overflow.save.IsEnabled || overflow.image.Source==null || overflow.frame!=null)throw new Exception("Lost overflow");
+            if(overflow.summary.Text.Contains("Less line spacing"))throw new Exception("The page asks for less line spacing than there is: "+overflow.summary.Text);
         }
     }
     Task Check_PaperPreview(){
@@ -129,6 +132,13 @@ partial class Desktop {
             ExpectRowGap(TextIn(page,t=>t.StartsWith("Sample · ")),(FrameworkElement)TextIn(page,t=>t=="Line spacing").Parent,"Line spacing");
             ExpectRowGap(summary,ButtonIn(page,"Save one page"),"Save one page");
             if(summary.Text.IndexOfAny(new[]{'\r','\n'})>=0)throw new Exception("The page summary holds a second line: "+summary.Text);
+            if(!summary.Text.Contains("Less line spacing may fit it on one page"))throw new Exception("Two pages do not say how to get one: "+summary.Text);
+            // Save cannot be pressed yet, so it has the quiet fill and not the main button's.
+            var off=(Button)ButtonIn(page,"Save one page");
+            var fill=((Border)off.Template.FindName("bg",off)).Background as SolidColorBrush;
+            var label=TextIn(off,t=>t=="Save one page").Foreground as SolidColorBrush;
+            if(off.IsEnabled || fill==null || label==null || fill.Color!=Theme.Current.Line.Color || label.Color!=Theme.Current.InkSoft.Color)
+                throw new Exception("A disabled main button keeps its bright fill");
             Snapshot("question-page",page);
         }finally{page.Close();}
         return Task.FromResult(0);

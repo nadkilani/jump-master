@@ -27,6 +27,11 @@
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="wash" Property="Opacity" Value=".08"/><Setter TargetName="bg" Property="Opacity" Value=".88"/></Trigger>
      <Trigger Property="IsPressed" Value="True"><Setter TargetName="wash" Property="Opacity" Value=".16"/><Setter TargetName="bg" Property="Opacity" Value=".76"/></Trigger>
      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="content" Property="TextElement.Foreground" Value="{DynamicResource InkFaint}"/></Trigger>
+     <!-- A filled button (Ui.RolePrimary, Ui.RoleLive) that cannot be pressed loses its fill, so it does not read as the next step. -->
+     <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsEnabled" Value="False"/><Condition Property="Tag" Value="primary"/></MultiTrigger.Conditions>
+      <Setter TargetName="bg" Property="Background" Value="{DynamicResource Line}"/><Setter TargetName="content" Property="TextElement.Foreground" Value="{DynamicResource InkSoft}"/></MultiTrigger>
+     <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsEnabled" Value="False"/><Condition Property="Tag" Value="live"/></MultiTrigger.Conditions>
+      <Setter TargetName="bg" Property="Background" Value="{DynamicResource Line}"/><Setter TargetName="content" Property="TextElement.Foreground" Value="{DynamicResource InkSoft}"/></MultiTrigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -305,7 +310,10 @@
      <Button Name="TrySecond" HorizontalAlignment="Left"/>
     </StackPanel>
    </StackPanel>
-   <ScrollViewer Grid.Row="5" Name="Scroll" VerticalScrollBarVisibility="Auto" Margin="{DynamicResource FeedGap}" Visibility="Collapsed"><StackPanel Name="Feed"/></ScrollViewer>
+   <ScrollViewer Grid.Row="5" Name="Scroll" VerticalScrollBarVisibility="Auto" Margin="{DynamicResource FeedGap}" Visibility="Collapsed"><StackPanel Name="Feed">
+    <!-- With a scroll bar, the rows end 8 before it. -->
+    <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=Scroll}" Value="Visible"><Setter Property="Margin" Value="{DynamicResource After}"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+   </StackPanel></ScrollViewer>
    <!-- After a task: one quiet row of links under the activity (the timings and Save report come from TaskReport.cs). -->
    <DockPanel Grid.Row="6" Name="DoneLinks" Visibility="Collapsed">
     <Button Name="Clear" DockPanel.Dock="Right" Content="Clear activity" Visibility="Collapsed"/>

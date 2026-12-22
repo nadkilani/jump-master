@@ -166,6 +166,7 @@ partial class Desktop {
                     if(cfg.Vendor!=7 || practiceWindow==null || Scope.SelectedIndex<1 || mode!=1 || Prompt.Text!="Show me Add star" ||
                        !identities[Scope.SelectedIndex].StartsWith(practiceWindow.Id+"-") || Busy)
                         throw new Exception("Wrong practice target, task or mode.");
+                    if((AppMenu.Content as string)!="Jump Master practice")throw new Exception("The practice window is named "+AppMenu.Content);
                     win.Width=win.MinWidth;await Settle();
                     // At minimum width the status must still fit beside or below the target.
                     var label=new TextBlock{Text=Status.Text,FontFamily=Status.FontFamily,FontSize=Status.FontSize};

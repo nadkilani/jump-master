@@ -68,7 +68,7 @@ Neutrals plus one signal. Two palettes with the same token names.
 | `OnSignal` | `#0D0F12` | `#FFFFFF` | Text on a signal fill |
 
 - The filled button is `Ink` on `Ground` reversed (ink fill, ground text). It is not
-  coloured. While a task is live the main window's one filled button is Stop, in `Signal`.
+  coloured. While it cannot be pressed it is `InkSoft` on `Line`. While a task is live the main window's one filled button is Stop, in `Signal`.
   The pill has no filled button: its Stop is a quiet outlined button.
 - An error is said in words on a ruled row with a plain "Problem" label. It is not red.
 - Text contrast is at least 4.5 to 1 against its background in both palettes, checked
@@ -252,6 +252,12 @@ image. Adjust line spacing while keeping the 12-point type size fixed.
 The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
+
+**22 December 2026. Finished desks.** Seven buttons stood in one row when the desks had ended.
+Picked: Open spreadsheet (filled), Create update, and More, a menu like the app's others that
+holds Open presentation, Copy results, Combine, Edit last update, New task and Clear list. Clear
+list keeps its own button when a plan ended and there are no results. The self-test cannot
+picture an open menu.
 
 **19 December 2026. Fields get an edge.** Fields and menus were drawn with `Line`, the rule
 colour: in dark look B the paste box was `#221E18` on `#1A1712` with a 1.45 to 1 border, a hole

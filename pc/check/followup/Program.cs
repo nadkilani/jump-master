@@ -269,13 +269,13 @@ static class Program {
         const string toggles="Pressing a button that turns something on may turn it off if it is already on.";
         var steps=new[]{"Press button \"Settings\"","Press checkbox \"Dark mode\""};
         Expect(RoutineRules.Notes(RoutineRules.Match("search for Ben in customers",Person),steps).SequenceEqual(new[]{
-            "Step 2 switches a setting: if it is already on, this turns it off.",toggles,"It repeats these steps and gives no answer."}),"a switch and no answer");
+            "Step 2 switches a setting: if it is already on, this turns it off.",toggles,"This only repeats the steps. It does not answer a question."}),"a switch and no answer");
         Expect(RoutineRules.Notes(RoutineRules.Match("search for Ben in my customers",Person),new[]{"Press link \"a checkbox\"","Go to button \"Mute\""}).SequenceEqual(new[]{
-            "This routine would not use these words: \u201cmy\u201d.","It repeats these steps and gives no answer."}),"words left over, no switch");
+            "This routine would not use these words: \u201cmy\u201d.","This only repeats the steps. It does not answer a question."}),"words left over, no switch");
         // Windows calls many switches a button or a menu item: one line, however many steps press one.
         foreach(var press in new[]{"button","menuitem","AXButton","AXMenuItem"})
             Expect(RoutineRules.Notes(RoutineRules.Match("search for Ben in customers",Person),new[]{"Press "+press+" \"Mute\"","Press "+press+" \"Wi-Fi\""}).SequenceEqual(new[]{
-                toggles,"It repeats these steps and gives no answer."}),"a "+press+" may be a switch, said once");
+                toggles,"This only repeats the steps. It does not answer a question."}),"a "+press+" may be a switch, said once");
         Expect(RoutineRules.Notes(RoutineRules.Match("search Ben in customers",Person),new string[0])[0]==
             "This routine was saved with the word \u201cfor\u201d, which you left out.","a word left out");
         Expect(RoutineRules.StepWords("Press button \"word 3 of the task\"","search for Ben")=="Press button \"word 3 of the task\"","another step stays as it is");

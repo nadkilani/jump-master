@@ -82,8 +82,10 @@ partial class Desktop {
         voice=new QuestionVoice(page,field,go,status,()=>!sessionLocked && !closing && !picker.Busy);
         DockPanel.SetDock(voice.Button,Dock.Right);
         line.Children.Add(go);line.Children.Add(voice.Button);line.Children.Add(field);
-        panel.Children.Add(Ui.Field("What would you like to try?",line));
-        panel.Children.Add(Ui.Secondary("Ask in your words","Review a question for a local model",delegate{
+        var question=Ui.Field("What would you like to try?",line);question.Margin=Theme.RowGap;
+        panel.Children.Add(question);
+        var other=new WrapPanel{Margin=Theme.RowGap};
+        var local=Ui.Secondary("Ask a local model","Review a question for a local model",delegate{
             if(picker.Busy || sessionLocked || voice.Running)return;
             string text=source.Text;
             var selected=picker.Selection;
@@ -91,8 +93,10 @@ partial class Desktop {
             var request=Converse(page,field.Text,QuestionWords.Start,material,q=>QuestionWords.StartingPreview(q,text));
             if(request==null || selected!=picker.Selection || text!=source.Text)return;
             field.Text=request;ask();
-        }));
-        picker=new PointPicker(this,page,panel,source,status,voice.End);
+        });
+        local.Margin=Theme.After;other.Children.Add(local);
+        picker=new PointPicker(this,page,other,source,status,voice.End);
+        panel.Children.Add(other);
         panel.Children.Add(status);
         var paste=new Expander{Header="Use your own text or rows",Margin=Theme.Above,Content=new StackPanel{Children={
             Ui.Note("Paste a paragraph, two cost columns without headings, or three columns with headings for labels, totals and included counts."),
@@ -189,6 +193,10 @@ partial class Desktop {
         try{
             page.Content=QuestionPanel(page);
             page.Show();Snapshot("ask-on-this-pc",page);
+            // The field sits 12 below the note, and the two other ways to ask 12 below it, side by side.
+            ExpectRowGap(TextIn(page,t=>t.StartsWith("Use a sample")),TextIn(page,t=>t=="What would you like to try?"),"What would you like to try?");
+            ExpectRowGap(ButtonIn(page,"Try"),ButtonIn(page,"Ask a local model"),"Ask a local model");
+            ExpectBeside(ButtonIn(page,"Ask a local model"),ButtonIn(page,"Point to a selection"),"Point to a selection");
             // An expander's heading is drawn in the text colour in both palettes, not the Windows default.
             foreach(var name in new[]{"dark","light"}){
                 Theme.Use(name);await Settle();
