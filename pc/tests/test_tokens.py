@@ -1,6 +1,6 @@
 """Colours, fonts, font sizes, spacing, radii and shadows are written only in
 pc/Theme.cs (tokens) and used through pc/Ui.cs (the kit). This check fails on a
-literal anywhere else in pc/**/*.cs or pc/Main.xaml.
+literal anywhere else in pc/**/*.cs, pc/Main.xaml or pc/Practice.xaml.
 
 What could not move yet is listed in token_allowlist.txt as `path rule count`.
 Counts only go down: a file over its count fails, and so does one under it
@@ -32,7 +32,7 @@ RULES = {
 
 def sources():
     files = [p for p in PC.rglob("*.cs") if "check" not in p.relative_to(PC).parts[:1] and p.name not in EXEMPT]
-    return sorted(files + [PC / "Main.xaml"])
+    return sorted(files + [PC / "Main.xaml", PC / "Practice.xaml"])
 
 
 def counts():

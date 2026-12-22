@@ -4,6 +4,10 @@ using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media.Imaging;
 
+// The name Jump Master shows for the window it shares (App.cs AppTitle reads it from the file).
+[assembly: System.Reflection.AssemblyTitle("Jump Master practice")]
+[assembly: System.Reflection.AssemblyProduct("Jump Master")]
+
 // Separate process so Local commands can use the same capture, identity
 // checks and consent dialogs as it does for any other Windows application.
 static class PracticeWindow {
@@ -12,6 +16,7 @@ static class PracticeWindow {
         Window window;
         using (var stream = typeof(PracticeWindow).Assembly.GetManifestResourceStream("Practice.xaml"))
             window = (Window)XamlReader.Load(stream);
+        Theme.Install(window.Resources);   // the app's palette, dark or light as Windows is
         var area = SystemParameters.WorkArea;
         window.Height = Math.Min(area.Height, window.Height);
         window.Left = Math.Max(area.Left, area.Right - window.Width - 18);
