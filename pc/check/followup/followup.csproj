@@ -1,5 +1,5 @@
 <!-- The follow-up rules (pc/features/GuideActRules.cs, issue 9, and HandoffRules.cs,
-     issue 11) run on any OS: the same C# 5 source the app compiles, built for .NET 8
+     issue 11, and RoutineRules.cs, issue 41) run on any OS: the same C# 5 source the app compiles, built for .NET 8
      with the scripted cases in Program.cs. pc/tests/test_follow_up_rules.py builds and runs it. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -16,6 +16,7 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)../../features/GuideActRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/HandoffRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/RoutineRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />
   </ItemGroup>
 </Project>

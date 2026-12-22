@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+// When a task in the person's own words is a saved routine asked for again
+// (issue 41), with no window or file, so pc/check/followup runs these rules on
+// any OS (pc/tests/test_follow_up_rules.py). pc/features/Routines.cs applies them.
+//
+// A routine types words of its saved task into search fields; each such word is a
+// blank. Strict on purpose, because an ordinary task must never turn into a routine:
+//   Exact  every other word is the same, in the same order, whatever the case and the
+//          punctuation at the end of a word, and each new value is one plain word.
+//   Near   the same, but a few words are left over or one small word is missing. The
+//          person is asked, and sees the words that would go unused.
+//   null   anything else, and whenever two routines or two readings fit.
+// The brain reads the filled task again and has the last word on each value: its lists of
+// private and risky words are not copied here (src/freefall/tasks/routines.py, _word).
+
+sealed class SavedRoutine {
+    public string Name="", Request="";
+    public int[] Blanks=new int[0];   // positions of the words it types, the first word is 1
+}
+
+sealed class RoutineMatch {
+    public SavedRoutine Routine;
+    public bool Exact;
+    public string Request;            // the saved task with the new values in its blanks
+    public string[] Values;           // the new values, in the order of their blanks
+    public string Unused="", Missing="";   // Near: the words it would leave out, or the one the person left out
+}
+
+static class RoutineRules {
+    const int MaxRequest=512, MaxValue=40, MaxUnused=10;   // the first two are the brain's
+    static HashSet<string> Set(string words){return new HashSet<string>(words.Split(' '),StringComparer.Ordinal);}
+    // Before the routine's own words, these ask politely and change nothing.
+    static readonly HashSet<string> Polite=Set("please can could would will you i i'd want need like to let's just now ok okay hey also then so and again");
+    // These start an exception or a second thing to do.
+    static readonly HashSet<string> Turn=Set("but not no never except excluding without unless only just and or then if instead minus skip please now again also don't");
+    static readonly HashSet<string> Small=Set("a an the my this that these those for in on of to from at by with as when until who which where");
+    // Words that point at something else are never a value.
+    static readonly HashSet<string> Pointing=Set("it its them they him her me us you something anything everything someone anyone everyone nothing here there");
+    static readonly HashSet<string> Search=Set("search find look filter");
+
+    static string[] Split(string text){return (text??"").Split((char[])null,StringSplitOptions.RemoveEmptyEntries);}
+    static string Bare(string word){
+        var w=word.TrimEnd('.',',',';',':','!','?');
+        return w.Length==0?word:w;
+    }
+    static string Key(string word){return Bare(word).Replace('\u2019','\'').ToLowerInvariant();}
+    static bool IsSmall(string key){return Small.Contains(key) || Turn.Contains(key);}
+    static bool IsValue(string word){
+        var w=Bare(word);var key=Key(word);
+        return w.Length>=2 && w.Length<=MaxValue && w.All(Char.IsLetter) && !IsSmall(key) && !Polite.Contains(key) && !Pointing.Contains(key);
+    }
+
+    // The one routine this task asks for, or null. `saved`: the routines of the shared app.
+    public static RoutineMatch Match(string task,IEnumerable<SavedRoutine> saved){
+        task=(task??"").Trim();
+        if(task.Length==0 || task.Length>MaxRequest ||
+           task.Any(c=>Char.IsControl(c) || CharUnicodeInfo.GetUnicodeCategory(c)==UnicodeCategory.Format))return null;
+        var asked=Split(task);
+        var found=saved.Select(r=>One(asked,r)).Where(m=>m!=null).ToList();
+        var exact=found.Where(m=>m.Exact).ToList();
+        if(exact.Count>0)return exact.Count==1?exact[0]:null;
+        return found.Count==1?found[0]:null;
+    }
+
+    static RoutineMatch One(string[] asked,SavedRoutine r){
+        var words=Split(r.Request);
+        int n=words.Length;
+        var blank=new bool[n];
+        foreach(int b in r.Blanks){
+            if(b<1 || b>n)return null;
+            blank[b-1]=true;
+        }
+        int left=asked.Length-n;
+        if(n==0 || left<-1 || left>MaxUnused)return null;
+        if(left==0)return Read(asked,words,blank,Enumerable.Range(0,n).ToArray(),r,"","");
+        var readings=new List<RoutineMatch>();
+        if(left<0){
+            // One small word of the saved task is missing. All the others are there.
+            for(int gone=0;gone<n;gone++){
+                if(blank[gone] || !IsSmall(Key(words[gone])))continue;
+                int g=gone;
+                readings.Add(Read(asked,words,blank,Enumerable.Range(0,n).Select(i=>i==g?-1:i>g?i-1:i).ToArray(),r,"",Bare(words[g])));
+            }
+        }else for(int lead=0;lead<=left;lead++){
+            // Polite words first, then at most one run of other words, after saved word `at`.
+            if(lead>0 && !Polite.Contains(Key(asked[lead-1])))break;
+            int run=left-lead;
+            for(int at=1;at<=n;at++){
+                if(run>0 && !Loose(asked.Skip(lead+at).Take(run).Select(Key).ToList(),blank[at-1],at<n && blank[at]))continue;
+                int l=lead,a=at;
+                var map=Enumerable.Range(0,n).Select(i=>l+i+(i>=a?run:0)).ToArray();
+                readings.Add(Read(asked,words,blank,map,r,String.Join(" ",asked.Where((w,i)=>!map.Contains(i))),""));
+                if(run==0)break;
+            }
+        }
+        readings.RemoveAll(m=>m==null);
+        // Two readings that would type different words: do not choose.
+        return readings.Select(m=>m.Request).Distinct().Count()==1?readings[0]:null;
+    }
+    // Words that can stand outside the routine. Beside a blank they could be part of a longer value
+    // ("old invoices", "flights to Paris"), so there only an exception or a second thing to do counts.
+    static bool Loose(List<string> run,bool afterBlank,bool beforeBlank){
+        if(beforeBlank && !run.All(IsSmall))return false;
+        return afterBlank?Turn.Contains(run[0]):IsSmall(run[0]);
+    }
+    // `map`: where each saved word stands in the asked words, -1 for the missing one.
+    static RoutineMatch Read(string[] asked,string[] words,bool[] blank,int[] map,SavedRoutine r,string unused,string missing){
+        var filled=words.ToArray();
+        var values=new List<string>();
+        bool same=true;
+        for(int i=0;i<words.Length;i++){
+            if(map[i]<0)continue;
+            var word=asked[map[i]];
+            if(!blank[i]){
+                if(Key(words[i])!=Key(word))return null;
+                continue;
+            }
+            if(Key(words[i])==Key(word)){values.Add(words[i]);continue;}
+            if(!IsValue(word))return null;
+            filled[i]=Bare(word);values.Add(filled[i]);same=false;
+        }
+        bool exact=unused.Length==0 && missing.Length==0;
+        // In other than the saved words, the words around the blanks must say what the routine does:
+        // "go to Ana" or "open Ana" would otherwise take over "go to settings".
+        if(!(exact && same)){
+            var said=words.Where((w,i)=>!blank[i]).Select(Key).Where(k=>!IsSmall(k) && !Polite.Contains(k)).ToList();
+            if(said.Count<2 && !said.Any(Search.Contains))return null;
+        }
+        return new RoutineMatch{Routine=r,Exact=exact,Request=String.Join(" ",filled),Values=values.ToArray(),Unused=unused,Missing=missing};
+    }
+
+    // A saved step in plain words, with the word it types ("Type word 3 of the task into ...").
+    public static string StepWords(string step,string request){
+        return Regex.Replace(step??"",@"^Type word (\d{1,3}) of the task into",delegate(Match m){
+            int n=Int32.Parse(m.Groups[1].Value,CultureInfo.InvariantCulture);
+            var words=Split(request);
+            return n>=1 && n<=words.Length?"Type \""+words[n-1]+"\" into":m.Value;
+        });
+    }
+}

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-// Scripted cases for the follow-up rules (pc/features/GuideActRules.cs, HandoffRules.cs). C# 5, like the app.
+// Scripted cases for the follow-up rules (pc/features/GuideActRules.cs, HandoffRules.cs, RoutineRules.cs). C# 5, like the app.
 // Prints one line per failure, the texts the worker must render the same way ("text: ..."),
 // and "follow-up rules: N checks passed" when all pass.
 static class Program {
@@ -128,8 +128,105 @@ static class Program {
         Console.WriteLine("text: "+task.Replace("\n","\\n"));
     }
 
+    static SavedRoutine Saved(string name,string request,params int[] blanks){return new SavedRoutine{Name=name,Request=request,Blanks=blanks};}
+    // Routines saved for one app, then: asked, "exact", "near" or null, the filled task, the words left out or missing.
+    static readonly SavedRoutine[] Person={Saved("Find a person","search for Ana in customers",3),Saved("Report","Export the weekly report.")};
+    static readonly SavedRoutine[] Short={Saved("Find","search for Ana",3)};
+    static readonly string[][] Same={
+        new[]{"search for Ben in customers","exact","search for Ben in customers",""},
+        new[]{"Search For ben in Customers!","exact","search for ben in customers",""},
+        new[]{"  search  for Zo\u00eb, in customers?","exact","search for Zo\u00eb in customers",""},
+        new[]{"search for Ana in customers","exact","search for Ana in customers",""},
+        new[]{"export the weekly report","exact","Export the weekly report.",""},
+        // Words left over: the exception is never dropped without a question, whether or not it names a control.
+        new[]{"search for Ben in customers but not the paid ones","near","search for Ben in customers","but not the paid ones"},
+        new[]{"export the weekly report but don\u2019t press Save","near","Export the weekly report.","but don\u2019t press Save"},
+        new[]{"export the weekly report, no drafts","near","Export the weekly report.","no drafts"},
+        new[]{"search for only Ben in customers","near","search for Ben in customers","only"},
+        new[]{"just export the weekly report","near","Export the weekly report.","just"},
+        new[]{"search for Ben in customers except Ana","near","search for Ben in customers","except Ana"},
+        new[]{"can you search for Ben in customers","near","search for Ben in customers","can you"},
+        new[]{"please search for Ben in my customers","near","search for Ben in customers","please my"},
+        new[]{"search for Ben in customers and open the first one","near","search for Ben in customers","and open the first one"},
+        // A small word missing.
+        new[]{"search Ben in customers","near","search for Ben in customers","for"},
+        new[]{"export weekly report","near","Export the weekly report.","the"},
+        // Ordinary tasks that share words: never taken over, never asked about.
+        new[]{"don't search for Ben in customers",null},
+        new[]{"how do I search for Ben in customers",null},
+        new[]{"search for Ben in orders",null},
+        new[]{"search for Ben",null},
+        new[]{"in customers search for Ben",null},
+        new[]{"delete Ben in customers",null},
+        new[]{"export the monthly report",null},
+        new[]{"export the report",null},
+        new[]{"export the weekly report template",null},
+        new[]{"export weekly report but not drafts",null},   // one word missing and others left over
+        new[]{"open the report and export the weekly report",null},
+        new[]{"search for Ben Smith in customers",null},
+        new[]{"search for in customers",null},
+        new[]{"search for Ben in customers\nthen delete him",null},
+        new[]{"export the weekly report but leave out anyone who has not paid us for this month yet",null},
+        new[]{"",null},
+        // One word per blank, within the brain's limits.
+        new[]{"search for Ben2 in customers",null},
+        new[]{"search for O'Neil in customers",null},
+        new[]{"search for \"Ben\" in customers",null},
+        new[]{"search for B in customers",null},
+        new[]{"search for "+new string('b',41)+" in customers",null},
+        new[]{"search for it in customers",null},
+        new[]{"search for everyone in customers",null},
+    };
+    static void Check(SavedRoutine[] saved,string[] c){
+        var m=RoutineRules.Match(c[0],saved);
+        string got=m==null?null:m.Exact?"exact":"near";
+        Expect(got==c[1] && (m==null || (m.Request==c[2] && m.Unused+m.Missing==c[3])),
+            "routine "+c[0]+": "+(m==null?"null":got+"/"+m.Request+"/"+m.Unused+"/"+m.Missing));
+        if(m!=null)Console.WriteLine("routine: "+m.Request);
+    }
+    static void Routines(){
+        foreach(var c in Same)Check(Person,c);
+        // A blank at the end: more words there are a longer value, unless they turn the task.
+        foreach(var c in new[]{
+            new[]{"search for Ben.","exact","search for Ben",""},
+            new[]{"search for Ben, but only the paid ones","near","search for Ben","but only the paid ones"},
+            new[]{"search for just Ben","near","search for Ben","just"},
+            new[]{"search for old invoices",null},
+            new[]{"search for flights to Paris",null},
+            new[]{"search for the latest invoices",null},
+            new[]{"search for the best way to fix a printer",null},
+            new[]{"search for Ben and search for Zoe",null},     // two readings
+        })Check(Short,c);
+        // Too little in common to go by: the saved words themselves still run it.
+        foreach(var task in new[]{"open Ana","go to Ana","Ana"}){
+            var one=new[]{Saved("One",task,task.Split(' ').Length)};
+            Check(one,new[]{task,"exact",task,""});
+            Check(one,new[]{task.Replace("Ana","settings"),null});
+            Check(one,new[]{task+" but not now",null});
+        }
+        // Repeated words, and one word typed by two steps.
+        var twice=new[]{Saved("Compare","find Ana in the list and in the archive",2,2)};
+        Check(twice,new[]{"find Ben in the list and in the archive","exact","find Ben in the list and in the archive",""});
+        Check(twice,new[]{"find Ben in the archive and in the list",null});
+        Check(new[]{Saved("Pair","compare Ana with the file of Ana",2)},new[]{"compare Ben with the file of Ben",null});
+        var two=new[]{Saved("Two","find Ana near Austin",2,4)};
+        Check(two,new[]{"find Ben near Portland","exact","find Ben near Portland",""});
+        Expect(RoutineRules.Match("find Ben near Portland",two).Values.SequenceEqual(new[]{"Ben","Portland"}),"two values, in order");
+        // Two routines that fit are never guessed between; the one that fits word for word wins over one that would ask.
+        var both=new[]{Person[0],Saved("Again","search for Zoe in customers",3)};
+        Check(both,new[]{"search for Ben in customers",null});
+        Check(both,new[]{"search for Ben in customers but not paid",null});
+        Check(new[]{Person[0],Short[0]},new[]{"search for Ben in customers","exact","search for Ben in customers",""});
+        // A plan that points at no word is never matched.
+        Check(new[]{Saved("Broken","search for Ana",4)},new[]{"search for Ana",null});
+        Expect(RoutineRules.StepWords("Type word 3 of the task into field \"Search\"","search for Ben")=="Type \"Ben\" into field \"Search\"","a typed step shows its word");
+        Expect(RoutineRules.StepWords("Press button \"word 3 of the task\"","search for Ben")=="Press button \"word 3 of the task\"","another step stays as it is");
+    }
+
     static int Main(){
+        Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         Rules();
+        Routines();
         if(failures>0){Console.WriteLine(failures+" of "+checks+" checks failed");return 1;}
         Console.WriteLine("follow-up rules: "+checks+" checks passed");
         return 0;
