@@ -60,7 +60,8 @@ partial class Desktop {
 
     bool TryUpdateCommand(string text,bool fromVoice){
         var intent=UpdateCommand.Match(text);
-        if(intent==UpdateIntent.None)return false;
+        // With no update to correct, the words are an ordinary task.
+        if(intent==UpdateIntent.None || (intent==UpdateIntent.Correct && recentUpdate==null))return false;
         bool playback=fromVoice && !closing && (overlap || DateTime.UtcNow<quietAfter ||
             (speaker!=null && speaker.State==System.Speech.Synthesis.SynthesizerState.Speaking));
         if(!UpdateCommand.Allowed(fromVoice,live && ScopeAlive(),muted,playback,
@@ -77,8 +78,7 @@ partial class Desktop {
                 return true;
             }
             OpenDesks();
-            if(recentUpdate==null)DeskSay("Last update","Create an update in this chat first.");
-            else ReviewUpdateCorrection(text,recentUpdateTitle,recentUpdate);
+            ReviewUpdateCorrection(text,recentUpdateTitle,recentUpdate);
         }
         else ShowResearchUpdate();
         return true;
@@ -141,6 +141,11 @@ partial class Desktop {
         try{
             deskOutFolder=dir;
             Restore();Back();
+
+            // With no update in this chat a correction stays in the task box for the agent.
+            Prompt.Text="Change website progress to 92 percent in my last update";
+            if(recentUpdate!=null || TryUpdateCommand(Prompt.Text,false) || Prompt.Text=="")
+                throw new InvalidOperationException("A correction with no update did not stay a task");
 
             // Regular task box: picker cancel must not save or fall back to a model.
             updateFilePicker=delegate{pickerCalls++;return null;};
