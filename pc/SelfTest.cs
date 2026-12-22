@@ -419,6 +419,13 @@ partial class Desktop {
             throw new Exception(name+": the pill is "+card.ActualWidth+" wide, not "+Theme.PillMinWidth+" to "+Theme.PillMaxWidth);
         if(Math.Abs(card.ActualHeight-Theme.PillHeight)>0.5 || Math.Abs(card.CornerRadius.TopLeft-card.ActualHeight/2)>0.5)
             throw new Exception(name+": the pill is not a capsule "+Theme.PillHeight+" high: "+card.ActualHeight);
+        // The line has the whole width its text needs: nothing that would fit ends in an ellipsis.
+        if(workLine.IsVisible){
+            var whole=new TextBlock{Text=workLine.Text,FontFamily=workLine.FontFamily,FontSize=workLine.FontSize,FontWeight=workLine.FontWeight};
+            whole.Measure(new Size(Double.PositiveInfinity,Double.PositiveInfinity));
+            double given=System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(workWords).Width-workWords.Margin.Left-workWords.Margin.Right;
+            if(given<whole.DesiredSize.Width)throw new Exception(name+": the pill gives \""+workLine.Text+"\" "+given+" of the "+whole.DesiredSize.Width+" it needs");
+        }
         double middle=card.TranslatePoint(new Point(card.ActualWidth/2,0),bubble).X;
         if(Math.Abs(middle-bubble.ActualWidth/2)>1)throw new Exception(name+": the pill is not centred in its window");
         foreach(var b in new[]{workEnd,workMute,workUndo,workResume})
