@@ -303,7 +303,7 @@ class Reader:
         elements = [e for e in data.get("elements") or [] if isinstance(e, dict)]
         app = (self.ctx.request.get("app") or "").strip().lower().removesuffix(".exe")
         if not shows_mail(app, elements):
-            return "No mail was found in the shared app. Nothing was sent.", [], True
+            return "No mail was found in the shared app. Open your inbox there. Nothing was sent.", [], True
         found, partial, listed = messages_in(elements)
         if not found or not is_mail(found) or not beside(elements, len(found)):
             return "No mail list was found. Open your inbox. Nothing was sent.", [], True
