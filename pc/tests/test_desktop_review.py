@@ -745,6 +745,9 @@ def test_on_the_whole_desktop_a_decline_is_still_a_decline(emitted, monkeypatch)
     (session,) = ctx.hub.sessions
     assert session.resolved == [("k1", False)]
     assert [e["text"] for e in emitted if e["kind"] == "error"] == ["Review cancelled or expired. The action was declined."]
+    # A desk's row says "Nobody answered" in place of these words: it knows them by the text (Desks.cs, DeskEvent).
+    rules = (Path(__file__).resolve().parents[1] / "features" / "DeskBrowser.cs").read_text(encoding="utf-8")
+    assert 'const string NotRun="Review cancelled or expired. The action was declined.";' in rules
 
 
 def test_drive_in_one_app_still_needs_a_fresh_table(emitted, monkeypatch):
