@@ -450,6 +450,9 @@ static class Program {
         // "Non-" is a part of its word, and a fee that is not charged is not the amount after it.
         Expect(says("$15","Non-members $15")==true && says("$12","No setup fee and $12 a month")==true && says("Refundable","Non-refundable")==false && says("Members","Non-members $15")==false &&
             says("$12","Not $12 and $15")==false && says("$15","Not $12 and $15")==false && says("$12","No Basic and $12 plans")==false,"an amount after a denial of something else");
+        // Two numbers side by side are not always one: a name's, and an amount with its unit.
+        Expect(says("iPhone 15 256 GB","iPhone 15 Pro, Blue, 256 GB")==true && says("iPhone 15 256GB","iPhone 15 (256 GB)")==true && says("iPhone 15 256 GB","iPhone 15 Pro, 512 GB")==false && says("iPhone 15 256 GB","iPhone 14 with 256 GB, 15 in stock")==false &&
+            says("about 1 200 guests","about 1 hour, 200 guests")==false && says("Room for 1 200 guests","Room for 1 bus and 200 guests")==false && says("iPhone 15 256 GB in 2024","iPhone 15, 256 GB")==false,"a name's number and the amount after it");
         // The closing aside is the answer itself for a value that names what it is about.
         foreach(var pair in new[]{new[]{"Contract","Is there a contract?\nPay monthly, no contract."},new[]{"Contracts","Contracts, no contract"},new[]{"Credit card required","Credit card required?\nStart free, no credit card required."},
             new[]{"Setup fee","Setup fee - no fee"},new[]{"Annual commitment","Annual commitment, no commitment"},new[]{"Free plan","We don't have a free plan with no credit card required"}})

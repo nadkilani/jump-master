@@ -122,6 +122,8 @@ static class DeskProof {
     // such spaces stand.
     static readonly Regex Spaced=new Regex(@"(?<![\w.,]|[0-9] )[1-9][0-9]{0,2}(?: [0-9]{3})+(?! ?[0-9])",RegexOptions.CultureInvariant),
         Thousands=new Regex(@"(?<=[0-9])(?<!\.[0-9]*)(?=(?:[0-9]{3})+(?![0-9]))",RegexOptions.CultureInvariant);
+    // A name's number and an amount with its unit, which read as one: "iPhone 15 256 GB".
+    static readonly Regex Named=new Regex(@"(\p{L}{3,} [0-9]{1,3}) ([0-9]{3} ?\p{L}+)",RegexOptions.CultureInvariant);
     // Words that deny what stands with them. "No free plan" and "Free plan" are opposites, and so
     // is a page's "Free plan" with "No" in the next cell. Which words a denial reaches is not
     // always sure; then the value is not said to be found.
@@ -186,7 +188,12 @@ static class DeskProof {
         Func<string,bool> on=w=>has(w) || (joined!=value && has(Thousands.Replace(w," ")));
         if(on(v))return true;
         var numbers=words.Where(w=>w.Any(Char.IsDigit)).ToArray();
-        return (numbers.Length>0?numbers:words).All(on);
+        if((numbers.Length>0?numbers:words).All(on))return true;
+        // That digits joined by a space are one number is a guess. They are two where the page has the
+        // first with the name before it and the second with the unit after it, each as written.
+        var named=joined==value?Match.Empty:Named.Match(value);
+        return named.Success && !Small.Contains(named.Value.Split(' ')[0].ToLowerInvariant()) && has(Flat(named.Groups[1].Value)) && has(Flat(named.Groups[2].Value)) &&
+            Flat(value).Split(' ').Where(w=>w.Any(Char.IsDigit)).All(has);
     }
     // What to say of a row whose source page was read. null when no value could be looked for.
     public static string Words(string[] names,string[] cells,string pageText){
