@@ -72,7 +72,20 @@ def test_a_step_that_says_what_it_is_runs_whatever_the_task_says(task, line, tar
                 "\u041caybe",
                 "Fínish quiz",
             )
-            + ("Vielleicht", "Maybe", "Decline", "Check out", "Antworten", "Далее", "はい")
+            + (
+                "Not attending",
+                "I'm in",
+                "Refund",
+                "Bestätigen",
+                "拒绝",
+                "Vielleicht",
+                "Maybe",
+                "Decline",
+                "Check out",
+                "Antworten",
+                "Далее",
+                "はい",
+            )
         ),
         ("click 100 100", [el("Undo (Decline)")]),
         ("click 100 100", [el("Next page")]),
@@ -81,6 +94,10 @@ def test_a_step_that_says_what_it_is_runs_whatever_the_task_says(task, line, tar
         ("click 100 100", [el("Editor", "row")]),
         ('type "4111 1111 1111 1111"', [el("Card number", "field")]),
         ('type "123456"', [el("Verification code", "field")]),
+        *(
+            ('type "4111 1111 1111 1111"', [el(n, "field")])
+            for n in ("Kartennummer", "Número de tarjeta", "卡号", "Digit 1")
+        ),
         ("click 100 100", [el("ส่ง")]),  # Thai "send": no risk word covers the script
         ("click 100 100", [el("Inbox", "link"), el("")]),
         ("click 100 100", []),

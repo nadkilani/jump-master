@@ -1799,7 +1799,9 @@ def press_name(el: object) -> bool:
 _FIELDS = frozenset({"field", "document", "combobox", "textfield", "textarea", "searchfield"})
 _NUMBERS = re.compile(
     r"\b(?:cards?|cv[vc]2?|csc|iban|bic|swift|routing|sort code|accounts?|amount|expir\w*|codes?|otp|pin|pass\w*|ssn|"
-    r"social security|security|verification|credit|debit)\b",
+    r"social security|security|verification|credit|debit|digit|karten?\w*|konto\w*|bank\w*|prüf\w*|sicherheits\w*|"
+    r"tarjeta|cuenta|cartão|cartao|conta|carte|compte|carta|conto|código|codigo|codice)\b|"
+    r"карт|счет|счёт|код|卡|账|帳|密码|密碼|验证|驗證|認証|暗証|カード|口座|番号|카드|계좌|번호|인증|بطاقة|حساب|رمز|कार्ड|खाता",
     re.I,
 )
 # Things that lead somewhere or select at one click, unless the name starts like something
@@ -1812,8 +1814,8 @@ _ACT = re.compile(
     r"report|archive|restore|restrict|resolve|clear|end|leave|add|create|update|save|comment|react|vote|like|follow|"
     r"unfollow|claim|redeem|renew|extend|switch|run|launch|execute|process|click|press|tap|try|sure|let.?s|up|arrow|"
     r"e?mail|message|recall|sounds good|dispatch|propose|new attempt|thumbs|i understand|ready|select|tick|"
-    r"confirm\w*|(?:re-?)?take|resume|re-?attempt|attempt|re-?run|not (?:going|interested|now)|can.?t|attend\w*|interested|"
-    r"count me|i.ll|reject|deny|ignore|withdraw|cancel|un\w*|register|sign|log|drop|verify|activate|opt|use|deliver|quick|"
+    r"confirm\w*|(?:re-?)?take|resume|re-?attempt|attempt|re-?run|not (?:going|attending|interested|now)|can.?t|attend\w*|interested|"
+    r"count me|i.m|refund|admit|trust|bestätigen|teilnehmen|i.ll|reject|deny|ignore|withdraw|cancel|un\w*|register|sign|log|drop|verify|activate|opt|use|deliver|quick|"
     r"one-click|deposit|freeze|stop|set|flag|close|skip|place|hide|block|kick|reset|revert|revoke|disable|enable|install|"
     r"generate|export|merge|deploy|lock|transfer|shut|sleep|dismiss|remove|delete|editor|viewer|commenter|public|"
     r"everyone|anyone|restricted|heart|not starred|action|primary|paper plane|unlabel\w*|button|icon|image|img|svg|"
@@ -1824,7 +1826,7 @@ _ACT = re.compile(
     r"terminer|accepter|sí|siguiente|aceptar|listo|hecho|avançar|concluir|sim|подтвердить|ответить|далее|да|готово|"
     r"vielleicht|ablehnen|absagen|zusagen|peut-être|refuser|quizás|tal vez|rechazar|terminar|finalizar|talvez|recusar|"
     r"forse|versuch|сдать|تأكيد|رد|نعم|موافق|التالي)\b|"
-    r"\W*(?:回复|确定|确认|好|是|下一步|完成|返信|確定|次へ|はい|完了|答复|답장|확인|다음|예|완료|ठीक|हां|आगे|जवाब)",
+    r"\W*(?:回复|确定|确认|好|是|接受|拒绝|下一步|完成|返信|確定|次へ|はい|完了|答复|답장|확인|다음|예|완료|ठीक|हां|आगे|जवाब)",
     re.I,
 )
 # Anything else is pressed: only these names, whole, are known to do no more than look, find or format.
