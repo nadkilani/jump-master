@@ -69,6 +69,7 @@ from ..commands import (
     element_describe,
     element_dialog,
     element_name,
+    element_role,
     element_names,
     quote,
 )
@@ -1792,6 +1793,75 @@ def press_name(el: object) -> bool:
     return bool(PRESS_NAMES.fullmatch(_NAMED_AS.sub("", name)))
 
 
+# What the offline check may judge by its name alone, whatever words the task has.
+# Fields and pages: what is written there is read as part of the step. Not one for a card, an
+# account or a code: many of those go off by themselves at the last digit.
+_FIELDS = frozenset({"field", "document", "combobox", "textfield", "textarea", "searchfield"})
+_NUMBERS = re.compile(
+    r"\b(?:cards?|cv[vc]2?|csc|iban|bic|swift|routing|sort code|accounts?|amount|expir\w*|codes?|otp|pin|pass\w*|ssn|"
+    r"social security|security|verification|credit|debit)\b",
+    re.I,
+)
+# Things that lead somewhere or select at one click, unless the name starts like something
+# done or answered: a Moodle "Finish attempt" and a "Maybe" in an invitation are links too.
+_PLACES = frozenset({"link", "tab", "row", "cell", "treeitem"})
+_ACT = re.compile(
+    r"[\W\d]*(?:ok(?:ay)?|yes|no|maybe|tentative|going|rsvp|decline|accept|agree|allow|continue|next|go|done|got it|finish|end|"
+    r"complete|finali[sz]e|proceed|start|begin|apply|easy|enter|return|get|book|reserve|hold|check(?:\s|-)?(?:out|in)|"
+    r"hand|turn|upload|schedule|share|invite|call|join|connect|request|pay\w*|shop|apple|google pay|assign|change|move|mark|"
+    r"report|archive|restore|restrict|resolve|clear|end|leave|add|create|update|save|comment|react|vote|like|follow|"
+    r"unfollow|claim|redeem|renew|extend|switch|run|launch|execute|process|click|press|tap|try|sure|let.?s|up|arrow|"
+    r"e?mail|message|recall|sounds good|dispatch|propose|new attempt|thumbs|i understand|ready|select|tick|"
+    r"confirm\w*|(?:re-?)?take|resume|re-?attempt|attempt|re-?run|not (?:going|interested|now)|can.?t|attend\w*|interested|"
+    r"count me|i.ll|reject|deny|ignore|withdraw|cancel|un\w*|register|sign|log|drop|verify|activate|opt|use|deliver|quick|"
+    r"one-click|deposit|freeze|stop|set|flag|close|skip|place|hide|block|kick|reset|revert|revoke|disable|enable|install|"
+    r"generate|export|merge|deploy|lock|transfer|shut|sleep|dismiss|remove|delete|editor|viewer|commenter|public|"
+    r"everyone|anyone|restricted|heart|not starred|action|primary|paper plane|unlabel\w*|button|icon|image|img|svg|"
+    # The same in other languages: answer, hand in, continue, done, yes, send, delete, pay.
+    r"invia|rispondi|consegna|elimina|paga|avanti|verz?enden|versturen|verwijderen|betalen|wyślij|usuń|zapłać|gönder|"
+    r"sil|skicka|ta bort|betala|lähetä|odeslat|gửi|kirim|hapus|trimite|küldés|надіслати|видалити|responder|entregar|"
+    r"reenviar|répondre|rendre|remettre|valider|antworten|abgeben|weiter\w*|ja|fertig|übermitteln|suivant|oui|"
+    r"terminer|accepter|sí|siguiente|aceptar|listo|hecho|avançar|concluir|sim|подтвердить|ответить|далее|да|готово|"
+    r"vielleicht|ablehnen|absagen|zusagen|peut-être|refuser|quizás|tal vez|rechazar|terminar|finalizar|talvez|recusar|"
+    r"forse|versuch|сдать|تأكيد|رد|نعم|موافق|التالي)\b|"
+    r"\W*(?:回复|确定|确认|好|是|下一步|完成|返信|確定|次へ|はい|完了|答复|답장|확인|다음|예|완료|ठीक|हां|आगे|जवाब)",
+    re.I,
+)
+# Anything else is pressed: only these names, whole, are known to do no more than look, find or format.
+_HARMLESS = re.compile(
+    r"(?:bold|italic|underline|strikethrough|subscript|superscript|font(?: (?:name|size|colou?r|family))?|"
+    r"text colou?r|highlight(?: colou?r)?|text highlight colou?r|(?:in|de)crease (?:indent|font size)|"
+    r"align (?:left|center|centre|right)|(?:left|center|centre|right|justify)(?: align)?|justify|bullets|numbering|"
+    r"bulleted list|numbered list|line spacing|heading [1-6]|normal(?: text)?|title|subtitle|undo|redo|copy|select all|"
+    r"search|search mail|find|filter|sort|back|forward|home|inbox|drafts|refresh|reload|menu|main menu|more options|"
+    r"navigation|show more|show less|see more|view all|expand|collapse|zoom in|zoom out|new tab|minimi[sz]e|maximi[sz]e|"
+    r"previous page|scroll (?:up|down)|compose|new (?:mail|email|message)|older|newer|calendar|today)"
+    r"(?:\s*\((?:ctrl|alt|shift|cmd|win|f\d)[^()]{0,16}\))?",
+    re.I,
+)
+
+
+def tells_what(el: object, verb: str = "click") -> bool:
+    """The element's own name, as a person reads it, says that acting on it is
+    only a step on the way ("Inbox", "Search mail", Bold). Not one known by an id
+    or by what it sits in, a glyph, a script the risk words do not cover, or a
+    button whose name is not known to be harmless: there the task's words count.
+    `verb`: a double click opens and a drag moves, so only a single click on a
+    link, tab, row or cell is judged by its name."""
+    if not isinstance(el, dict):
+        return False
+    n = normalize(element_name({k: v for k, v in el.items() if k != "id"})).strip()
+    letters = [ch for ch in n if ch.isalpha()]
+    if len(letters) < 2 or not all(any(unicodedata.name(c, "").startswith(s) for s in _KNOWN_SCRIPTS) for c in letters):
+        return False
+    role = element_role(el)
+    if role in _FIELDS:
+        return not _NUMBERS.search(n)
+    if _HARMLESS.fullmatch(n):
+        return verb != "drag"
+    return role in _PLACES and verb in ("click", "el_press") and not any(_ACT.match(r) for r in readings(n))
+
+
 def floor_word(text: str) -> bool:
     """A name that throws unsaved work away or pays (FLOOR_WORDS)."""
     return bool(FLOOR_WORDS.search(normalize(text).replace("_", " ")))
@@ -2175,9 +2245,10 @@ class SafetyGate:
         t0 = time.perf_counter()
         answers = None
         backend = ""
-        # The offline words read no screen, so in a document they read only what
-        # the line does (below), also when they are the session's own decider.
-        if self.decider is not None and not (document and getattr(self.decider, "name", "") == LocalDecider.name):
+        # The offline words are not asked here when they are the session's own
+        # decider: they read no screen, so what they get to read is chosen below.
+        offline = getattr(self.decider, "name", "") == LocalDecider.name
+        if self.decider is not None and not offline:
             try:
                 # asyncio.timeout, not wait_for: a turn the brain cancels must
                 # stay cancelled on Python 3.11 (tests/test_no_wait_for.py).
@@ -2207,9 +2278,11 @@ class SafetyGate:
         # The keyword heuristic cannot see the screen. With an element it
         # knows what is pressed or typed into (button "Send"), so the
         # action alone decides and "send Bob the report" does not make
-        # every element step ask. A pixel click, `press return` or plain
-        # typing says nothing about its target: then the task decides,
-        # so a click that may hit Send or Pay in a send/pay task asks.
+        # every element step ask. As the session's own check it does so only
+        # where the name says enough (tells_what). A pixel click,
+        # `press return` or plain typing says nothing about its target: then
+        # the task decides, so a click that may hit Send or Pay in a send/pay
+        # task asks.
         # Space and Return keep the task too even with a known focus:
         # Return in a compose box sends ("send Bob the report").
         # A text-only decider cannot see a pixel target either (it scored
@@ -2219,7 +2292,10 @@ class SafetyGate:
         decided = score if answers is not None else None
         if document:
             action = f"Proposed action: type text{target}"
-        answers = await self.fallback.decide([question], text=text if not what or is_focus_key(cmd) else action)
+        els = self._elements(cmd, targets)
+        told = bool(els) and all(tells_what(el, cmd.verb) for el in els) if offline else bool(what)
+        read = action if document or (told and not is_focus_key(cmd)) else text
+        answers = await self.fallback.decide([question], text=read)
         backend = backend or "local"
         ms = (time.perf_counter() - t0) * 1000
         a = risk_answer(answers, question.name)
