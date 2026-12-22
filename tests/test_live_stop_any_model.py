@@ -102,3 +102,47 @@ def test_a_finished_stop_stops_at_once_and_the_next_words_lift_it():
         assert not a.heard_stop
 
     asyncio.run(run())
+
+
+def test_server_interrupted_event_cancels_running_act_before_next_line():
+    a, ran, _ = agent()
+
+    async def run():
+        await start_act(a)
+        await a._on_event(LiveEvent("interrupted"))
+        await asyncio.sleep(0.4)
+
+    asyncio.run(run())
+    assert 'click @"Save"' not in ran and len(ran) <= 2, ran
+    result = a._reply.await_args.args[1]
+    assert result == {"ok": False, "error": BARGED_IN}
+
+
+def test_tool_act_refuses_superseded_request_epoch_after_resolution():
+    a, ran, _ = agent()
+    a.user_inputs = 1
+
+    async def slow_resolve(line):
+        # A new user correction arrives while target resolution is in flight.
+        await a._on_event(LiveEvent("transcript_in", text="Actually click Red", final=True))
+        return line, None
+
+    a._resolve_line = slow_resolve
+
+    result = asyncio.run(a.tool_act(['click @"Blue"']))
+    assert result == {"ok": False, "done": [], "error": BARGED_IN}
+    assert ran == []
+
+
+def test_tool_act_refuses_action_if_heard_stop_sets_during_resolution():
+    a, ran, _ = agent()
+
+    async def slow_resolve(line):
+        a.heard_stop = True
+        return line, None
+
+    a._resolve_line = slow_resolve
+
+    result = asyncio.run(a.tool_act(['click @"Save"']))
+    assert result["ok"] is False and "the user said stop" in result["error"]
+    assert ran == []
