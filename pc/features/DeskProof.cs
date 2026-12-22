@@ -180,7 +180,11 @@ static class DeskProof {
         bool denies=on!=null && Denial.IsMatch(value);
         if(denies && page.Says(value))return Mark.Found;
         if(on!=true)return on==null?Mark.Nothing:Mark.Missing;
-        return !denies && OnPage(value,page.Undenied(value))==true?Mark.Found:Mark.Doubtful;
+        if(denies)return Mark.Doubtful;
+        // Said as a whole only beside a no: then its words here and there on the page do not make up for it.
+        string rest=page.Undenied(value), whole=" "+Flat(value)+" ";
+        bool only=page.Whole.IndexOf(whole,StringComparison.Ordinal)>=0 && rest.IndexOf(whole,StringComparison.Ordinal)<0;
+        return !only && OnPage(value,rest)==true?Mark.Found:Mark.Doubtful;
     }
     // Whether a reported value is in a page's text (given as Flat, with a space at each end):
     // the value as a whole; or, when it holds numbers, every one of them (the words around a

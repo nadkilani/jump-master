@@ -459,6 +459,7 @@ static class Program {
         foreach(var pair in new[]{new[]{"$12","No contract, $12 a month"},new[]{"$12","No contract - $12 a month"},new[]{"$12","$12 a month, not billed yearly"},new[]{"$15","Non-members $15"},new[]{"$12","No setup fee and $12 a month"},new[]{"5 users","No contract, 5 users"},
             new[]{"1.2 kg","Weight: 1.2 kg without the stand"},new[]{"5 GB","Starter\t5 GB\tNo\tYes"},new[]{"1998","Founded in 1998, the company has never raised money."},new[]{"30 days","Returns within 30 days, no questions asked"},
             new[]{"SSO","SSO\tNo\tYes\tYes"},new[]{"99.9% uptime SLA","99.9% uptime SLA\tNo"},new[]{"20% student discount","Is there a 20% student discount? No."},new[]{"Hidden costs","Are there any hidden costs?\nOne price, no hidden costs."},
+            new[]{"Free trial","Is there a free trial? No.\nFeel free to contact us.\nArchive a trial project."},new[]{"14-day trial","No 14-day trial.\nReturns within 14 days."},
             new[]{"Lock-in","Is there a lock-in?\nPay monthly, no contract."},new[]{"No free plan","Free plan available for everyone"},new[]{"Free plan","No free plan"}})
             Expect(look(pair[0],pair[1])==DeskProof.Mark.Doubtful,"a value beside a no is not left to the person: "+pair[0]+" / "+pair[1]+": "+look(pair[0],pair[1]));
         Expect(says("Free plan","Is there a free plan?\nYes, no card required.")==true && look("Free plan","Team $12")==DeskProof.Mark.Missing && look("No free plan","Team $12")==DeskProof.Mark.Missing,"a question answered with yes, and values the page does not have");
