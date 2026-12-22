@@ -226,6 +226,7 @@ def test_everything_else_still_stops_the_task(monkeypatch, mode, error):
 
 def test_recoverable_table_and_prompts():
     assert recoverable("no_target_app", "background") == RECOVERY_HINTS["no_target_app"]
+    assert "once more" in recoverable("page_not_opened: the page did not open (net::ERR_NAME_NOT_RESOLVED)", "background")
     assert recoverable("off_target_app", "background") and recoverable("open_not_found", "dry-run")
     assert recoverable("element_disabled: Save", "background") == RECOVERY_HINTS["element_disabled"]
     assert (
