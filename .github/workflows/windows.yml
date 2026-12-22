@@ -4,8 +4,9 @@
 name: windows
 
 on:
+  # Run branch work through the PR once. Use dispatch for a pre-PR build.
   push:
-    branches: [main, "claude/**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
