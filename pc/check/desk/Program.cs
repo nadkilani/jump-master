@@ -432,6 +432,12 @@ static class Program {
             Expect(says("Free plan",text)==true,"a denial of something else hides a value: "+text);
         Expect(says("$12","Team is $12 a month, no contract")==true && says("$12","No contract, $12 a month")==true && says("14-day trial","No 14-day trial")==false && says("14-day trial","We don't have a 14-day trial")==false &&
             says("$12","No contract - $12 a month")==true && says("No.",page)==null && says("None",page)==null && says("Not found.",page)==null,"a number is found unless its own words are denied");
+        // A number that names a thing, not an amount, is denied with it.
+        foreach(var pair in new[]{new[]{"24/7 support","24/7 support\tNo"},new[]{"24/7 support","24/7 support\nNot available"},new[]{"SOC 2","SOC 2: No"},new[]{"SOC 2","Are you SOC 2 certified?\nWe are not."},
+            new[]{"14-day trial","Is there a 14-day trial? No."},new[]{"14-day trial","A 14-day trial is not available."}})
+            Expect(says(pair[0],pair[1])==false,"a number is found in what the page denies: "+pair[0]+" / "+pair[1]);
+        foreach(var pair in new[]{new[]{"14-day trial","14-day trial, no credit card required"},new[]{"24/7 support","24/7 support\tYes\nSSO\tNo"},new[]{"SOC 2","No ads. SOC 2 certified."},new[]{"5 users","No contract, 5 users"},new[]{"$12","$12 a month, not billed yearly"}})
+            Expect(says(pair[0],pair[1])==true,"a denial of something else hides a number: "+pair[0]+" / "+pair[1]);
         // The closing aside is the answer itself for a value that names what it is about.
         foreach(var pair in new[]{new[]{"Contract","Is there a contract?\nPay monthly, no contract."},new[]{"Contracts","Contracts, no contract"},new[]{"Credit card required","Credit card required?\nStart free, no credit card required."},
             new[]{"Setup fee","Setup fee - no fee"},new[]{"Annual commitment","Annual commitment, no commitment"},new[]{"Free plan","We don't have a free plan with no credit card required"}})

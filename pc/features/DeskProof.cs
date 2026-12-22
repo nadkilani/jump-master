@@ -132,7 +132,7 @@ static class DeskProof {
     const string NoCharge=@"\bno\s+(?:(?:credit|payment|long-term|annual|hidden|set-?up|sign-?up|extra)\s+)*(?:"+Charges+@")\b";
     const RegexOptions Plain=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     static readonly Regex Denial=new Regex(Denies,Plain), Breaks=new Regex(Break,Plain),
-        Denied=new Regex(Denies+"(?:(?!"+Break+").)*",Plain),
+        Denied=new Regex(Denies+"(?:(?!"+Break+").)*",Plain), NumberDenied=new Regex(@"\A[^0-9]*[0-9].*?"+Denies,Plain),
         // A stop before a small letter is an abbreviation's more often than a sentence's.
         Sentence=new Regex(@"(?<=[.!?;])\s+(?![\p{Ll}\s])|[\r\n]+",RegexOptions.CultureInvariant),
         // "Free plan available, no credit card required": a price page's closing aside says nothing of what
@@ -144,12 +144,12 @@ static class DeskProof {
     // Text as Flat compares it, with its breaks kept, so that "SSO: No" and the "Free plan"
     // under it never read as "no free plan".
     static string Said(string text){return String.Join(" | ",Breaks.Split(text).Select(Flat).Where(s=>s!=""));}
-    // A page's text without the sentences and table rows that deny something, and without a line or a
+    // A page's text without the sentences and table rows that hold such a denial, and without a line or a
     // question that the next one answers with a no.
-    static string Undenied(string text,string value){
+    static string Undenied(string text,string value,Regex denial){
         bool asides=!About.IsMatch(value);
         var said=Sentence.Split(text).Where(s=>s.Trim()!="").Select(s=>asides?Aside.Replace(s,""):s).ToArray();
-        return String.Join("\n",said.Where((s,i)=>!Denial.IsMatch(s) &&
+        return String.Join("\n",said.Where((s,i)=>!denial.IsMatch(s) &&
             (i+1==said.Length || !(BareDenial.IsMatch(said[i+1]) || (s.TrimEnd().EndsWith("?",StringComparison.Ordinal) && Denial.IsMatch(said[i+1]))))));
     }
     // Whether a reported value is in a page's text:
@@ -167,8 +167,13 @@ static class DeskProof {
         if(words.Length==0)return null;
         if(Denial.IsMatch(value))return (" "+Said(text)+" ").IndexOf(" "+Said(value)+" ",StringComparison.Ordinal)>=0;
         // The words around a number are the model's own, so there only the number must stand undenied:
-        // what a denial says to the end of its part of the sentence is left out.
-        string page=" "+Flat(words.Any(w=>w.Any(Char.IsDigit))?Denied.Replace(text,"no "):Undenied(text,value))+" ", bare=Bare(page);
+        // what a denial says to the end of its part of the sentence is left out. Beside an amount a
+        // later no is about something else ("$12, no contract"). Any other number names a thing the
+        // no may be about ("SOC 2: No").
+        bool number=words.Any(w=>w.Any(Char.IsDigit));
+        if(!number)text=Undenied(text,value,Denial);
+        else if(!v.Any(Sign))text=Undenied(text,value,NumberDenied);
+        string page=" "+Flat(number?Denied.Replace(text,"no "):text)+" ", bare=Bare(page);
         Func<string,bool> has=w=>(w.Any(Sign)?page:bare).IndexOf(" "+w+" ",StringComparison.Ordinal)>=0;
         // A page's own spaces are not joined, so digits grouped with them are looked for as written too.
         Func<string,bool> on=w=>has(w) || (joined!=value && has(Thousands.Replace(w," ")));
