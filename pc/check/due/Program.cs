@@ -82,13 +82,21 @@ static class Program {
     static void Kinds(){
         // Only what the feed calls an assignment, or a title that says so, is due.
         foreach(string line in new[]{"UID:event-assignment-1","UID:event-assignment-override-1","UID:event-sub-assignment-1","URL:https://canvas.example.edu/calendar?month=01#assignment_1",
-            "URL:https://canvas.example.edu/courses/1/assignments/2","SUMMARY:Essay due","SUMMARY:DUE: essay","SUMMARY:Essay is due [ENG 210]"})
+            "URL:https://canvas.example.edu/courses/1/assignments/2","SUMMARY:Essay due","SUMMARY:DUE: essay","SUMMARY:Essay is due [ENG 210]",
+            "SUMMARY:Quiz 1 closes\r\nCATEGORIES:HIST 5","UID:_blackboard.platform.gradebook2.GradableItem-_123_1"})
             Expect(Read(Now,Event("DTSTART:20270113T200000Z",line)).Items.Single().Due,"due: "+line);
         foreach(string line in new[]{"SUMMARY:Lecture: Due process","SUMMARY:No class due to weather","SUMMARY:Due process","SUMMARY:Residue","SUMMARY:Registration closes",
             "UID:event-calendar-event-1","URL:https://canvas.example.edu/calendar?month=01#calendar_event_1"}){
             var one=Read(Now,Event("DTSTART:20270113T200000Z",line)).Items.Single();
             Expect(!one.Due && one.When(Now)=="Event tomorrow at 15:00","an event: "+line+", "+one.When(Now));
         }
+        // The essay is due at 23:59 somewhere, and that may still be to come the day after.
+        foreach(var hour in new[]{10,30}){
+            var late=CalendarFeed.Read(Cal(Event("DTSTART;TZID=Nowhere/Known:20270111T235900","SUMMARY:Essay","UID:event-assignment-1")),new DateTime(2027,1,11).AddHours(hour),Pc);
+            Expect(late.Week(new DateTime(2027,1,11).AddHours(hour)).Count==1,"an item in an unknown zone went early, at hour "+hour);
+        }
+        var gone=CalendarFeed.Read(Cal(Event("DTSTART;TZID=Nowhere/Known:20270111T235900","SUMMARY:Essay","UID:event-assignment-1")),new DateTime(2027,1,13,1,0,0),Pc);
+        Expect(gone.Week(new DateTime(2027,1,13,1,0,0)).Count==0,"an item in an unknown zone stays for ever");
         // Two that look alike are two. The same one twice is one.
         string twin="DTSTART:20270113T200000Z\r\nSUMMARY:Quiz [BIO 101]\r\nUID:event-assignment-";
         Expect(Read(Now,Event(twin+"1"),Event(twin+"2"),Event(twin+"1")).Items.Count==2,"the same title, course and time");
