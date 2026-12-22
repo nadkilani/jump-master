@@ -211,7 +211,7 @@ partial class Desktop {
             var demoItem=new Forms.ToolStripMenuItem("Run the demo",null,async delegate{Restore();await RunDemo();});
             menu.Items.Add(demoItem);
             menu.Opening+=delegate{demoItem.Visible=OfflineStart && !Busy && !paused;};
-            trayOpenItem=menu.Items.Add("Open companion",null,delegate{Compact();}) as Forms.ToolStripMenuItem;
+            trayOpenItem=menu.Items.Add("Open companion",null,delegate{if(workspaceOpen || Summoned())Compact();}) as Forms.ToolStripMenuItem;
             if(trayOpenItem!=null)trayOpenItem.ShortcutKeyDisplayString=summon;
             menu.Items.Add("Stop task",null,delegate{Stop();});
             foreach(var item in trayItems){var click=item.Item2;menu.Items.Add(item.Item1,null,delegate{click();});}

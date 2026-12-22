@@ -100,6 +100,7 @@ static class Program {
         NothingApproves();
         Preparation();
         Cleaning();
+        Summoning();
         Console.WriteLine(failures==0?"voice rules: "+checks+" checks passed":"voice rules: "+failures+" of "+checks+" checks failed");
         Environment.Exit(failures==0?0:1);
     }
@@ -256,6 +257,15 @@ static class Program {
         Expect(Spoken.PreviewName("Jump Master scroll down")==null,"no preview for a scroll");
         Expect(Spoken.PreviewName("Jump Master find X")==null,"no preview for one letter");
         Expect(Spoken.PreviewName("Jump Mastering find Export")==null,"no preview inside a word");
+    }
+
+    // The companion shortcut, the talk shortcut and the tray, by what is open: settings, review, locked.
+    static void Summoning(){
+        Expect(SummonRules.For(false,false,false)==Summon.Start,"nothing open: the companion or the microphone opens");
+        Expect(SummonRules.For(true,false,false)==Summon.Settings,"Settings open: its window comes back and nothing starts");
+        Expect(SummonRules.For(true,false,true)==Summon.Nothing,"locked: Settings stays where it is");
+        foreach(bool settings in new[]{false,true})foreach(bool locked in new[]{false,true})
+            Expect(SummonRules.For(settings,true,locked)==Summon.Nothing,"a review is open: it is answered first");
     }
 
     static void Cleaning(){

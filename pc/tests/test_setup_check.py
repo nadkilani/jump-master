@@ -64,6 +64,7 @@ def test_the_ping_is_text_only_and_shares_nothing(bridge, tmp_path):
     (f"HTTP 401: invalid key {KEY[:14]}****{KEY[-6:]}", "refused the key"),
     (f"HTTP 404: The model `gpt-4.1-mini` does not exist (key {KEY[3:20]})", "does not know this model name"),
     (f"HTTP 500: upstream said {KEY[5:30]}", "did not answer the check"),
+    ("HTTP 503: The model is overloaded.", "is too busy to answer right now. Wait a minute, then test again."),
 ])
 def test_errors_never_show_the_key(bridge, tmp_path, error, says):
     w, marker = ping(bridge, tmp_path, features=[recording_provider(tmp_path, error=error)])
@@ -133,6 +134,7 @@ class Refused(Exception):
     ("HTTP 404: models/nope is not found", "model"),
     ("HTTP 429: RESOURCE_EXHAUSTED quota exceeded", "quota"),
     ("HTTP 500: upstream broke", "other"),
+    ("ProxyError: 407 Proxy Authentication Required", "network"),
 ])
 def test_a_failed_check_names_its_reason(error, reason):
     from freefall_pc.features import setup_check
