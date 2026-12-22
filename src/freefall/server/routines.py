@@ -8,6 +8,7 @@ import time
 from ..brain.loop import RunResult
 from ..clock import ActionTiming
 from ..commands import command_element, parse_line
+from ..safety.gate import windows_single_line
 from ..tasks.routines import Routine, RoutineError
 from .dispatch import recoverable
 
@@ -235,6 +236,7 @@ def mismatch(brain, routine: Routine) -> str:
     completed = len(brain.ran)
     total = len(routine.steps)
     step = routine.steps[min(completed, total - 1)]
-    what = f' ({step.role} "{step.label}")' if step.label else ""
+    holds = ", or it already holds text" if step.action == "type" and windows_single_line({"role": step.role}) else ""
+    what = f' ({step.role} "{step.label}"{holds})' if step.label else ""
     done = "nothing was done" if completed == 0 else f"{completed} of {total} steps ran"
     return f"routine step {completed + 1} of {total} no longer matches the app{what}; {done}"

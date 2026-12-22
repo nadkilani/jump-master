@@ -72,7 +72,7 @@ def test_running_a_routine_hands_the_brain_only_that_routine_and_stops_at_a_miss
 
 def typing(request):
     """A routine that types word 3 of its task, with the task as the UI fills it."""
-    step = dict(action="type", role="AXSearchField", label="Search", word=3)
+    step = dict(action="type", role="field", label="Search", word=3)
     return run_fields(routine=dict(ROUTINE, plan=dict(PLAN, request=request, steps=[step])))
 
 
@@ -200,7 +200,7 @@ def test_after_a_stop_part_way_the_advice_names_what_ran_and_never_the_whole_tas
     steps = req["routine"]["plan"]["steps"]
     steps[:] = [PLAN["steps"][0], steps[0], dict(action="press", role="button", label="Open")]
     said = routines.say_what_next(Ctx(**req), {"data": {"message": stop}})["data"]["message"]
-    assert said == stop + ('. Already done: Press button "Export"; Type "Ben" into AXSearchField "Search". '
+    assert said == stop + ('. Already done: Press button "Export"; Type "Ben" into field "Search". '
                            "Ask only for what is left.")
 
 
