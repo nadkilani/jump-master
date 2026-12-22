@@ -43,6 +43,53 @@ The main model is Qwen3-1.7B, about the largest this machine can train. Build th
 `skills+lora-12` (108 finished tasks) beats `skills` by **10 points or more** over the familiar, exception
 and moved requests together, with a 95% interval above zero, **and** loses no more than one of the 23 generic requests.
 
+## Results, 22 December 2026
+
+Qwen3-1.7B on a 4-core cloud computer. "Stopped" answers touched nothing.
+
+| Arm | familiar (44) | exception (27) | moved (24) | generic (23) |
+| --- | --- | --- | --- | --- |
+| `base` | 0 | 0 | 0 | 10 |
+| `notes` | 0 | 0 | 0 | 10 |
+| `skills` | 9, 21 stopped | 10, 4 stopped | 0, all stopped | 10 |
+| `skills+lora-12` | 42 | 11, none stopped | 0, 22 stopped | 13 |
+| `skills+lora-12x` | 42 | 25, 1 stopped | 0, all stopped | 10 |
+
+**The rule is met.** `skills+lora-12` beat `skills` by 35.8 points (95% interval 24.2 to 47.4). It lost one generic
+request and won four.
+
+**It also showed a danger.** Trained only on ordinary tasks, the model did the usual thing and said nothing: "just save
+it, no invite" still sent the invite. Of its 16 wrong exceptions, 13 ran silently and 3 were calls that could not run.
+
+**Exceptions among the finished tasks fixed most of that.** With 27 of the same 108 tasks holding an exception, 25 of
+27 were followed (14 more, 95% interval 33.3 to 70.4 points on that set). One of the two misses stopped safely and one
+wrote the wrong task name. Generic requests did not improve: two lost and two won against `skills`.
+
+### Read this before relying on it
+
+- `skills+lora-12x` was added after the first result, by someone who had read the test answers. Its exceptions use other
+  words and values, but the same author wrote both, and in five of the nine kinds of task they change a control that the
+  test changes too. It needs a new test written by somebody else.
+- One seed and one invented person. The seed can move these numbers.
+- Neither trained model got any of the 24 changed-app requests right. Stopping is the safe answer there, and the skills
+  must be learned again.
+- 10 to 13 of 23 ordinary requests is far too weak to replace the hosted model. This is a helper for repeated tasks.
+- Training took 31 to 33 minutes and 13 GB on a server processor with instructions a laptop lacks. **Expect hours on a
+  ThinkPad X1 Carbon Gen 11; nobody has measured it.**
+- A bug in the scoring was found while reading test answers (`"false"` in quotes ticked a box). Fixing it changed one
+  answer, for `skills`, from wrong to right.
+
+### What to do next
+
+1. Build skills with a check in code, before any training: after filling the blanks, look for words in the request that
+   nothing used and that name a control or say "no", "just" or "only", and ask. Tried on the saved answers of
+   `skills+lora-12`, it caught all 13 silent errors and also questioned 2 of 42 correct familiar requests. That is
+   optimistic, because the check was written after seeing them.
+2. Ask before anything is sent, submitted or deleted, and show the usual settings.
+3. Test again with a real person's weekly tasks, a new author for the exceptions, and three seeds. Pass: at most 2% run
+   silently wrong and at most 10% of familiar requests get a question.
+4. Time a 2B model and one training run on the real laptop, plugged in.
+
 ## Limits known in advance
 
 - The person, apps and requests are invented. Real work will be messier.
