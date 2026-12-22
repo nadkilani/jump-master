@@ -45,7 +45,6 @@ from .resolve import (
     ScreenList,
     by_role_and_name,
     centre,
-    clear_point,
     confirm,
     confirm_same,
     match_ax,
@@ -2151,9 +2150,9 @@ class LiveAgent:
                 return None, f"#{n} ({entry.describe()}) is not listed now: {NOT_ANSWERING_REASON}"
             fresh = "a new screen list was sent" if sent else "the newest screen list shows what is there"
             return None, f"#{n} ({entry.describe()}) is no longer on screen; {fresh}"
-        pt = clear_point(c, known)
+        pt, why = resolve.aim(c, known)
         if pt is None:
-            return None, f"#{n} ({entry.describe()}) is covered by another control on screen"
+            return None, f"#{n} ({entry.describe()}) {why}"
         x, y = pt
         r.stats["list"] += 1
         ms = (time.perf_counter() - t0) * 1000
@@ -2289,9 +2288,9 @@ class LiveAgent:
             if c is not None and c.get("side"):
                 return await self._hidden_target(c, f"{rn[0]} {quote(rn[1][:60])}", reveal, t0)
             if c is not None:
-                pt = clear_point(c, shown)
+                pt, why = resolve.aim(c, shown)
                 if pt is None:
-                    return None, f"{rn[0]} {quote(rn[1][:60])} is covered by another control on screen"
+                    return None, f"{rn[0]} {quote(rn[1][:60])} {why}"
                 x, y = pt
                 f = Found(x, y, f"{rn[0]} {quote(rn[1][:60])}", "list", (time.perf_counter() - t0) * 1000, 1.0)
                 f.role = c.get("role", "")
@@ -3248,7 +3247,9 @@ class LiveAgent:
         draw limits, the client's checks. @"target" becomes its centre. A
         step whose one target is an element the resolver already holds (#N,
         an exact name, an AX match) also carries that element's rectangle,
-        so the app outlines the whole control (no extra client query)."""
+        so the app outlines the whole control (no extra client query). A
+        control partly covered is marked all the same; one hidden behind a
+        dialog or menu is not, and the error says so (resolve.aim)."""
         # Taken before any target lookup: an act denied while this draw waits
         # for one drops the draw too.
         denials = self._denials_at_queue()
@@ -3261,7 +3262,11 @@ class LiveAgent:
         rects: dict[int, tuple[int, int, int, int]] = {}
         for line in lines[:12]:
             found: list[Found | None] = []
-            line, err = await self._targets(line.strip(), found=found)
+            drawing = resolve.DRAWING.set(True)
+            try:
+                line, err = await self._targets(line.strip(), found=found)
+            finally:
+                resolve.DRAWING.reset(drawing)
             if err:
                 return {"ok": False, "error": err}
             p = parse_line(line, width=frame.width if frame else None, height=frame.height if frame else None)
