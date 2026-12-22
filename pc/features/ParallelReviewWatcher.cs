@@ -134,7 +134,11 @@ public sealed class ParallelReviewFileStamp {
 
     // The contents are in the cloud and not on this PC: reading the file would start a download.
     public static bool IsOnlineOnly(string path) {
-        return ((uint)File.GetAttributes(path) & (FileAttributeOffline | FileAttributeRecallOnDataAccess)) != 0;
+        return IsOnlineOnly((uint)File.GetAttributes(path));
+    }
+
+    public static bool IsOnlineOnly(uint attributes) {
+        return (attributes & (FileAttributeOffline | FileAttributeRecallOnDataAccess)) != 0;
     }
 
     public ParallelReviewFileStamp(

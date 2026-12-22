@@ -55,7 +55,8 @@ def bench(root):
     with tempfile.TemporaryDirectory() as folder:
         driver = Path(folder) / "Benchmark.cs"
         driver.write_text(DRIVER, encoding="utf-8")
-        files = ["Notebook.cs", "Lessons.cs", "FileHistory.cs", "Sources.cs"]
+        files = ["Notebook.cs", "Lessons.cs", "FileHistory.cs", "Sources.cs",
+                 "../ParallelReviewWatcher.cs"]
         subprocess.run([compiler, "/nologo", "/optimize+", "/nowarn:0649", "/r:System.Security.dll",
                         "/r:System.Web.Extensions.dll", driver, *(source / f for f in files)],
                        cwd=folder, check=True, timeout=30)
