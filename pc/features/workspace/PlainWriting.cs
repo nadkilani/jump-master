@@ -29,7 +29,7 @@ sealed class PlainWriting {
     // Where a replacement would break the sentence: "many the guests", "many us", "such many", and
     // results that are "under expectations".
     const string Breaks=@"(?<!\ba large number of(?=\s+(?:(?:the|these|those|this|that|my|our|your|his|her|its|their|us|them|you|it|which|whom|whose|what|all|both)\b|\w+['’])))"+
-        @"(?<!\b(?:such|quite|rather|what)\s+a large number of)(?<!\b(?:is|are|was|were|be|been|being|not)\s+in accordance with)";
+        @"(?<!\b(?:such|quite|rather|what)\s+a large number of)(?<!\b(?:is|are|was|were|be|been|being|not|always|also|still|\w+ly)\s+in accordance with)";
     static readonly Regex Candidates=new Regex(
         @"[“""][^”""\r\n]*[”""]|(?<!\w)[‘'](?:[^’'\r\n]|(?<=\w)[’'](?=\w))*[’'](?!\w)|\x60[^\x60\r\n]*\x60|(?:https?://|www\.)\S*|"+
         @"(?<![\w/_.@-])(?<phrase>"+String.Join("|",Phrases.Keys.Select(Regex.Escape))+@")(?![\w/@-])"+Breaks,

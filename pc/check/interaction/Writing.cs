@@ -16,7 +16,8 @@ static partial class Program {
         Expect(new PlainWriting(protectedText).Result()==protectedText);
         // A replacement that would break the sentence is not offered.
         foreach(string kept in new[]{"A large number of the guests cancelled.","a large number of\nthese seats","A large number of us left, a large number of whom paid.","A large number of Sam's guests cancelled.",
-            "Such a large number of guests came.","The results are in accordance with expectations.","This is not in accordance with the policy."})
+            "Such a large number of guests came.","The results are in accordance with expectations.","This is not in accordance with the policy.",
+            "Run it strictly in accordance with expectations.","They are always in accordance with expectations."})
             Expect(new PlainWriting(kept).Result()==kept);
         Expect(new PlainWriting("A large number of guests cancelled. We saw a large number of theatres.").Result()=="Many guests cancelled. We saw many theatres.");
         Expect(new PlainWriting("In accordance with the policy, leave. He paid in accordance with it.").Result()=="Under the policy, leave. He paid under it.");
