@@ -252,7 +252,7 @@ ci-swift: ci-swift-lint
 
 ci-security: ci-secrets ci-deps ci-workflows ci-leaks ci-conflicts
 
-# Secrets anywhere in the git history (.gitleaksignore lists the one reviewed false positive).
+# Secrets anywhere in the git history (.gitleaksignore lists the reviewed false positives).
 ci-secrets: tools-gitleaks
 	$(TOOLS_BIN)/gitleaks detect --source . --no-banner --redact --exit-code 1
 

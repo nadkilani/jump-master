@@ -54,11 +54,15 @@ def pins(out: Path | None) -> list[str]:
 # ---------------------------------------------------------------- leaks
 # A home folder of a real machine, and an email that is not a placeholder or
 # a GitHub noreply address. The same rules the public tree is exported under.
+# Placeholders: the people the tests make up, and names under the reserved
+# `example` domains (RFC 2606), which nobody can own.
+MADE_UP = r"(?!(?:me|you|x|ana|[Aa]nn|Zoë?)\b)"
 MACHINE_PATH = re.compile(
-    r"/Users/(?!Shared\b)[A-Za-z0-9._-]+|/home/[a-z][a-z0-9._-]+|[A-Z]:\\{1,2}Users\\{1,2}(?!runneradmin\b)\w+"
+    rf"/Users/(?!Shared\b){MADE_UP}[A-Za-z0-9._-]+|/home/{MADE_UP}[a-z][a-z0-9._-]+"
+    rf"|[A-Z]:\\{{1,2}}Users\\{{1,2}}(?!runneradmin\b){MADE_UP}\w+"
 )
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z][\w.-]*")
-EMAIL_OK = re.compile(r"@(example\.(com|org|net)|users\.noreply\.github\.com)$")
+EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+\.[A-Za-z][\w.-]*")
+EMAIL_OK = re.compile(r"@(([\w-]+\.)*example\.(com|org|net|test)|([\w-]+\.)+example|users\.noreply\.github\.com)$")
 SKIP_DIRS = ("docs/",)  # the website: generated from a template the export already scanned
 
 
@@ -86,7 +90,7 @@ def leaks() -> list[str]:
             if MACHINE_PATH.search(line):
                 problems.append(f"{rel}:{i}: machine path: {line.strip()[:160]}")
             for m in EMAIL.finditer(line):
-                if not EMAIL_OK.search(m.group(0)):
+                if not EMAIL_OK.search(m.group(0).rstrip(".")):  # a sentence may end with it
                     problems.append(f"{rel}:{i}: email: {line.strip()[:160]}")
     return problems
 
