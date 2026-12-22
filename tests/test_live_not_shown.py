@@ -103,3 +103,43 @@ def test_text_sent_with_enter_is_not_checked():
     out = asyncio.run(a.tool_act(['click @"Name"', 'type "hello"', "press enter"]))
     assert out["note"] == ACT_DONE and "not_shown" not in out
     assert sent(act) == ["click 80 72", 'type "hello"', "press enter"]
+
+
+def test_secure_password_field_is_never_reported_not_shown():
+    # A password field exposes no plaintext value; a new toast/banner on screen
+    # must never cause _not_shown to tell the model to type the password twice.
+    pw = el("field", "Password", 40, 60, value="", secure=True)
+    toast = el("text", "Caps Lock is on", 40, 200)
+    elements = [pw, SAVE]
+    a, _calls, act = agent(elements)
+
+    def run(lines):
+        if lines[0].startswith("type"):
+            elements.append(toast)
+            a.resolver._seen_t = 0.0
+        return [f"{lines[0]} (ok)"]
+
+    act.side_effect = run
+    out = asyncio.run(a.tool_act(['click @"Password"', 'type "s3cret"']))
+    assert out["note"] == ACT_DONE and "not_shown" not in out
+
+
+def test_duplicate_field_labels_are_never_reported_not_shown():
+    # Two fields sharing the same label ("Address"): typing into the second one
+    # leaves the first empty, which must not falsely trigger not_shown.
+    first_addr = el("field", "Address", 40, 60, value="")
+    second_addr = el("field", "Address", 40, 110, value="")
+    toast = el("text", "Validated", 40, 200)
+    elements = [first_addr, second_addr, SAVE]
+    a, _calls, act = agent(elements)
+
+    def run(lines):
+        if lines[0].startswith("type"):
+            second_addr["value"] = "42 Main St"
+            elements.append(toast)
+            a.resolver._seen_t = 0.0
+        return [f"{lines[0]} (ok)"]
+
+    act.side_effect = run
+    out = asyncio.run(a.tool_act(['click @"second Address"', 'type "42 Main St"']))
+    assert out["note"] == ACT_DONE and "not_shown" not in out
