@@ -1064,9 +1064,9 @@ partial class Desktop {
             var visibleText = FindAll<TextBlock>(parallelReviewWindow).Where(t => t.IsVisible).Select(t => t.Text ?? "").ToList();
             if (visibleText.Any(t => t.Contains(tempRoot)))
                 throw new Exception("Compare files window displayed a raw directory path");
-            int verifiedMentions = visibleText.Count(t => t.IndexOf("Verified", StringComparison.OrdinalIgnoreCase) >= 0);
+            int verifiedMentions = visibleText.Count(t => t.IndexOf("Compared on this PC", StringComparison.OrdinalIgnoreCase) >= 0);
             if (verifiedMentions != 1)
-                throw new Exception("Compare files window showed verified text " + verifiedMentions + " times, want 1");
+                throw new Exception("Compare files window showed its success line " + verifiedMentions + " times, want 1");
             if (!parallelReviewPanel.IsObserving || !parallelReviewPanel.IsPollingActive)
                 throw new Exception("Active verified comparison did not start exact-path monitoring");
 
