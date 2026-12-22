@@ -6,7 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 
 partial class Desktop {
-    Button deskUpdate,deskImport,editRecent,deskCombine;
+    Button deskUpdate,deskImport,editRecent;
     DeskSheet.Table recentResearch;
     bool savingUpdate;
     Func<Window,string> updateFilePicker;
@@ -46,7 +46,7 @@ partial class Desktop {
         recentUpdate=null;
         recentResearch=null;
         recentUpdateTitle=null;
-        if(editRecent!=null)editRecent.Visibility=Visibility.Collapsed;
+        EditRecentShow();
         // Saving settings can reset the home screen. LiveDraft.cs decides when a draft closes.
         if(updateEditor!=null && updateEditor!=liveDraftEditor)updateEditor.Window.Close();
     }
@@ -74,7 +74,12 @@ partial class Desktop {
         recentUpdate=table;
         recentResearch=research;
         recentEdits=edits;
-        if(editRecent!=null)editRecent.Visibility=Visibility.Visible;
+        EditRecentShow();
+    }
+
+    // A button of its own until there are results; then it is under More (Desks.cs DeskMoreMenu).
+    void EditRecentShow(){
+        if(editRecent!=null)editRecent.Visibility=Show(recentUpdate!=null && !DeskHasResults());
     }
 
     void ReviseLastUpdate(){
@@ -132,7 +137,6 @@ partial class Desktop {
     void SetUpdateButtons(bool enabled){
         if(deskImport!=null)deskImport.IsEnabled=enabled;
         if(deskUpdate!=null)deskUpdate.IsEnabled=enabled;
-        if(deskCombine!=null)deskCombine.IsEnabled=enabled;
         if(editRecent!=null)editRecent.IsEnabled=enabled;
     }
 

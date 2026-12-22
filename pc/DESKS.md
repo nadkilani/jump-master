@@ -18,9 +18,11 @@ While the desks work the boxes fold away: the table fills at the top and each de
 live tile under it. When they end the window says how it went ("All 3 desks finished"),
 keeps the table in view, and its one filled button is **Open spreadsheet**. That saves
 the table in `Documents\Jump Master` under a name that says when and what, and opens it
-with whatever the PC opens workbooks with; **Open presentation** does the same as slides.
-With no app for the file, its folder opens with the file selected. **New task** brings
-the boxes back.
+with whatever the PC opens workbooks with. With no app for the file, its folder opens
+with the file selected. **Create update** is beside it. Everything else is one press
+away under **More**: **Open presentation** (the same table as slides), **Copy results**,
+**Combine**, **Edit last update** (once you have made one), **New task**, which brings
+the boxes back, and **Clear list**.
 
 ## What a desk is
 
@@ -116,17 +118,17 @@ boxes for you to read and change. No desk starts from a plan by itself.
   **Save revised update**. The same request works with the Hands Free wake phrase.
 - Ask **What changed in my last update?** to see up to three edits from your
   most recent save in Desks. For example, Website progress went from 85% to 92%.
-- When research finishes, choose **Combine**. Use the last table from Excel
+- When research finishes, choose **More** then **Combine**. Use the last table from Excel
   or choose a local file. Match item names and column headings across sources.
   Review differences before saving. If you edit a figure later, Jump Master
   checks it against the same research again and saves a fresh set of files.
 - **Open spreadsheet** saves the table as a workbook (.xlsx: header frozen, filters on,
   a second sheet that says what the task was and when) and opens it. **Open
-  presentation** saves it as slides (.pptx: a title, the comparison as tables, then one
+  presentation**, under **More**, saves it as slides (.pptx: a title, the comparison as tables, then one
   slide for each row with its source). Both files are written by Jump Master itself, so
   the PC needs no Office to make them. They hold text only: no formulas, links, macros
   or pictures. Nothing is overwritten: a name that is taken gets a number. **Copy
-  results** puts the table on the clipboard.
+  results**, also under **More**, puts the table on the clipboard.
 - Nothing leaves the PC by itself: the files are written to your own documents folder,
   when you press, with every row in view.
 - More lines for the same task join the table. A different task starts a table of its own.

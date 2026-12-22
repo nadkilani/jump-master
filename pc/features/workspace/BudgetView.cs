@@ -71,7 +71,7 @@ sealed class BudgetView : StackPanel {
         Refresh();
     }
     public void AddConversation(Window page,AskInWords ask){
-        controls.Children.Add(Ui.Plain("Ask in your words","Review a question for a local model",delegate{
+        controls.Children.Add(Ui.Plain("Ask a local model","Review a question for a local model",delegate{
             string rows=plan.Render();
             int index=plan.Selected;
             string snapshot="Selected row: "+plan.Label(index)+"\nProposal\n"+rows+"\nOriginal amounts\n"+

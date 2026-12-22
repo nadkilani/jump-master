@@ -216,6 +216,10 @@ partial class Desktop {
         win.UpdateLayout();
         var rows=Feed.Children.OfType<FrameworkElement>().Where(r=>r.Visibility==Visibility.Visible).Take(2).ToList();
         if(rows.Count<2)throw new Exception("home-done: the demo left fewer than two activity rows");
+        if(resultLine.IsVisible)throw new Exception("home-done: a line repeats what the heading and the rows say: "+resultLine.Text);
+        double end=rows[0].TranslatePoint(new Point(rows[0].ActualWidth,0),Scroll).X;
+        if(Scroll.ComputedVerticalScrollBarVisibility==Visibility.Visible && end>Scroll.ViewportWidth-Theme.S2+0.5)
+            throw new Exception("home-done: the rows end at "+end+", against the scroll bar at "+Scroll.ViewportWidth);
         foreach(var row in rows){
             double top=row.TranslatePoint(new Point(),Scroll).Y, bottom=top+row.ActualHeight;
             if(top<-0.5 || bottom>Scroll.ViewportHeight+0.5)
@@ -392,6 +396,17 @@ partial class Desktop {
         }
     }
 
+    // The same state in the dark and the light palette, for windows the two passes do not open.
+    async Task LookBoth(string state,Window window,int budget,bool idle,FrameworkElement[] live){
+        string first=Theme.Current.Name;
+        try{
+            foreach(var palette in new[]{"dark","light"}){
+                Theme.Use(palette);await Settle();
+                Look(state,window,budget,idle,live);
+            }
+        }finally{Theme.Use(first);}
+    }
+
     // The pill (Companion.cs ShowWorkBar): a capsule 48 high and 240 to 420 wide, no filled
     // button (Stop and End are quiet outlined buttons at least 32 high), the word budget, and
     // the signal colour only on the meter or the state dot, and only while something is live.
@@ -408,6 +423,13 @@ partial class Desktop {
             throw new Exception(name+": the pill is "+card.ActualWidth+" wide, not "+Theme.PillMinWidth+" to "+Theme.PillMaxWidth);
         if(Math.Abs(card.ActualHeight-Theme.PillHeight)>0.5 || Math.Abs(card.CornerRadius.TopLeft-card.ActualHeight/2)>0.5)
             throw new Exception(name+": the pill is not a capsule "+Theme.PillHeight+" high: "+card.ActualHeight);
+        // The line has the whole width its text needs: nothing that would fit ends in an ellipsis.
+        if(workLine.IsVisible){
+            var whole=new TextBlock{Text=workLine.Text,FontFamily=workLine.FontFamily,FontSize=workLine.FontSize,FontWeight=workLine.FontWeight};
+            whole.Measure(new Size(Double.PositiveInfinity,Double.PositiveInfinity));
+            double given=System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(workWords).Width-workWords.Margin.Left-workWords.Margin.Right;
+            if(given<whole.DesiredSize.Width)throw new Exception(name+": the pill gives \""+workLine.Text+"\" "+given+" of the "+whole.DesiredSize.Width+" it needs");
+        }
         double middle=card.TranslatePoint(new Point(card.ActualWidth/2,0),bubble).X;
         if(Math.Abs(middle-bubble.ActualWidth/2)>1)throw new Exception(name+": the pill is not centred in its window");
         foreach(var b in new[]{workEnd,workMute,workUndo,workResume})
@@ -491,6 +513,11 @@ partial class Desktop {
     static void ExpectRowGap(FrameworkElement upper,FrameworkElement lower,string what){
         double gap=GapBelow(upper,lower);
         if(gap<Theme.S3-0.5)throw new Exception(what+" is "+gap.ToString("0.#")+" below the line above it, want "+Theme.S3);
+    }
+    // Two controls on one line, the second 8 or more to the right of the first.
+    static void ExpectBeside(FrameworkElement left,FrameworkElement right,string what){
+        double gap=right.TranslatePoint(new Point(),left).X-left.ActualWidth;
+        if(gap<Theme.S2-0.5)throw new Exception(what+" is "+gap.ToString("0.#")+" to the right of the control before it, want "+Theme.S2);
     }
     // The visible text block with these words, or the field it labels.
     static TextBlock TextIn(DependencyObject root,Func<string,bool> words){

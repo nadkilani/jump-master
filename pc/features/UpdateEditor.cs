@@ -53,6 +53,7 @@ static class UpdateRevision {
 }
 
 partial class Desktop {
+    const int UpdateWords=40;   // the visible words of the update editor and of the dialog before it, fields aside
     UpdateEditorDialog updateEditor;
 
     void PickUpdateToEdit(){
@@ -307,7 +308,7 @@ partial class Desktop {
                 string folder=await Task.Run(delegate{return UpdateFiles.Save(parent,topic,output);});
                 if(closed || owner.closing)return folder;
                 owner.RememberUpdate(title,snapshot,DescribeEdits(),research);
-                owner.DeskSay("Revised update saved",folder+"\nThe email is a text draft. Nothing was sent.");
+                owner.DeskSay("Update saved",folder+"\nThe email is a text draft. Nothing was sent.");
                 if(!owner.testing && !owner.sessionLocked){
                     try{using(Process.Start(new ProcessStartInfo(folder){UseShellExecute=true})){}}
                     catch(System.ComponentModel.Win32Exception){}
@@ -359,7 +360,23 @@ partial class Desktop {
         }
     }
 
+    // A picture of the editor with a draft made from notes. The people and figures are made up.
+    async Task LookUpdateDraft(){
+        var table=new DeskSheet.Table{ItemHeading="Project",FromFile=true,LocalOrigin=NotesDraftOrigin,Columns=new[]{"Owner","Progress","Next step"}};
+        table.Rows.Add(new DeskSheet.Row{Item="Website",Cells=new[]{"Maya","92%","Check the forms"},Finished=true});
+        table.Rows.Add(new DeskSheet.Row{Item="Mobile app",Cells=new[]{"Sam","71%","Fix sign-in"},Finished=true});
+        table.Rows.Add(new DeskSheet.Row{Item="Launch video",Cells=new[]{"Ana","40%",""},Finished=true});
+        var draft=CreateUpdateEditor("Weekly update",table);
+        try{
+            draft.Window.ShowInTaskbar=false;
+            draft.Window.ShowActivated=false;
+            draft.Window.Show();
+            await LookBoth("update-draft",draft.Window,UpdateWords,true,null);
+        }finally{draft.Window.Close();}
+    }
+
     async Task Check_UpdateEditor(){
+        await LookUpdateDraft();
         string dir=Path.Combine(Path.GetTempPath(),"jm-revise-"+Guid.NewGuid().ToString("N"));
         string outDir=Path.Combine(dir,"out");
         Directory.CreateDirectory(outDir);
