@@ -71,6 +71,14 @@ def test_rules_run():
     assert run.returncode == 0 and "checks passed" in run.stdout, run.stdout + run.stderr
 
 
+def test_the_shortcuts_and_the_tray_ask_what_is_open_before_they_start():
+    """The rule itself is pc/features/SummonRules.cs, checked by test_rules_run; here that all three use it."""
+    native, app = source(PC / "Native.cs"), source(PC / "App.cs")
+    assert "!Summoned()" in method(native, "OnMessage") and "Prefs.Visibility" not in method(native, "OnMessage")
+    assert "what==Summon.Settings)Restore()" in method(native, "Summoned")
+    assert re.search(r'"Open companion",null,delegate\{if\(workspaceOpen \|\| Summoned\(\)\)Compact\(\);\}', app)
+
+
 def test_no_microphone_audio_is_written_or_sent():
     banned = re.compile(r"SetOutputToWave|RecognizedAudio|\.Audio\b|WriteToWaveStream|GetAudioForWordRange|WaveRecorder|"
                         r"HttpClient|WebRequest|WebClient|Socket|\bSend\(|requestHooks|\bFile\.|FileStream|StreamWriter")

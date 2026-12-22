@@ -76,9 +76,16 @@ partial class Desktop {
         summon=open;
         if(hideBar!=null)hideBar.ToolTip=open==""?"Hide the companion":"Hide the companion ("+open+" opens it again)";
     }
+    // A shortcut or the tray may start what it asks for. With Settings open its window comes back
+    // to the front instead, also when it is minimized or behind another app (features/SummonRules.cs).
+    bool Summoned(){
+        var what=SummonRules.For(Prefs.Visibility==Visibility.Visible,reviewing,sessionLocked);
+        if(what==Summon.Settings)Restore();
+        return what==Summon.Start;
+    }
     IntPtr OnMessage(IntPtr h,int msg,IntPtr p,IntPtr l,ref bool handled){
         if((paused || live) && !liveOn && msg==0x312 && p.ToInt32()==102)return IntPtr.Zero;
-        if(msg!=0x312 || Prefs.Visibility==Visibility.Visible || reviewing)return IntPtr.Zero;
+        if(msg!=0x312 || (p.ToInt32()!=102 && p.ToInt32()!=103) || !Summoned())return IntPtr.Zero;
         if(p.ToInt32()==103){
             handled=true;
             if(Floating && expanded && !Busy)HideCompanion();
