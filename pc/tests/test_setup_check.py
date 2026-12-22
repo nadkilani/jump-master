@@ -134,6 +134,7 @@ class Refused(Exception):
     ("HTTP 404: models/nope is not found", "model"),
     ("HTTP 429: RESOURCE_EXHAUSTED quota exceeded", "quota"),
     ("HTTP 500: upstream broke", "other"),
+    ("ProxyError: 407 Proxy Authentication Required", "network"),
 ])
 def test_a_failed_check_names_its_reason(error, reason):
     from freefall_pc.features import setup_check

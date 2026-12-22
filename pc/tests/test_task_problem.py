@@ -1,6 +1,7 @@
 """What a typed task that failed tells the app: the reason, once, as its last
 error. The app's heading, its result line and the companion all show the last
 error (pc/App.cs, Add), so nothing may follow the reason."""
+import json
 import sys
 
 import pytest
@@ -31,7 +32,8 @@ FAILURES = {
 SAYS = {
     "bad key": "Google Gemini refused the key. Paste the key again in Settings, then try again.",
     "no such model": "Google Gemini does not know this model name. Check the model name in Settings.",
-    "used up": "Google Gemini is limiting this key or it has no credit left. Check your account, then try again.",
+    "used up": "Google Gemini is limiting this key or it has no credit left. "
+               "Wait a minute, then try again. If it happens again, check the account's limit or credit.",
     "busy": "Google Gemini is too busy to answer right now. Wait a minute, then try again.",
 }
 
@@ -43,6 +45,15 @@ def gemini(bridge, tmp_path, url, client=None):
                        f"    cfg.base_urls['gemini'] = {url!r}\n")
     return bridge.start(client=client or fake_client(bridge, tmp_path), features=[feature], vendor="gemini", model="m",
                         key=KEY, task=TASK, mode="guide", whole=True)
+
+
+def with_lines(bridge, tmp_path, *lines):
+    """The real client, which lists what went wrong on the way as it ends, after the brain's
+    reason. Its fake backends refuse nothing, so this stand-in adds the lines."""
+    real = fake_client(bridge, tmp_path)
+    return script_client(tmp_path, "import subprocess\n"
+                         f"done = subprocess.run([{str(real)!r}] + sys.argv[1:], stdin=subprocess.DEVNULL)\n"
+                         f"print({chr(10).join(lines)!r})\nsys.exit(done.returncode)\n", "refused.py")
 
 
 @pytest.mark.parametrize("name", FAILURES)
@@ -57,16 +68,41 @@ def test_a_task_that_failed_ends_with_the_reason_and_not_with_task_stopped(bridg
 
 
 def test_a_step_that_failed_on_the_way_does_not_cover_the_reason(bridge, tmp_path):
-    # The client lists its steps when it ends, after the reason: its fake backends refuse none,
-    # so this stand-in adds the line of a refused one.
-    real = fake_client(bridge, tmp_path)
-    client = script_client(tmp_path, "import subprocess\n"
-                           f"done = subprocess.run([{str(real)!r}] + sys.argv[1:], stdin=subprocess.DEVNULL)\n"
-                           "print('c_000000000001 ok=false stale_target')\nsys.exit(done.returncode)\n", "refused.py")
+    # Every line is still reported: for a task that ran out of turns it says what went wrong.
+    client = with_lines(bridge, tmp_path, "c_000000000001 ok=false secure_field", "log: confirm false: click OK",
+                        "log: error x")
     with MockModel(plan=[], error=FAILURES["no such model"]) as m:
         w = gemini(bridge, tmp_path, m.url, client=client)
         assert w.finish() == 1
-    assert w.texts("error") == [SAYS["no such model"]], w.events
+    assert w.texts("error") == ["c_000000000001 ok=false secure_field",
+                                "A step was declined because it needs a separate approval.", "log: error x",
+                                SAYS["no such model"]], w.events
+
+
+def test_an_error_the_task_got_past_is_still_reported(capsys):
+    from freefall_pc.activity import Activity, say_problem
+
+    class Ctx:
+        def __init__(self, **request):
+            self.state, self.request, self.stopping, self.session = {}, request, False, None
+
+    class Socket:
+        request = close = None
+
+    def errors(ctx, *events):
+        activity = Activity(Socket(), ctx)
+        for kind, data in events:
+            activity.project({"type": kind, "data": data})
+        return [json.loads(line)["kind"] for line in capsys.readouterr().out.splitlines()]
+
+    problem, reply = ("error", {"message": "One"}), ("say", {"text": "Going on"})
+    typed = Ctx()
+    assert errors(typed, problem) == []  # it waits for the client's lines
+    assert errors(typed, reply) == ["error", "reply"]
+    say_problem(typed)
+    assert capsys.readouterr().out == ""  # once
+    assert errors(Ctx(), problem, problem) == ["error"]  # the first; the second waits
+    assert errors(Ctx(live={"provider": "x"}), problem) == ["error"]  # Live says it at once
 
 
 def test_a_task_the_person_stops_still_says_it_was_stopped(bridge, tmp_path):
@@ -97,6 +133,10 @@ def test_an_unknown_error_that_echoes_the_key_never_shows_it(bridge, tmp_path):
 
 
 OTHER = ". Try again, or choose another model in Settings."
+PROXY = ("The network's proxy did not let the request through. Use another network or ask whoever runs this one, "
+         "then try again.")
+LIMITED = ("{} is limiting this key or it has no credit left. Wait a minute, then try again. "
+           "If it happens again, check the account's limit or credit.")
 
 
 @pytest.mark.parametrize("message, says", [
@@ -107,10 +147,42 @@ OTHER = ". Try again, or choose another model in Settings."
      "Ollama could not answer (HTTP 500: model requires more system memory than is available)" + OTHER),
     ("Model call failed (gemini:m): JSONDecodeError: the reply was not valid JSON (Expecting value: line 1 (char 0))",
      "Google Gemini could not answer (the reply was not valid JSON)" + OTHER),
+    # As many whole sentences as fit: the second is the one that says why, or what to do.
+    ('Model call failed (lmstudio:q): HTTP 400 from localhost: Failed to load model "q". Error: Model loading was stopped '
+     "due to insufficient system resources.",
+     'LM Studio could not answer (HTTP 400: Failed to load model "q". Error: Model loading was stopped due to '
+     "insufficient system resources)" + OTHER),
+    ("Model call failed (openrouter:m): HTTP 404 from openrouter.ai: No endpoints found that support image input",
+     "OpenRouter could not answer (HTTP 404: No endpoints found that support image input)" + OTHER),
+    ("Model call failed (openrouter:m): HTTP 404 from openrouter.ai: No endpoints found matching your data policy. "
+     "Configure it in privacy settings.",
+     "OpenRouter could not answer (HTTP 404: No endpoints found matching your data policy. Configure it in privacy "
+     "settings)" + OTHER),
+    ("Model call failed (ollama:m): the model server could not read the model's reply twice in a row, so the task "
+     "stopped (HTTP 500 from localhost: XML syntax error). Try again, or pick another model.",
+     "Ollama could not answer (the model server could not read the model's reply twice in a row, so the task "
+     "stopped)" + OTHER),
+    # The network's proxy and a certificate are not the key and not the internet connection.
+    ("Model call failed (openai:m): ProxyError: 407 Proxy Authentication Required (api.openai.com)", PROXY),
+    ("Model call failed (openai:m): ProxyError: 403 Forbidden (api.openai.com)", PROXY),
+    ("Model call failed (openai:m): ConnectError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to "
+     "get local issuer certificate (_ssl.c:1000) (api.openai.com)",
+     "The secure connection to OpenAI failed, which a company network or a wrong clock on this PC can cause. "
+     "Check the PC's date and time or use another network, then try again."),
+    # Every service by the name the app uses.
+    ("Model call failed (openrouter:m): HTTP 402 from openrouter.ai: Insufficient credits", LIMITED.format("OpenRouter")),
+    ("Model call failed (deepseek:m): HTTP 402 from api.deepseek.com: Insufficient Balance", LIMITED.format("DeepSeek")),
+    ("Model call failed (vercel:m): HTTP 429 from ai-gateway.vercel.sh: slow down", LIMITED.format("Vercel AI Gateway")),
+    ("Model call failed (openai-compatible:m): HTTP 401 from h: no", "The server you set refused the key. Paste the key "
+     "again in Settings, then try again."),
+    ("Model call failed (openai-compatible:m): ConnectError: All connection attempts failed (h)",
+     "Could not reach the server you set. Check that it is running or that this PC is online, then try again."),
+    ("Model call failed (other:m): ConnectError: All connection attempts failed (h)",
+     "Could not reach the model service. Check that it is running or that this PC is online, then try again."),
     # The brain cuts its line at 300 characters: half a sentence is not shown.
     (("Model call failed (gemini:m): HTTP 400 from g.example: " + "Bad words and " * 40)[:300],
      "Google Gemini could not answer (HTTP 400)" + OTHER),
-    ("Model call failed (the model)", "The model could not answer" + OTHER),
+    ("Model call failed (the model)", "The model service could not answer" + OTHER),
     # Codex says what to do itself.
     ("Model call failed (chatgpt:default): the Codex CLI is not signed in. Run `codex login` in Terminal.",
      "The Codex CLI is not signed in. Run `codex login` in Terminal."),

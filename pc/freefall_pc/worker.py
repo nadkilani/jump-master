@@ -14,7 +14,7 @@ from freefall.server import Hub, OWNER_APP_ROLE, OWNER_BRAIN_ROLE, listen, owner
 from freefall.server.session import MAX_MEMORY_CHARS
 
 from . import STARTED, hooks
-from .activity import Activity
+from .activity import Activity, say_problem
 from .context import TaskContext
 from .control import ControlChannel, LineReader
 from .events import log, report
@@ -146,6 +146,7 @@ async def run(req, control=None):
         return 0 if outcome != "error" else 1
     finally:
         ctx.outcome = outcome
+        say_problem(ctx)  # still there when the wait for the client timed out
         if control is not None:
             control.detach()
         await lifecycle(registry.end, ctx, outcome)
@@ -233,6 +234,7 @@ async def session(req, ctx, cfg, stop):
             _children.discard(proc.pid)
         out, err = talk.result() if talk.done() and not talk.cancelled() else (b"", b"")
         if ctx.stopping:
+            say_problem(ctx)
             report("stopped", "Stopped.")
             return "stopped"
         # A Live session: command failures were the model's to handle while it ran
@@ -240,21 +242,18 @@ async def session(req, ctx, cfg, stop):
         # it happened (features/live.py). Its end is one plain line.
         live = isinstance(req.get("live"), dict)
         said = next((s[7:] for s in err.decode(errors="replace").splitlines() if s.startswith("error: ")), None)
-        # The reason is already on screen, from a feature in full (routines.py) or from the
-        # brain. The UI's heading is the last error, so nothing after it may cover it: not the
-        # client's own "task stopped", and not a step that failed on the way.
-        explained = ctx.state.get("problem_said") or (said == CLIENT_STOPPED and ctx.state.get("brain_problem"))
         stopped = False
         for line in out.decode(errors="replace").splitlines():
             if line.startswith("stopped:"):
                 stopped = True
                 log("client " + line[:200])  # why: Esc twice, or input in the shared app
-            elif live or explained or not_a_problem(line):
+            elif live or not_a_problem(line):
                 log("client " + line[:200])
             elif line.startswith("log: confirm false"):
                 report("error", "A step was declined because it needs a separate approval.")
             elif " ok=false" in line or line.startswith(("capture:", "first capture", "log: error")):
                 report("error", line)
+        say_problem(ctx)  # after the steps: the UI's heading is the last error
         why = live_end(ctx) if live else None
         if why and not stopped:
             report("error", why)
@@ -263,7 +262,8 @@ async def session(req, ctx, cfg, stop):
             if live:
                 log("client error: " + (said or "")[:300])
                 said = live_plain(ctx, said or "")
-            if not explained:
+            # Nothing covers a reason already given, by a feature in full (routines.py) or by the brain.
+            if not (ctx.state.get("problem_said") or (said == CLIENT_STOPPED and ctx.state.get("brain_said"))):
                 report("error", said or "The Windows client could not complete this task.")
             return "error"
         elif stopped:
