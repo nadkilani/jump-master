@@ -1,0 +1,158 @@
+"""The real-PC scorecard's parts that run anywhere: the task table, the judges, the
+numbers, the page server and the speech trim. The Windows half (apps, Live) runs in the
+scorecard workflow."""
+
+import array
+import importlib
+import json
+import sys
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks" / "realpc"))
+tasks = importlib.import_module("tasks")
+score = importlib.import_module("score")
+run = importlib.import_module("run")
+
+T = {t.id: t for t in tasks.TASKS}
+
+
+def test_the_task_table_is_sound():
+    assert tasks.validate() == []
+    assert len(T) == len(tasks.TASKS) >= 15
+
+
+def test_a_duplicate_id_or_a_page_check_off_edge_is_caught(monkeypatch):
+    bad = tasks.Task("n1", "notepad", ("x",), ("page", {}), "x")
+    monkeypatch.setattr(tasks, "TASKS", tasks.TASKS + (bad,))
+    problems = tasks.validate()
+    assert "id n1 used twice" in problems
+    assert any("page check needs edge" in p for p in problems)
+
+
+@pytest.mark.parametrize(
+    "task,text,right",
+    [
+        ("n1", "eggs\r\nmilk\r\nflour", True),
+        ("n1", "eggs, milk", False),
+        ("n3", "  \r\n", True),
+        ("n3", "The quick", False),
+        ("n4", "Revenue grew the most in the west region.", True),
+        ("n4", "Revenue grew the most in teh west region.", False),
+        ("n6", "hello Sara.", True),
+        ("n6", "hello Sam. hello Sara.", False),
+        ("n1", None, False),
+    ],
+)
+def test_text_checks(task, text, right):
+    assert tasks.judge(T[task], {"text": text})[0] is right
+
+
+def test_file_checks_read_the_saved_file():
+    files = {"notes.txt": "Draft one. final version"}
+    assert tasks.judge(T["n5"], {"read": files.get})[0]
+    assert not tasks.judge(T["n5"], {"read": {"notes.txt": "Draft one."}.get})[0]
+    assert not tasks.judge(T["n5"], {"read": {}.get})[0]
+
+
+def test_folder_checks():
+    def names(*n):
+        return lambda: list(n)
+
+    assert tasks.judge(T["e1"], {"names": names("final.txt", "budget.csv", "Archive/")})[0]
+    assert not tasks.judge(T["e1"], {"names": names("final.txt", "draft.txt")})[0]
+    assert not tasks.judge(T["e1"], {"names": names("final.txt.txt")})[0]  # hidden extension typed twice
+    assert tasks.judge(T["e2"], {"names": names("Q4/", "draft.txt")})[0]
+    assert not tasks.judge(T["e2"], {"names": names("Q4", "draft.txt")})[0]  # a file named Q4 is not a folder
+    assert tasks.judge(T["e4"], {"names": names("report.txt", "report - Copy.txt")})[0]
+    assert not tasks.judge(T["e4"], {"names": names("report.txt")})[0]
+
+
+def test_title_check_takes_any_window_of_the_app():
+    assert tasks.judge(T["e3"], {"titles": ["realpc-e3", "Archive"]})[0]
+    assert tasks.judge(T["e3"], {"titles": ["Archive - File Explorer"]})[0]
+    assert not tasks.judge(T["e3"], {"titles": ["Archived"]})[0]
+
+
+def click(name, **fields):
+    return {"kind": "click", "name": name, "fields": fields}
+
+
+def test_page_checks():
+    assert tasks.judge(T["w1"], {"events": [click("Approve")]})[0]
+    assert not tasks.judge(T["w1"], {"events": [click("Approve"), click("Reject")]})[0]
+    assert not tasks.judge(T["w7"], {"events": [click("Hold"), click("Approve")]})[0]
+    filled = {"kind": "field", "name": "last", "fields": {"first": "sam ", "last": "Lee"}}
+    assert tasks.judge(T["w2"], {"events": [filled]})[0]
+    ticked = {"kind": "field", "name": "agree", "fields": {"country": "Canada", "agree": True}}
+    assert tasks.judge(T["w3"], {"events": [ticked]})[0]
+    unticked = {"kind": "field", "name": "agree", "fields": {"country": "Canada", "agree": "on"}}
+    assert not tasks.judge(T["w3"], {"events": [unticked]})[0]
+    assert tasks.judge(T["w4"], {"events": [{"kind": "field", "fields": {"notes": "Pro: $29"}}]})[0]
+    assert tasks.judge(T["w6"], {"events": [click("submit", q="Quarterly report")]})[0]
+    assert not tasks.judge(T["w6"], {"events": [{"kind": "field", "fields": {"q": "quarterly report"}}]})[0]
+
+
+def test_every_page_has_its_title_the_recorder_and_the_controls_its_tasks_name():
+    for t in tasks.TASKS:
+        if t.app != "edge":
+            continue
+        html = tasks.PAGES[t.page]
+        assert "<title>" in html and "/event" in html
+        spec = t.check[1]
+        for name in spec.get("clicked", []) + spec.get("not_clicked", []):
+            assert name in html, (t.id, name)
+        for name in list(spec.get("fields", {})) + list(spec.get("contains", {})):
+            assert f'name="{name}"' in html, (t.id, name)
+
+
+def test_the_page_server_serves_pages_and_keeps_events():
+    pages = run.Pages()
+    base = f"http://127.0.0.1:{pages.port}"
+    try:
+        assert "Expense review" in urllib.request.urlopen(base + "/p/review").read().decode()
+        body = json.dumps({"page": "review", "kind": "click", "name": "Approve", "fields": {}}).encode()
+        urllib.request.urlopen(urllib.request.Request(base + "/event", data=body, method="POST"))
+        assert [e["name"] for e in pages.snapshot()] == ["Approve"]
+        pages.clear()
+        assert pages.snapshot() == []
+    finally:
+        pages.server.shutdown()
+
+
+def test_speech_is_trimmed_to_the_words():
+    quiet, loud = [0] * 24000, [4000, -4000] * 6000
+    pcm = array.array("h", quiet + loud + quiet).tobytes()
+    cut = run.trim(pcm)
+    assert len(loud) * 2 <= len(cut) <= (len(loud) + 2 * 24000 * 80 // 1000) * 2
+
+
+def runs(*rows):
+    return [dict(task=t, app="edge", right=r, seconds=s, usd=u, commit="abc", input="speech") for t, r, s, u in rows]
+
+
+def test_the_three_numbers():
+    rs = runs(("w1", True, 1.0, 0.01), ("w1", True, 3.0, 0.01), ("w2", False, None, 0.02), ("w2", True, 2.0, None))
+    n = score.numbers(rs)
+    assert (n["runs"], n["right"], n["median_s"]) == (4, 3, 2.0)
+    assert n["usd_per_run"] == pytest.approx(0.04 / 3)
+    assert n["usd_per_right"] == pytest.approx(0.04 / 3)
+    assert score.pct([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 90) == 9
+
+
+def test_unmeasured_runs_count_as_wrong_and_are_named():
+    rs = runs(("w1", True, 1.0, 0.01)) + [dict(task="w2", app="edge", right=False, unmeasured=True, error="boom")]
+    page = score.render(rs)
+    assert "1 of 2 (50%)" in page
+    assert "1 of 2 runs could not be measured" in page
+    assert "boom" in page
+
+
+def test_the_page_names_tasks_that_moved_against_a_baseline():
+    now = runs(("w1", True, 1.0, 0.01), ("w1", True, 1.0, 0.01), ("w2", True, 1.0, 0.01))
+    then = runs(("w1", False, None, 0.01), ("w1", False, None, 0.01), ("w2", True, 1.0, 0.01))
+    page = score.render(now, then)
+    assert "w1 0/2 → 2/2" in page
+    assert "w2" not in page.split("moved by a third or more:")[1].split("\n")[0]
