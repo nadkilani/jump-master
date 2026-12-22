@@ -118,6 +118,10 @@ static class DeskProof {
         foreach(char c in flat)if(!Sign(c))b.Append(c);
         return b.ToString();
     }
+    // Digits a model grouped with ordinary spaces: "10 639 726". And the places in a number where
+    // such spaces stand.
+    static readonly Regex Spaced=new Regex(@"(?<![\w.,]|[0-9] )[1-9][0-9]{0,2}(?: [0-9]{3})+(?! ?[0-9])",RegexOptions.CultureInvariant),
+        Thousands=new Regex(@"(?<=[0-9])(?<!\.[0-9]*)(?=(?:[0-9]{3})+(?![0-9]))",RegexOptions.CultureInvariant);
     // Words that deny what stands with them. "No free plan" and "Free plan" are opposites, and so
     // is a page's "Free plan" with "No" in the next cell. Which words a denial reaches is not
     // always sure; then the value is not said to be found.
@@ -145,18 +149,21 @@ static class DeskProof {
     // number are the model's own: "$12 per user per month" for a page's "$12 user / mo"); or,
     // when it holds none, every word of it that says something. An amount given with a sign
     // ("$15", "20%") is found only with that sign; a number given bare is found with or
-    // without one. A value that denies something is found only where the page says the whole of
-    // it, and one that does not is never found in words the page denies. null when there is
-    // nothing to look for: an empty value, "not found", a bare yes or no.
+    // without one, and digits grouped with spaces are one number. A value that denies something
+    // is found only where the page says the whole of it, and one that does not is never found in
+    // words the page denies. null when there is nothing to look for: an empty value, "not
+    // found", a bare yes or no.
     public static bool? OnPage(string value,string text){
-        string v=Flat(value);
+        string joined=Spaced.Replace(value??"",m=>m.Value.Replace(' ','\u00A0')), v=Flat(joined);
         var words=v.Split(' ').Where(w=>w.Any(Char.IsDigit) || (w.Length>=3 && !Small.Contains(w))).Distinct().ToArray();
         if(words.Length==0)return null;
         if(Denial.IsMatch(value))return (" "+Said(text)+" ").IndexOf(" "+Said(value)+" ",StringComparison.Ordinal)>=0;
         // The words around a number are the model's own, so there only the number must stand undenied:
         // what a denial says to the end of its part of the sentence is left out.
         string page=" "+Flat(words.Any(w=>w.Any(Char.IsDigit))?Denied.Replace(text,"no "):Undenied(text))+" ", bare=Bare(page);
-        Func<string,bool> on=w=>(w.Any(Sign)?page:bare).IndexOf(" "+w+" ",StringComparison.Ordinal)>=0;
+        Func<string,bool> has=w=>(w.Any(Sign)?page:bare).IndexOf(" "+w+" ",StringComparison.Ordinal)>=0;
+        // A page's own spaces are not joined, so digits grouped with them are looked for as written too.
+        Func<string,bool> on=w=>has(w) || (joined!=value && has(Thousands.Replace(w," ")));
         if(on(v))return true;
         var numbers=words.Where(w=>w.Any(Char.IsDigit)).ToArray();
         return (numbers.Length>0?numbers:words).All(on);

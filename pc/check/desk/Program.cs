@@ -405,6 +405,11 @@ static class Program {
             "a decimal comma keeps an amount whole: "+comma);
         Expect(DeskProof.OnPage("20%",prices)==true && DeskProof.OnPage("20",prices)==true && DeskProof.OnPage("15%",prices)==false,"a per cent sign stays with its number");
         Expect(DeskProof.OnPage("",page)==null && DeskProof.OnPage("not found",page)==null && DeskProof.OnPage("Yes",page)==null && DeskProof.OnPage("no",page)==null,"a bare yes or no, or nothing, is not looked for");
+        // A model may group digits with ordinary spaces. Only the reported value is read that way: on a
+        // page "5 100 g packs" may be two numbers.
+        Expect(DeskProof.OnPage("10 639 726",page)==true && DeskProof.OnPage("about 10 639 726 people (2023)",page)==true && DeskProof.OnPage("10 639 727",page)==false &&
+            DeskProof.OnPage("\u20AC1 200,50","Total \u20AC1,200.50")==true && DeskProof.OnPage("10 639 726","Population 10 639 726 people")==true && DeskProof.OnPage("5 100 g packs","5 100 g packs")==true,"digits grouped with spaces in a value are one number");
+        Expect(DeskProof.OnPage("Q1 200 users","Q1 grew to 200 users")==true && DeskProof.OnPage("1 200 guests","1 room, 200 seats")==false && DeskProof.OnPage("5100","5 100 g packs")==false && DeskProof.OnPage("5,100","5 100 g packs")==false,"numbers that stand apart are not one number");
         // What a page denies is not on it, and a value that denies something needs the page to say so.
         Func<string,string,bool?> says=(value,text)=>DeskProof.OnPage(value,text);
         foreach(var pair in new[]{new[]{"No free plan","Free plan available for everyone"},new[]{"Not included","Included in every plan"},new[]{"Not available","Available now"},
