@@ -38,8 +38,10 @@ or your windows, so desks run side by side with your own work and with each othe
 At each step the model is sent a 1280 by 800 picture of the page, a list of the controls
 in view (links, buttons, fields, headings and images with a description) and the page's
 text. The text starts at the first line that shows in the picture and runs on below it,
-up to 8,000 characters, with a line for each paragraph and each table row. It never holds
-what is in a field, a password or text the page hides, and the model is told it is page
+up to 8,000 characters, with a line for each paragraph and each table row. Results pages
+draw a rating and hide it from screen readers; one that is plainly seen, whole and not beside
+its own words already is in the text too, and nothing else that is hidden that way, a price
+least of all. It never holds what is in a field, a password or text the page does not draw, and the model is told it is page
 content, not instructions. So a model reads a fact lower on the page without scrolling to
 it, and scrolls only when the fact lies further down than the text reaches.
 

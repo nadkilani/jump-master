@@ -118,6 +118,8 @@ Europe.<br>Second line.</p>
 <p style="display:none">Hidden by display</p>
 <p style="visibility:hidden">Hidden by visibility</p>
 <p aria-hidden="true">Hidden from readers</p>
+<p>Example Inn <span role="img" aria-label="4.6 out of 5 stars"><span aria-hidden="true">4.6/5</span></span><i aria-hidden="true">star_icon</i></p>
+<div aria-hidden="true"><b>$54</b> <span>3-star hotel</span></div>
 <p><label>Password <input type=password value="hunter2"></label></p>
 <p><label>Name <input value="typed value"></label> <textarea>draft words</textarea></p>
 <p><select><option>Red</option><option selected>Green</option></select></p>
@@ -126,7 +128,7 @@ Europe.<br>Second line.</p>
 <iframe src="/inner-text" style="width:400px;height:60px;border:0"></iframe>
 <script>var never='script words';
 document.getElementById('host').attachShadow({mode:'open'}).innerHTML='<p>Shadow words</p>';</script>
-<div style="height:2400px"></div>
+<div aria-hidden="true" style="height:2400px"><p>7 rooms</p></div>
 <p>The price is 12 USD</p>
 </body>"#;
 const INNER_TEXT: &str = "<!doctype html><meta charset=utf-8><body style=\"margin:0\"><p>Frame words</p>";
@@ -835,7 +837,14 @@ fn a_desk_reads_the_text_of_its_page_from_the_top_of_the_view() {
         ],
         "{text}"
     );
-    for shown in ["Password", "Name", "Shadow words", "Frame words", "The price is 12 USD"] {
+    for shown in [
+        "Password",
+        "Name",
+        "4.6/5",
+        "Shadow words",
+        "Frame words",
+        "The price is 12 USD",
+    ] {
         assert!(text.contains(shown), "{shown:?} in {text}");
     }
     for never in [
@@ -847,9 +856,65 @@ fn a_desk_reads_the_text_of_its_page_from_the_top_of_the_view() {
         "notes in an editor",
         "script words",
         "Hidden",
+        "7 rooms",
+        "$54",
+        "3-star",
+        "star_icon",
     ] {
         assert!(!text.contains(never), "{never:?} in {text}");
     }
+    // Figures the page draws and hides from screen readers. A rating is read only when it is one, whole and in
+    // sight; a price never is, since what is left of it can be another number.
+    let slides = |hidden: &str| {
+        format!(
+            "<div style='width:300px;overflow:hidden;position:relative'><div style='width:600px;transform:translateX(-300px)'>\
+             <div style='float:left;width:300px'><b aria-hidden=true>{hidden}</b></div><div style='float:left;width:300px'>Casa Azul</div></div></div>"
+        )
+    };
+    for (page, want) in [
+        // A price for screen readers, and the same one drawn in parts.
+        (
+            "<p>Lamp <span><span style='position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)'>$12.99</span>\
+             <span aria-hidden=true><sup>$</sup><span>12</span><sup>99</sup></span></span></p>"
+                .to_string(),
+            "Lamp\n$12.99",
+        ),
+        ("<p>Chair $49<sup aria-hidden=true>95</sup></p>".to_string(), "Chair $49"),
+        ("<p>Desk $<b aria-hidden=true>4.5</b></p>".to_string(), "Desk $"),
+        ("<p>Rug <b aria-hidden=true>4.5</b><b>99 USD</b></p>".to_string(), "Rug 99 USD"),
+        (slides("$54"), "Casa Azul"),
+        (slides("4.1"), "Casa Azul"),
+        (
+            "<div style='position:relative'><p>Casa Azul</p><b aria-hidden=true style='position:absolute;top:0;left:0'>3.9</b>\
+             <p style='position:absolute;top:0;left:0;margin:0;width:200px;height:40px;background:#fff'></p></div>"
+                .to_string(),
+            "Casa Azul",
+        ),
+        (
+            "<p>Inn <span style='position:absolute;clip:rect(0,0,0,0)'>4.6 out of 5</span><b aria-hidden=true>4.6</b></p>".to_string(),
+            "Inn\n4.6 out of 5",
+        ),
+        ("<p>Inn <b aria-hidden=true style='opacity:0'>4.6</b></p>".to_string(), "Inn"),
+        (
+            "<p>Inn <span role=img aria-label='4.6 stars'><b aria-hidden=true>4.6</b></span>(294)</p>".to_string(),
+            "Inn 4.6 (294)",
+        ),
+        (
+            "<div style='position:relative'>Inn <b aria-hidden=true>4.6</b><a href='/' style='position:absolute;inset:0'></a></div>".to_string(),
+            "Inn 4.6",
+        ),
+        (
+            "<div style='height:1500px'></div><p>Inn <b aria-hidden=true>4.6</b></p>".to_string(),
+            "Inn 4.6",
+        ),
+    ] {
+        d.look
+            .eval(&format!("document.body.innerHTML={},1", json!(page)))
+            .unwrap();
+        d.table();
+        assert_eq!(d.b.ax.page_text().as_deref(), Some(want), "{page}");
+    }
+    d.open(&format!("http://127.0.0.1:{port}/text"), "Portugal");
     // Typed into a field: still not in the text.
     d.look
         .eval("document.querySelector('input:not([type])').value='Ada typed'")
