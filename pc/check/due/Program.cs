@@ -170,9 +170,21 @@ static class Program {
         checks++;
     }
 
+    static void Link(){
+        const string secret="user_Zq81", link="https://canvas.example.edu/feeds/calendars/"+secret+".ics";
+        foreach(string pasted in new[]{link," "+link+"\r\n","\u201C"+link+"\u201D","webcal"+link.Substring(5)})Same(DueLinkRules.Clean(pasted),link,"what was copied");
+        Expect(DueLinkRules.Problem(link)==null && DueLinkRules.Problem("")==null && DueLinkRules.Problem(DueLinkRules.Clean(null))==null,"a link, and none");
+        Same(DueLinkRules.Site(link),"canvas.example.edu","the site");
+        Expect(DueLinkRules.Site("")=="" && DueLinkRules.Site(null)=="","no site");
+        Expect(DueLinkRules.Problem("http"+link.Substring(5)).StartsWith("This link is not secure"),"http");
+        foreach(string bad in new[]{secret,link.Substring(8),"file:///C:/"+secret,"https://me:"+secret+"@example.com/","https://","https://a.example.edu/ "+secret,link+"\u200B",link+new string('x',DueLinkRules.Longest)})
+            Expect((DueLinkRules.Problem(bad)??"").StartsWith("This is not a calendar link") && !DueLinkRules.Problem(bad).Contains(secret),"not a link: "+bad.Substring(0,Math.Min(40,bad.Length)));
+    }
+
+
     static int Main(){
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
-        Canvas();Others();Kinds();Lasting();Repeats();Hostile();
+        Canvas();Others();Kinds();Lasting();Repeats();Hostile();Link();
         if(failures>0)return 1;
         Console.WriteLine("due: "+checks+" checks passed");
         return 0;

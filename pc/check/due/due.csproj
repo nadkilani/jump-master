@@ -1,5 +1,5 @@
-<!-- The calendar reader (pc/features/CalendarFeed.cs) runs on any OS: the same C# 5 source the app
-     compiles, built for .NET 8 with the scripted cases in Program.cs.
+<!-- The calendar reader (pc/features/CalendarFeed.cs) and the rules beside it (DueLinkRules.cs) run on any OS:
+     the same C# 5 source the app compiles, built for .NET 8 with the scripted cases in Program.cs.
      pc/tests/test_due.py builds and runs it. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -15,6 +15,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)../../features/CalendarFeed.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/DueLinkRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/KeyRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />
   </ItemGroup>
 </Project>

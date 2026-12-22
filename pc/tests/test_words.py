@@ -44,6 +44,8 @@ PROPER = {
     "Local", "Add",
     # The app the home screen's first example request names (App.cs TryOne)
     "Notepad",
+    # The course site whose calendar link Due this week reads, and the menu and the button on it
+    "Canvas", "Calendar", "Feed",
     # The browsers a desk can run in (features/Desks.cs)
     "Microsoft", "Edge", "Chrome",
 }
