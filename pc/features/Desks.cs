@@ -1635,6 +1635,11 @@ partial class Desktop {
         DeskExpect(asked.Check=="127.0.0.1" && asked.CheckUrl==server.Url+"/gate" && asked.Browser!=null && asked.Browser.Running && asked.Worker==null && DeskTable().Count==1,"a desk that waits at a check lost its browser, or reports something from there: "+asked.Check+" "+asked.CheckUrl);
         DeskExpect(DeskStateWords(asked).StartsWith("127.0.0.1 wants to check that you are a person.") && asked.Ask.IsVisible && asked.Ask.Text.Contains("Some sites do not allow automated tools") &&
             asked.Actions.Children.OfType<Button>().Select(b=>(string)b.Content).SequenceEqual(new[]{"Open in my browser","Take over","Hand back","Close desk"}),"a desk at a check does not say so and offer its choices: "+asked.Ask.Text);
+        // The window comes to the choices by itself, as they can be below its edge.
+        DeskExpect(await DeskUntil(()=>asked.Called,5000),"nobody was taken to a desk at a check");
+        await Settle();
+        double choices=asked.Actions.TransformToAncestor(deskList).Transform(new Point(0,asked.Actions.ActualHeight)).Y;
+        DeskExpect(choices<=deskList.ViewportHeight+1 && choices>0,"the choices of a desk at a check are out of sight: "+choices+" of "+deskList.ViewportHeight);
         Look("desks-check",deskWindow,0,false,new FrameworkElement[]{deskStopAll});
         // Handed back while it still looks like one: the desk says so and stays with the person, and its model gets no turn.
         int before=server.Asked, was=asked.Run;

@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       runs:
-        description: Runs per task. Each is a short paid Live session, so with all 18 tasks 1 is about 18 sessions and 3 about 54
+        description: Runs per task. Each is a short paid Live session, so with all 24 tasks 1 is about 24 sessions and 3 about 72
         type: choice
         options: ["1", "2", "3"]
         default: "1"
