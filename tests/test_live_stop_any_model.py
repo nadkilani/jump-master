@@ -12,6 +12,7 @@ from freefall.capture.ring import FrameRing
 from freefall.clock import SessionClock
 from freefall.live.agent import BARGED_IN, LiveAgent
 from freefall.live.base import LiveEvent
+from freefall.live.resolve import Resolver
 from freefall.live.fake import FakeLiveBackend
 from freefall.types import Frame
 
@@ -151,6 +152,7 @@ def test_the_server_ending_its_own_voice_leaves_a_running_act_alone():
     a, ran, _ = agent()
 
     async def run():
+        await a._on_event(LiveEvent("activity", active=True))  # this service reports speech itself
         await start_act(a)
         await a._on_event(LiveEvent("interrupted"))
         await asyncio.sleep(0.4)
@@ -158,3 +160,32 @@ def test_the_server_ending_its_own_voice_leaves_a_running_act_alone():
     asyncio.run(run())
     assert 'click @"Save"' in ran
     assert a._reply.await_args.args[1]["ok"] is True
+
+
+def test_interrupted_stops_the_act_when_the_service_never_reports_speech():
+    a, ran, _ = agent()
+
+    async def run():
+        await start_act(a)
+        await a._on_event(LiveEvent("interrupted"))
+        await asyncio.sleep(0.4)
+
+    asyncio.run(run())
+    assert 'click @"Save"' not in ran and len(ran) <= 2, ran
+    assert a._reply.await_args.args[1] == {"ok": False, "error": BARGED_IN}
+
+
+def test_a_control_named_by_role_is_refused_when_a_dialog_covers_it():
+    a, _, _ = agent()
+    save = {"role": "button", "title": "Save", "x": 100, "y": 95, "w": 100, "h": 30}
+    over = {"role": "button", "title": "Delete all", "x": 90, "y": 90, "w": 120, "h": 40, "layer": "dialog"}
+
+    async def query():
+        return [over, save]
+
+    async def run():
+        a.resolver = Resolver(query, None, lambda: None)
+        return await a._described("button 'Save'")
+
+    found, error = asyncio.run(run())
+    assert found is None and "covered" in error

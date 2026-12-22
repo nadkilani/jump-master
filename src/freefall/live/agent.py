@@ -1751,6 +1751,7 @@ class LiveAgent:
             self.metrics.speech_events.append((s.clock.now(), ev.active))
             self.trace.append({"t": round(s.clock.now(), 3), "vad": "start" if ev.active else "end"})
             if ev.active:
+                self._speech_reported = True
                 self._drop_voice(talking=True)
                 self.user_inputs += 1
                 if getattr(self, "_call_turn_ended", False):
@@ -1769,6 +1770,10 @@ class LiveAgent:
         elif ev.kind == "interrupted":
             # Discard the partial reply before either turn_complete or the next reply arrives.
             self._drop_voice(talking=True)
+            if not getattr(self, "_speech_reported", False):
+                # This service never says when the user starts talking, so
+                # this is the only sign that they talked over a running act.
+                await self._barge_in()
             self.agent_text = ""
             self._turn_calls = 0
             self.playing_until = NOT_PLAYING
@@ -2243,13 +2248,17 @@ class LiveAgent:
         rn = role_and_name(desc)
         if rn is not None:
             t0 = time.perf_counter()
-            c = by_role_and_name(*rn, await r.current() or [])
+            shown = await r.current() or []
+            c = by_role_and_name(*rn, shown)
             if c is None and r.hidden():
                 c = by_role_and_name(*rn, r.hidden())
             if c is not None and c.get("side"):
                 return await self._hidden_target(c, f"{rn[0]} {quote(rn[1][:60])}", reveal, t0)
             if c is not None:
-                x, y = centre(c)
+                pt = clear_point(c, shown)
+                if pt is None:
+                    return None, f"{rn[0]} {quote(rn[1][:60])} is covered by another control on screen"
+                x, y = pt
                 f = Found(x, y, f"{rn[0]} {quote(rn[1][:60])}", "list", (time.perf_counter() - t0) * 1000, 1.0)
                 f.role = c.get("role", "")
                 f.rect = rect_of(c)

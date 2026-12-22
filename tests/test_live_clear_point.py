@@ -100,3 +100,11 @@ def test_live_agent_numbered_uses_clear_point_and_abstains_when_covered():
         assert blocked is None and berr is not None and "covered" in berr
 
     asyncio.run(go())
+
+
+def test_a_moved_click_never_lands_on_a_button_inside_the_row():
+    row = {"role": "AXRow", "title": "Report", "x": 0, "y": 0, "w": 400, "h": 40}
+    undo = _btn("Undo", 0, 0, 280, 40, layer="popover")
+    delete = _btn("Delete", 300, 0, 90, 40)
+    x, _ = clear_point(row, [row, undo, delete])
+    assert 280 <= x < 300

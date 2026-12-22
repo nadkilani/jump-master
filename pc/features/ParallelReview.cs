@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -91,7 +92,11 @@ partial class Desktop {
         Ui.Paint(view, Window.ForegroundProperty, Token.Ink);
         view.SetResourceReference(Window.FontFamilyProperty, "FontSans");
         view.FontSize = Theme.SizeBody;
-        view.SourceInitialized += delegate { Chrome(view); };
+        view.SourceInitialized += delegate {
+            Chrome(view);
+            // The two files are for the person, not for a task that shares the display.
+            if (!Demo) SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle, 0x11);
+        };
 
         var panel = new ParallelReviewPanel(this, view);
         view.Content = panel;

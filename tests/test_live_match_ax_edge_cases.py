@@ -99,3 +99,19 @@ def test_typographic_punctuation_accents_and_full_names_still_match():
     assert match_ax("Télécharger", [b("Télécharger", 900, side="below")]) is not None
     assert match_ax("The One", [b("One"), b("The One", 50)])[0]["y"] == 50
     assert match_ax("Text Field", [b("", role="field"), b("Text Field", 50, "field")])[0]["y"] == 50
+
+
+def test_a_whole_name_never_beats_the_control_it_labels_or_an_open_dialog():
+    def c(title, role, y=10, **k):
+        return dict(role=role, title=title, x=10, y=y, w=80, h=20, **k)
+
+    field = c("Email (required)", "field", 40)
+    assert match_ax("Email", [c("Email", "text"), field])[0] is field
+    save = c("Save (Ctrl+S)", "button", 40)
+    assert match_ax("Save", [c("Save", "text"), save])[0] is save
+    links = [c("Result one", "link", 40), c("Result two", "link", 80)]
+    assert match_ax("second result", [c("Second result", "text"), *links])[0] is links[1]
+    asked = c("Delete file", "button", 80, layer="dialog")
+    assert match_ax("Delete", [c("Delete", "button"), asked])[0] is asked
+    here = c("Reports 2026", "row", 40)
+    assert match_ax("Reports", [here, c("Reports", "row", 900, side="below")])[0] is here

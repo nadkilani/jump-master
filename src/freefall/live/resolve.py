@@ -286,12 +286,22 @@ def _literal_control(
 def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tuple[dict, float] | None:
     """Best AX candidate for a description, with ordinals ("second result")."""
     target = target.translate(_PLAIN)
-    whole = " ".join(unicodedata.normalize("NFC", target.casefold()).split())
-    named = [c for c in candidates if whole and _title(c) == whole and c.get("w", 1) > 0 and c.get("h", 1) > 0]
-    named = [c for c in named if not c.get("side")] or named
-    if len(named) == 1 and threshold <= 1:
-        return named[0], 1.0
     content, roles, ordinal = _target_words(target)
+    whole = " ".join(unicodedata.normalize("NFC", target.casefold()).split())
+    named = [
+        c
+        for c in candidates
+        if whole and _title(c) == whole and c.get("w", 1) > 0 and c.get("h", 1) > 0 and not c.get("side")
+    ]
+    # One control with exactly this name. Never a caption, and never one
+    # behind an open menu or dialog that has something close to the name.
+    if (
+        len(named) == 1
+        and threshold <= 1
+        and named[0].get("role") in INTERACTIVE - STATIC_TEXT
+        and (named[0].get("layer") or not any(o.get("layer") and score_candidate(content, roles, o) for o in candidates))
+    ):
+        return named[0], 1.0
     if ordinal is not None and not content and re.search(r"[^\w\s.,!?]", target):
         # A role and a position alone cannot identify a symbol. Leave
         # ordinal descriptions with unhandled labels to the next resolver.
@@ -708,6 +718,7 @@ def clear_point(
     c_name = " ".join(element_name(c).lower().split())
     occluders: list[tuple[int, int, int, int]] = []
     on_top: list[tuple[int, int, int, int]] = []
+    inside: list[tuple[int, int, int, int]] = []  # a row's own buttons: never moved onto
     for o in elements:
         if o is c or not isinstance(o, dict) or o.get("side"):
             continue
@@ -731,12 +742,15 @@ def clear_point(
             continue
         o_contains_c = ox <= tx and oy <= ty and ox + ow >= tx + tw and oy + oh >= ty + th
         c_contains_o = tx <= ox and ty <= oy and tx + tw >= ox + ow and ty + th >= oy + oh
-        if not o_contains_c and not c_contains_o:
+        if c_contains_o:
+            inside.append(or_)
+        elif not o_contains_c:
             occluders.append(or_)
 
     if not occluders or not any(ox <= cx < ox + ow and oy <= cy < oy + oh for ox, oy, ow, oh in occluders):
         return cx, cy
 
+    taken = occluders + inside
     blocked = any(ox <= cx < ox + ow and oy <= cy < oy + oh for ox, oy, ow, oh in on_top)
     fallback = None if blocked else (cx, cy)
     if tw < min_side or th < min_side:
@@ -758,7 +772,7 @@ def clear_point(
         cur = [0] * cols
         for col in range(cols):
             px = tx + col * step + half
-            if any(ox <= px < ox + ow and oy <= py < oy + oh for ox, oy, ow, oh in occluders):
+            if any(ox <= px < ox + ow and oy <= py < oy + oh for ox, oy, ow, oh in taken):
                 continue
             val = 1 if row == 0 or col == 0 else 1 + min(prev[col], cur[col - 1], prev[col - 1])
             cur[col] = val
