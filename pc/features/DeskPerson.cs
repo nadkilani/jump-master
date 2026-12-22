@@ -85,7 +85,7 @@ function holder(e){
 var ANSWER=/^(cf-turnstile|g-recaptcha|h-captcha)-response$/,boxes=[];
 function service(e){
   if(boxes.indexOf(e)>=0)return true;
-  if(e.tagName!=='IFRAME')return e.id==='px-captcha'||e.id==='challenge-form'||e.id==='challenge-stage';
+  if(e.tagName!=='IFRAME')return e.id==='px-captcha'||e.id==='challenge-form'||e.id==='challenge-stage'||/(^|\s)geetest_/.test(e.getAttribute('class')||'');
   var u;try{u=new URL(e.src);}catch(z){return false;}
   return (SERVICE.test(u.hostname)||(/(^|\.)(google\.com|recaptcha\.net)$/.test(u.hostname)&&u.pathname.indexOf('/recaptcha/')===0))&&!e.closest('.grecaptcha-badge');
 }
@@ -167,6 +167,7 @@ else if(length<1500&&(bare||blocked||(fields<3&&TYPE.test(first)))){
   var asks=PLAINLY.test(first)||ASKS.test(d.title)||ASKS.test(text.slice(0,1500));
   if((asks&&(frame||blocked||odd))||((frame||other)&&(blocked||odd)))kind=1;
   else if(length<600&&(TYPE.test(first)||PLAINLY.test(first)))kind=1;
+  else if(!fields&&length<600&&status===405)kind=1;
   else if(!fields&&length<600&&(status===403||status===429))kind=2;
   else if(!fields&&length<200&&frame)kind=settled?1:3;
   else if(!fields&&(asks||(odd&&length<600)))kind=3;

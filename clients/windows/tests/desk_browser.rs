@@ -140,6 +140,7 @@ const ASKED: &str = r#"<!doctype html><meta charset=utf-8><title>Rates</title><b
 <button id=go style="position:absolute;left:100px;top:100px;width:200px;height:60px">Show</button>
 <div style="position:absolute;left:100px;top:300px;width:300px;height:80px"><iframe src="https://www.google.com/recaptcha/api2/anchor?k=x" width=300 height=74></iframe></div>
 <div id=w style="position:absolute;left:100px;top:450px;width:300px;height:65px"></div>
+<div class="geetest_slider" style="position:absolute;left:100px;top:550px;width:300px;height:60px;background:#ddd"></div>
 <script>
 var h=document.createElement('div');h.attachShadow({mode:'closed'}).innerHTML='<div style="height:65px;background:#ccc"></div>';
 h.insertAdjacentHTML('beforeend','<input type=hidden name=cf-turnstile-response>');w.append(h);
@@ -993,8 +994,8 @@ fn no_input_of_a_desk_reaches_a_check_for_a_person() {
     let up = || PlannedEvent::MouseUp { button: Button::Left };
     let typed = || PlannedEvent::Unicode { text: "Ada".into() };
 
-    // The form works. The boxes on it are a check's own, one known by its frame and one, closed to
-    // scripts, by the field for its answer: a pointer may pass, a press may not.
+    // The form works. The boxes on it are a check's own, one known by its frame, one, closed to
+    // scripts, by the field for its answer and one by its class: a pointer may pass, a press may not.
     let owner = d.owner;
     d.b.input
         .post(
@@ -1003,7 +1004,7 @@ fn no_input_of_a_desk_reaches_a_check_for_a_person() {
             Some(owner),
         )
         .unwrap();
-    for y in [340.0, 480.0] {
+    for y in [340.0, 480.0, 580.0] {
         d.b.input.post(&[at(200.0, y)], Mode::Background, Some(owner)).unwrap();
         held(
             d.b.input.post(&[down(), up()], Mode::Background, Some(owner)),

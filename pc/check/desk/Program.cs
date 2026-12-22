@@ -349,6 +349,8 @@ static class Program {
         new object[]{"a plain refusal",403,"<title>Access denied</title><p>You don't have permission to see this page.</p>",DeskPerson.Kind.Refused},
         new object[]{"too many requests",429,"<p>Too many requests</p>",DeskPerson.Kind.Refused},
         new object[]{"a check answered 405",405,"<title>Human Verification</title><p>Let's confirm you are human</p><button>Begin</button>",DeskPerson.Kind.Check},
+        new object[]{"a check answered 405 in another language",405,"<title>shop.example</title><p>Lassen Sie uns das kurz bestätigen</p><button>Beginnen</button>",DeskPerson.Kind.Check},
+        new object[]{"a slider that is no frame",200,"<title>shop.example</title><div class='geetest_holder geetest_wind' style='width:320px;height:300px;background:#ddd'>Slide to finish</div>",DeskPerson.Kind.Check},
         new object[]{"a check answered 202",202,"<p>One more step</p><iframe src='https://x.token.awswaf.com/captcha' width=300 height=80></iframe>",DeskPerson.Kind.Check},
         new object[]{"a check with a box of its own and no refusal",200,"<title>One moment</title><p>Verify that you are a human</p><button>I am here</button>",DeskPerson.Kind.Check},
         new object[]{"a puzzle open over a form",200,"<title>Contact us</title><input placeholder=Name><p>"+String.Join(" ",Enumerable.Repeat("Example Inn, 54 a night.",120))+"</p><iframe src='https://www.google.com/recaptcha/api2/bframe?k=x' style='position:fixed;left:300px;top:100px;width:400px;height:580px'></iframe>",DeskPerson.Kind.Check},

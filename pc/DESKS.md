@@ -218,7 +218,8 @@ model is missing. The companion does not offer it.
   window, its browser would have to close and start again on the same profile, which loses the
   page as it stands and any cookie kept only until the browser closes. That is not built.
 - **A check the app does not know.** The model is told to stop there and say so, which calls you
-  too. A check in words the app does not know is left to that.
+  too. A check in words the app does not know is left to that: letters to type on a sign-up form
+  (Wikipedia's), or a page in another language that the site did not refuse.
 - **A frame of another site is taken for a check when it is most of the page.** The app cannot read
   such a frame. On a page with under 200 characters of its own, or one the site refused, it stops
   the desk and calls you. PDFs, Google, Bing and OpenStreetMap maps, Google and Office document
