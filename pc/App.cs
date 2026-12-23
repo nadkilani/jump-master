@@ -595,7 +595,7 @@ partial class Desktop {
         var text=Ui.Text(disclosure,Theme.Body,Token.Ink);text.TextWrapping=TextWrapping.Wrap;text.TextTrimming=TextTrimming.None;text.Margin=Theme.Above;
         stack.Children.Add(text);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
-        var cancel=Ui.Secondary(paused?"Stay paused":"Don't start",paused?"Stay paused":"Don't start this task",delegate{review.DialogResult=false;});
+        var cancel=Ui.Secondary(paused?"Stay paused":"Don\u2019t start",paused?"Stay paused":"Don\u2019t start this task",delegate{review.DialogResult=false;});
         cancel.IsCancel=true;cancel.IsDefault=true;cancel.Margin=Theme.After;
         accept=Ui.Primary(allow,allow,delegate{review.DialogResult=true;});
         buttons.Children.Add(cancel);buttons.Children.Add(accept);
