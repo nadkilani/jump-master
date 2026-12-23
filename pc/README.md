@@ -501,7 +501,7 @@ The preview uses its own instance and stores desktop settings in `%LOCALAPPDATA%
 
 ## Jump Master workspace preview
 
-Open **Workspace** at the top of the window while no task is running. The preview is for local documents. It never starts a model, watches another window or opens a microphone on its own.
+Open **Workspace** at the top of the window while no task is running. The preview is for local documents. It never starts a model, watches another window or opens a microphone on its own. The page opens with your notes and the commands most people use. **More**, in the list and above the note, shows the others named below. With no key saved, Workspace appears at the top only if notes are saved on this PC.
 
 Press **Ctrl + S** to save a note or **Ctrl + N** for a new one. **Unsaved edits** appears beside the save button as you type. When you switch drafts or close the workspace, choose **Save note**, **Discard edits** or **Keep editing**. If you cancel a version review or saving fails, your draft stays open.
 

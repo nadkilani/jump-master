@@ -341,6 +341,9 @@ partial class Desktop {
         if(PlaybookButton!=null)PlaybookButton.Visibility=Show(cfg.Vendor==7 || teaching || replaying);
         if(deskButton!=null)deskButton.Visibility=Show(!OfflineStart);   // features/Desks.cs
         if(Go==null)return;
+        // The first screen has no other pages in its header, unless notes were saved here before.
+        AskLocal.Visibility=Show(!OfflineStart);
+        WorkspaceButton.Visibility=Show(!OfflineStart || File.Exists(Path.Combine(Folder,"workspace.dat")));
         // Live from the moment the microphone opens (a start still waiting on the first-time
         // dialog is not Live yet); Go ends a start under way either way (Go.Click).
         bool liveNow=liveOn, task=Busy || paused || taskLive || previewCancel!=null, stop=liveNow || task;

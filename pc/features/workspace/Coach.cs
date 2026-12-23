@@ -55,7 +55,7 @@ partial class Desktop {
             check.Margin=Theme.After;
             check.ToolTip="Check this note on this PC until the workspace closes";
             check.VerticalAlignment=VerticalAlignment.Center;
-            actions.Children.Add(check);
+            moreActions.Children.Add(check);
             InitCoachPanel(check);
         }
     }

@@ -89,7 +89,7 @@ partial class Desktop {
 
     // Nothing under the field until there is something to say: the first screen stays one action.
     const string KeyIdle="";
-    const int FirstRunWords=33, FirstRunControls=7;   // the whole window, header included
+    const int FirstRunWords=31, FirstRunControls=7;   // the whole window, header included
     // Beside Get a free key: before the press, and from the press on (the browser opened). The
     // last sentence is true because TakeCopiedKey reads a copied Gemini key when the window
     // comes back to the front. Under the field after the press: only what the line beside it does not say.
@@ -312,7 +312,7 @@ partial class Desktop {
             // One filled action: no footer, no demo, one quiet link, one thing that needs no key, a short screen.
             Restore();
             await Settle();
-            if(Foot.IsVisible || TryFirst.IsVisible || ExamplesTitle.IsVisible || KeyStatus.IsVisible || !TrySecond.IsVisible || (string)TrySecond.Content!="Use another service")
+            if(AskLocal.IsVisible || Foot.IsVisible || TryFirst.IsVisible || ExamplesTitle.IsVisible || KeyStatus.IsVisible || !TrySecond.IsVisible || (string)TrySecond.Content!="Use another service")
                 throw new Exception("First key: the first screen shows more than one action");
             if(!NoKeyFirst.IsVisible || (string)NoKeyFirst.Content!=Quoted(NoKeyTask) || TidyRules.Match(NoKeyTask)==null || GapBelow(TrySecond,NoKeyFirst)<0 ||
                 NoKeyFirst.TranslatePoint(new Point(0,NoKeyFirst.ActualHeight),Home).Y>Home.ActualHeight+0.5)throw new Exception("First key: what works without a key is missing or cut off");
@@ -410,6 +410,7 @@ partial class Desktop {
             if(cfg.Keys[VendorGemini]!=good || cfg.Vendor!=VendorGemini || !LiveReady || OfflineStart)throw new Exception("First key: the key was not saved");
             if(Headline.Text!=KeyReady || !TryFirst.IsVisible)throw new Exception("First key: the home screen does not say that it is ready: "+Headline.Text);
             await Settle();Snapshot(Theme.Look+"-"+Theme.Current.Name+"-home-ready");
+            if(!AskLocal.IsVisible || !WorkspaceButton.IsVisible)throw new Exception("First key: the other pages do not come back after a key");
             Add("Issue","Something");await Settle();
             if(Headline.Text==KeyReady)throw new Exception("First key: Ready stands over a problem");
             Back();

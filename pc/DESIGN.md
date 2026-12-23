@@ -259,6 +259,11 @@ folders". The screen's budget goes from 25 to 33 words and from 6 to 7 controls 
 says "Ready." once. Rejected: counting the files in Downloads unasked, which would surprise people the wrong way, and
 a tour. Not seen on a real PC yet.
 
+**23 December 2026. A quieter workspace.** The page showed 20 commands at once, and its top row wrapped. Picked: notes,
+three pages and three commands, with "More" in both places for the rest. Nothing was removed. The first screen no longer
+shows Ask and Workspace, unless notes were saved here before. Rejected: a second menu bar, and dropping commands nobody
+has said they do not use. Not seen on a real PC yet.
+
 **23 December 2026. Windows as high as what they say.** Lists opened at a fixed height with the button at the foot of an
 empty page. Picked: they open as high as their rows, up to the old height, and scroll beyond it (`FitPage.cs`). A list
 that grows while it is open makes room once, and never undoes a size the person chose. A long group of files shows its
