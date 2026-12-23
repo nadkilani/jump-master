@@ -444,6 +444,11 @@ sections sit right after their parent in order, behind More settings. Updates lo
 switch: Jump Master checks once a day for everyone, and Check for updates still checks at
 once.
 
+**23 December 2026. What was sent.** Picked: a quiet link beside Save report, which opens the pictures
+and words of the last task, request by request, as they went. People who will not use such an app name
+what it sees as the reason, so it shows the thing itself, not a promise. Rejected: a count or a summary, which
+cannot be checked, and keeping it on disk. Not seen on a real PC yet.
+
 ## 10. Windows testing
 
 The development preview passed the desktop self-check and two-window practice check

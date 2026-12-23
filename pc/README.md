@@ -97,6 +97,16 @@ After a task finishes or fails, the home screen shows how long it took on one li
 
 A Live session has a report too, offered after **Stop**. It lists the session in order, with the seconds from the start: what was heard and said, each action the model asked for, whether it worked, the notes the app sent the model, waits and spoken stops. By default the words are left out. With the box ticked it has what was heard and said, the steps in full and what each numbered element on screen was.
 
+### What was sent
+
+After a typed task with a model, **What was sent** under the activity shows what left your PC for the model service: each picture and the words of each request, as they were sent. Passwords and hidden apps are already blacked out in the pictures, as they were when they went. Use it to see whether something you did not want to share was on the screen.
+
+- It is held in memory only, for the last task. It is gone when the next task starts, when you clear the activity and when Jump Master closes. Nothing is saved or uploaded. The newest 40 pictures are kept.
+- A stopped task has it too.
+- Words that went with an earlier request of the task are shown once. A picture that went again is named, not repeated.
+- It does not cover Live voice, desks or the Workspace. When a second model can check steps, as it does with an OpenAI key by default, or a pointer server is set, the window says that what went there is not shown.
+- A request that the service did not take is listed too, and one that was sent again is listed once. With the ChatGPT plan, the Codex CLI may add words of its own that Jump Master does not see.
+
 ### Test log
 
 Turn on **Keep a test log** in Settings to record how Jump Master works on your PC. While it is on, the home screen says "Test log on", and each task, Live session and desks run is written in full to `Documents\Jump Master\Test log`, with one line for each in `events.jsonl`. Screenshots, audio, password fields and likely keys are left out. **Pack test log** makes one zip next to the folder and shows it in File Explorer, ready to send with a bug report. **Delete test log** removes the folder's files. Nothing is uploaded.
