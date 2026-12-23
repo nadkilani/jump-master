@@ -16,12 +16,9 @@ at 140 s, and the brain's own limit was 120 s. Now:
   out of the way) and its turn budget is 3 turns per minute of allowance (6
   for 2 minutes, the old default), raised by the same amount on Continue.
 - The native client gets no limit of its own (`--seconds` NO_LIMIT_S).
-- A Live session (features/live.py) has no time limit, as in the original (the app ends a quiet one, features/LiveRest.cs):
+- A Live session (features/live.py) has no time limit, as in the original:
   this feature leaves it alone. A task Live hands to the planner keeps the
   allowance as the brain's own per-task limit.
-
-While a step waits for the person's OK (`waiting`, features/review.py) the time stands still: reading a review takes
-nothing from the task.
 
 Everything else that ends a task ends it at once as before: Stop, Esc twice,
 a closed UI, a lost approval, a takeover. The UI also stops the task when
@@ -33,7 +30,6 @@ worker to UI  `time_left`  `seconds` left (while holding: left to choose Continu
 UI to worker  `time_continue`
 """
 import asyncio
-import contextlib
 import math
 import time
 
@@ -91,28 +87,10 @@ def can_continue(s):
     return True
 
 
-@contextlib.contextmanager
-def waiting(ctx):
-    """The person is asked: the task's time stands still until they answered."""
-    s = _state(ctx)
-    if s.get("watch") is None:
-        yield
-        return
-    began = s["waiting"] = now()
-    try:
-        yield
-    finally:
-        s["waiting"] = None
-        s["deadline"] += now() - began
-        s["waited"] += now() - began
-        if not ctx.stopping and not s["ended"]:
-            _report(ctx, "holding" if s["holding"] else "warning" if s["warned"] else "running")
-
-
 def _report(ctx, state, **extra):
     s = _state(ctx)
     # While holding, the seconds left are those of the grace for Continue.
-    left = max(0, round(s["deadline"] - (s["waiting"] or now()) + (GRACE_S if state == "holding" else 0)))
+    left = max(0, round(s["deadline"] - now() + (GRACE_S if state == "holding" else 0)))
     ctx.emit("time_left", extra.pop("text", ""), seconds=left, state=state, can_continue=can_continue(s),
              limit=s["allowance"], **extra)
 
@@ -123,7 +101,7 @@ def start(ctx):
         return  # features/live.py: no session limit
     s = _state(ctx)
     s.update(allowance=allowance(ctx.request), warned=False, holding=False, held=[],
-             actions={}, ran=[], ended=False, watch=None, waiting=None, waited=0.0)
+             actions={}, ran=[], ended=False, watch=None)
     ctx.client_seconds = NO_LIMIT_S
     ctx.worker_seconds = None  # this feature's clock stops the task
     ctx.on_stop(lambda: s["watch"] is not None and s["watch"].cancel())
@@ -144,9 +122,6 @@ def connected(ctx, event):
 async def _watch(ctx):
     s = _state(ctx)
     while not ctx.stopping:
-        if s["waiting"]:
-            await asyncio.sleep(0.1)
-            continue
         left = s["deadline"] - now()
         if not s["warned"] and left <= WARN_S:
             s["warned"] = True
@@ -168,7 +143,7 @@ def _time_up(ctx):
     dropped = len(s["held"])
     s["held"].clear()
     ran = s["ran"]
-    minutes = round((now() - s["start"] - s["waited"]) / 60)
+    minutes = round((now() - s["start"]) / 60)
     text = "Time limit reached after " + str(minutes) + (" minute" if minutes == 1 else " minutes") + ". "
     if ran:
         text += (str(len(ran)) + (" step ran" if len(ran) == 1 else " steps ran") + ": " + "; ".join(ran[-MAX_STEPS:]) +

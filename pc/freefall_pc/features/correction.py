@@ -106,7 +106,7 @@ def follow_up(goal, corrections, done, uncertain, not_started):
     """The changed task: the goal and every correction together, and what already ran, as text for the model."""
     said = corrections[-1] if len(corrections) == 1 else "\n".join(
         f"{n}. {c}" for n, c in enumerate(corrections, 1))
-    parts = [goal, "",
+    parts = [goal[:1500], "",
              ("My change while you were working: " if len(corrections) == 1 else
               "My changes while you were working, in order (the last one counts most):\n") + said,
              "Keep the goal above, changed only as I said. Do only the work that is still needed."]
@@ -328,8 +328,7 @@ def correct(ctx, msg):
     elif q["waiting"] or q["open"]:
         _refuse(ctx, token, "Jump Master is waiting for your answer. Send it as the answer.")
     elif review._pending:
-        _refuse(ctx, token, "Jump Master is about to ask you about a step. Answer that first."
-                if review._unseen else "Answer the review first.")
+        _refuse(ctx, token, "Answer the review first.")
     else:
         _freeze(ctx, token, text)
 

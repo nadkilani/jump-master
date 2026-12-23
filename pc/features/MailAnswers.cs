@@ -70,17 +70,20 @@ partial class Desktop {
         var rows=(list as IEnumerable??new object[0]).OfType<Dictionary<string,object>>().ToList();
         int read=MailCount(data,"read");
         var gaps=MailRules.Gaps(Flag(data,"partial"),MailCount(data,"dropped"),Flag(data,"unclear"),Flag(data,"aimed"));
-        var view=mailWindow=new Window{Title="What needs an answer",Width=Theme.PageWidth,
-            MinWidth=Theme.PracticeWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);FitPage(view);
+        var view=mailWindow=new Window{Title="What needs an answer",Width=Theme.PageWidth,Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
+            MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
+        DeskStyle(view);
         // No screen capture holds the list either, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Closed+=delegate{if(mailWindow==view)mailWindow=null;};
         var pane=new DockPanel{Margin=Theme.WindowPad};
         var head=new StackPanel();DeskDock(pane,head,Theme.Below);
         head.Children.Add(Ui.Text("What needs an answer",Theme.SayLarge,Token.Ink));
-        head.Children.Add(DeskGap(Ui.FactLine(mailFrom,read+(read==1?" message":" messages")+" on the screen","Read at "+DateTime.Now.ToString("t")),Theme.NoteGap));
-        foreach(string line in new[]{"Older messages were not read, and no mail was opened."}.Concat(gaps))head.Children.Add(Ui.Note(line));
+        head.Children.Add(DeskGap(Ui.FactLine(mailFrom,"Read at "+DateTime.Now.ToString("t")),Theme.NoteGap));
+        string count="Read "+read+(read==1?" message that was":" messages that were")+" on the screen. Older ones were not read, and no mail was opened.";
+        foreach(string line in new[]{count}.Concat(gaps)){
+            var says=DueText(Theme.Body);says.Text=line;head.Children.Add(DeskGap(says,Theme.NoteGap));
+        }
         var body=new StackPanel();
         if(rows.Count>0){
             var foot=Ui.Note("Chosen by "+mailBy+". The words are from your mail list. Read the mail before you answer.");
@@ -126,7 +129,7 @@ partial class Desktop {
             await show("{\"who\":\"Jane\",\"text\":\"Jane: 3:04 PM, can you confirm the room? (cut)\"},{\"who\":\"\",\"text\":\"Please sign at https://sign.example.test today\"}",
                 ",\"partial\":true,\"dropped\":1,\"unclear\":false,\"aimed\":true");
             string all=says();
-            foreach(string part in new[]{"14 messages on the screen","Older messages were not read","Part of the list","named 1 message that is not","seems to give orders to an assistant",
+            foreach(string part in new[]{"Read 14 messages that were on the screen. Older ones were not read","Part of the list","named 1 message that is not","seems to give orders to an assistant",
                 " | Jane | ","Jane: 3:04 PM, can you confirm the room? (cut)","Please sign at https://sign.example.test today","Chosen by OpenAI. The words are from your mail list."})
                 if(!all.Contains(part))throw new Exception("The mail list does not say \""+part+"\": "+all);
             if(FindAll<Button>(mailWindow).Any(b=>b.IsVisible) || FindAll<TextBlock>(mailWindow).Any(t=>t.Inlines.OfType<System.Windows.Documents.Hyperlink>().Any()))

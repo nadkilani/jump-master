@@ -151,7 +151,6 @@ partial class Desktop {
         if(Busy || WorkspaceHolds(delegate{VideoRun(spec,task);}))return;
         // A search needs the video's own app. With the whole desktop or no app chosen it does not start.
         if(!VideoReady){Add("Issue","Choose the video's app from the list first.");return;}
-        WalkEnd();   // features/Walk.cs
         int before=mode;
         SetMode(2);
         Prompt.Text=task;

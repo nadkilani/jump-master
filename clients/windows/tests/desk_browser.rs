@@ -33,8 +33,7 @@ const HOME: &str = r#"<!doctype html><meta charset=utf-8><title>Desk home</title
 <p><select id=pick aria-label="Colour"><option>Red<option selected>Green</select></p>
 <p><label for=yearly style="display:inline-block;width:36px;height:20px;background:#ccc"><input id=yearly type=checkbox checked style="position:absolute;width:1px;height:1px;opacity:0"><span></span></label> <label for=yearly>Billed yearly</label></p>
 <div style="height:1500px"></div>
-<p><button id=far>Far below</button> <a role=button tabindex=0>Book flight</a></p>
-<details><summary>Fees</summary>None</details>
+<p><button id=far>Far below</button></p>
 <script>
 var n=0, out=document.getElementById('out');
 document.getElementById('count').onclick=function(e){n++; out.textContent='Count '+n+(e.isTrusted?' trusted':' fake');};
@@ -574,12 +573,6 @@ fn a_desk_reads_and_drives_a_real_browser() {
     while !d.table().iter().any(|e| e.title.as_deref() == Some("Far below")) {
         assert!(Instant::now() < until, "the page did not scroll");
         std::thread::sleep(Duration::from_millis(100));
-    }
-    // The focus is named like the table names it: Return on a link made into a button presses a button.
-    for name in ["Book flight", "Fees"] {
-        d.press("button", name);
-        let focus = d.b.ax.focus(owner).unwrap();
-        assert_eq!((focus.role.as_str(), focus.title.as_str()), ("button", name));
     }
     d.press("button", "Far below");
     d.wait_heading("far pressed");

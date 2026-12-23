@@ -371,7 +371,6 @@ def test_the_request_is_text_with_no_risk_words():
     text = correction.follow_up("Draft a note", ["Make it shorter"], ["click 1 1"], ["click 2 2"], ["click 3 3"])
     from freefall.decide.local import risky
     assert not risky(text)
-    assert "and do not send it" in correction.follow_up("a " * 3000 + "and do not send it", ["Shorter"], [], [], [])   # the whole task
     assert correction.clean(" a\n b\x00 ") == "a b"
     assert correction.clean(None) is None and correction.clean("") is None
 

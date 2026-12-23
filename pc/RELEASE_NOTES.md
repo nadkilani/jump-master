@@ -1,62 +1,52 @@
-Jump Master 0.5.35 for Windows 11 x64
+Jump Master 0.5.20 for Windows 11 x64
 
-Your files, your form, your week. This version does whole jobs from one sentence, and asks before anything that counts.
+## Search the web from the home screen
 
-## Start with a file
+Type what you want looked up on the home screen, such as “hotel in Lisbon 12 to 15 February under $200 a night”. You see what will be shared first. Once you say yes, up to five browsers search side by side and fill in one table, with the page each answer came from.
 
-Drop a PDF or a Word file on the window and choose what it should become. Or type it:
+**Desks** now starts with examples for hotels, restaurants and flights. It never books or pays. When a site asks for a check that you’re a person, the desk stops and calls you: do the check yourself and hand it back, or open the site in your own browser. Some sites don’t allow automated tools, so look at a site’s terms if you use it often.
 
-- “Make slides from this PDF”: slides you can correct first, then open in PowerPoint.
-- “Make a study guide from this PDF” or “Write a cover letter from my CV”: a Word document.
-- “Put the table in this PDF into Excel”: added up, and compared with the total the file prints.
-- “Add the deadlines in this PDF to my calendar”: a whole syllabus at once. A day it isn’t sure of says “Check”.
+A desk that needs your OK now says so and comes into view. If nobody answers in 45 seconds, the step isn’t done, and the table says so.
 
-What the file says goes to the AI service you chose. You see the result, and can change it, before it’s saved.
+## See what is due this week
 
-## Tidy up
+Copy the calendar link from Canvas into **Workspace, Today, Due this week**. From then on the home screen says what’s due next. No AI service is involved, and the link stays encrypted on your PC. The list doesn’t know what you’ve handed in.
 
-- “Sort my Downloads into folders”: you see every move first, and one press puts it all back.
-- “Find the PDF I downloaded yesterday”: by name, day or the words inside, on your PC alone.
-- “Rename the scans in my Downloads by what they are”.
-- “Make a spreadsheet from the receipts in my Downloads”: shops, days and totals.
+## It asks before it sends, pays or deletes
 
-## From what’s on your screen
+With the whole desktop shared, Jump Master could press Send, Pay or Delete in Live, or in a typed Drive task, without asking first. It now asks. It also asks before Order, Subscribe, booking a table or a room, handing in coursework, starting a timed test, making a link public, Empty Recycle Bin, Restart and Shut down. If you switch to another app while it is asking, the step isn’t sent there. We recommend updating if you share your whole desktop.
 
-- “Put this list in a spreadsheet”: hotels, prices, people. Scroll on and add more.
-- “Add this flight to my calendar”.
-- “Fill in this form from my CV”: you check every answer. Passwords, cards and signatures are left to you, and so is Submit.
-- “Does this essay follow the rubric?”: what’s missing, with the page it’s on.
-- “What needs an answer in my mail?”: it opens, marks and sends nothing.
+Before a send, the approval now names each field it shows, such as To and Subject, and says how many more there are.
 
-## Search the web
+It also asks less where nothing is at stake. A task that says “reply” or “submit” no longer asks at every step, and with Word as the shared app, typing a paragraph no longer asks.
 
-Type “hotel in Lisbon 12 to 15 February under $200 a night” on the home screen. Up to five browsers search side by side and fill in one table, with a link to the page each answer came from. It never books or pays. When a site asks whether you’re a person, it stops and calls you.
+## Teach it a task once
 
-## Be shown how
+After a Background task in one app, choose **Save as routine**. Next time, ask in your own words: “search for Ben in customers” finds the routine you saved as “search for Ana in customers”. You see every step first, and nothing runs until you say so. A routine stops where the app has changed and tells you which step. Routines suit short tasks that search and open things. Most tasks that fill in a form can’t be saved yet.
 
-“Walk me through making a chart”: one step at a time, on your screen. You do the clicking.
+In Live, say “run my weekly report”. A card shows the steps, and **Allow once** starts them.
 
-## It asks before it matters
+## Compare files and keep reports up to date
 
-It asks before it sends, pays, books, signs, deletes, publishes or closes an account, also when you share the whole desktop. Before a send you see who it goes to, and you have ten minutes to answer in most apps. It can miss a button with an unusual name or in another language, so stay with it when something counts. We recommend updating if you share your whole desktop.
+**Compare files** shows what changed between two exports, and **Watch a report** tells you when a saved report changes. Files in OneDrive work when they’re kept on your PC.
 
-You can name apps and websites it never sees. **What was sent** shows the pictures and words of the task you just typed.
+**Create update** turns a table, copied Excel cells or finished research into a workbook, slides and an email draft. Correct one figure and it changes in all three. Please check the figures before you send them.
 
-## Live ends when you’re done
+## Live follows you more closely
 
-Leave a Live session alone for ten minutes and it ends by itself. A new request stops the one that’s running.
+A new request stops the one that’s running before its next step. Undo now counts actions you interrupted.
 
-## Know what it costs
+Live now sees documents in Word, Excel, PowerPoint and Google’s editors as a picture, which goes to the AI service you chose. When it could read only part of a long list, such as your inbox, it knows that.
 
-The home screen shows what a task cost when the price is known, and you can set a limit. Two keys added in one visit to Settings are both kept, and a refused key says so.
+## More careful research
 
-## A calmer window
+A page that won’t open no longer ends a search. The desk tries it once more or goes to another page.
 
-One field, two suggestions that fit the app you’re in, and the rest under **More**. The Up key brings back your last request. The installer opens the app for you.
+Desks no longer counts “No free plan” as found on a page that says there is one. When a page has the value only beside a “no”, it says that the page may say otherwise.
 
-## Before you rely on it
+## Clearer when something goes wrong
 
-The release was built and checked on GitHub’s Windows machines. The new file and screen jobs have been tried with a stand-in for the AI service and with practice pages, and much less with real apps and websites, so check what matters. AI can misread a number.
+A task that fails now says why, and what to do: a refused key, no credit left or no connection. An OpenAI or Anthropic key pasted on the first screen no longer goes to Google, and two keys added in one visit to Settings are both kept.
 
 ## Bundled Python
 

@@ -1776,7 +1776,7 @@ PRESS_NAMES = re.compile(
     r"factory reset|reset (?:this |your )?(?:pc|computer|device)|erase all .*|"
     r"(?:update and )?(?:shut ?down|restart)(?: now)?(?: (?:this |your )?(?:pc|computer|device))?|"
     # Travel and restaurants: takes, completes or cancels a booking. "Book" alone is a tab on
-    # an airline's page and "Book a table" opens a form: those ask on a button only (BUTTON_NAMES).
+    # an airline's page and "Book a table" opens a form, so neither asks here.
     r"(?:book|reserve) (?:this|my|your|the|with) \S.*|i['’]ll reserve|request to book|"
     r"(?:complete|finish|finali[sz]e|make|place)(?: (?:my|your|the|this))? (?:booking|reservation)|"
     r"cancel(?: (?:my|your|the|this))? (?:booking|reservation|trip|flight|stay|appointment)|"
@@ -1785,75 +1785,22 @@ PRESS_NAMES = re.compile(
     r"(?:turn|hand)(?: it| this)? in|un-?submit|"
     r"(?:take|start|begin)(?: (?:the|this|my|your))? (?:quiz|exam|test|midterm|final)(?: now)?|"
     r"(?:drop|leave|un-?enrol?l from)(?: (?:the|this))? course|enrol?l(?: now| in (?:the |this )?course)?|"
-    # Money, a signature, and words or rights other people get, under verbs the risk words do not have.
-    # Plain "Accept", "Agree", "Sign", "Wipe" and "Clear all" are left out: cookie banners, menus, effects and filters have them.
-    r"release (?:the )?(?:funds|payment)|(?:place|submit|raise|increase)(?: (?:a|my|your|the))? (?:bid|trade)|remit|cash out|"
-    r"(?:issue|send)(?: (?:a|the|my))? (?:full |partial )?refund|refund (?:all|order|payment|customer|buyer)|"
-    r"(?:withdraw|transfer) (?:funds|money|cash)|(?:send|submit|accept)(?: (?:an|the|my|this))? (?:offer|order)|"
-    r"sell (?:all|shares?)(?: shares?)?|renew(?: (?:my|your|the))? (?:subscription|membership|plan)|mark as paid|"
-    r"sign (?:(?:the |this |my )?(?:document|contract|agreement|lease|form)|(?:and|&) \S.*)|"
-    r"(?:adopt|accept|agree|click|tap)(?: and| &| to|,) sign(?: \S.*)?|cast(?: (?:my|your))? vote|"
-    r"accept (?:the )?(?:terms|contract|agreement|quote|job)(?: \S.*)?|withdraw (?:my |your |the )?(?:application|submission|offer|request)|"
-    r"go live|start (?:streaming|broadcast(?:ing)?|live ?stream(?:ing)?)|notify (?:all|everyone)|"
-    r"make (?:(?:it|this|the) )?(?:\w+ )?public|deploy to production|"
-    r"(?:start|place)(?: (?:a|the))? (?:video |audio |voice )?call|call now|"
-    r"(?:grant|give) (?:full |edit |admin )?access|make (?:owner|admin(?:istrator)?|(?:co-?)?host|moderator)|"
-    # What cannot be had back, or not easily.
-    r"(?:close|deactivate|terminate)(?: (?:my|your|this|the))?(?: \w+)? (?:account|user|subscription|membership|contract)|deactivate|terminate|"
-    r"end (?:my |your )?(?:subscription|membership)|leave (?:the |this )?(?:group|team|organi[sz]ation|workspace|server|channel|community)|"
-    r"wipe (?:(?:all|the|this|my) )?(?:all|everything|data|device|disk|drive|pc)|(?:purge|shred) (?:all|now|data|files?|messages)|"
-    r"roll ?back|move to (?:the )?(?:recycle )?(?:bin|trash)|"
     # Google Drive opens a file to everyone as soon as "Anyone with the link" is chosen
     # (press_name takes a last word "link" for the kind of control).
     r"anyone with the(?: link)?)[.…!]*",
     re.I,
 )
-# Names that book, register, apply or hand in on one page and only open a form on another. On a
-# button they always ask, wherever the word stands: one question too many beats a booking nobody
-# agreed to. A link or a tab with such a name mostly leads somewhere, and runs. Plain "Apply",
-# "File", "Report", "Schedule" and "Share" are left out: everyday buttons in Office and elsewhere.
-BUTTON_NAMES = re.compile(
-    r"\b(?:(?:re-?|pre-?)?book(?! (?:value|titles?|chapters?|details|fold|antiqua|view|lists?|covers?|reports?|template|\d+$))|"
-    r"(?:pre-?)?register(?! of\b)|r\.?s\.?v\.?p|enrol?l|sign(?: me)?[ -]up|attend|e-?file|"
-    r"reserve|(?:save|hold|claim|secure) (?:my|your|a) (?:spot|seat|place)|"
-    r"(?:easy|quick|(?:1|one)[ -]click) apply|apply (?:now|for (?!all\b)|to (?:this |the )?(?:job|position|program(?:me)?|course))|"
-    r"(?:schedule|request|make|confirm) (?:an? |my |your |the )?(?:appointment|booking|event|meeting|visit|viewing|tour)|"
-    r"(?:complete|finish) (?:my |your |the )?(?:registration|application|enrol?lment|check-?in)|"
-    r"add (?:class|course)|turn in|hand (?:it )?(?:over|in)|"
-    r"file (?:(?:an?|the|my|this) )?(?:expense|claim|report|return|complaint|tax\w*))\b",
-    re.I,
-)
-# Whole names that act on one page and only open a form on another: asked about on a button, not on a link or in a menu.
-BUTTON_WHOLE = re.compile(
-    r"vote|bid|pledge|refund|withdraw|sell|top up|settle(?: up)?|broadcast|deploy|(?:add|deposit) (?:money|funds|cash)|"
-    r"request (?:a |my )?(?:full |partial )?refund|make (?:an |my )?offer|redeem points",
-    re.I,
-)
-# What a page writes behind a name: a shortcut, an arrow, "now".
-_BEHIND = re.compile(r"(?:\s*(?:\((?:ctrl|alt|shift|cmd|win|enter|f\d)[^()]{0,16}\)|[>\u203a\u00bb\u2192]+)|\s+now)+[.\u2026!]*$", re.I)
-# A window on the taskbar or a file, not something to press on a page: "Book budget.xlsx - Excel".
-_TITLE = re.compile(r" [-–—|] |\.[a-z]{3,4}\b", re.I)
 # "control": found only in the picture and named by the model, "the Restart button".
 _NAMED_ROLES = (*_PRESS_ROLES, "link", "control")
 _NAMED_AS = re.compile(r"^the |(?<=\S) (?:button|link|menu item)$", re.I)
 
 
 def press_name(el: object) -> bool:
-    """Something to press whose whole visible name is in PRESS_NAMES, or a button named like BUTTON_NAMES."""
-    if not isinstance(el, dict):
+    """Something to press whose whole visible name is in PRESS_NAMES."""
+    if not isinstance(el, dict) or str(el.get("role") or "").lower().removeprefix("ax") not in _NAMED_ROLES:
         return False
-    role = str(el.get("role") or "").lower().removeprefix("ax")
-    if role not in _NAMED_ROLES:
-        return False
-    full = " ".join(normalize(element_name(el)).split())
-    name = _NAMED_AS.sub("", full)
-    bare = _BEHIND.sub("", name)
-    if PRESS_NAMES.fullmatch(name) or PRESS_NAMES.fullmatch(bare):
-        return True
-    button = role == "button" or (role == "control" and not re.search(r"\b(?:link|tab)\b", full, re.I))
-    if button and BUTTON_WHOLE.fullmatch(bare):
-        return True
-    return button and len(name.split()) <= 12 and not _TITLE.search(name) and bool(BUTTON_NAMES.search(name))
+    name = " ".join(normalize(element_name(el)).split())
+    return bool(PRESS_NAMES.fullmatch(_NAMED_AS.sub("", name)))
 
 
 # What the offline check may judge by its name alone, whatever words the task has.
@@ -1938,34 +1885,6 @@ def priced_button(el: object) -> bool:
         return False
     role = str(el.get("role") or "").lower().removeprefix("ax")
     return role in _PRESS_ROLES and any(PRICE.search(n) for n in element_names(el))
-
-
-# A site's check that a person is there: "I'm not a robot", "Verify you are human", "Press & Hold".
-# Only the person passes it, whatever the request, the mode or the answer to a question.
-# "Human" and "person" are ordinary words, so they count only at the end of the name, after "I am" or a
-# word like verify ("I am a person with a disability" is a box to tick).
-_VERIFY = r"\b(?:verif|vérif|confirm|prove|prouv|bestätig|beweis|comprueb|demuestr)\w*\b[^.?!\n]{0,40}\b"
-_NAME_END = r"\W*$"
-PERSON_CHECK = re.compile(
-    r"\bnot a (?:ro)?bot\b|^\W*press (?:and|&) hold" + _NAME_END + r"|^\W*slide to verify\b|^\W*human verification" + _NAME_END
-    + r"|\b(?:pas un robot|kein roboter|no soy un robot|não sou um robô|non sono un robot|geen robot)\b"
-    + r"|" + _VERIFY + r"(?:i\W?m|i am|you\W?re|you are) (?:human\b(?! resources)|(?:an? )?(?:real )?(?:human|person)" + _NAME_END + r")"
-    + r"|" + _VERIFY + r"(?:êtes (?:un )?(?:être )?humain|ein mensch (?:sind|bist)|(?:es|eres|é) (?:un |um )?(?:ser )?humano"
-    r"|essere (?:un )?(?:essere )?umano)" + _NAME_END
-    + r"|^\W*(?:(?:i\W?m|i am) (?:an? )?(?:real )?(?:human|person)|je suis (?:un )?(?:être )?humain|ich bin ein mensch"
-    r"|(?:soy|sou) (?:un |um )?(?:ser )?humano|sono (?:un )?(?:essere )?umano)" + _NAME_END,
-    re.I,
-)
-PERSON_CHECK_REASON = "this check is for you: only a person may pass it"
-_PERSON_CHECK_ROLES = frozenset({"checkbox", "button", "radio", "switch", "togglebutton"})
-
-
-def person_check(el: object) -> bool:
-    """The box or button of such a check. A link, a row or a text that only mentions one is not."""
-    if not isinstance(el, dict):
-        return False
-    role = str(el.get("role") or "").lower().removeprefix("ax").replace("radiobutton", "radio")
-    return role in _PERSON_CHECK_ROLES and any(PERSON_CHECK.search(n) for n in element_names(el))
 
 
 def secure_field(el: object) -> bool:
@@ -2243,12 +2162,6 @@ class SafetyGate:
         return True
 
     @staticmethod
-    def acts_on(cmd: Command) -> bool:
-        """The line presses what it lands on: a click, `press #N`, a held mouse, Space or Return."""
-        mouse = cmd.verb in ("hold", "release") and cmd.args.get("key") in ("mouse", "all")
-        return mouse or cmd.verb in ("click", "double", "drag", "el_press") or presses_focus(cmd)
-
-    @staticmethod
     def _elements(cmd: Command, targets: Sequence[dict]) -> list[dict]:
         el = command_element(cmd)
         return [el] if el else list(targets)
@@ -2440,8 +2353,6 @@ class SafetyGate:
         v = self.rule_check(cmd, held)
         if v is not None and v.action == "deny":
             return v
-        if self.acts_on(cmd) and any(person_check(el) for el in (*self._elements(cmd, targets), *seen)):
-            return Verdict("deny", PERSON_CHECK_REASON)
         document = (
             writes_document(cmd, targets, app, self.platform) and not self.held_keys(held) and not self.mouse_held(held)
         )

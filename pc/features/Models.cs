@@ -29,12 +29,11 @@ partial class Desktop {
     static readonly string[] VendorHosts={"","api.openai.com","api.anthropic.com","generativelanguage.googleapis.com",
         "openrouter.ai","","","","api.deepseek.com","ai-gateway.vercel.sh","",""};
 
-    // Suggestions are not a guarantee of access. Review against the service list at release. Each has a price in
-    // freefall_pc/prices.py (test_usage.py).
+    // Suggestions are not a guarantee of access. Review against the service list at release.
     static readonly Dictionary<int,string[]> Suggestions=new Dictionary<int,string[]>{
         {1,new[]{"gpt-4.1-mini"}},
         {2,new[]{"claude-sonnet-5-5","claude-opus-5-5","claude-haiku-5-5","claude-fable-5-2"}},
-        {3,new[]{GeminiDefault,"gemini-3.5-flash-lite"}},
+        {3,new[]{GeminiDefault,UsageMeter.LiteModel}},
         {8,new[]{"deepseek-flash"}},
     };
     static readonly string[] CatalogVendors={"","","","","openrouter","","","","","vercel","",""};
@@ -152,7 +151,7 @@ partial class Desktop {
         var menu=new ContextMenu{PlacementTarget=pick};
         string[] names;
         if(Suggestions.TryGetValue(v,out names)){
-            foreach(var n in names)menu.Items.Add(ModelItem(n,"not checked, cost estimated"));
+            foreach(var n in names)menu.Items.Add(ModelItem(n,n==UsageMeter.LiteModel?"usage estimate available":"not checked"));
         }
         if(CatalogVendors[v]!=""){
             var load=new MenuItem{Header="Load the list from "+VendorHosts[v]};

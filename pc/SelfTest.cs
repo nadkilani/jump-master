@@ -114,7 +114,6 @@ partial class Desktop {
         Look("approval",review,ConsentWords,true);
         if(!FindAll<Button>(review).Any(b=>b.IsDefault && b.IsCancel && b.Tag as string==Ui.RoleSecondary))
             throw new Exception("The safe choice in the approval dialog is not the default bordered button");
-        if(System.Windows.Automation.AutomationProperties.GetName(review)!="Notepad. "+consent)throw new Exception("A screen reader is not told what is asked: "+System.Windows.Automation.AutomationProperties.GetName(review));
         // The same two choices as before; no process number and no model id on show.
         int choices=FindAll<Button>(review).Count(b=>b.IsVisible);
         var shown=FindAll<TextBlock>(review).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
@@ -125,7 +124,7 @@ partial class Desktop {
 
         // The single-use review of one action (Session.cs): one filled button, and declining closes it.
         var region=json.Deserialize<Dictionary<string,object>>("{\"region\":[110.0,120.0,440.0,200.0]}");
-        ReviewAction("Fixture","Send draft\n\nVisible fields\nTo: recipient@example.test","test",(System.Collections.IList)region["region"],seconds:600);
+        ReviewAction("Fixture","Send draft\n\nVisible fields\nTo: recipient@example.test","test",(System.Collections.IList)region["region"]);
         await Settle();
         string reviewName=Theme.Look+"-"+Theme.Current.Name+"-review";
         Snapshot(reviewName,actionReview);
@@ -135,12 +134,10 @@ partial class Desktop {
         // The heading is the step as a question; the fields stay under it; the note says what doing nothing does.
         var reviewTexts=FindAll<TextBlock>(actionReview).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
         if(!reviewTexts.Contains("Send draft?") || !reviewTexts.Contains("Visible fields\nTo: recipient@example.test") ||
-           !reviewTexts.Any(t=>t.EndsWith("If you do nothing, this is declined in 10 minutes.")) ||
+           !reviewTexts.Any(t=>t.EndsWith("If you do nothing, this is declined in "+ReviewSeconds+" seconds.")) ||
            FindAll<Button>(actionReview).Count(b=>b.IsVisible)!=3 ||
            new[]{"Stop task","Decline","Allow once"}.Any(label=>!reviewTexts.Contains(label)))
             throw new Exception(reviewName+": the review does not ask the step as a question with the same three buttons: "+String.Join(" | ",reviewTexts));
-        string saidReview=System.Windows.Automation.AutomationProperties.GetName(actionReview);
-        if(!saidReview.StartsWith("Send draft? Fixture. Visible fields") || !saidReview.EndsWith("declined in 10 minutes."))throw new Exception("A screen reader is not told what the review asks: "+saidReview);
         Decide(false);
         if(reviewing || challenge!=null || actionReview!=null)throw new Exception("Review did not close.");
 

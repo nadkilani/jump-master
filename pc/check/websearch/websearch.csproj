@@ -1,5 +1,4 @@
-<!-- Which sentences are a search of the web (pc/features/WebSearchRules.cs), ask about the mail (MailRules.cs), for a
-     table (TableRules.cs) or to sort or name files (TidyRules.cs, NameRules.cs) or read receipts (ReceiptRules.cs), or to find a file (FindRules.cs), or to check against a file (CheckRules.cs), or for dates (DateRules.cs), for a walkthrough (WalkRules.cs) and what is read aloud (AloudRules.cs), on any OS: the
+<!-- Which sentences are a search of the web (pc/features/WebSearchRules.cs) or ask about the mail (MailRules.cs), on any OS: the
      same C# 5 source the app compiles, built for .NET 8 with the scripted cases in Program.cs.
      pc/tests/test_web_search.py builds and runs it. -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -17,21 +16,6 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)../../features/WebSearchRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/MailRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/TableRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/FileTableRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/TidyRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/NameRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/FindRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/ReceiptRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/AloudRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/CheckRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/DateRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/WalkRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/FormRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/SlideRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/DropRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/ExampleRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/MarkGeometry.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />
   </ItemGroup>
 </Project>

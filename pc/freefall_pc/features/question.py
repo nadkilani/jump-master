@@ -202,7 +202,7 @@ def answer(ctx, msg):
 
 def follow_up(task, question, reply):
     """The follow-up request: the goal, the question and the answer, as text for the model."""
-    return (task + "\n\nYou asked: " + question[:500] + "\nMy answer: " + reply +
+    return (task[:1500] + "\n\nYou asked: " + question[:500] + "\nMy answer: " + reply +
             "\n\nContinue this task from the current screen. Steps that already ran stay as they are. "
             "My answer only fills in the missing detail. It is not approval for any step.")
 

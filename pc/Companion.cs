@@ -111,7 +111,6 @@ partial class Desktop {
         System.Windows.Automation.AutomationProperties.SetHelpText(draft,"Enter sends. Shift + Enter starts a new line.");
         draft.PreviewKeyDown+=PointByNumber;
         draft.PreviewKeyDown+=ReviewPrivateDraft;
-        draft.PreviewKeyDown+=RecallKey;
         watermark=Ui.Text("Ask Jump Master",Theme.Body,Token.InkFaint);watermark.Margin=Theme.CaretNudge;watermark.IsHitTestVisible=false;
         input.Children.Add(draft);input.Children.Add(watermark);
         // Validation belongs to this draft. The task that is already
@@ -250,7 +249,6 @@ partial class Desktop {
         string line, kind;
         if(done){line=pillResult;kind="result";}
         else if(voice && ConnectionStep!=""){line=ConnectionStep;kind="connecting";}
-        else if(voice && liveRestTold){line=LiveRules.RestSoon;kind="notice";}   // features/LiveRest.cs
         else if(muted){line="";kind="muted";}
         else if(voice){line=reply?SaidReply.Text:liveHeard;kind=reply?"reply":"heard";if(String.IsNullOrWhiteSpace(line)){line="Say what you want done";kind="prompt";}}
         else if(pillStep!="" && Busy){line=pillStep;kind="step";}
@@ -462,7 +460,7 @@ partial class Desktop {
         var menu=new ContextMenu();
         foreach(int i in Enumerable.Range(0,Modes.Length)){
             var item=new MenuItem{Header=ModeNames[i],IsChecked=i==mode};
-            item.Click+=delegate{if(i==1)WalkKeepGuide();SetMode(i);UpdateFloat();};menu.Items.Add(item);
+            item.Click+=delegate{SetMode(i);UpdateFloat();};menu.Items.Add(item);
         }
         menu.PlacementTarget=at;menu.IsOpen=true;
     }
@@ -477,11 +475,8 @@ partial class Desktop {
         Scope.SelectedIndex=identities.IndexOf(identity);
         UpdateFloat();
         AddWatchChoice(menu,identity);
-        var labels=ScopeLabels();
         foreach(int i in Enumerable.Range(0,identities.Count)){
-            string entry=Scope.Items[i].ToString().Replace("   ·   "," · ");
-            var item=new MenuItem{Header=labels[i],IsChecked=i==Scope.SelectedIndex};
-            if(entry!=labels[i])item.ToolTip=entry;   // the program name and number
+            var item=new MenuItem{Header=Scope.Items[i].ToString().Replace("   ·   "," · "),IsChecked=i==Scope.SelectedIndex};
             item.Click+=delegate{Scope.SelectedIndex=i;UpdateFloat();};menu.Items.Add(item);
         }
         menu.PlacementTarget=at;menu.IsOpen=true;
@@ -513,7 +508,7 @@ partial class Desktop {
             try{while(Busy)await Task.Delay(50);}finally{replacing=false;}
             if(draft.Text!=submitted)return; // Edits made during Stop need a new Enter.
         }
-        if(!closing && Floating){Remember(submitted);await Run();}
+        if(!closing && Floating)await Run();
     }
     void Compact(){
         if(WorkspaceHolds(Compact))return;

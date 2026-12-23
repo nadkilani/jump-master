@@ -7,7 +7,7 @@ from dataclasses import asdict
 
 import httpx
 
-from ._http import _safe_error_text, _sse_lines, client, read_to_end, refusal
+from ._http import _safe_error_text, _sse_lines, client, read_to_end
 from .base import Frame, Message, ProviderError, StreamTiming
 from .cutoff import ReplyCutOff
 
@@ -44,16 +44,6 @@ class OpenAIResponses:
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
 
-    def _count(self, event) -> bool:
-        """The tokens of a reply that ended, whole or cut short: both are billed."""
-        response = event.get("response")
-        usage = (response.get("usage") if isinstance(response, dict) else None) or {}
-        self.timing.input_tokens = usage.get("input_tokens")
-        self.timing.output_tokens = usage.get("output_tokens")
-        details = usage.get("input_tokens_details")
-        self.timing.cached_tokens = details.get("cached_tokens") if isinstance(details, dict) else None
-        return True
-
     async def stream(self, messages: list[Message], *, images=(), tools=(), max_tokens=800):
         self.timing = StreamTiming()
         body = {
@@ -84,7 +74,8 @@ class OpenAIResponses:
             if not response.is_success:
                 # The body says why (invalid_api_key, model_not_found,
                 # rate_limit_exceeded); keys are scrubbed from it.
-                raise refusal(response, await response.aread(), limit=200)
+                reason = _safe_error_text(await response.aread(), limit=200)
+                raise ProviderError(f"HTTP {response.status_code} from {host}" + (f": {reason}" if reason else ""))
             saw_event = wrote = False
             lines = _sse_lines(response)
             async for line in lines:
@@ -110,10 +101,12 @@ class OpenAIResponses:
                 elif kind == "response.completed":
                     self.timing.allow_final_line = event["response"].get("status", "completed") == "completed"
                     self.timing.mark_done()
-                    self._count(event)
+                    usage = event["response"].get("usage") or {}
+                    self.timing.input_tokens = usage.get("input_tokens")
+                    self.timing.output_tokens = usage.get("output_tokens")
                     await read_to_end(lines, self.base_url)
                     return
-                elif kind == "response.incomplete" and self._count(event) and wrote and _incomplete_reason(event) == "max_output_tokens":
+                elif kind == "response.incomplete" and wrote and _incomplete_reason(event) == "max_output_tokens":
                     # Every delta of the reply has been yielded; its last line may be unfinished.
                     self.timing.truncated = True
                     raise ReplyCutOff("OpenAI reply cut off at the token limit (max_output_tokens)")

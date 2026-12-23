@@ -235,9 +235,6 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bdckr_(?:pat|oat)_[A-Za-z0-9_-]{27,}"), MARK),
     *_QUOTED_LAST,
 ]
-# These take whatever follows the name of a request header, to the end of the line
-# at most. In a person's document the same words are a title or a line of a receipt.
-_HEADERS = {p for p, _ in _PATTERNS if re.search(r"Bearer|authorization|set-cookie", p.pattern)}
 
 
 # A PEM private key block: a Google service-account JSON, an SSH key or a .p8
@@ -327,10 +324,9 @@ def proxy_passwords() -> list[str]:
     return sorted(out)
 
 
-def redact(text: str, extra: tuple[str, ...] | list[str] = (), headers: bool = True) -> str:
+def redact(text: str, extra: tuple[str, ...] | list[str] = ()) -> str:
     """`text` with configured key values, the passwords of the proxies in use,
-    `extra` values, URL credentials and token shapes scrubbed. Without `headers`,
-    ordinary words after Authorization, Basic, Bearer and Cookie stay."""
+    `extra` values, URL credentials and token shapes scrubbed."""
     if not text:
         return text
     text = text[:MAX_SCAN]
@@ -347,8 +343,7 @@ def redact(text: str, extra: tuple[str, ...] | list[str] = (), headers: bool = T
     if "://" in text:
         text = _TOKEN.sub(_scrub_url_credentials, text)
     for pattern, repl in _PATTERNS:
-        if headers or pattern not in _HEADERS:
-            text = pattern.sub(repl, text)
+        text = pattern.sub(repl, text)
     return text
 
 
@@ -433,24 +428,6 @@ def scrub_long_tokens(text: str) -> str:
 def redact_provider_text(text: str, extra: tuple[str, ...] | list[str] = ()) -> str:
     """`redact`, then `scrub_long_tokens`: for a provider's error message."""
     return scrub_long_tokens(redact(text, extra))
-
-
-# A login kept in a document, also as two cells of a table ("Password: | value").
-_LABELLED = re.compile(
-    r"(\b(?:password|passwort|kennwort|passwd|passcode|passphrase|contrase\u00f1a|mot de passe|senha|api[ _-]?key|access[ _-]?token|secret[ _-]?key|client[ _-]?secret)"
-    r"[ \t]*(?:[:=][ \t]*(?:\|[ \t]*)?|\|[ \t]*))[^\s|]{6,}",
-    re.I,
-)
-
-
-def redact_document(text: str) -> str:
-    """Keys and labelled passwords taken out of what a person wrote. Unlike an error
-    message it is made of prose, dates and amounts, so "Authorization: 045123 Total
-    312.40", "Basic Accounting" and "TOTAL*****312.40" stay as they are."""
-    if not text:
-        return text
-    text = _LABELLED.sub(r"\1" + MARK, redact(text, headers=False))
-    return _KEYISH_RUN.sub(lambda m: MARK if any(_looks_random(p) for p in re.split(r"[-_*+/=]", m.group(0))) or _looks_base64(m.group(0)) else m.group(0), text)
 
 
 # A URL runs to the next space or quote. Parentheses belong to it ("/v1/x(y)"

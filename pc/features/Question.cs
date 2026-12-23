@@ -95,7 +95,6 @@ partial class Desktop {
         questionId=id;questionGoal=goal??"";
         questionEnds=DateTime.UtcNow.AddSeconds(Math.Max(1,seconds));
         foreach(var box in new[]{answerBox,answerBar})if(box!=null)box.Clear();
-        TakeKeyboardBack();   // from the Word it was lent to (features/Live.cs)
         ShowQuestion(true);
         questionClock.Start();
         SetState("question","Waiting for your answer",StateBusy+50);
@@ -113,7 +112,7 @@ partial class Desktop {
     }
     void ShowQuestionFacts(bool tooLong){
         string goal=questionGoal.Length>80?questionGoal.Substring(0,79)+"…":questionGoal;
-        string hint=tooLong?"Shorten your answer to 500 characters or fewer.":lentTo!=null && !OursInFront()?"Click in the box to answer":"Waiting for your answer";
+        string hint=tooLong?"Shorten your answer to 500 characters or fewer.":"Waiting for your answer";
         foreach(var facts in new[]{questionFacts,questionBarFacts})if(facts!=null)facts.Text=Ui.Facts(hint,"Task: "+goal);
     }
     void ShowQuestion(bool on){
@@ -190,7 +189,6 @@ partial class Desktop {
         // One control line on the worker's own stdin pipe: {"op":"answer","id":...,"text":...}.
         if(!Send("answer",new Dictionary<string,object>{{"id",id},{"text",text}})){Stop();return true;}
         Add("Answer",text);
-        if(lentTo!=null && !testing){var lending=LendKeyboard(lentTo);}   // features/Live.cs
         return true;
     }
     void QuestionNewTask(){

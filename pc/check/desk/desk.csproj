@@ -21,9 +21,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../features/DeskBrowser.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/DeskSheet.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/DeskProof.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/SlideRules.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/SlideFile.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../features/PaperFile.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/DeskPerson.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Json.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />

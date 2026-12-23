@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -15,8 +14,7 @@ using System.Windows.Controls.Primitives;
 // the home screen is ready for Start Live. App.cs ShowHome shows this state while
 // OfflineStart is true. It is one action: the heading, Get a free key and
 // what the key is for, the field and
-// one quiet link to other services. Below them stands one useful thing the app does with no
-// key at all, so the first minute can end with something done. The demo is in the tray menu (App.cs).
+// one quiet link to other services. The demo is in the tray menu (App.cs).
 //
 // What it is built on (Google's pages, read on 18 December 2026):
 // - aistudio.google.com/apikey is the page Google's own documents link to. A new
@@ -76,7 +74,6 @@ partial class Desktop {
     bool liveFirstSession;        // the Live session running now is the first one ever
     bool LiveFirstSession{get{return !cfg.LiveTried || liveFirstSession;}}
     bool keyAsked, keyChecking;   // the key page was opened; a check is running
-    bool keyReady;                // a key was just found to work, and nothing has been asked yet
     bool keySetting;              // the field is being filled by PutKey, which starts the check itself
     string keyTried="";           // the last text checked: the same text is not checked twice in a row
     int keyLength;                // the field's length before its last change (a paste arrives at once)
@@ -89,13 +86,11 @@ partial class Desktop {
 
     // Nothing under the field until there is something to say: the first screen stays one action.
     const string KeyIdle="";
-    const int FirstRunWords=31, FirstRunControls=7;   // the whole window, header included
+    const int FirstRunWords=25, FirstRunControls=6;   // the whole window, header included
     // Beside Get a free key: before the press, and from the press on (the browser opened). The
     // last sentence is true because TakeCopiedKey reads a copied Gemini key when the window
     // comes back to the front. Under the field after the press: only what the line beside it does not say.
-    const string KeyFree="Google\u2019s Gemini does the thinking.";   // what the key is for; the button's tooltip says that it opens the browser
-    const string NoKeyTask="Sort my Downloads into folders";
-    const string KeyReady="Ready. What do you want done?";   // once, right after the key works; until the first task
+    const string KeyFree="For doing tasks on this PC.";   // what the key is for; the button's tooltip says that it opens the browser
     const string KeyOpened="Opened in your browser. Copy the key and come back.";   // short enough to fit beside the button at the smallest window width
     const string KeyComeBack="Google may ask you to sign in and accept its terms first.";
     const string KeyNoBrowser="Could not open the browser. Go to aistudio.google.com/apikey, copy the key and paste it here.";
@@ -107,10 +102,6 @@ partial class Desktop {
         KeyBlock.IsVisibleChanged+=delegate{if(!KeyBlock.IsVisible)CancelKeyCheck();};
         AppClosing+=CancelKeyCheck;
         SettingsSaved+=ForgetTypedKey;
-        // Sorting needs no model and sends nothing (Tidy.cs). The window it opens shows every move first.
-        NoKeyFirst.Content=Quoted(NoKeyTask);
-        NoKeyFirst.ToolTip="Shows where each file would go. Nothing leaves this PC";
-        NoKeyFirst.Click+=async delegate{if(!PracticeBusy())await SortWithNoKey();};
         Ui.Role(KeyPaste,Ui.RolePlain);
         KeyPaste.ToolTip="Paste the key you copied";
         KeyBox.Resources["RadiusControl"]=Theme.RadiusSurface;
@@ -161,13 +152,6 @@ partial class Desktop {
         };
     }
 
-    // What it says when there is nothing to show stands under the key field: the screen keeps its two ways on.
-    async Task SortWithNoKey(){
-        NoKeyFirst.IsEnabled=false;
-        try{await TidyOpen(TidyRules.Match(NoKeyTask),words=>SayKey(words,false));}
-        finally{NoKeyFirst.IsEnabled=true;}
-    }
-
     // The request for the worker's model check, for a Gemini key that is not saved yet.
     Dictionary<string,object> KeyRequest(string key){
         string model=String.IsNullOrWhiteSpace(cfg.Models[VendorGemini])?Models[VendorGemini]:cfg.Models[VendorGemini];
@@ -185,7 +169,6 @@ partial class Desktop {
     void SayKey(string text,bool problem){
         KeyStatus.Text=text;
         KeyStatus.Visibility=Show(!String.IsNullOrEmpty(text));
-        NoKeyBlock.Margin=String.IsNullOrEmpty(text)?Theme.TryGap:Theme.NoteGap;   // room for two lines above it
         Ui.Paint(KeyStatus,TextBlock.ForegroundProperty,problem?Token.Ink:Token.InkSoft);
     }
 
@@ -257,13 +240,13 @@ partial class Desktop {
         if(keyAttempt!=attempt)return;
         keyAttempt=null;keyChecking=false;ShowHome();
         KeyBox.IsEnabled=KeyPaste.IsEnabled=true;
-        if(FirstKeyRules.Accepts(r)){AcceptKey(key,r.State=="ready");return;}
+        if(FirstKeyRules.Accepts(r)){AcceptKey(key);return;}
         SayKey(FirstKeyRules.Problem(r),true);
         if(Home.IsVisible && KeyBlock.IsVisible){KeyBox.Focus();KeyBox.SelectAll();}
     }
     // The key works: it is the Gemini key for Live voice and for typed tasks, saved with the
     // other settings (protected by Windows for this user), and the home screen is ready.
-    void AcceptKey(string key,bool ready){
+    void AcceptKey(string key){
         cfg.Keys[VendorGemini]=key;
         if(cfg.Vendor==0)cfg.Vendor=VendorGemini;
         if(LiveRules.KeyVendor[LiveRules.ProviderIndex(cfg.LiveProvider)]!=VendorGemini)cfg.LiveProvider=0;
@@ -275,7 +258,6 @@ partial class Desktop {
         bool saved=saveKey();
         if(!saved)Add("Issue",KeyRules.NotSaved(saved));
         if(!testing){RegisterTalk();Raise(SettingsSaved);}
-        if(saved && ready){keyReady=true;ShowHome();}
         Status.Text=KeyRules.SavedStatus(saved);
         Go.Focus();
     }
@@ -306,28 +288,14 @@ partial class Desktop {
             for(int i=0;i<cfg.Keys.Length;i++)cfg.Keys[i]="";
             Back();
             if(!OfflineStart || !KeyBlock.IsVisible || TaskField.IsVisible)throw new Exception("First key: the key field is not on the first screen");
-            if(!Hotkey.IsVisible || !Hotkey.Text.Contains("Gemini does the thinking"))throw new Exception("First key: the first screen does not say what the key is for");
+            if(!Hotkey.IsVisible || !Hotkey.Text.Contains("tasks on this PC"))throw new Exception("First key: the first screen does not say what the key is for");
             if(GoText.Text!="Get a free key" || Headline.Text!="Add your Gemini key" || Go.Tag as string!=Ui.RolePrimary || Hotkey.Text!=KeyFree)
                 throw new Exception("First key: the first screen's button or the note beside it ("+Hotkey.Text+")");
-            // One filled action: no footer, no demo, one quiet link, one thing that needs no key, a short screen.
+            // One action: no footer, no demo, one quiet link, a short screen.
             Restore();
             await Settle();
-            if(AskLocal.IsVisible || Foot.IsVisible || TryFirst.IsVisible || ExamplesTitle.IsVisible || KeyStatus.IsVisible || !TrySecond.IsVisible || (string)TrySecond.Content!="Use another service")
+            if(Foot.IsVisible || TryFirst.IsVisible || ExamplesTitle.IsVisible || KeyStatus.IsVisible || !TrySecond.IsVisible || (string)TrySecond.Content!="Use another service")
                 throw new Exception("First key: the first screen shows more than one action");
-            if(!NoKeyFirst.IsVisible || (string)NoKeyFirst.Content!=Quoted(NoKeyTask) || TidyRules.Match(NoKeyTask)==null || GapBelow(TrySecond,NoKeyFirst)<0 ||
-                NoKeyFirst.TranslatePoint(new Point(0,NoKeyFirst.ActualHeight),Home).Y>Home.ActualHeight+0.5)throw new Exception("First key: what works without a key is missing or cut off");
-            // Two lines under the key field leave it whole; and a folder with nothing to sort is no error.
-            SayKey(KeyRules.NotForGoogle("sk-"+"ant-"+new string('x',40),Names)??new string('w',120),true);await Settle();
-            if(NoKeyFirst.TranslatePoint(new Point(0,NoKeyFirst.ActualHeight),Home).Y>Home.ActualHeight+0.5)throw new Exception("First key: a message under the key field cuts off what works without a key");
-            string empty=Path.Combine(Path.GetTempPath(),"jm-empty-"+Guid.NewGuid().ToString("N"));var place=tidyPlace;
-            try{
-                Directory.CreateDirectory(empty);
-                File.WriteAllText(Path.Combine(empty,"desktop.ini"),"x");File.SetAttributes(Path.Combine(empty,"desktop.ini"),FileAttributes.Hidden|FileAttributes.System);
-                tidyPlace=delegate{return empty;};
-                await SortWithNoKey();await Settle();
-                if(tidyWindow!=null || !KeyStatus.Text.StartsWith("There are no loose files") || !NoKeyFirst.IsVisible || !NoKeyFirst.IsEnabled || !TrySecond.IsVisible)throw new Exception("First key: an empty folder says "+KeyStatus.Text);
-            }finally{tidyPlace=place;if(Directory.Exists(empty)){File.SetAttributes(Path.Combine(empty,"desktop.ini"),FileAttributes.Normal);Directory.Delete(empty,true);}}
-            SayKey(KeyIdle,false);await Settle();
             int words=Words(win);
             int controls=FindAll<Control>(Home).Count(c=>c.IsVisible && (c is ButtonBase || c is TextBoxBase || c is PasswordBox || c is ComboBox));
             CheckLog("first screen: "+words+" words, "+controls+" controls");
@@ -408,13 +376,6 @@ partial class Desktop {
             await Task.Yield();
             if(asked.Count!=2 || asked[1]!=good)throw new Exception("First key: the pasted key was not checked");
             if(cfg.Keys[VendorGemini]!=good || cfg.Vendor!=VendorGemini || !LiveReady || OfflineStart)throw new Exception("First key: the key was not saved");
-            if(Headline.Text!=KeyReady || !TryFirst.IsVisible)throw new Exception("First key: the home screen does not say that it is ready: "+Headline.Text);
-            await Settle();Snapshot(Theme.Look+"-"+Theme.Current.Name+"-home-ready");
-            if(!AskLocal.IsVisible || !WorkspaceButton.IsVisible)throw new Exception("First key: the other pages do not come back after a key");
-            Add("Issue","Something");await Settle();
-            if(Headline.Text==KeyReady)throw new Exception("First key: Ready stands over a problem");
-            Back();
-            if(NoKeyFirst.IsVisible)throw new Exception("First key: the offer for no key stays after a key is saved");
             if(KeyBlock.IsVisible || !TaskField.IsVisible || GoText.Text!="Start Live" || KeyBox.Password!="")
                 throw new Exception("First key: the home screen is not ready after the key");
             // The same key when the settings cannot be written: it works, and the screen says it was not saved.

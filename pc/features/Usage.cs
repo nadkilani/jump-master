@@ -46,7 +46,7 @@ partial class Desktop {
             minutes.Margin=Theme.NoteGap;
             s.Children.Add(minutes);
             var usd=Ui.Field("Most estimated spend per session (USD)",usageUsdBox,
-                Ui.Note("Jump Master pauses at a limit and asks you before going on. What a request costs is known when it has ended, so the one that reaches the spend limit is the last. A spend limit counts only models whose price is known. Leave empty for no limit. A session starts again when you clear the activity."));
+                Ui.Note("Jump Master pauses before going past any limit and asks you before going on. Spend limits apply where a model rate is known. Leave empty for no limit. A session starts again when you clear the activity."));
             usd.Margin=Theme.NoteGap;
             s.Children.Add(usd);
             return s;
@@ -84,20 +84,17 @@ partial class Desktop {
             if(usage.RequestLimit>0)left.Add(UsageMeter.Count(usage.RequestsLeft,"model request","model requests"));
             if(usage.MinuteLimit>0)left.Add(UsageMeter.Clock(usage.SecondsLeft)+" in use");
             if(usage.UsdLimit>0m)left.Add(UsageMeter.FormatUsdLimit(usage.UsdLeft)+" USD estimated");
-            return "Your usage limit leaves "+String.Join(" and ",left)+" in this session. Jump Master pauses when that is used up.";
+            return "Your usage limit leaves "+String.Join(" and ",left)+" in this session. Jump Master pauses before going past it.";
         });
         On("usage",e=>{
             object call;e.Data.TryGetValue("call",out call);
             string id=call as string;
-            bool past=usage.UsdLimit>0m && usage.UsdLeft<=0m;   // before this event
             if((string)e.Data["phase"]=="start")usage.Start(id,(int)Math.Min(1000,UsageInt(e.Data,"images")??0));
             else if((string)e.Data["phase"]=="live")usage.Live(id,UsageInt(e.Data,"input_tokens"),UsageInt(e.Data,"output_tokens"),(int)Math.Min(1000000,UsageInt(e.Data,"frames")??0),UsageDecimal(e.Data,"cost_usd"));
-            else usage.End(id,UsageInt(e.Data,"input_tokens"),UsageInt(e.Data,"output_tokens"),UsageDecimal(e.Data,"cost_usd"));
+            else usage.End(id,UsageInt(e.Data,"input_tokens"),UsageInt(e.Data,"output_tokens"),
+                UsageMeter.Lite(cfg.Vendor,cfg.Models[cfg.Vendor]) && !liveOn);
             if(e.Data.ContainsKey("checks_uncounted"))usage.ChecksUncounted=true;
-            // Live is stopped where it is. A task's request that reaches the limit was allowed, and so is its answer: the
-            // worker refuses the next one. It does not know what desks spent since it started, so one that begins past
-            // the limit is stopped here.
-            if(((string)e.Data["phase"]=="live" || (past && (string)e.Data["phase"]=="start")) && usage.Paused==null && usage.UsdLimit>0m && usage.UsdLeft<=0m && usage.Check()!=null){
+            if(usage.Paused==null && usage.UsdLimit>0m && usage.UsdLeft<=0m && usage.Check()!=null){
                 if(Busy){usageTripped=true;StopWorker();}
                 UsagePause(true);
             }else UsageShow();
@@ -108,7 +105,7 @@ partial class Desktop {
             usageTripped=true;
             UsagePause(true);
         });
-        TaskStarting+=delegate{usage.TaskStarts();usageTripped=false;usageInterrupted=null;UsageMeasure();UsageShow();};
+        TaskStarting+=delegate{usageTripped=false;usageInterrupted=null;UsageMeasure();UsageShow();};
         TaskEnded+=r=>{
             UsageMeasure();
             if(usageTripped){
@@ -116,7 +113,7 @@ partial class Desktop {
                 if(Prompt.Text.Trim()=="")Prompt.Text=r.Task;     // the draft is kept
                 Status.Text=Ui.Facts("Paused at your usage limit","Nothing shared");
                 response=usage.PauseText();
-                Add("Paused",usage.PauseText()+(r.Task==formTask?"":" Your task is back in the task field."));
+                Add("Paused",usage.PauseText()+" Your task is back in the task field.");
             }
             usageTripped=false;
             UsageShow();
@@ -207,7 +204,7 @@ partial class Desktop {
         foreach(var v in usageViews){
             v.Card.Visibility=Show(shown);
             v.Facts.Text=Ui.Facts(usage.Facts(UsageService()));
-            v.Note.Text=paused?usage.PauseText()+(usageInterrupted!=null?" Allow more to go on with your task, or stop it.":" Allow more to go on."):(cfg.Vendor==5 || cfg.Vendor==6?null:usage.SpendNote())??warning??"";
+            v.Note.Text=paused?usage.PauseText()+(usageInterrupted!=null?" Allow more to go on with your task, or stop it.":" Allow more to go on."):warning??"";
             v.Note.Visibility=Show(v.Note.Text.Length>0);
             v.Allow.Content=usage.AllowText();
             v.Actions.Visibility=Show(paused && !Busy);
@@ -215,13 +212,14 @@ partial class Desktop {
         }
         if(Dashboard!=null)Dashboard.Visibility=Show(Dashboard.Children.OfType<UIElement>().Any(c=>c.Visibility==Visibility.Visible));
     }
-    // The model and where its figures come from. The worker has the price list (freefall_pc/prices.py).
+    // The model and where its figures come from. No price is shown: Jump Master has no price list.
     string UsageService(){
         if(Demo)return "Offline demo on this PC";
         if(cfg.Vendor==7)return "Local commands, no model";
         string model=cfg.Models[cfg.Vendor];
         string name=Current+(String.IsNullOrEmpty(model)?"":" "+model);
-        return cfg.Vendor==5 || cfg.Vendor==6?name+" on this PC":usage.PriceUnknown?name+", price not known":name;
+        if(UsageMeter.Lite(cfg.Vendor,model) && !liveOn)return name;
+        return cfg.Vendor==5 || cfg.Vendor==6?name+" on this PC":name+", price not known";
     }
     // The person's click: one more limit, then the interrupted task again, through its approval.
     void UsageAllowMore(){
@@ -266,8 +264,7 @@ partial class Desktop {
         Dispatch(new Dictionary<string,object>{{"kind","usage"},{"call","d-1"},{"phase","start"},{"images",1}});
         if(Demo && usageViews.Any(v=>v.Card.Visibility==Visibility.Visible))throw new Exception("The offline demo showed usage with no limit set");
         Back();
-        int usageSaved=cfg.UsageRequests,vendorSaved=cfg.Vendor;
-        cfg.Vendor=1;   // a service with a price list; the demo says something else
+        int usageSaved=cfg.UsageRequests;
         cfg.UsageRequests=50;UsageReset();   // with a limit the line shows for every model service
         try{
         // Events as the worker sends them: complete, missing, repeated and late.
@@ -281,19 +278,10 @@ partial class Desktop {
         if(usageViews[0].Card.Visibility!=Visibility.Visible || !facts.Contains("2 model requests") ||
            !facts.Contains("1,000 tokens by the model's count for 1 of 2 requests") || facts.Contains(" 0 tokens"))
             throw new Exception("Bad usage line: "+facts);
-        if(!facts.Contains("price not known"))throw new Exception("No word that the price is not known: "+facts);
-        // What it cost: the session, and the latest task beside it.
-        usage.TaskStarts();
-        Dispatch(new Dictionary<string,object>{{"kind","usage"},{"call","x-3"},{"phase","start"},{"images",1}});
-        Dispatch(new Dictionary<string,object>{{"kind","usage"},{"call","x-3"},{"phase","end"},{"input_tokens",900},{"output_tokens",100},{"cost_usd",0.0124}});
-        facts=usageViews[0].Facts.Text;
-        if(!facts.Contains("about $0.0124 USD for 1 of 3 requests") || !facts.Contains("latest task about $0.0124 USD") || facts.Contains("price not known"))
-            throw new Exception("Bad cost: "+facts);
-        await Settle();Snapshot("usage-cost");
         // Back clears it.
         Back();
         if(usageViews.Any(v=>v.Card.Visibility==Visibility.Visible) || usage.Requests!=0)throw new Exception("Usage outlived the cleared activity");
-        }finally{cfg.UsageRequests=usageSaved;cfg.Vendor=vendorSaved;Back();UsageReset();}
+        }finally{cfg.UsageRequests=usageSaved;UsageReset();}
         // A limit of 1 request: the demo's request uses it up, the next task is refused and keeps its draft.
         int saved=cfg.UsageRequests;
         try{

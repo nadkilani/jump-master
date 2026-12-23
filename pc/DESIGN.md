@@ -177,7 +177,7 @@ These are rules, not style.
 ## 6. Surfaces
 
 - **Home.** The heading "What do you want done?", Start Live (the one filled button) with
-  the talk shortcut beside it, a one-line task field, two example requests under Try that fit the chosen app ("See all" lists the rest), and a
+  the talk shortcut beside it, a one-line task field, two example requests under Try, and a
   footer with the Live or model service, the mode and the scope as words, and what is shared.
   During Live the heading is the state beside a level meter, then what was heard and said,
   the steps, Stop (signal) and Mute. During Live everything starts at the heading's left edge:
@@ -253,50 +253,14 @@ The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
 
-**23 December 2026. The first minute.** The first screen asked for a key before the app had done anything. Picked:
-the key stays the one filled button, and under it stands one thing that works with no key, "Sort my Downloads into
-folders". The screen's budget goes from 25 to 33 words and from 6 to 7 controls for it. After the key works the heading
-says "Ready." once. Rejected: counting the files in Downloads unasked, which would surprise people the wrong way, and
-a tour. Not seen on a real PC yet.
-
-**23 December 2026. A quieter workspace.** The page showed 20 commands at once, and its top row wrapped. Picked: notes,
-three pages and three commands, with "More" in both places for the rest. Nothing was removed. The first screen no longer
-shows Ask and Workspace, unless notes were saved here before. Rejected: a second menu bar, and dropping commands nobody
-has said they do not use. Not seen on a real PC yet.
-
-**23 December 2026. Windows as high as what they say.** Lists opened at a fixed height with the button at the foot of an
-empty page. Picked: they open as high as their rows, up to the old height, and scroll beyond it (`FitPage.cs`). A list
-that grows while it is open makes room once, and never undoes a size the person chose. A long group of files shows its
-first four names and "Show all". Rejected: a height that follows every change, which moves buttons under a press.
-
-**23 December 2026. A review that is taller than the screen.** On a laptop at 150% a long step pushed
-the buttons off the screen. Picked: the window stops at the work area and its text scrolls; where the
-step goes stands directly above the buttons and never scrolls, and while there is more to read a quiet
-line there says so. The line keeps its room once shown, so no button moves under a press. Rejected:
-holding Allow once back until the text was read, which slows every long review. Not seen on Windows yet.
-
 **22 December 2026. What needs an answer.** Picked: one list in the style of Due this week, opened
 by asking. A row is the line of the mail list itself; what could not be read stands above. Rejected:
 the model's own words for a row, which cannot be checked, and an answer button. Not seen on a real mailbox yet.
-**23 December 2026. What you can ask.** The app had learned a dozen things that no screen named. Picked: the two
-examples fit the chosen app and change each day, and a small "See all" beside their heading opens one list. A test
-checks that every sentence offered is still taken by its feature. Rejected: a tour, tiles, and more text on the home
-screen. Not seen on a real PC yet.
-
-**23 December 2026. Naming files.** Picked: two steps in one window. The person first chooses which files a
-model may see, with only the meaningless names chosen for them, and then sees every new name above the old
-one before anything changes. The model gives a date, a sender and a few words, and the app makes the name.
-Rejected: renaming at once, and sending the whole file. Not seen on a real PC yet.
-
-**23 December 2026. Sorting files.** Picked: the app moves the files itself, after a window that lists each one
-under the folder it would go into, with one Undo. Rejected: letting the model drag them in Explorer, which is slow,
-costs money and cannot be taken back. Names stay as they are. Not seen on a real PC yet.
 
 **22 December 2026. Due this week on the home screen.** Picked: with a calendar link saved, one
 quiet line under the task field, in the place of the second example, so the window keeps its
 height; with no link, nothing. When something on the calendar could not be read, the line says
-"At least". Rejected: a count alone, which sounds complete when it is not. With nothing due in the
-seven days it names the next deadline and its date (23 December). Not seen on a real PC yet.
+"At least". Rejected: a count alone, which sounds complete when it is not. Not seen on a real PC yet.
 
 **22 December 2026. Due this week.** Picked: one list with no headings and no filters. Each row
 says the day and the time first, because that is what the list is for, and calls only what the
@@ -483,18 +447,6 @@ everything on and its report; the five switches are in Full access, one at a tim
 sections sit right after their parent in order, behind More settings. Updates lost its
 switch: Jump Master checks once a day for everyone, and Check for updates still checks at
 once.
-
-**23 December 2026. What was sent.** Picked: a quiet link beside Save report, which opens the pictures
-and words of the last task, request by request, as they went. People who will not use such an app name
-what it sees as the reason, so it shows the thing itself, not a promise. Rejected: a count or a summary, which
-cannot be checked, and keeping it on disk. Not seen on a real PC yet.
-
-**23 December 2026. A table from the screen.** Picked: one sentence in the task box, one question to the
-model with the picture and the words a Guide task sends anyway, and a window with Copy table. Each value is
-compared with the window's own words, and one that is not there says "check". Moving lists into a
-spreadsheet is the job people name most often for such an app. Rejected: letting the model type into the
-sheet cell by cell, which is slow and can overwrite, and a card on the home screen. Not tried with a real
-page and model yet.
 
 ## 10. Windows testing
 

@@ -304,18 +304,10 @@
    <!-- Before anything happened: two example requests. After: the activity.
         On the first screen with no key saved: only the quiet "Use another service". -->
    <StackPanel Grid.Row="5" Name="TryBlock" Margin="{DynamicResource TryGap}">
-    <DockPanel LastChildFill="False" Margin="{DynamicResource TryLabelGap}">
-     <TextBlock Name="ExamplesTitle" Text="Try a task" FontSize="{DynamicResource SizeSmall}" FontWeight="Medium" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center"/>
-     <Button Name="SeeAll" DockPanel.Dock="Right" Content="See all" VerticalAlignment="Center"/>
-    </DockPanel>
+    <TextBlock Name="ExamplesTitle" Text="Try a task" FontSize="{DynamicResource SizeSmall}" FontWeight="Medium" Foreground="{DynamicResource InkSoft}" Margin="{DynamicResource TryLabelGap}"/>
     <StackPanel Name="TryRow">
      <Button Name="TryFirst" HorizontalAlignment="Left"/>
      <Button Name="TrySecond" HorizontalAlignment="Left"/>
-    </StackPanel>
-    <!-- With no key saved: what the app does on its own (features/FirstKey.cs). -->
-    <StackPanel Name="NoKeyBlock" Margin="{DynamicResource TryGap}" Visibility="Collapsed">
-     <TextBlock Text="Works without a key" FontSize="{DynamicResource SizeSmall}" FontWeight="Medium" Foreground="{DynamicResource InkSoft}" Margin="{DynamicResource TryLabelGap}"/>
-     <Button Name="NoKeyFirst" HorizontalAlignment="Left"/>
     </StackPanel>
    </StackPanel>
    <ScrollViewer Grid.Row="5" Name="Scroll" VerticalScrollBarVisibility="Auto" Margin="{DynamicResource FeedGap}" Visibility="Collapsed"><StackPanel Name="Feed">

@@ -205,7 +205,7 @@ def test_a_button_that_orders_wipes_or_switches_off_has_a_floor():
         ("listitem", "Recycle Bin"),
         ("button", "Order history"),
         ("button", "Trial balance"),
-        ("link", "Book"),
+        ("button", "Book"),
         ("button", "Replace"),
         ("button", "Empty line"),
         ("button", "Restart numbering"),
@@ -231,68 +231,12 @@ def test_a_button_that_books_or_hands_in_has_a_floor():
             assert SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), (role, text)
     # These look, open a form or go back: a person who only compares is not asked.
     for text in (
-        "Bookmarks", "Booking details", "Find a table", "My trips", "View deal", "Reservations",
+        "Book", "Bookmarks", "Book a table", "Booking details", "Find a table", "My trips", "View deal", "Reservations",
         "Flights", "Cancel", "Free cancellation", "Start Assignment", "New Attempt", "Quizzes", "Quiz 3", "Test results",
         "Course home", "Courses", "Enrollment", "Turn on", "Check in dates", "Copy link", "Share",
     ):
         assert not SafetyGate.floor(cmd, targets=[el(1, "button", text, 10, 20)]), text
     assert not SafetyGate.floor(cmd, targets=[el(1, "listitem", "Take the Quiz", 10, 20)])
-
-
-def test_money_a_signature_and_what_cannot_be_had_back_have_a_floor():
-    cmd = parse_line("click 10 20")
-    for role in ("button", "link", "menuitem"):
-        for text in (
-            "Release funds", "Place bid", "Raise my bid", "Issue refund", "Issue refund now", "Refund all", "Withdraw funds", "Cash out",
-            "Accept offer", "Accept order", "Sell all shares", "Place trade", "Renew plan", "Mark as paid", "Accept the terms", "Withdraw application",
-            "Sign document", "Sign the document", "Sign & finish", "Adopt and sign", "Click to sign", "Sign document >", "Sign document \u2192",
-            "Sign document (Ctrl+Enter)", "Cast my vote", "Go live now", "Start streaming", "Notify everyone", "Make public",
-            "Make this repository public", "Start call", "Start a video call", "Grant access", "Give full access", "Make owner", "Make host",
-            "Close account", "Close bank account", "Deactivate my account", "Deactivate user", "End subscription", "Leave group",
-            "Leave server", "Wipe device", "Wipe this device", "Purge messages", "Move to bin", "Move to recycle bin", "Roll back",
-        ):
-            assert SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), (role, text)
-    # These act on one page and open a form on another.
-    for text in (
-        "Vote", "Vote now", "Bid now", "Refund", "Withdraw", "Sell now", "Settle up", "Top up", "Add money", "Request a refund",
-        "Make an offer", "Redeem points", "Deploy", "Broadcast",
-    ):
-        assert SafetyGate.floor(cmd, targets=[el(1, "button", text, 10, 20)]), text
-        assert not SafetyGate.floor(cmd, targets=[el(1, "link", text, 10, 20)]), text
-    # Cookie banners, Office, filters and headings: a person is not asked about these.
-    for text in (
-        "Accept", "Accept all", "I agree", "Agree and close", "Signed copies", "Signature", "Wipe", "Clear all", "Deposits", "Purge",
-        "Voting history", "Refund policy", "Refunds", "Call history", "Closed accounts", "Bids", "Renewals", "Leave a comment", "Public",
-        "Offers", "Access", "Replace all", "Resolve", "Renew", "Merge cells", "Merge & Center", "Merge pull request", "Terms", "Group", "Binding",
-        "Close", "Close tab", "Search now", "Check now", "Next >",
-    ):
-        assert not SafetyGate.floor(cmd, targets=[el(1, "button", text, 10, 20)]), text
-
-
-def test_a_button_that_may_book_or_register_always_asks_and_a_link_opens():
-    cmd = parse_line("click 10 20")
-    for text in (
-        "Book", "Book!", "BOOK", "Book a table", "Book flight", "Book Cedar", "Instant book", "Continue to book",
-        "Reserve a table", "Reserve seats", "Save my spot", "Schedule appointment", "Request an appointment",
-        "Register", "Register me", "Register Now \u2192", "Register and continue", "Sign up", "Complete registration",
-        "RSVP", "RSVP yes", "Apply now", "Easy Apply", "Apply for this job", "Finish application", "Add class",
-        "Enroll in class", "Turn in assignment", "Hand it over", "Hand over the reading", "File expense",
-        "Agree and book", "Rebook flight", "Pre-book now", "+ Book", "Schedule Event", "Request a tour", "Attend",
-        "One-Click RSVP", "1-Click Apply", "Easy Apply to Software Engineer at Acme", "Enroll for Free",
-        "Register with email", "Sign-up", "RSVP: Yes", "Secure my spot", "File my taxes", "Book club table",
-    ):
-        assert SafetyGate.floor(cmd, targets=[el(1, "AXButton", text, 10, 20)]), text
-    assert SafetyGate.floor(cmd, targets=[el(1, "control", "the Book button", 10, 20)])
-    for role, text in (
-        ("link", "Book"), ("link", "Book a table"), ("tab", "Book"), ("control", "the Book link"),
-        ("link", "Register"), ("link", "Book chapter 3"), ("menuitem", "Book Antiqua"),
-        ("button", "Book title"), ("button", "Book fold"), ("button", "Bookings"), ("button", "Bookshelf"),
-        ("button", "Book report - Word - 1 running window"), ("button", "Book budget.xlsx"), ("control", "the Book tab"),
-        ("button", "Book 1"), ("button", "Apply for all"), ("button", "Check in"), ("button", "Check-in Add date"), ("button", "Attendance"),
-        ("button", "Apply"), ("button", "Apply to All"), ("button", "File"), ("button", "Report"), ("button", "Share"),
-        ("button", "Registered users"), ("button", "Schedule"), ("button", "Reservations"),
-    ):
-        assert not SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), (role, text)
 
 
 def test_a_price_on_a_button_or_menu_item_has_a_floor():
