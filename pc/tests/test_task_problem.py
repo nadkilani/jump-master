@@ -176,6 +176,10 @@ NO_CREDIT = "This key has no credit with {} for this model. Add credit or set up
      "Check the PC's date and time or use another network, then try again."),
     # Every service by the name the app uses.
     ("Model call failed (openrouter:m): HTTP 402 from openrouter.ai: Insufficient credits", NO_CREDIT.format("OpenRouter")),
+    ("Model call failed (openai:m): HTTP 429 from api.openai.com: larger than the key allows: Request too large for gpt-4o on "
+     "tokens per min (TPM): Limit 30000, Requested 45000. (rate_limit_exceeded)",
+     "The request is larger than OpenAI allows this key. Choose another model in Settings or raise the key's limit with "
+     "the service, then try again."),
     ("Model call failed (deepseek:m): HTTP 402 from api.deepseek.com: Insufficient Balance", NO_CREDIT.format("DeepSeek")),
     ("Model call failed (openai:m): HTTP 429 from api.openai.com: no credit: You exceeded your current quota, please check your "
      "plan and billing details. (insufficient_quota)", NO_CREDIT.format("OpenAI")),

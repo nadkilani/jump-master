@@ -266,8 +266,10 @@ model is missing. The companion does not offer it.
   requests a minute. A desk refused for the minute's limit waits for as long as the service
   asks, plus a few seconds at random so that the desks do not come back together. Its tile
   and its row say so: "Google Gemini allows this key only a few requests a minute. Goes on in
-  31 s." When the service names no time the desk waits about 2, 30, 35, 60 and 60 seconds,
-  and gives up after those if the service does not name the limit either. A wait uses the desk's
+  31 s." When the service names no time the desk waits about 2, 30, 35, 60 and 60 seconds.
+  When it names a short one that does not help, the waits grow (at least 2, 4, 8, 16 and 32
+  seconds). A desk refused six times in a row ends, so a limit that stays costs six requests.
+  A request that is larger than the key allows ends the desk at once. A wait uses the desk's
   time, not its turns, and a desk that would run out of time in one ends. After a wait the
   desk looks at its page again before it asks. A limit for the day, or no credit, is not
   waited for: the desk ends and says which, and desks still waiting to start on that key do

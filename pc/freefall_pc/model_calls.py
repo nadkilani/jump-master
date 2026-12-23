@@ -100,6 +100,8 @@ class Metered:
         calls.notify({"n": n, "phase": "start", "images": len(images)})
         start = time.perf_counter()
         complete = False
+        # Only the task's own model: a step check has a provider of its own and keeps its short retries.
+        self._inner.hand_back_limits = calls.wait_out is not None
         try:
             async for delta in self._inner.stream(messages, images=images, tools=tools, max_tokens=max_tokens):
                 yield delta

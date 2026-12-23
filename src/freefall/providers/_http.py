@@ -236,8 +236,10 @@ def retry_after_s(value: str | None, now: float | None = None) -> float | None:
 
 # Which limit a refusal is about, in the names services use: Google's quotaId (GenerateRequestsPerDay...),
 # OpenAI's "requests per min (RPM)" and insufficient_quota, OpenRouter's free-models-per-day. Google's
-# "limit: 0" is a model this key may not use without billing. The first that matches counts.
+# "limit: 0" is a model this key may not use without billing. OpenAI's "Request too large ... on tokens per
+# min (TPM)" can never pass, however long the wait. The first that matches counts.
 _LIMITS = (
+    ("size", re.compile(r"request too large", re.I)),
     (
         "credit",
         re.compile(r"insufficient[ _](quota|credit|balance|funds)|credits? (is|are) depleted|limit: 0(?![\d.])", re.I),
@@ -247,11 +249,8 @@ _LIMITS = (
 )
 _WAIT_WORDS = re.compile(r"(?:try again|retry) in ((?:\d+(?:\.\d+)?\s*(?:ms|[hms])[a-z]*\s*)+)", re.I)
 # Said before the service's own words, which seldom name the limit. The app reads them (pc, setup_check.py).
-_LIMIT_WORDS = {"day": "used up for today", "credit": "no credit"}
-
-# True for a caller that waits out a key's limit itself and longer than here (a desk,
-# pc/freefall_pc/features/desk.py): a refusal for a limit then goes to it at once.
-hand_back_limits = False
+# No wait helps against these.
+_LIMIT_WORDS = {"day": "used up for today", "credit": "no credit", "size": "larger than the key allows"}
 
 
 def _duration(text: str) -> float | None:
@@ -302,9 +301,11 @@ async def sse_json(
     payload: dict[str, Any],
     timing: StreamTiming | None = None,
     base_url: str = "",
+    hand_back_limits: bool = False,
 ) -> AsyncIterator[dict[str, Any]]:
     """POST `payload` and yield each SSE `data:` JSON object as it arrives.
-    Retried (RETRY_DELAYS_S) only while nothing has been yielded."""
+    Retried (RETRY_DELAYS_S) only while nothing has been yielded. `hand_back_limits`: the caller
+    waits out a key's limit itself, so a refusal for one goes to it at once."""
     for attempt in range(len(RETRY_DELAYS_S) + 1):
         last = attempt == len(RETRY_DELAYS_S)
         yielded = False

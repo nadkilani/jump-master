@@ -396,21 +396,32 @@ def asked(ctx, limit, wait=None):
     return desk.wait_out(ctx, error)
 
 
-def test_what_a_desk_waits_for_and_for_how_long(monkeypatch):
-    from freefall.providers import _http
-    monkeypatch.setattr(_http, "hand_back_limits", False)
+@pytest.fixture
+def factory(monkeypatch):
+    """What model_calls.install replaces is put back after the test."""
+    from freefall.server import session
+    monkeypatch.setattr(session, "get_provider", session.get_provider)
+    return session
+
+
+def test_what_a_desk_waits_for_and_for_how_long(factory):
     ctx = Limited()
     desk.limits(ctx)
-    assert _http.hand_back_limits is True
-    waits = [asked(ctx, "minute", 31) for _ in range(20)]
+    calls = ctx.state["model_calls"]
+    waits = []
+    for _ in range(20):
+        waits.append(asked(ctx, "minute", 31))
+        calls.notify({"phase": "end", "complete": True})
     assert min(waits) >= 31 and max(waits) < 37 and len(set(waits)) == 20, "desks on one key must not ask together"
     assert asked(ctx, "") is None, "no limit: nothing to wait for"
-    # With no time and no name for the limit it tries for three minutes, then the task ends.
-    calls = ctx.state["model_calls"]
-    calls.notify({"phase": "end", "complete": True})
-    got = [asked(ctx, "unknown") for _ in range(6)]
-    assert got[5] is None and all(n <= g < n * 1.2 + 1 for n, g in zip(desk.NO_TIME_S, got)), got
-    calls.notify({"phase": "end", "complete": True})
+    assert asked(ctx, "size", 1) is None and ctx.said[-1][2]["limit"] == "minute", "too large a request never passes"
+    # Refused again and again it waits longer, never shorter than it was asked to, and ends at the sixth
+    # refusal whatever the service says: 6 requests, not hundreds, each with the page's picture.
+    for limit, wait, least in (("unknown", None, desk.NO_TIME_S), ("minute", None, desk.NO_TIME_S), ("unknown", 1, desk.LEAST_S),
+                               ("minute", 0.02, desk.LEAST_S), ("minute", 20, (20, 20, 20, 20, 32))):
+        got = [asked(ctx, limit, wait) for _ in range(6)]
+        assert got[5] is None and all(n <= g <= n * 1.2 + 1 for n, g in zip(least, got)), (limit, wait, got)
+        calls.notify({"phase": "end", "complete": True})
     assert asked(ctx, "unknown") is not None, "an answer in between starts it over"
     # Never past the desk's own end.
     short = Limited(left=20)
@@ -425,7 +436,34 @@ def test_what_a_desk_waits_for_and_for_how_long(monkeypatch):
     plain = Limited()
     del plain.request["desk"]
     desk.limits(plain)
-    assert _http.hand_back_limits is False and "model_calls" not in plain.state
+    assert "model_calls" not in plain.state
+
+
+def test_a_step_check_on_the_same_key_keeps_its_short_retries(factory):
+    """The desk waits for its own model alone. A check of a step has nobody that waits for it."""
+    import asyncio
+    from freefall.config import Config
+    from freefall.providers import Message, _http, get_provider
+    from freefall.providers.base import ProviderError
+
+    async def answer(provider):
+        try:
+            return "".join([x async for x in provider.stream([Message("user", "hi")])])
+        finally:
+            await _http.aclose_all()
+
+    ctx = Limited()
+    desk.limits(ctx)
+    with MockModel(plan=["ok"]) as m:
+        cfg = Config()
+        cfg.base_urls["openai-compatible"] = m.url
+        planner, checker = factory.get_provider("openai-compatible:m", cfg), get_provider("openai-compatible:m", cfg)
+        m.refusals[0] = [limited(MINUTE)]
+        with pytest.raises(ProviderError):
+            asyncio.run(answer(planner))
+        assert len(m.requests) == 1
+        m.refusals[0] = [limited(MINUTE)]
+        assert asyncio.run(answer(checker)).strip() == "ok" and len(m.requests) == 3
 
 
 def test_a_page_that_does_not_open_does_not_end_the_desk(bridge, browser):

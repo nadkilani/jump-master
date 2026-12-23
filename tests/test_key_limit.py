@@ -8,6 +8,7 @@ import pytest
 
 from freefall.providers import _http
 from freefall.providers.base import ProviderError
+from freefall.providers.openai_compatible import OpenAICompatibleProvider
 from test_cutoff_and_retry_after import run_with, sse
 from test_brain import _clicks, _live
 from test_unreadable_reply_retry import Planner, turn_of
@@ -29,6 +30,10 @@ def openai(message, code="rate_limit_exceeded"):
 
 
 MINUTE = "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"
+TOO_LARGE = (
+    "Request too large for gpt-4o in organization org-x on tokens per min (TPM): Limit 30000, Requested 45000. "
+    "The input or output tokens must be reduced in order to run successfully."
+)
 DAY = "GenerateRequestsPerDayPerProjectPerModel-FreeTier"
 
 
@@ -54,6 +59,8 @@ DAY = "GenerateRequestsPerDayPerProjectPerModel-FreeTier"
         (429, {}, openai("You exceeded your current quota.", "insufficient_quota"), "credit", None),
         (429, {}, openai("Rate limit exceeded: free-models-per-day. Add 10 credits", 429), "day", None),
         (429, {"retry-after": "3"}, google(MINUTE, "31s"), "minute", 3),
+        (429, {"retry-after": "1"}, openai(TOO_LARGE), "size", 1),
+        (429, {}, openai(TOO_LARGE.replace("Request too large", "Rate limit reached")), "minute", None),
         (402, {}, openai("Insufficient credits", 402), "credit", None),
         (503, {"retry-after": "4"}, "busy", "", 4),
         (429, {}, "slow down", "unknown", None),
@@ -90,7 +97,7 @@ def test_a_wait_in_the_body_is_kept_up_to_the_same_bound(monkeypatch):
     assert len(seen) == 1 and slept == []
 
 
-@pytest.mark.parametrize("body", [google(DAY, "2s"), openai("Quota.", "insufficient_quota")])
+@pytest.mark.parametrize("body", [google(DAY, "2s"), openai("Quota.", "insufficient_quota"), openai(TOO_LARGE)])
 def test_a_limit_no_minute_helps_is_not_asked_again(monkeypatch, body):
     go, seen, slept = run_with(monkeypatch, [httpx.Response(429, json=body)])
     with pytest.raises(ProviderError):
@@ -99,7 +106,7 @@ def test_a_limit_no_minute_helps_is_not_asked_again(monkeypatch, body):
 
 
 def test_a_caller_that_waits_itself_gets_the_limit_at_once_and_a_busy_server_is_asked_again(monkeypatch):
-    monkeypatch.setattr(_http, "hand_back_limits", True)
+    monkeypatch.setattr(OpenAICompatibleProvider, "hand_back_limits", True)
     go, seen, slept = run_with(monkeypatch, [httpx.Response(429, json=google(MINUTE, "2s"))])
     with pytest.raises(ProviderError):
         asyncio.run(go())

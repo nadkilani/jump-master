@@ -12,6 +12,8 @@ Adapter conventions (all providers, including the OpenAI ones):
 - Set `self.timing` (a `StreamTiming`) at the start of every `stream()` call so
   the brain can split transport time from inference time. Optional: the brain
   falls back to first-token time if it is missing.
+- An adapter on `_http.sse_json` passes it `self.hand_back_limits` (False): a caller that waits out
+  a key's limit itself sets it on its own provider (pc/freefall_pc/model_calls.py).
 - Use httpx directly. No vendor SDKs.
 - Never log or raise with the API key in the message.
 - An adapter that can see the same text twice (a retried turn, a reconnect
@@ -61,7 +63,8 @@ class ProviderError(RuntimeError):
     configured keys and token shapes (`freefall.redact`) as a backstop;
     adapters should still never put a key in it."""
 
-    limit = ""  # why the service refuses for now: "minute", "day", "credit" (none left) or "unknown"; "" for no limit
+    # Why the service refuses for now: "minute", "day", "credit" (none), "size" or "unknown"; "" for no limit.
+    limit = ""
     wait: float | None = None  # seconds the service asks to wait, when it said
 
     def __init__(self, *args: object) -> None:

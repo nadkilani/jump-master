@@ -31,7 +31,6 @@ import random
 import re
 import time
 
-from freefall.providers import _http
 from freefall_pc import hooks, model_calls
 from freefall_pc.features.setup_check import OTHER_SERVICE, SERVICES, plain, sentence
 
@@ -88,14 +87,15 @@ def on_desk(ctx):
     return isinstance(ctx.request.get("desk"), dict)
 
 
-# Seconds to wait when the service names no time: once for a moment's crowd, then until a minute that
-# had just begun is over (30 and 35), then a whole one twice.
+# Seconds to wait after each refusal in a row; after one more the desk ends, whatever the service says.
+# With no time named: once for a moment's crowd, then until a minute that had just begun is over (30 and
+# 35), then a whole one twice. With one: at least these, so a short time that does not help soon grows.
 NO_TIME_S = (2, 30, 35, 60, 60)
+LEAST_S = (2, 4, 8, 16, 32)
 
 
 @hooks.on_start
 def limits(ctx):
-    _http.hand_back_limits = on_desk(ctx)  # for this task only: a worker can run another one after it
     if not on_desk(ctx):
         return
     calls = model_calls.install(ctx)
@@ -110,22 +110,22 @@ def limits(ctx):
 
 def wait_out(ctx, error):
     """Seconds until the desk asks again, or None when `error` ends it: no limit, one that no minute
-    helps, one that names neither its kind nor a time and stays, or one that outlasts the desk."""
+    helps, one that stays, or one that outlasts the desk."""
     kind = getattr(error, "limit", "")
-    if not kind:
+    if kind in ("", "size"):  # another desk's request can be small enough: it finds out by itself
         return None
     service = SERVICES.get(ctx.request.get("vendor"), OTHER_SERVICE)
     if kind in ("day", "credit"):
         ctx.emit("key_limit", sentence(plain(str(error), service, "try again")), limit=kind, seconds=None)
         return None
-    state, wait = ctx.state["key_limit"], error.wait
-    if wait is None:
-        if kind == "unknown" and state["in_a_row"] >= len(NO_TIME_S):
-            return None
-        wait = NO_TIME_S[min(state["in_a_row"], len(NO_TIME_S) - 1)]
+    state = ctx.state["key_limit"]
+    n = state["in_a_row"]
+    if n >= len(NO_TIME_S):
+        return None
     state["in_a_row"] += 1
+    wait = NO_TIME_S[n] if error.wait is None else max(error.wait, LEAST_S[n])
     # Every desk on the key was told the same moment: a random part keeps them from asking together.
-    wait = max(1.0, wait) + random.uniform(0, 1 + wait / 8)
+    wait += random.uniform(0, 1 + wait / 8)
     ends = ctx.state.get("time_limit", {}).get("deadline")  # features/time_limit.py, the same clock
     if ends is not None and time.perf_counter() + wait >= ends:
         return None
