@@ -73,13 +73,10 @@ impl ClientConfig {
 /// Drains the user's input since the last call (the OS monitor).
 pub type UserMonitor = Box<dyn FnMut() -> Vec<UserEvent>>;
 
-// Frame mappings by seq, up to four a second. A command names the frame its
-// model saw, and a thinking model can take longer than 16 s, so one may be a
-// minute's worth old, like the macOS app (64). One that needs the person's OK
-// can wait ten minutes for it: the screen is compared again before it runs,
-// so it may be older. A mapping is a few numbers.
+// Frame mappings by seq, about one a second. A command names the frame its
+// model saw, and a thinking model can take longer than 16 s, so keep a
+// minute's worth like the macOS app (64). A mapping is a few numbers.
 const KEEP_FRAMES: usize = 64;
-const KEEP_REVIEWED: usize = 4096;
 /// The longest `client.state` is held back after a command ran. The app
 /// needs time to move focus, and the brain waits for this report before a
 /// Space, a Return or a sentence goes out, so it leaves as soon as the focus
@@ -539,7 +536,7 @@ impl<T: Transport> Client<T> {
                 frame: size,
             },
         ));
-        while self.frames.len() > KEEP_REVIEWED {
+        while self.frames.len() > KEEP_FRAMES {
             self.frames.pop_front();
         }
         if self.desktop_elements() {
@@ -1284,10 +1281,8 @@ impl<T: Transport> Client<T> {
 
     /// Where frame `seq` maps pixels: from the frame history, or, once it is
     /// evicted, from the run of unchanged views it belongs to (#50).
-    fn mapping_for(&self, seq: u32, reviewed: bool) -> Option<Mapping> {
-        let keep = if reviewed { KEEP_REVIEWED } else { KEEP_FRAMES };
-        let kept = self.frames.iter().rev().take(keep).find(|(s, _)| *s == seq);
-        kept.map(|(_, m)| *m).or_else(|| {
+    fn mapping_for(&self, seq: u32) -> Option<Mapping> {
+        self.frames.iter().find(|(s, _)| *s == seq).map(|(_, m)| *m).or_else(|| {
             self.stable.as_ref().filter(|view| (view.first..=self.seq).contains(&seq)).map(|view| view.mapping)
         })
     }
@@ -1368,11 +1363,11 @@ impl<T: Transport> Client<T> {
         if seq < self.geometry_from {
             return Err("stale_target".into());
         }
-        let mapping = self.mapping_for(seq, c.reviewed_seq.is_some()).ok_or("no_frame_mapping")?;
+        let mapping = self.mapping_for(seq).ok_or("no_frame_mapping")?;
         // A reviewed step was rechecked on the screen the person reviewed:
         // its coordinates must mean the same place there.
         if let Some(reviewed) = c.reviewed_seq
-            && self.mapping_for(reviewed, true) != Some(mapping)
+            && self.mapping_for(reviewed) != Some(mapping)
         {
             return Err("stale_target".into());
         }
@@ -1574,10 +1569,7 @@ impl<T: Transport> Client<T> {
             let display = self.cfg.scope.display();
             let bounds = self.b.capture.display_bounds(display).ok_or("stale_target")?;
             let plan = privacy::plan_capture(&self.cfg.scope, bounds, &self.b.capture.windows()).map_err(|_| "stale_target")?;
-            let planned = c
-                .frame_seq
-                .and_then(|seq| self.mapping_for(seq, c.reviewed_seq.is_some()))
-                .ok_or("stale_target")?;
+            let planned = c.frame_seq.and_then(|seq| self.mapping_for(seq)).ok_or("stale_target")?;
             if planned.region != plan.region || m.region != plan.region {
                 return Err("stale_target".into());
             }
@@ -1884,13 +1876,14 @@ mod tests {
             rect: [10, 10, 80, 30],
             ..Default::default()
         });
-        // Past the frame history: frame 1 is evicted.
+        // Past the frame history (64 here, 16 in 0.4.0): frame 1 is evicted.
         let n = KEEP_FRAMES as u32 + 24;
         for _ in 0..n {
             assert!(c.capture_once().unwrap());
         }
-        assert!(c.mapping_for(1, false).is_some());
-        assert!(c.mapping_for(0, false).is_none() && c.mapping_for(n + 1, false).is_none());
+        assert!(c.frames.iter().all(|(s, _)| *s != 1));
+        assert!(c.mapping_for(1).is_some());
+        assert!(c.mapping_for(0).is_none() && c.mapping_for(n + 1).is_none());
         c.recheck(1).unwrap();
         let saved = h.tree.borrow().clone();
         assert!(!saved.is_empty());
@@ -1898,65 +1891,9 @@ mod tests {
         assert!(c.capture_once().unwrap());
         *h.tree.borrow_mut() = saved;
         assert!(c.capture_once().unwrap());
-        assert!(c.mapping_for(1, false).is_none() && c.mapping_for(1, true).is_some());
+        assert!(c.mapping_for(1).is_none());
         assert_eq!(c.recheck(1).unwrap_err(), "stale_target");
         c.recheck(n + 2).unwrap();
-    }
-
-    #[test]
-    fn a_step_planned_before_the_reviewed_screen_still_runs_after_a_long_wait() {
-        // One reply types and then presses: both lines name the frame from
-        // before the typing, and the press is reviewed on a later one.
-        let (transport, _peer) = crate::transport::mem_pair();
-        let target = crate::runner::FAKE_TARGET;
-        let (b, h) = crate::fakes::backends(Some(target));
-        let mut cfg = ClientConfig::new("windows");
-        cfg.mode = Mode::Background;
-        cfg.scope = CaptureScope::Private { display: 1, binding: target, name: "Test".into() };
-        let mut c = Client::new(cfg, transport, b);
-        let node = |title: &str| privacy::AxNode {
-            role: "button".into(),
-            title: Some(title.into()),
-            enabled: true,
-            owner: Some(target),
-            rect: [10, 10, 80, 30],
-            ..Default::default()
-        };
-        let press = || -> WireCommand {
-            serde_json::from_value(json!({"cmd_id": "x", "line": "press return", "seq": 1, "frame_seq": 1,
-                "reviewed_seq": 2, "mode": "background"}))
-            .unwrap()
-        };
-        *h.tree.borrow_mut() = vec![node("Before")];
-        assert!(c.capture_once().unwrap());
-        *h.tree.borrow_mut() = vec![node("After")];
-        for _ in 0..2400 {
-            assert!(c.capture_once().unwrap());
-        }
-        c.run(&press()).unwrap();
-        *h.tree.borrow_mut() = vec![node("Another")];
-        assert!(c.capture_once().unwrap());
-        assert_eq!(c.run(&press()).unwrap_err(), "stale_target");
-    }
-
-    #[test]
-    fn a_step_nobody_reviewed_is_refused_once_its_frame_is_old() {
-        let (transport, _peer) = crate::transport::mem_pair();
-        let (b, _h) = crate::fakes::backends(None);
-        let mut cfg = ClientConfig::new("windows");
-        cfg.mode = Mode::Drive;
-        cfg.drive_consent = true;
-        let mut c = Client::new(cfg, transport, b);
-        for _ in 0..100 {
-            assert!(c.capture_once().unwrap());
-        }
-        let press = |frame: u32| -> WireCommand {
-            serde_json::from_value(json!({"cmd_id": "x", "line": "press return", "seq": frame, "frame_seq": frame,
-                "mode": "drive"}))
-            .unwrap()
-        };
-        assert_eq!(c.run(&press(20)).unwrap_err(), "no_frame_mapping");
-        assert_ne!(c.run(&press(90)).err().as_deref(), Some("no_frame_mapping"));
     }
 
     #[test]

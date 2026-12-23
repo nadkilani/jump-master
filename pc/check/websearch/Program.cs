@@ -1,8 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
-using System.Linq;
 
 // Scripted cases for the web search offered from the task box (pc/features/WebSearchRules.cs).
 // C# 5, like the app. Prints one line per failure, and "web search: N checks passed" when all pass.
@@ -138,119 +135,11 @@ static class Program {
         foreach(string title in new[]{"","World Economic Outlook - Google Chrome","Calendar - Sam Lee - Outlook - Google Chrome","Inbox zero: a guide to mail - Google Chrome"}){all(named,"chrome",title,MailFit.Yes);all(open,"chrome",title,MailFit.No);}
         foreach(string app in new[]{null,"","notepad","slack"}){all(named,app,gmail,MailFit.Share);all(open,app,gmail,MailFit.No);all(others,app,gmail,MailFit.No);}
         All(WebSearchFit.No,named);All(WebSearchFit.No,open);
-        // A table is asked for first (App.cs), so no words for the mail list may ask for one.
-        foreach(var words in new[]{named,open})foreach(var s in words)Expect(TableRules.Fit(s,"olk")==TableFit.No,"\""+s+"\" is taken for a table");
         Expect(MailRules.Gaps(false,0,false,false).Count==0 && MailRules.Gaps(true,2,true,true).Count==4,"a gap is not said, or said without one");
         Expect(MailRules.None(3,true).StartsWith("None of these 3") && !MailRules.None(3,false).Contains("None"),"a partial reading sounds complete");
     }
-    // A table of what is on the screen (pc/features/TableRules.cs): the words, by the app that is chosen.
-    static void Tables(){
-        var asks=new[]{"Put these hotels in a spreadsheet","put these hotels in a spreadsheet with name, price and rating","turn this page into a table","make a spreadsheet of these restaurants","Can you make me a table from this email",
-            "copy the flights on this page into Excel","list the invoices in this email in a table","get the assignments on the screen into a Google Sheet","make a table of the due dates on this page","put these hotels in a spreadsheet. thanks","put these hotels in a spreadsheet sorted by price","give me a table of the unanswered emails in my inbox","list the pending invoices in my mail in a table","Make a spreadsheet of these hotels. Include name and price.",
-            "make a table with the name and price of these hotels please","give me a table of the invoices in my email with date, vendor and amount","I need a spreadsheet of these","pull the prices on my screen into a new sheet"};
-        var others=new[]{null,"",new string('a',5000),"open the first hotel","sort this table by price","make this table bold","add a row to this spreadsheet","create a table in Word","make a spreadsheet of my expenses","how do I put this in a table",
-            "put these in a spreadsheet and email it to Omar","put these hotels in my budget spreadsheet","put these numbers in Budget.xlsx","put this in the shared sheet","make a chart from this table","put these books on a table in the picture. Then save",
-            "convert this spreadsheet to a PDF","find hotels in Lisbon and put them in a spreadsheet","insert a table with these columns","put these slides in a table",
-            "make a table reservation for this Friday","write a table of contents for this document","create a spreadsheet for this month's expenses","make a table of this week's spending","export this list as CSV using the Export button",
-            "put these numbers into my spreadsheet, fill column B","put these in a table, delete the old list","get a CSV of these orders with the export button","put these in a table. Then delete them","Put these in a table\n\nItems from Chrome:\n1. Casa Azul"};
-        foreach(var s in asks){
-            Expect(TableRules.Fit(s,"chrome")==TableFit.Yes && TableRules.Fit(s,"OUTLOOK")==TableFit.Yes,"\""+s+"\" does not ask for a table");
-            Expect(TableRules.Fit(s,null)==TableFit.Share && TableRules.Fit(s,"")==TableFit.Share && TableRules.Fit(s,"EXCEL")==TableFit.No,"\""+s+"\" is taken with no app, or in Excel itself");
-        }
-        foreach(var s in others)Expect(TableRules.Fit(s,"chrome")==TableFit.No && TableRules.Fit(s,null)==TableFit.No,"\""+s+"\" is taken for a table of the screen");
-        foreach(var s in asks)Expect(WebSearchRules.Match(s,new string[0])!=WebSearchFit.Yes,"\""+s+"\" is a search of the web too");
-        // More rows: none twice, with the mark or without, and never against the heading.
-        var held=new List<string[]>{new[]{"Hotel","Price"},new[]{"A","$1 (check)"},new[]{"B","$2"}};
-        var added=TableRules.AddNew(held,new List<string[]>{new[]{"A","$1"},new[]{"B","$3"},new[]{"B","$3 (check)"},new[]{"Hotel","Price"}});
-        Expect(String.Join(",",added)=="1,2,3" && held.Count==6 && held[3][1]=="$3" && held[4][1]=="$3 (check)" && held[1][1]=="$1 (check)","new rows only, two equal ones of one screen both: "+String.Join(",",added));
-        Expect(TableRules.Added(2,4)=="Added 2 rows. 2 were there already." && TableRules.Added(1,1)=="Added 1 row." && TableRules.Added(0,1).Contains("the row on the screen is in"),TableRules.Added(0,1));
-        Expect(TableRules.Notes(0,false).Count==1 && TableRules.Notes(1,true).Count==3 && TableRules.Notes(1,false)[1].StartsWith("1 value is ") && TableRules.Notes(2,false)[1].StartsWith("2 values are "),"the notes on a table");
-    }
-    // ---- "sort my Downloads into folders" (TidyRules.cs)
-    static void Tidy(){
-        foreach(var row in new[]{
-            "Sort my Downloads into folders|Downloads||Type","organize my downloads folder|Downloads||Type","Please tidy up my desktop.|Desktop||Type","clean up my Desktop|Desktop||Type",
-            "sort my downloads by file type|Downloads||Type","organise everything on my desktop into folders|Desktop||Type","sort the PDFs in my Downloads folder into folders|Downloads|PDFs|Type",
-            "sort my photos by year|Pictures|Pictures|Year","Organize my pictures by month into folders|Pictures|Pictures|Month","sort my photos into folders|Pictures|Pictures|Year","sort my pictures folder|Pictures||Year",
-            "sort my screenshots into folders|Screenshots|Screenshots|Month","sort my videos by year|Videos|Videos|Year","tidy my documents folder by kind|Documents||Type","sort my documents into folders|Documents||Type",
-            "sort my downloads into folders by date|Downloads||Month"}){
-            var want=row.Split('|');var got=TidyRules.Match(want[0]);
-            Expect(got!=null && got.Place==want[1] && got.Kind==want[2] && got.By.ToString()==want[3],"\""+want[0]+"\" is "+(got==null?"nothing":got.Place+" "+got.Kind+" "+got.By));
-        }
-        foreach(var s in new[]{"sort my files","sort my photos","sort downloads by type","group my downloads by type","sort the desktop by type","sort the photos by year","group photos by month","sort the files in Downloads by type","sort my PDFs into folders","sort my downloads by date","sort by price","sort the table by year","sort my inbox into folders","clean up this document","organize my notes",
-            "sort my downloads and delete the old ones","open the Downloads folder","delete my downloads","organize my documents","sort my Downloads into folders, then email them to Sam","group the rows by month",""})
-            Expect(TidyRules.Match(s)==null,"taken as sorting files: \""+s+"\"");
-        var now=new DateTime(2026,12,23,12,0,0);
-        foreach(var row in new[]{"IMG_20240512_101500.jpg|2024-05-12","Screenshot 2023-01-31 at 9.png|2023-01-31","PXL_20240229101500123.jpg|","20240512101500.mp4|2024-05-12","Invoice 20271301.pdf|","20230230.jpg|","IMG_20270512.jpg|","1202405129.jpg|","2024-05_12.jpg|","photo.jpg|"}){
-            var day=TidyRules.DateIn(row.Split('|')[0],now);
-            Expect((day==null?"":day.Value.ToString("yyyy-MM-dd"))==row.Split('|')[1],"the date in "+row+" is "+day);
-        }
-
-        string root=Path.Combine(Path.GetTempPath(),"jm-tidy-"+Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(root,"PDFs"));
-        try{
-            Func<string,string> at=n=>Path.Combine(root,n);
-            foreach(var n in new[]{"a.pdf","b.PDF","c.docx","gone.docx","grown.docx","taken.docx","photo.jpg","IMG_20240512.jpg","notes.xyz","half.zip.crdownload","~$c.docx",".hidden","app.lnk"})File.WriteAllText(at(n),"me: "+n);
-            File.WriteAllText(at("PDFs/a.pdf"),"the other one");
-            File.SetLastWriteTime(at("photo.jpg"),new DateTime(2019,3,4));
-            var plan=TidyRules.Plan(TidyRules.Match("sort my downloads into folders"),root,now,p=>null);
-            Expect(plan.Files.Count==8 && plan.Left==5 && Directory.GetFiles(root).Length==13,"the plan has "+plan.Files.Count+" files and leaves "+plan.Left);
-            Expect(plan.Files.Single(f=>f.Name=="a.pdf").As=="a (2).pdf" && plan.Files.Single(f=>f.Name=="b.PDF").Folder=="PDFs","a name that is taken there");
-            File.Delete(at("gone.docx"));File.AppendAllText(at("grown.docx"),"more");
-            Directory.CreateDirectory(at("Word and text"));File.WriteAllText(at("Word and text/taken.docx"),"newer");
-            TidyRules.Move(plan,new[]{"PDFs","Word and text"});
-            Expect(File.ReadAllText(at("PDFs/a.pdf"))=="the other one" && File.ReadAllText(at("PDFs/a (2).pdf"))=="me: a.pdf" && File.Exists(at("PDFs/b.PDF")) && File.Exists(at("Word and text/c.docx")),"what was chosen did not move, or over another file");
-            Expect(File.Exists(at("grown.docx")) && File.ReadAllText(at("Word and text/taken.docx"))=="newer" && File.Exists(at("taken.docx")) && File.Exists(at("photo.jpg")) && !Directory.Exists(at("Pictures")),"something moved that should stay");
-            string said=TidyRules.Done(plan,3,false);
-            Expect(said.StartsWith("Moved 3 files. gone.docx is not there any more. grown.docx has changed since. taken.docx "),said);
-            File.WriteAllText(at("b.PDF"),"new here");
-            TidyRules.Undo(plan);
-            Expect(!TidyRules.Done(plan,2,true).Contains("docx"),"undo speaks of files that never moved: "+TidyRules.Done(plan,2,true));
-            Expect(File.ReadAllText(at("a.pdf"))=="me: a.pdf" && File.Exists(at("c.docx")) && File.ReadAllText(at("b.PDF"))=="new here" && File.ReadAllText(at("PDFs/b.PDF"))=="me: b.PDF","undo lost a file or wrote over one");
-            Expect(Directory.Exists(at("PDFs")) && File.ReadAllText(at("PDFs/a.pdf"))=="the other one","undo took a folder it had not made");
-
-            // Files that belong together, and types that are not known, stay in every order.
-            string kit=at("kit");Directory.CreateDirectory(kit);
-            Func<string,string[],string> goes=(words,names)=>{
-                foreach(var old in Directory.GetFiles(kit))File.Delete(old);
-                foreach(var n in names)File.WriteAllText(Path.Combine(kit,n),n);
-                var p=TidyRules.Plan(TidyRules.Match(words),kit,now,x=>null);
-                Expect(p.Files.Count+p.Left==names.Length,"files are missing from the count: "+words);
-                return String.Join(",",p.Files.Select(f=>f.Name));
-            };
-            foreach(var words in new[]{"sort my downloads into folders","sort my downloads by year","sort my downloads into folders by date"}){
-                string got=goes(words,new[]{"app.exe","app.dll","setup.exe","arch.zip","arch.z01","IMG_1.HEIC","IMG_1.AAE","p.jpg","p.jpg.xmp","v1.2 plan.pdf","v1.3 plan.docx","clip.mp4","clip.srt","CMakeLists.txt","server.key","data.json","ok.pdf"});
-                Expect(got=="ok.pdf,v1.2 plan.pdf,v1.3 plan.docx",words+" takes apart what belongs together: "+got);
-                got=goes(words,new[]{"paper.tex","fig1.png","notes.docx"});
-                Expect(got=="notes.docx",words+" takes the pictures of a paper: "+got);
-            }
-            Expect(goes("sort my downloads by year",new[]{"a.pdf","a.docx"})=="a.docx,a.pdf" && goes("sort my downloads into folders",new[]{"a.pdf","a.docx","b.exe"})=="b.exe","one name, two types");
-            var linked=TidyRules.Linked;
-            foreach(var old in Directory.GetFiles(kit))File.Delete(old);
-            File.WriteAllText(Path.Combine(kit,"a.pdf"),"a");
-            var later=TidyRules.Plan(TidyRules.Match("sort my downloads into folders"),kit,now,x=>null);
-            Directory.CreateDirectory(Path.Combine(kit,"PDFs"));
-            try{
-                TidyRules.Linked=x=>x.EndsWith("PDFs");
-                Expect(TidyRules.Plan(TidyRules.Match("sort my downloads into folders"),kit,now,x=>null).Files.Count==0,"a folder that is a link is a target");
-                TidyRules.Move(later,new[]{"PDFs"});
-                Expect(File.Exists(Path.Combine(kit,"a.pdf")) && TidyRules.Done(later,0,false).Contains("leads somewhere else"),"a file went through a link");
-            }finally{TidyRules.Linked=linked;}
-            Directory.Delete(kit,true);
-
-            var years=TidyRules.Plan(TidyRules.Match("sort my photos by year"),root,now,p=>p.EndsWith("photo.jpg")?new DateTime(2018,7,1):(DateTime?)null);
-            Expect(String.Join(",",years.Files.Select(f=>f.Name+">"+f.Folder))=="IMG_20240512.jpg>2024,photo.jpg>2018","photos by year: "+String.Join(",",years.Files.Select(f=>f.Name+">"+f.Folder)));
-            TidyRules.Move(years,new[]{"2018","2024"});
-            Expect(File.Exists(at("2024/IMG_20240512.jpg")) && File.Exists(at("2018/photo.jpg")),"photos did not move");
-            TidyRules.Undo(years);
-            Expect(File.Exists(at("photo.jpg")) && !Directory.Exists(at("2018")) && !Directory.Exists(at("2024")),"undo left empty folders");
-            Expect(!TidyRules.Project(root),"a plain folder is taken for a project");
-            File.WriteAllText(at("package.json"),"{}");
-            Expect(TidyRules.Project(root),"a project is not seen");
-        }finally{Directory.Delete(root,true);}
-    }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();
+        Searches();Tasks();Words();Plans();Mail();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

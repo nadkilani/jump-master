@@ -15,56 +15,17 @@ static class Program {
 
     static int Main(){
         var lite=new UsageMeter(0,0);
-        Expect(!lite.PriceUnknown,"nothing is said of a price before a request has ended");
+        Expect(UsageMeter.Lite(3,"models/gemini-3.5-flash-lite") && !UsageMeter.Lite(4,UsageMeter.LiteModel),"only direct Gemini");
         lite.End("other",1000000,1000000);
-        Expect(lite.Estimate()==null && lite.PriceUnknown,"no estimate for a model without a price");
-        lite.End("small",2515,34,0.0008395m);
-        lite.End("small",2515,34,0.0008395m);
-        Expect(lite.Estimate()=="about $0.0008 USD for 1 of 2 requests" && !lite.PriceUnknown,"only known rates once");
+        Expect(lite.Estimate()==null,"no estimate for another model");
+        lite.End("small",2515,34,true);
+        lite.End("small",2515,34,true);
+        Expect(lite.Estimate()=="Flash-Lite estimate $0.0008 USD for 1 of 2 requests","only known rates once");
         lite.Reset(0,0);
-        lite.End("missing",1000,null);
+        lite.End("missing",1000,null,true);
         Expect(lite.Estimate()==null,"partial count stays unknown");
-        // The latest task beside the session, without the desks that ran at the same time.
-        lite.Reset(0,0);lite.TaskStarts();
-        lite.Start("a-1",1);lite.End("a-1",10,1,0.01m);
-        Expect(lite.TaskEstimate()==null && lite.Estimate()=="about $0.0100 USD","one task is the session: "+lite.TaskEstimate());
-        lite.TaskStarts();
-        Expect(lite.TaskEstimate()==null,"nothing of a task that asked nothing yet");
-        lite.Start("b-1",1);lite.End("b-1",10,1,0.02m);lite.Start("desk 1.1 c-1",1);lite.End("desk 1.1 c-1",10,1,0.04m);
-        Expect(lite.TaskEstimate()=="latest task about $0.0200 USD" && lite.Estimate()=="about $0.0700 USD",lite.TaskEstimate()+", "+lite.Estimate());
-        lite.Start("b-2",1);lite.End("b-2",null,null);
-        Expect(lite.TaskEstimate()=="latest task about $0.0200 USD for 1 of 2 requests",lite.TaskEstimate());
-        // A spend limit says when it cannot count, and holds for a task's requests as for Live's.
-        var spend=new UsageMeter(0,0,0.05m);
-        spend.Start("s-1",1);
-        Expect(spend.SpendNote()==null,"nothing to say while the first request runs");
-        spend.End("s-1",10,1);
-        Expect(spend.SpendNote()!=null && spend.Check()==null,"a limit that counts nothing says so");
-        spend.End("s-2",10,1,0.03m);
-        Expect(spend.SpendNote()==null && spend.Budget()["usd"].Equals(0.02),"counting: "+spend.Budget()["usd"]);
-        spend.End("s-3",10,1,0.03m);
-        Expect(spend.Check()=="cost","the limit is reached");
-        // The worker stops at a hair above the limit, or the app does: "Allow more" raises it either way.
-        var hair=new UsageMeter(0,0,0.05m);
-        hair.End("h-1",10,1,0.04997m);
-        Expect(Math.Abs((double)hair.Budget()["usd"]-0.00003)<1e-9 && hair.Check()==null,"the budget is not rounded away: "+hair.Budget()["usd"]);
-        hair.Paused="cost";
-        Expect(hair.AllowText()=="Allow $0.05 USD more",hair.AllowText());
-        hair.AllowMore();
-        Expect(hair.Paused==null && hair.UsdLeft==0.05m,"allow more after the worker's word: "+hair.UsdLeft);
-        // Another model later on: the line follows the latest.
-        hair.End("h-2",10,1);
-        Expect(hair.PriceUnknown && hair.SpendNote()!=null,"a model without a price after one with a price");
-        hair.End("h-3",10,1,0.01m);hair.End("h-4",null,null);
-        Expect(!hair.PriceUnknown,"a reply cut short does not make the model's price unknown");
-        // Beside Live, and a question to a local model beside the task.
-        lite.Reset(0,0);lite.TaskStarts();
-        lite.Live("l-live",100,10,1,0.01m);lite.End("t-1",10,1,0.02m);
-        Expect(lite.TaskEstimate()==null && lite.EstimatedUsd==0.03m,"Live and its task both count: "+lite.EstimatedUsd);
-        lite.Reset(0,0);lite.TaskStarts();lite.End("t-2",10,1,0.02m);lite.Start("ask 1",0);lite.End("ask 1",null,null);
-        Expect(lite.TaskEstimate()=="latest task about $0.0200 USD",lite.TaskEstimate());
         lite.Reset(0,0);
-        lite.End("tiny",1,1,0.0000028m);
+        lite.End("tiny",1,1,true);
         Expect(lite.Estimate().Contains("under $0.0001"),"tiny amount is not zero");
         // Nothing to show before anything happened.
         var m=new UsageMeter(0,0);

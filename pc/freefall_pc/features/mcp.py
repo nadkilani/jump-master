@@ -54,7 +54,7 @@ from freefall_pc import request
 
 LIMIT = 64 * 1024              # longest request line, bytes
 READ_TIMEOUT = 10              # seconds to send the request line
-RUN_TIMEOUT = 30 * 60          # approval, the task and the wait for an OK in it
+RUN_TIMEOUT = 15 * 60          # approval plus the task (the worker's own limit is 140 s)
 MAX_TASK = request.MAX_TASK    # as request.core_config: what the wire to the client carries
 MAX_WRONG = 5
 MODES = {"dry-run": "Dry run", "guide": "Guide", "background": "Background"}
@@ -272,7 +272,7 @@ class Gateway:
                 answer = await asyncio.wait_for(asyncio.shield(fut), RUN_TIMEOUT)
             except asyncio.TimeoutError:
                 self.emit("mcp_stop", "", id=n)
-                answer = {"outcome": "stopped", "problem": "No result in 30 minutes, so Jump Master stopped waiting."}
+                answer = {"outcome": "stopped", "problem": "No result in 15 minutes, so Jump Master stopped waiting."}
         finally:
             self.waiting.pop(n, None)
             if watch is not None:

@@ -88,7 +88,6 @@ def _drop_thinking_for_retry(payload: dict, exc: ProviderError) -> bool:
 class GeminiProvider:
     supports_images = True
     supports_audio_in = True  # via inline audio parts; the MVP streams text only
-    hand_back_limits = False
     # Gemini writes points on a 0-1000 grid whatever the prompt asks; the brain
     # converts them to the frame's pixels (commands.grid_to_frame).
     coordinate_space = "norm1000"
@@ -122,12 +121,7 @@ class GeminiProvider:
             cut_off = wrote = finished = False
             try:
                 async for ev in sse_json(
-                    url,
-                    headers=headers,
-                    payload=payload,
-                    timing=self.timing,
-                    base_url=self.base_url,
-                    hand_back_limits=self.hand_back_limits,
+                    url, headers=headers, payload=payload, timing=self.timing, base_url=self.base_url
                 ):
                     if "error" in ev:
                         err = ev["error"] if isinstance(ev["error"], dict) else {}
@@ -161,10 +155,6 @@ class GeminiProvider:
                     if usage:
                         self.timing.input_tokens = usage.get("promptTokenCount")
                         self.timing.output_tokens = usage.get("candidatesTokenCount")
-                        self.timing.cached_tokens = usage.get("cachedContentTokenCount")
-                        self.timing.thinking_tokens = usage.get("thoughtsTokenCount")
-                        if self.timing.output_tokens is None and self.timing.thinking_tokens:
-                            self.timing.output_tokens = 0  # it only thought, and that is billed
             except ProviderError as exc:
                 if not yielded and _drop_thinking_for_retry(payload, exc):
                     retried = True

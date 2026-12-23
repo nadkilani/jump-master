@@ -62,7 +62,6 @@ def build_payload(model: str, messages: list[Message], images: Sequence[Frame], 
 class OpenAICompatibleProvider:
     supports_images = True
     supports_audio_in = False
-    hand_back_limits = False
     vendor = "openai-compatible"
 
     def __init__(
@@ -121,7 +120,6 @@ class OpenAICompatibleProvider:
             payload=self.payload(messages, images, max_tokens),
             timing=self.timing,
             base_url=self.base_url,
-            hand_back_limits=self.hand_back_limits,
         ):
             if "error" in ev:
                 err = ev["error"]
@@ -146,10 +144,6 @@ class OpenAICompatibleProvider:
             if usage:
                 self.timing.input_tokens = usage.get("prompt_tokens")
                 self.timing.output_tokens = usage.get("completion_tokens")
-                self.timing.cached_tokens = usage.get("prompt_cache_hit_tokens")  # DeepSeek's name for it
-                details = usage.get("prompt_tokens_details")
-                if self.timing.cached_tokens is None and isinstance(details, dict):
-                    self.timing.cached_tokens = details.get("cached_tokens")
         # Some Chat Completions servers send [DONE] without a finish_reason.
         # An explicit non-stop reason still vetoes the buffered command.
         self.timing.allow_final_line &= finished or self.timing.saw_done_marker

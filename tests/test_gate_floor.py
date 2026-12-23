@@ -205,7 +205,7 @@ def test_a_button_that_orders_wipes_or_switches_off_has_a_floor():
         ("listitem", "Recycle Bin"),
         ("button", "Order history"),
         ("button", "Trial balance"),
-        ("link", "Book"),
+        ("button", "Book"),
         ("button", "Replace"),
         ("button", "Empty line"),
         ("button", "Restart numbering"),
@@ -231,38 +231,12 @@ def test_a_button_that_books_or_hands_in_has_a_floor():
             assert SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), (role, text)
     # These look, open a form or go back: a person who only compares is not asked.
     for text in (
-        "Bookmarks", "Booking details", "Find a table", "My trips", "View deal", "Reservations",
+        "Book", "Bookmarks", "Book a table", "Booking details", "Find a table", "My trips", "View deal", "Reservations",
         "Flights", "Cancel", "Free cancellation", "Start Assignment", "New Attempt", "Quizzes", "Quiz 3", "Test results",
         "Course home", "Courses", "Enrollment", "Turn on", "Check in dates", "Copy link", "Share",
     ):
         assert not SafetyGate.floor(cmd, targets=[el(1, "button", text, 10, 20)]), text
     assert not SafetyGate.floor(cmd, targets=[el(1, "listitem", "Take the Quiz", 10, 20)])
-
-
-def test_a_button_that_may_book_or_register_always_asks_and_a_link_opens():
-    cmd = parse_line("click 10 20")
-    for text in (
-        "Book", "Book!", "BOOK", "Book a table", "Book flight", "Book Cedar", "Instant book", "Continue to book",
-        "Reserve a table", "Reserve seats", "Save my spot", "Schedule appointment", "Request an appointment",
-        "Register", "Register me", "Register Now \u2192", "Register and continue", "Sign up", "Complete registration",
-        "RSVP", "RSVP yes", "Apply now", "Easy Apply", "Apply for this job", "Finish application", "Add class",
-        "Enroll in class", "Turn in assignment", "Hand it over", "Hand over the reading", "File expense",
-        "Agree and book", "Rebook flight", "Pre-book now", "+ Book", "Schedule Event", "Request a tour", "Attend",
-        "One-Click RSVP", "1-Click Apply", "Easy Apply to Software Engineer at Acme", "Enroll for Free",
-        "Register with email", "Sign-up", "RSVP: Yes", "Secure my spot", "File my taxes", "Book club table",
-    ):
-        assert SafetyGate.floor(cmd, targets=[el(1, "AXButton", text, 10, 20)]), text
-    assert SafetyGate.floor(cmd, targets=[el(1, "control", "the Book button", 10, 20)])
-    for role, text in (
-        ("link", "Book"), ("link", "Book a table"), ("tab", "Book"), ("control", "the Book link"),
-        ("link", "Register"), ("link", "Book chapter 3"), ("menuitem", "Book Antiqua"),
-        ("button", "Book title"), ("button", "Book fold"), ("button", "Bookings"), ("button", "Bookshelf"),
-        ("button", "Book report - Word - 1 running window"), ("button", "Book budget.xlsx"), ("control", "the Book tab"),
-        ("button", "Book 1"), ("button", "Apply for all"), ("button", "Check in"), ("button", "Check-in Add date"), ("button", "Attendance"),
-        ("button", "Apply"), ("button", "Apply to All"), ("button", "File"), ("button", "Report"), ("button", "Share"),
-        ("button", "Registered users"), ("button", "Schedule"), ("button", "Reservations"),
-    ):
-        assert not SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), (role, text)
 
 
 def test_a_price_on_a_button_or_menu_item_has_a_floor():

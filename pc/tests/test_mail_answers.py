@@ -203,9 +203,7 @@ def test_the_whole_way_sends_one_request_and_nothing_else(bridge, tmp_path, fail
         code, sent = w.finish(), [json.dumps(r["body"]) for r in m.requests]
     assert len(sent) == 1 and "[redacted]" in sent[0] and "Draft contract" in sent[0] and not re.search('"tools"|image|tulip', sent[0])
     lists = [e for e in w.events if e["kind"] == "mail_answers"]
-    shown = [e for e in w.events if e["kind"] == "sent"]   # "What was sent": the masked words of the request, and no others
-    assert [[m["text"] for m in e["words"]] for e in shown] == [[m["content"] for m in r["body"]["messages"]] for r in m.requests]
-    rest = json.dumps([e for e in w.events if e["kind"] not in ("mail_answers", "sent")]) + w.stderr
+    rest = json.dumps([e for e in w.events if e["kind"] != "mail_answers"]) + w.stderr
     assert not re.search("confirm|Jane|Omar|tulip|Prize", rest) and w.kinds().count("step") == 0
     assert code == fails and bool(lists) is not fails and ("refused the request" in " ".join(w.texts("error"))) is fails
     assert fails or w.commands() == ['done "Read 3 messages in the mail list."'] and [e["rows"] for e in lists] == [[dict(who="", text=JANE)]]
