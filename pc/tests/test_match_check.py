@@ -117,9 +117,13 @@ def ask(monkeypatch, emitted):  # noqa: F811
 
 
 def test_a_no_is_told_and_changes_nothing_else(ask):
+    without = ask("OK", approve=True)
+    plain = without.said
+    without.events.clear()  # one list for the test
     ctx = ask("Days: 5 asked, 8 shown.\n**" + TOLD + "**", approve=True)
-    assert ctx.said["mismatch"] is True
-    assert ctx.said["text"] == 'press #2 (button "Send")\n\nVisible fields\nDays: 8'  # the question is whole
+    assert ctx.said["text"].startswith('press #2 (button "Send")\n\nVisible fields\nDays: 8')
+    assert (plain["mismatch"], ctx.said["mismatch"]) == (False, True)
+    assert ctx.said["text"] == plain["text"]  # the question is the one asked without it
     assert ctx.resolved == [("k1", True)]  # and the person's yes still counts
     # The question is the measured one, about the control as this list numbers it, with the page as untrusted data.
     (call,) = ctx.model.calls
