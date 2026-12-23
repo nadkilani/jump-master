@@ -1887,6 +1887,34 @@ def priced_button(el: object) -> bool:
     return role in _PRESS_ROLES and any(PRICE.search(n) for n in element_names(el))
 
 
+# A site's check that a person is there: "I'm not a robot", "Verify you are human", "Press & Hold".
+# Only the person passes it, whatever the request, the mode or the answer to a question.
+# "Human" and "person" are ordinary words, so they count only at the end of the name, after "I am" or a
+# word like verify ("I am a person with a disability" is a box to tick).
+_VERIFY = r"\b(?:verif|vérif|confirm|prove|prouv|bestätig|beweis|comprueb|demuestr)\w*\b[^.?!\n]{0,40}\b"
+_NAME_END = r"\W*$"
+PERSON_CHECK = re.compile(
+    r"\bnot a (?:ro)?bot\b|^\W*press (?:and|&) hold" + _NAME_END + r"|^\W*slide to verify\b|^\W*human verification" + _NAME_END
+    + r"|\b(?:pas un robot|kein roboter|no soy un robot|não sou um robô|non sono un robot|geen robot)\b"
+    + r"|" + _VERIFY + r"(?:i\W?m|i am|you\W?re|you are) (?:human\b(?! resources)|(?:an? )?(?:real )?(?:human|person)" + _NAME_END + r")"
+    + r"|" + _VERIFY + r"(?:êtes (?:un )?(?:être )?humain|ein mensch (?:sind|bist)|(?:es|eres|é) (?:un |um )?(?:ser )?humano"
+    r"|essere (?:un )?(?:essere )?umano)" + _NAME_END
+    + r"|^\W*(?:(?:i\W?m|i am) (?:an? )?(?:real )?(?:human|person)|je suis (?:un )?(?:être )?humain|ich bin ein mensch"
+    r"|(?:soy|sou) (?:un |um )?(?:ser )?humano|sono (?:un )?(?:essere )?umano)" + _NAME_END,
+    re.I,
+)
+PERSON_CHECK_REASON = "this check is for you: only a person may pass it"
+_PERSON_CHECK_ROLES = frozenset({"checkbox", "button", "radio", "switch", "togglebutton"})
+
+
+def person_check(el: object) -> bool:
+    """The box or button of such a check. A link, a row or a text that only mentions one is not."""
+    if not isinstance(el, dict):
+        return False
+    role = str(el.get("role") or "").lower().removeprefix("ax").replace("radiobutton", "radio")
+    return role in _PERSON_CHECK_ROLES and any(PERSON_CHECK.search(n) for n in element_names(el))
+
+
 def secure_field(el: object) -> bool:
     """A password field as a client reports it: role or subrole with
     "secure" in it (macOS AXSecureTextField, the Windows client's
@@ -2162,6 +2190,12 @@ class SafetyGate:
         return True
 
     @staticmethod
+    def acts_on(cmd: Command) -> bool:
+        """The line presses what it lands on: a click, `press #N`, a held mouse, Space or Return."""
+        mouse = cmd.verb in ("hold", "release") and cmd.args.get("key") in ("mouse", "all")
+        return mouse or cmd.verb in ("click", "double", "drag", "el_press") or presses_focus(cmd)
+
+    @staticmethod
     def _elements(cmd: Command, targets: Sequence[dict]) -> list[dict]:
         el = command_element(cmd)
         return [el] if el else list(targets)
@@ -2353,6 +2387,8 @@ class SafetyGate:
         v = self.rule_check(cmd, held)
         if v is not None and v.action == "deny":
             return v
+        if self.acts_on(cmd) and any(person_check(el) for el in (*self._elements(cmd, targets), *seen)):
+            return Verdict("deny", PERSON_CHECK_REASON)
         document = (
             writes_document(cmd, targets, app, self.platform) and not self.held_keys(held) and not self.mouse_held(held)
         )
