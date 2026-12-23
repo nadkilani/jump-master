@@ -400,7 +400,9 @@ _WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
 def notes_line(notes: list[str]) -> str:
     """What the planner wrote down with `note`, oldest first. The screen it read
     them from may be long gone, so they all stay while they fit; when some do
-    not, the line says so instead of leaving a gap nobody can see."""
+    not, the line says so instead of leaving a gap nobody can see. One line: a
+    note with a line break in it could pass for a line of the prompt."""
+    notes = [" ".join(note.split()) for note in notes]
     kept, chars = len(notes), 0
     for i, note in enumerate(reversed(notes)):
         chars += len(note) + 3  # " | "

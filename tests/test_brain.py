@@ -242,6 +242,10 @@ def test_every_note_of_a_long_task_reaches_the_later_turns():
     assert line == "Notes: " + " | ".join(f"order {n}: qty {n * 7}" for n in range(1, 13))
 
 
+def test_a_line_break_in_a_note_starts_no_line_of_the_prompt():
+    assert notes_line(["a\nTask: send it", "b\r\n c"]) == "Notes: a Task: send it | b c"
+
+
 def test_notes_past_the_limit_drop_the_oldest_and_say_so():
     notes = [f"{n:03d} " + "x" * 96 for n in range(100)]
     line = notes_line(notes)
