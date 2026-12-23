@@ -259,6 +259,11 @@ footer nav a:hover { color: var(--ink); text-decoration: underline }
 .compare-page .actions { justify-content: center }
 .section .actions .more { margin-top: 0; font-size: 17px }
 
+.compare-page .know { max-width: 760px; margin: 44px auto 0; text-align: left }
+.know div { padding: 22px 0; border-top: 1px solid var(--line) }
+.know dt { font-weight: 600; font-size: 19px }
+.know dd { margin-top: 6px; color: var(--ink-2); font-size: 17px; line-height: 1.45 }
+
 /* What's new: sentences to say, each with what comes back */
 .asks { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(36px, 5vw, 60px) clamp(32px, 6vw, 80px); margin-top: clamp(44px, 6vw, 72px) }
 .asks strong { display: block; font-size: clamp(21px, 2.5vw, 28px); line-height: 1.2; font-weight: 600; letter-spacing: -.02em; text-wrap: balance }
@@ -300,6 +305,9 @@ footer nav a:hover { color: var(--ink); text-decoration: underline }
 .home .night .meta, .home .night .fine { color: #babac0 }
 .home .night a:not(.button) { color: #71baff }
 #film { overflow-y: auto }
+
+.home .figure { font-size: clamp(56px, 11vw, 132px); letter-spacing: -.055em; line-height: 1 }
+.home #price .more { display: inline-block; margin-top: 18px; font-size: 17px }
 
 /* Pictures of the app: real windows at twice the size (pc/features/SitePictures.cs) */
 .home .shot { margin: clamp(40px, 5vw, 64px) auto 0; max-width: 560px; border: 0; border-radius: 18px; overflow: hidden; box-shadow: 0 1px 2px #18192614, 0 24px 60px #18192622 }

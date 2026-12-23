@@ -39,7 +39,7 @@ Jump Master asks before it sends, pays or deletes. **Esc** twice stops everythin
 
 | Use case | Provider | Network & cost |
 |---|---|---|
-| **Live voice + screen** | Gemini Live or OpenAI Realtime | Free daily Gemini tier or pay-as-you-go API key |
+| **Live voice + screen** | Gemini Live or OpenAI Realtime | Free daily Gemini tier (not in Europe or the UK) or pay-as-you-go API key |
 | **Typed desktop tasks & Desks** | OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Vercel AI Gateway, ChatGPT plan (Codex CLI), or any OpenAI-compatible server | Your API key or existing plan |
 | **Local vision** | Ollama or LM Studio (`localhost`) | Runs on your PC |
 | **Local commands** | Windows UI Automation | No key needed. [Try Excel and Word](docs/windows/office-demo.md) |
