@@ -69,6 +69,9 @@ partial class Desktop {
         public readonly List<string> Done=new List<string>();
         public readonly Stopwatch Clock=new Stopwatch();
         public string ReviewId, ReviewText, QuestionId, QuestionText;
+        // While it waits for the key's limit for the minute: why, until when on its clock, and where its row says so.
+        public string LimitWhy; public TimeSpan LimitTo; public TextBlock LimitCell;
+        public bool ReviewMismatch;
         public byte[] Frame;
         // The row, and the window that shows the desk at full size while the person has it.
         public FrameworkElement Row; public Image Picture, Page; public TextBlock Title, Facts, Text, Ask; public Panel Actions; public TextBox Reply;
@@ -420,7 +423,7 @@ partial class Desktop {
         var shown=desks.Where(d=>!d.Plan && (!filter || DeskNeedsReview(d))).ToList();
         bool on=shown.Count>0, named=deskCols.Length>0;
         deskGrid.Visibility=Show(on);
-        string shape=!on?"":String.Join(",",deskCols)+"\n"+String.Join("\n",shown.Select(d=>d.Number+" "+d.State+" "+(d.Ended?d.Outcome+" "+d.Problem:DeskStateWords(d))));
+        string shape=!on?"":String.Join(",",deskCols)+"\n"+String.Join("\n",shown.Select(d=>d.Number+" "+d.State+" "+(d.Ended?d.Outcome+" "+d.Problem:DeskLimited(d)?d.LimitWhy:DeskStateWords(d))));   // not the seconds: the table is not built again for each
         if(shape==deskGridShape)return;
         deskGridShape=shape;
         deskGrid.Children.Clear();deskGrid.RowDefinitions.Clear();deskGrid.ColumnDefinitions.Clear();
@@ -440,7 +443,7 @@ partial class Desktop {
         int r=0;
         foreach(var d in shown){
             deskGrid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            r++;
+            r++;d.LimitCell=null;
             var line=DeskSheet.RowFor(String.IsNullOrEmpty(d.Line)?"Desk "+d.Number:d.Line,d.Ended?d.Outcome:"",d.Problem,d.State,d.State==DeskFinished,deskCols);
             var item=cell(r,0,line.Item,Theme.BodyStrong,Token.Ink);
             if(d.State==DeskStopped || d.State==DeskFailed)DeskAgainBeside(d,item);
@@ -450,14 +453,36 @@ partial class Desktop {
             string plain=d.State==DeskFinished?line.Notes:line.Notes!=""?state.TrimEnd('.')+". "+line.Notes:state;
             // A desk that waits for the person says so in the text colour. Its state is no fact of the first column, so it takes the empty ones.
             string quiet=(d.State==DeskYours || d.Asked || DeskNeeds(d)!=null) && !d.Stopping?Token.Ink:Token.InkSoft;
-            if(!named){cell(r,1,plain,Theme.Body,d.State==DeskFinished?Token.Ink:quiet);continue;}
+            if(!named){
+                var only=cell(r,1,plain,Theme.Body,d.State==DeskFinished?Token.Ink:quiet);
+                if(DeskLimited(d) && plain==state)d.LimitCell=(TextBlock)only.Child;
+                continue;
+            }
             if(said)for(int c=0;c<deskCols.Length;c++)cell(r,c+1,line.Cells[c],Theme.Body,Token.Ink);
             else{
-                cell(r,1,plain,Theme.Body,quiet);
+                var wait=cell(r,1,plain,Theme.Body,quiet);
+                if(DeskLimited(d) && plain==state)d.LimitCell=(TextBlock)wait.Child;   // DeskFacts counts down in it
                 Grid.SetColumnSpan(deskGrid.Children[deskGrid.Children.Count-1],line.Source==""?head.Count-1:deskCols.Length);
             }
-            if(said || line.Source!="")cell(r,head.Count-1,line.Source,Theme.Small,Token.InkSoft);
+            if(said || line.Source!="")DeskSourceLink(cell(r,head.Count-1,line.Source,Theme.Small,Token.InkSoft),line.Source);
         }
+    }
+    // The address in a Source cell opens in the person's own browser, when they press it. Its words are the site
+    // it goes to. Anything else the cell says stays above it as text.
+    void DeskSourceLink(Border cell,string source){
+        string to=DeskProof.Opens(source);
+        if(to==null)return;
+        string shown=DeskProof.Shown(to);
+        var link=Ui.Plain(shown,"Open "+shown+" in your browser",delegate{DeskOpens(to);});
+        var words=Ui.Text(shown,Theme.Small,Token.Ink);
+        words.TextWrapping=TextWrapping.Wrap;words.TextTrimming=TextTrimming.None;words.TextDecorations=TextDecorations.Underline;
+        link.Content=words;link.ToolTip=to;
+        link.Padding=Theme.NoBorder;link.MinHeight=0;link.HorizontalAlignment=HorizontalAlignment.Left;link.HorizontalContentAlignment=HorizontalAlignment.Left;
+        var said=cell.Child;cell.Child=null;
+        var all=new StackPanel();
+        if(source.Trim()!=DeskProof.Link(source))all.Children.Add(said);
+        all.Children.Add(link);
+        cell.Child=all;
     }
     // Run again stands beside the desk's name in the table too: its tile can be below the edge of the window.
     void DeskAgainBeside(Desk d,Border item){
@@ -516,6 +541,7 @@ partial class Desktop {
     }
     void DeskFacts(Desk d){
         if(d.Facts==null)return;
+        if(d.LimitCell!=null && DeskLimited(d))d.LimitCell.Text=DeskStateWords(d);
         string steps=d.Steps==0?"":d.Steps==1?"1 step":d.Steps+" steps";
         d.Facts.Text=Ui.Facts(d.Asked && !d.Stopping?DeskYours:DeskWaits(d)?"Waits for "+DeskNeeds(d):DeskStateWords(d),d.State==DeskWaiting?"":DeskRules.Clock(d.Clock.Elapsed.TotalSeconds),steps,
             DeskChecked(d));
@@ -526,8 +552,10 @@ partial class Desktop {
     // takes a moment to end. A desk the person holds says what to do and where.
     static string DeskStateWords(Desk d){
         if(DeskWaits(d))return DeskRules.InRow(DeskNeeds(d));
-        return d.Stopping && d.Active?DeskStoppingWords:d.Asked?DeskCheckWords(d)+(d.CheckGone || d.CheckStays?"":" Choose what to do on its tile."):d.State==DeskYours?DeskRules.YourTurn("Desk "+d.Number):d.State;
+        return d.Stopping && d.Active?DeskStoppingWords:d.Asked?DeskCheckWords(d)+(d.CheckGone || d.CheckStays?"":" Choose what to do on its tile."):d.State==DeskYours?DeskRules.YourTurn("Desk "+d.Number):
+            DeskLimited(d)?DeskRules.GoesOn(d.LimitWhy,(d.LimitTo-d.Clock.Elapsed).TotalSeconds):d.State;
     }
+    static bool DeskLimited(Desk d){return d.LimitWhy!=null && d.State==DeskWorking && !d.Stopping;}
     // A desk at work that asks first, or asks something.
     static bool DeskWaits(Desk d){return d.State==DeskWorking && DeskNeeds(d)!=null;}
     static string DeskShort(string text,int most){
@@ -547,7 +575,7 @@ partial class Desktop {
         Ui.Paint(d.Text,TextBlock.ForegroundProperty,ended?Token.Ink:Token.InkSoft);
         bool stopping=d.Stopping && d.Active;   // nothing more to press: the desk is on its way out
         bool review=d.ReviewId!=null && d.State==DeskWorking && !stopping, question=d.QuestionId!=null && d.State==DeskWorking && !stopping, asked=d.Asked && !stopping;
-        d.Ask.Text=review?"Asks first: "+d.ReviewText:question?d.QuestionText:asked?DeskCheckWords(d)+(d.CheckGone || d.CheckStays?"":" "+DeskPerson.Choices(d.CheckRefused)):"";
+        d.Ask.Text=review?(d.ReviewMismatch?DeskRules.Mismatch+"\n\n":"")+"Asks first: "+d.ReviewText:question?d.QuestionText:asked?DeskCheckWords(d)+(d.CheckGone || d.CheckStays?"":" "+DeskPerson.Choices(d.CheckRefused)):"";
         d.Ask.Visibility=Show(review || question || asked);
         d.Reply.Visibility=Show(question);
         string shape=d.State+(stopping?" stopping":"")+(review?" review":"")+(question?" question":"")+(asked?d.CheckStays?" stays":" check":"")+(d.CanAddTime?" time":"");
@@ -605,7 +633,7 @@ partial class Desktop {
             "It does not receive your screen or anything from your other apps."+
             "\n\nA desk is a browser of its own on this PC, in your Windows account, signed out. It forgets everything when it closes. "+
             "It is not a separate computer: the pages a desk opens run on this PC."+
-            "\n\nA desk clicks and types on its pages without asking. A step that sends, deletes, pays or types into a password field asks first in the desk's row and waits 45 seconds for you. "+
+            "\n\nA desk clicks and types on its pages without asking. A step that sends, deletes, pays or types into a password field asks first in the desk's row and waits up to 10 minutes for you. "+
             "A desk cannot download files or open your apps or folders."+
             "\n\nUse may cost money"+(count>1?": "+count+" desks make about "+count+" times the model requests of 1.":".");
         string spec=CheckerSpec(cfg);
@@ -897,7 +925,7 @@ partial class Desktop {
         timer.Start();
     }
     async Task DeskWork(Desk d,string context){
-        d.State=DeskWorking;d.Missed=null;d.Stopping=d.Halted=d.Finished=false;d.Problem=d.StepFault="";d.Run++;d.WorkFrom=d.Clock.Elapsed;d.Sights=0;
+        d.State=DeskWorking;d.Missed=d.LimitWhy=null;d.Stopping=d.Halted=d.Finished=false;d.Problem=d.StepFault="";d.Run++;d.WorkFrom=d.Clock.Elapsed;d.Sights=0;
         d.Link.AnswersDialogs=false;d.Link.LastDialog=null;
         string request=json.Serialize(DeskRequest(d,context));
         int code=-1;
@@ -1006,7 +1034,7 @@ partial class Desktop {
                 if(DeskRules.StepFault(text)){if(d.StepFault=="")d.StepFault=text;break;}
                 // A step that was not done after its question: nobody answered, or the person declined it.
                 // What the task says after that is only its end.
-                if(d.Missed!=null){if(text==DeskRules.NotRun)d.Problem=DeskRules.NobodyAnswered(d.Missed,ReviewSeconds);if(d.Problem!="")break;}
+                if(d.Missed!=null){if(text==DeskRules.NotRun)d.Problem=DeskRules.NobodyAnswered(d.Missed,d.ReviewWait);if(d.Problem!="")break;}
                 d.Problem=DeskRules.Plain(text);break;
             case "done": d.Finished=true;break;
             case "task_report":
@@ -1015,8 +1043,8 @@ partial class Desktop {
                 d.Unchecked=data.TryGetValue("result_unchecked",out flag) && flag is bool && (bool)flag;
                 break;
             case "stopped": d.Halted=true;break;
-            case "review": d.ReviewId=DeskWord(data,"id");d.ReviewText=DeskRules.Review(text,DeskWord(data,"destination"));if(d.ReviewId!=null)DeskAlert();break;
-            case "dismiss": if(DeskWord(data,"id")==d.ReviewId)d.ReviewId=null;break;
+            case "review": d.ReviewId=DeskWord(data,"id");d.ReviewText=DeskRules.Review(text,DeskWord(data,"destination"));d.ReviewMismatch=ReviewMismatch(data);if(d.ReviewId!=null)DeskAlert();break;
+            case "dismiss": if(d.ReviewId!=null && DeskWord(data,"id")==d.ReviewId)DeskReviewed(d);break;
             case "question":
                 if(DeskPerson.Said(text)){DeskCall(d,false,false);break;}
                 d.QuestionId=DeskWord(data,"id");d.QuestionText=DeskShort(text,600);if(d.QuestionId!=null)DeskAlert();break;
@@ -1027,14 +1055,28 @@ partial class Desktop {
                 d.CanAddTime=(state=="warning" || state=="holding") && data.TryGetValue("can_continue",out more) && more is bool && (bool)more;
                 if(state=="ended" && text!="")d.Problem=text;
                 break;
-            case "usage": DeskUsage(d,data);break;
+            case "usage":
+                if(d.LimitWhy!=null){d.LimitWhy=null;DesksShow();}   // it asks again, so the wait is over
+                DeskUsage(d,data);break;
+            case "key_limit":
+                var wait=UsageInt(data,"seconds");
+                d.LimitWhy=wait==null?null:text;
+                if(wait!=null)d.LimitTo=d.Clock.Elapsed+TimeSpan.FromSeconds(wait.Value);
+                // Used up for today, or no credit: a desk that still waits for its turn on this key would start for nothing.
+                else foreach(var w in desks.Where(x=>x.State==DeskWaiting && DeskOneKey(DeskUseOf(x),DeskUseOf(d))).ToArray()){w.State=DeskStopped;w.Problem=text;DeskShow(w);}
+                break;
             case "usage_limit": d.Problem="Stopped at your usage limit.";break;
             default: return;
         }
-        if(kind=="review")DeskAsks(d,text);else if(kind=="question")d.Called=false;
+        if(kind=="review")DeskAsks(d,text,(int)(UsageInt(data,"seconds")??ReviewSeconds));else if(kind=="question")d.Called=false;
         DeskShow(d);
         // Its row and the line over the table say that it waits, and that it no longer does.
-        if(kind=="review" || kind=="dismiss" || kind=="question" || kind=="question_end")DesksShow();
+        if(kind=="review" || kind=="dismiss" || kind=="question" || kind=="question_end" || kind=="key_limit")DesksShow();
+    }
+    static bool DeskOneKey(DeskModelUse a,DeskModelUse b){
+        object at,bt;
+        a.Fields.TryGetValue("base_url",out at);b.Fields.TryGetValue("base_url",out bt);
+        return a.Vendor==b.Vendor && a.Model==b.Model && a.Key==b.Key && Equals(at,bt);
     }
     // A desk's model requests count toward the session's usage and its limit, as every task's do.
     // The request that uses the last of the allowance was allowed: it goes through, and so does its
@@ -1045,14 +1087,14 @@ partial class Desktop {
         string call=DeskWord(data,"call"), phase=DeskWord(data,"phase");
         if(call==null)return;
         call="desk "+d.Number+"."+d.Run+" "+call;
-        bool past=phase=="start" && usage.RequestLimit>0 && usage.RequestsLeft==0;
+        bool past=phase=="start" && ((usage.RequestLimit>0 && usage.RequestsLeft==0) || (usage.UsdLimit>0m && usage.UsdLeft<=0m));
         if(phase=="start")usage.Start(call,(int)Math.Min(1000,UsageInt(data,"images")??0));
-        else if(phase=="end")usage.End(call,UsageInt(data,"input_tokens"),UsageInt(data,"output_tokens"),UsageMeter.Lite(DeskUseOf(d).Vendor,DeskUseOf(d).Model));
+        else if(phase=="end")usage.End(call,UsageInt(data,"input_tokens"),UsageInt(data,"output_tokens"),UsageDecimal(data,"cost_usd"));
         if(data.ContainsKey("checks_uncounted"))usage.ChecksUncounted=true;
         UsageMeasure();
         string reached=usage.Check();
         if(reached==null){UsageShow();return;}
-        if(reached!="requests")DesksStopAll(DeskLimitWords);
+        if(reached=="time")DesksStopAll(DeskLimitWords);
         else{
             foreach(var w in desks.Where(x=>x.State==DeskWaiting).ToArray()){w.State=DeskStopped;w.Problem=DeskLimitWords;DeskShow(w);}
             if(past && d.Active){
@@ -1066,7 +1108,7 @@ partial class Desktop {
     void DeskDecide(Desk d,bool allow){
         string id=d.ReviewId;
         if(allow && !DeskMayAllow(d))return;
-        d.ReviewId=null;
+        if(id!=null)DeskReviewed(d);
         if(id!=null && DeskSend(d,"review",new Dictionary<string,object>{{"id",id},{"approve",allow}}) && allow)d.Allowed++;
         DeskShow(d);DesksShow();
     }
@@ -2004,10 +2046,24 @@ partial class Desktop {
             Func<int,string[],bool> rowIs=(n,want)=>tableCells.Where(b=>Grid.GetRow(b)==n).Select(cellText).SequenceEqual(want) &&
                 tableCells.Where(b=>Grid.GetRow(b)==n).Sum(b=>Grid.GetColumnSpan(b))==4;
             DeskExpect(deskGrid.IsVisible && deskGrid.RowDefinitions.Count==6 && rowIs(0,new[]{"Item","Price","Free plan","Source"}) &&
-                rowIs(1,new[]{"Acme",DeskRules.InRow(DeskRules.Ok)}) && rowIs(3,new[]{"Initech","12 USD a month","yes, for 3 users","https://initech.example/pricing"}) &&
+                rowIs(1,new[]{"Acme",DeskRules.InRow(DeskRules.Ok)}) && rowIs(3,new[]{"Initech","12 USD a month","yes, for 3 users","initech.example/pricing"}) &&
                 rowIs(4,new[]{"Hooli",DeskFailed+". Hooli's browser closed. Run it again."}) && rowIs(5,new[]{"Umbrella",DeskWaiting}) &&
                 rowIs(2,new[]{"Globex",DeskRules.YourTurn("Desk 2")}) && !deskTotal.IsVisible && yours.Facts.Text.StartsWith(DeskRules.YourTurn("Desk 2")) && deskForm.Visibility!=Visibility.Visible && deskDoing.IsVisible,
                 "the window's table is not the desks and what they reported: "+String.Join(" | ",shownCells));
+            // The source is a link the keyboard reaches. It opens the person's own browser, and only when pressed.
+            var sources=FindAll<Button>(deskGrid).Where(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Open initech.example/pricing in your browser").ToList();
+            DeskExpect(sources.Count==1 && sources[0].IsVisible && sources[0].Focusable && sources[0].IsTabStop && (sources[0].ToolTip as string)=="https://initech.example/pricing","the source is not one link with its address: "+sources.Count);
+            var savedOpen=openLink;string opened=null;
+            openLink=delegate(string url){opened=url;};
+            try{
+                sources[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                DeskExpect(opened=="https://initech.example/pricing","the source opened "+opened);
+                var cellOf=new Border{Child=new TextBlock()};
+                DeskSourceLink(cellOf,"the price list, https://bank.example@evil.example/");
+                DeskExpect(cellOf.Child is TextBlock,"an address with a name before an @ is a link");
+                DeskSourceLink(cellOf,"the price list, https://evil.example/");
+                DeskExpect(cellOf.Child is StackPanel && ((StackPanel)cellOf.Child).Children.Count==2,"the words beside an address are gone");
+            }finally{openLink=savedOpen;}
             var turn=(TextBlock)tableCells.First(b=>Grid.GetRow(b)==2 && Grid.GetColumn(b)==1).Child;
             DeskExpect(((SolidColorBrush)turn.Foreground).Color==Theme.Current.Ink.Color,"a desk that waits for the person says so in the quiet colour");
             // A second desk that waits does not take the first from under the person. It is named, the taskbar button
@@ -2026,14 +2082,15 @@ partial class Desktop {
             DesksCall();
             DeskExpect(deskDoing.Text==DeskShort(deskTask.Text,300) && deskWindow.TaskbarItemInfo.ProgressState==System.Windows.Shell.TaskbarItemProgressState.None,"the window calls with nobody waiting: "+deskDoing.Text);
             // Nobody answers in time: the row says that the step was not done, whatever the task says after it.
-            DeskEvent(waiting,new Dictionary<string,object>{{"kind","review"},{"id","r2"},{"text","type #3 \"hunter2\" (field \"password\")\n\nVisible fields\nx"}});
+            DeskEvent(waiting,new Dictionary<string,object>{{"kind","review"},{"id","r2"},{"seconds",600},{"text","type #3 \"hunter2\" (field \"password\")\n\nVisible fields\nx"},{"mismatch",true}});
+            DeskExpect(waiting.Ask.Text.StartsWith("The screen may not match what you asked for.\n\nAsks first: type #3"),"what may not match the request is not first on the tile: "+waiting.Ask.Text);
             waiting.Allowed=1;
             DeskExpect(!waiting.Allow.IsEnabled,"Allow once is on as the question appears");
-            waiting.ReviewSince=DateTime.UtcNow.AddSeconds(-ReviewSeconds);
+            waiting.ReviewSince=DateTime.UtcNow.AddSeconds(-600);
             DeskEvent(waiting,new Dictionary<string,object>{{"kind","dismiss"},{"id","r2"}});
             DeskEvent(waiting,new Dictionary<string,object>{{"kind","error"},{"text",DeskRules.NotRun}});
             DeskEvent(waiting,new Dictionary<string,object>{{"kind","error"},{"text","click was not confirmed (timed out or declined)"}});
-            DeskExpect(waiting.Problem=="Nobody answered in 45 seconds, so this step was not done: typing into password. Run it again.","a step nobody answered for ended as: "+waiting.Problem);
+            DeskExpect(waiting.Problem=="Nobody answered in 10 minutes, so this step was not done: typing into password. Run it again.","a step nobody answered for ended as: "+waiting.Problem);
             DeskEnd(waiting,DeskFailed,null);
             DeskExpect(waiting.Problem.EndsWith("typing into password. You allowed 1 step before that. Running it again may repeat it."),"an end does not say what running the desk again may repeat: "+waiting.Problem);
             DeskExpect(!DeskRules.Tabbed(DeskTable()).Contains("hunter2") && DeskRules.Tabbed(DeskTable()).Contains("typing into password"),"the table holds what a step would have typed");
@@ -2062,6 +2119,24 @@ partial class Desktop {
             DeskEvent(waiting,new Dictionary<string,object>{{"kind","summary"},{"text","Price: 12 USD"}});
             DeskExpect(waiting.Problem=="" && waiting.StepFault!="" && DeskRules.Ending(true,0,waiting.Problem,waiting.StepFault,waiting.Outcome)==null,"a step the model got past became the desk's problem");
             waiting.StepFault=waiting.Result="";DeskShow(waiting);
+            // A wait for the key's limit for the minute: the tile and the row say why and for how long, and its Stop is there.
+            string was=waiting.State;
+            const string few="Google Gemini allows this key only a few requests a minute.", out_="This key has used up what Google Gemini allows it for today.";
+            waiting.State=DeskWorking;
+            DeskEvent(waiting,new Dictionary<string,object>{{"kind","key_limit"},{"text",few},{"limit","minute"},{"seconds",31}});
+            DeskExpect(waiting.Facts.Text.StartsWith(few+" Goes on in 31 s.") && waiting.LimitCell!=null && waiting.LimitCell.Text==few+" Goes on in 31 s." &&
+                waiting.Actions.Children.OfType<Button>().Any(b=>b.Content as string=="Stop"),"a desk that waits for its key's limit says: "+waiting.Facts.Text+" / "+(waiting.LimitCell==null?"no row":waiting.LimitCell.Text));
+            waiting.LimitTo-=TimeSpan.FromSeconds(11);DeskFacts(waiting);
+            DeskExpect(waiting.LimitCell.Text==few+" Goes on in 20 s.","the row does not count down: "+waiting.LimitCell.Text);
+            DeskEvent(waiting,new Dictionary<string,object>{{"kind","usage"}});
+            DeskExpect(waiting.LimitWhy==null && !waiting.Facts.Text.Contains("Goes on") && waiting.LimitCell==null,"a desk that asked again still says that it waits: "+waiting.Facts.Text);
+            // Used up for today: a desk on the same key does not start, one on another key does.
+            var same=new Desk{Number=8,Use=DeskUseOf(waiting)}; var other=new Desk{Number=9,Use=new DeskModelUse{Vendor=2,Model="m",Key="another"}};
+            desks.Add(same);desks.Add(other);
+            DeskEvent(waiting,new Dictionary<string,object>{{"kind","key_limit"},{"text",out_},{"limit","day"},{"seconds",null}});
+            DeskExpect(same.State==DeskStopped && same.Problem==out_ && other.State==DeskWaiting,"the day's limit did not hold back the desks on that key alone: "+same.State+" "+other.State);
+            desks.Remove(same);desks.Remove(other);
+            waiting.State=was;DeskShow(waiting);DesksShow();
             // Stop all: waiting desks never start, and nothing is left working.
             working.State=DeskStopped;yours.State=DeskStopped;working.ReviewId=null;
             // Esc twice within a second is Stop all desks; one press, or two a while apart, is not.
@@ -2095,7 +2170,7 @@ partial class Desktop {
                 DeskExpect(item!=null && item.IsEnabled && System.Windows.Automation.AutomationProperties.GetName(item)==tucked[1],"More lost "+tucked[0]+", or its accessible name");
             }
             DeskExpect(desks.Where(d=>!d.Plan).All(DeskNeedsReview) && !deskReviewOnly.IsVisible,"a table that is all to review offers to hide the rest");
-            var reruns=deskGrid.Children.OfType<Border>().SelectMany(b=>FindAll<Button>(b)).ToList();
+            var reruns=deskGrid.Children.OfType<Border>().SelectMany(b=>FindAll<Button>(b)).Where(b=>b.Content is string).ToList();   // a source's link has a text block
             DeskExpect(reruns.Count==4 && reruns.All(b=>(string)b.Content=="Run again" && b.TranslatePoint(new Point(0,b.ActualHeight),deskList).Y<=deskList.ViewportHeight),
                 "the desks that did not finish cannot be run again from the table in view: "+reruns.Count);
             await LookBoth("desks-done",deskWindow,0,true,null);

@@ -124,6 +124,7 @@ partial class Desktop {
 
     void McpConnect(){
         if(McpOpen || Busy || paused || live || reviewing || replacing || speech!=null)return;
+        WalkEnd();   // features/Walk.cs: its Guide is not the person's own mode
         if(!cfg.McpAllowed){Add("Issue","Turn on the local MCP client in Settings first.");return;}
         if(Demo){Add("Issue","The offline demo cannot take tasks from an MCP client. Choose a model in Settings first.");return;}
         int index=Scope.SelectedIndex;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -171,10 +172,10 @@ partial class Desktop {
             if(!e.IsRepeat && !Busy && !paused) await Run();
         };
         // Before a key is saved the first example is not shown; the demo is in the tray menu.
-        TryFirst.Click += delegate { TryRequest(ExampleTask(true)); };
+        TryFirst.Click += delegate { TryRequest(Unquoted(TryFirst)); };
         TrySecond.Click += delegate {
             if(OfflineStart){if(!PracticeBusy()){Restore();Edit();}}
-            else TryRequest(ExampleTask(false));
+            else TryRequest(Unquoted(TrySecond));
         };
         win.PreviewKeyDown += async (s,e)=>{
             if(e.Key==System.Windows.Input.Key.Enter && System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control && !Busy && Home.IsVisible){
@@ -228,7 +229,7 @@ partial class Desktop {
         Ui.Large(Ui.Role(Go,Ui.RolePrimary)); Ui.Role(Save,Ui.RolePrimary); Ui.Role(Cancel,Ui.RoleSecondary);
         Ui.Large(Ui.Role(MuteLive,Ui.RoleSecondary)); Ui.Large(PauseTask);
         MuteLive.FontWeight=PauseTask.FontWeight=FontWeights.Medium;
-        foreach(var b in new[]{Provider,ModeMenu,AppMenu,Clear,TryFirst,TrySecond})Ui.Role(b,Ui.RolePlain);
+        foreach(var b in new[]{Provider,ModeMenu,AppMenu,Clear,TryFirst,TrySecond,SeeAll})Ui.Role(b,Ui.RolePlain);
         // The footer's choices: plain words, a little heavier than the line they sit on.
         foreach(var b in new[]{Provider,ModeMenu,AppMenu}){b.FontWeight=FontWeights.Medium;b.MinHeight=Theme.FootHeight;}
         foreach(var b in new[]{TryFirst,TrySecond}){b.FontSize=Theme.SizeField;b.Padding=Theme.TryPad;b.MinHeight=0;}
@@ -247,13 +248,15 @@ partial class Desktop {
         ModeMenu.ToolTip="Choose how Jump Master helps";
         MuteLive.ToolTip="Mute or unmute the microphone";
         TryFirst.ToolTip=TrySecond.ToolTip="Put this in the task field";
+        SeeAll.ToolTip="What you can ask";SeeAll.FontSize=Theme.SizeSmall;SeeAll.Padding=Theme.NoBorder;SeeAll.MinHeight=0;
     }
     // The home screen's two example requests (Main.xaml TryBlock). A click puts one in the field.
-    const string TryOne="Open Notepad and write a shopping list", TryTwo="Where do I change the margins?";
+    // What the button says, not what it would say now: the mode or the page in front may have changed since.
+    static string Unquoted(Button b){return ((string)b.Content).Trim('\u201C','\u201D');}
     static string Quoted(string s){return "\u201C"+s+"\u201D";}
     string ExampleTask(bool first){
         if(cfg.Vendor==7)return first?"List controls":"Find controls save";
-        return first?TryOne:TryTwo;
+        return ExamplePair()[first?0:1];   // features/ExampleList.cs
     }
     void TryRequest(string text){
         if(Busy || paused)return;
@@ -396,8 +399,6 @@ partial class Desktop {
         Hotkey.Text=liveNow?(ConnectionStep!=""?ConnectionStep:LiveFirstSession?"Esc twice stops everything":""):task || keyChecking || demoDone?"":OfflineStart?(keyAsked?KeyOpened:KeyFree):LiveReady?talkKeys:"Needs a Gemini or OpenAI key";
         ShowExamplesTitle();
         ExamplesTitle.Visibility=TryFirst.Visibility=Show(!OfflineStart);
-        TryFirst.Content=Quoted(ExampleTask(true));
-        TrySecond.Content=OfflineStart?"Use another service":Quoted(ExampleTask(false));
         Ui.Paint(TrySecond,Control.ForegroundProperty,OfflineStart?Token.InkSoft:Token.Ink);
         TrySecond.FontSize=OfflineStart?Theme.SizeBody:Theme.SizeField;
         TrySecond.ToolTip=OfflineStart?"Choose OpenAI, Anthropic, a local model or another service in Settings":"Put this in the task field";
@@ -429,7 +430,7 @@ partial class Desktop {
         Secret.Clear(); Prefs.Visibility=Visibility.Collapsed; Home.Visibility=Visibility.Visible;
         Provider.IsEnabled=true;
         ModeMenu.IsEnabled=AppMenu.IsEnabled=!Demo;
-        Apps(); SetMode(Demo?0:cfg.Mode);
+        Apps(); SetMode(Demo?0:walkBack>=0?mode:cfg.Mode);   // a walkthrough stays in Guide
         if(!Busy && !paused && !liveOn)Status.Text=IdleStatus;
         ShowHome();
         UpdateFloat();
@@ -437,9 +438,11 @@ partial class Desktop {
     void SetMode(int n,bool remember=true){
         if(n<0 || n>=Modes.Length)n=0;
         mode=n;
+        if(WalkMode(n))remember=false;   // features/Walk.cs
         if(remember && !replaying && !Demo && cfg.Mode!=n){cfg.Mode=n;SaveProfile();}
         if(n!=1 && guideTargets.Count!=0)ForgetGuideTargets();
         ModeMenu.Content=ModeNames[mode];
+        ShowExamplesTitle();   // one of them is for Drive
     }
     // The examples make way for the line that offers a web search: the window keeps its height, and
     // that line would leave their heading alone at its foot.
@@ -449,6 +452,9 @@ partial class Desktop {
     void ShowExamplesTitle(){
         ExamplesTitle.Text=cfg.Vendor!=7?"Try a task":
             Scope.SelectedIndex>0?"Try in the selected app":"Choose an app below to try these";
+        SeeAll.Visibility=Show(!Demo && cfg.Vendor!=7);
+        TryFirst.Content=Quoted(ExampleTask(true));
+        TrySecond.Content=OfflineStart?"Use another service":Quoted(ExampleTask(false));
     }
     void ShowScope(){
         ShowExamplesTitle();
@@ -613,13 +619,17 @@ partial class Desktop {
     }
     // The shared app in words ("Notepad"): the name the app gives itself, else its process
     // name. Never the process number. The first entry is the list's own words ("Whole desktop").
-    readonly Dictionary<string,string> appTitles=new Dictionary<string,string>();
+    readonly ConcurrentDictionary<string,string> appTitles=new ConcurrentDictionary<string,string>();
     string AppTitle(int index){
         if(index<0 || index>=Scope.Items.Count || index>=identities.Count)return "";
         string item=Scope.Items[index].ToString();
+        return index==0?item:AppTitle(item,identities[index]);
+    }
+    // Any thread (features/FindApp.cs asks for many at once).
+    string AppTitle(string item,string id){
         int cut=item.IndexOf("   ·   ",StringComparison.Ordinal);
-        if(index==0 || cut<0)return item;
-        string id=identities[index], title;
+        if(cut<0)return item;
+        string title;
         if(appTitles.TryGetValue(id,out title))return title;
         title=item.Substring(0,cut);
         int pid;
@@ -653,7 +663,7 @@ partial class Desktop {
         if(liveOn)CloseLive();   // Live: the microphone closes and what it kept goes at once (features/Live.cs)
         if(paused && consentWindow!=null)consentWindow.Close();
         paused=false;
-        if(!Busy){cancelled=true;Status.Text="Stopped";response="";PauseState();return;}
+        if(!Busy){WalkEnd();cancelled=true;Status.Text="Stopped";response="";PauseState();return;}
         StopWorker();
     }
     // Ask the worker to stop (control op "stop"); kill it if it is still running
@@ -670,6 +680,39 @@ partial class Desktop {
     }
     static void Kill(Process w){
         try{ if(!w.HasExited)w.Kill(); }catch(InvalidOperationException){}
+    }
+    // Shows what the worker says until its output ends (-1), or until a worker that is kept for the next task is ready
+    // for it: the exit code of this one. That line counts after a stop too, or a task that Esc twice ended goes on here for ever.
+    async Task<int> HearWorker(TextReader from,bool keepAlive,bool liveRun,int runEpoch){
+        string line;
+        while((line=await from.ReadLineAsync())!=null){
+            // A line that is not one JSON object is skipped: ending this loop would leave the worker running with Stop gone.
+            Dictionary<string,object> data;
+            try{data=json.Deserialize<Dictionary<string,object>>(line);}catch(ArgumentException){continue;}catch(InvalidOperationException){continue;}
+            if(data==null)continue;
+            object value;
+            string kind=data.TryGetValue("kind",out value)?value as string:null;
+            if(keepAlive && kind=="worker_ready")return data.TryGetValue("code",out value) && value is int?(int)value:0;
+            // After a stop nothing more is shown, with one exception: End is how a Live
+            // session finishes, and its report arrives after it (features/TaskReport.cs).
+            if(epoch!=runEpoch || (cancelled && !(liveRun && kind=="task_report")))continue;
+            Dispatch(data);
+        }
+        return -1;
+    }
+    // True: the worker is kept for the next task. One that said it is ready waits for that and does not end by itself,
+    // so nothing here waits for its end; the caller ends it.
+    async Task<bool> SettleWorker(Process w,int ready,Task<string> errors,int runEpoch){
+        if(ready==0 && !cancelled && !failed && finished && epoch==runEpoch){
+            worker=null;
+            return ReturnSpare(w);
+        }
+        if(ready<0){
+            if(errors!=null)await errors;
+            w.WaitForExit();
+        }
+        if((!finished || (ready<0 && w.ExitCode!=0)) && !cancelled && !failed){failed=true;Add("Issue","The task ended early. Check that the runtime folder is intact, then run it again.");}
+        return false;
     }
     // The worker's event kinds. A feature adds its own with On("kind", handler).
     void CoreEvents(){
@@ -715,7 +758,15 @@ partial class Desktop {
            task.Equals("clear drawings",StringComparison.OrdinalIgnoreCase)){ClearMark();Prompt.Clear();return;}
         if(!liveRun && !reviewPointer && !fromPause && TryUpdateCommand(task,false))return;
         if(!liveRun && !reviewPointer && !resume && TryDueCommand(task))return;
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryWalk(task))return;   // features/Walk.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryExamples(task))return;   // features/ExampleList.cs
+        if(!liveRun && !reviewPointer && (resume || !inSession) && TryScreenTable(task,resume))return;   // features/ScreenTable.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryMailAnswers(task))return;   // features/MailAnswers.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryCheckFile(task))return;   // features/CheckFile.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryDates(task))return;   // features/Dates.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryTidy(task))return;   // features/Tidy.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryFileNames(task))return;   // features/FileNames.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryReceipts(task))return;   // features/Receipts.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryWebSearch(task))return;   // features/WebSearch.cs
         int index=Scope.SelectedIndex;
         // A Live key alone starts Live: the model service the request names (features/Live.cs).
@@ -731,7 +782,7 @@ partial class Desktop {
         if(index<0 || (ScreenAt(index) && vendor==7)){Add("Issue","Choose one app from the list. Open the list again if it’s missing.");return;}
         string scope=(string)Scope.SelectedItem, name=ScreenAt(index)?"":scope.Substring(0,scope.LastIndexOf("   ·   ",StringComparison.Ordinal));
         var plan=new RunPlan{Task=task,Scope=scope,App=name,Identity=identities[index],Mode=mode,Vendor=vendor,Live=liveRun,ReviewPointer=reviewPointer};
-        bool localLookup=cfg.LocalGuide && LocalGuideLookup(plan,resume || inSession);
+        bool localLookup=cfg.LocalGuide && !tableRun && LocalGuideLookup(plan,resume || inSession);
         // Only with the setting on and a model selected; with it off nothing here changes.
         bool routedLocal=cfg.LocalGuide && cfg.Vendor!=7 && (localLookup || (reviewPointer && guideRunLocal));
         if(routedLocal)vendor=plan.Vendor=7;
@@ -854,33 +905,8 @@ partial class Desktop {
                 Task<string> errors=taken==null?w.StandardError.ReadToEndAsync():null;
                 var bytes=Encoding.UTF8.GetBytes(request+"\n");
                 w.StandardInput.BaseStream.Write(bytes,0,bytes.Length); w.StandardInput.BaseStream.Flush();
-                string line;
-                int readyCode=-1;
-                while((line=await w.StandardOutput.ReadLineAsync())!=null){
-                    // After a stop nothing more is shown, with one exception: End is how a Live
-                    // session finishes, and its report arrives after it (features/TaskReport.cs).
-                    if(epoch!=runEpoch || (cancelled && !liveRun))continue;
-                    // A line that is not one JSON object is skipped: ending this loop would leave the worker running with Stop gone.
-                    Dictionary<string,object> data;
-                    try{data=json.Deserialize<Dictionary<string,object>>(line);}catch(ArgumentException){continue;}catch(InvalidOperationException){continue;}
-                    if(data==null)continue;
-                    object kindObj;
-                    if(cancelled && !(data.TryGetValue("kind",out kindObj) && (kindObj as string)=="task_report"))continue;
-                    if(keepAlive && data.TryGetValue("kind",out kindObj) && (kindObj as string)=="worker_ready"){
-                        object codeObj;
-                        readyCode=data.TryGetValue("code",out codeObj) && codeObj is int?(int)codeObj:0;
-                        break;
-                    }
-                    Dispatch(data);
-                }
-                if(readyCode==0 && !cancelled && !failed && finished && epoch==runEpoch){
-                    worker=null;
-                    returned=ReturnSpare(w);
-                }else{
-                    if(errors!=null && !keepAlive)await errors;
-                    w.WaitForExit();
-                    if((!finished || w.ExitCode!=0) && !cancelled && !failed){failed=true;Add("Issue","The task ended early. Check that the runtime folder is intact, then run it again.");}
-                }
+                int ready=await HearWorker(w.StandardOutput,keepAlive,liveRun,runEpoch);
+                returned=await SettleWorker(w,ready,keepAlive?null:errors,runEpoch);
             }finally{
                 if(!returned){
                     Kill(w);

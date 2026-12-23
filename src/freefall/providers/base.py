@@ -12,6 +12,8 @@ Adapter conventions (all providers, including the OpenAI ones):
 - Set `self.timing` (a `StreamTiming`) at the start of every `stream()` call so
   the brain can split transport time from inference time. Optional: the brain
   falls back to first-token time if it is missing.
+- An adapter on `_http.sse_json` passes it `self.hand_back_limits` (False): a caller that waits out
+  a key's limit itself sets it on its own provider (pc/freefall_pc/model_calls.py).
 - Use httpx directly. No vendor SDKs.
 - Never log or raise with the API key in the message.
 - An adapter that can see the same text twice (a retried turn, a reconnect
@@ -61,6 +63,10 @@ class ProviderError(RuntimeError):
     configured keys and token shapes (`freefall.redact`) as a backstop;
     adapters should still never put a key in it."""
 
+    # Why the service refuses for now: "minute", "day", "credit" (none), "size" or "unknown"; "" for no limit.
+    limit = ""
+    wait: float | None = None  # seconds the service asks to wait, when it said
+
     def __init__(self, *args: object) -> None:
         from ..redact import redact
 
@@ -91,6 +97,10 @@ class StreamTiming:
     done_at: float | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
+    # Parts that have a price of their own, when the service says them.
+    cached_tokens: int | None = None  # of input_tokens: read from the service's cache
+    cache_write_tokens: int | None = None  # of input_tokens: written to it
+    thinking_tokens: int | None = None  # billed as output and not in output_tokens
     truncated: bool = False  # the reply hit the output limit (the provider also raises ReplyCutOff)
     empty_reason: str = ""  # why a reply with no text has none, when the server said (thinking, the limit)
     # A transport EOF alone doesn't certify a command without a newline (issue 57).

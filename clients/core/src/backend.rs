@@ -70,6 +70,18 @@ pub trait Accessibility {
     fn secure_fields_fresh(&mut self, target: Option<TargetBinding>) -> Result<Vec<[f64; 4]>, String> {
         self.secure_fields(target)
     }
+    /// Why nothing of the screen may go out now: a browser window that
+    /// `region` (global points) would show has a website open that is never
+    /// shared (`--exclude-site`), or does not say which one it has open.
+    /// Read fresh on every call. Default: none, for a backend with no list.
+    fn private_site(&mut self, _target: Option<TargetBinding>, _region: [f64; 4]) -> Option<String> {
+        None
+    }
+    /// [`Accessibility::private_site`] for the window in front alone, on
+    /// whichever display it is: where keys go without a bound app.
+    fn private_front(&mut self) -> Option<String> {
+        None
+    }
     /// The readable text of the page the last [`Accessibility::tree`] read
     /// (`ax.elements` `page_text`), taken: a second call gives None. Only a
     /// backend bound to a web page of its own (a desk) has any: from the

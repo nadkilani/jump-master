@@ -106,6 +106,7 @@ class VercelProvider(OpenAICompatibleProvider):
             payload=self.request(messages, images, tools, max_tokens),
             timing=self.timing,
             base_url=self.base_url,
+            hand_back_limits=self.hand_back_limits,
         ):
             if "error" in ev:
                 err = ev["error"]

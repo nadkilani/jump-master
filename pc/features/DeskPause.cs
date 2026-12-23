@@ -51,7 +51,7 @@ partial class Desktop {
     }
     partial class Desk {
         public string ReviewStep, Missed;     // the kind of step it asks for (DeskRules.StepKind); that of the one nobody answered for in time
-        public DateTime ReviewSince;
+        public DateTime ReviewSince;public int ReviewWait;
         public int Allowed;                   // steps the person allowed in this run
         public Button Allow;                  // Allow once, while a step waits for it
         public Point AllowAt;                 // where that stands in the window, and on deskWatch: since when, and since when it asks
@@ -108,15 +108,17 @@ partial class Desktop {
         if(wait)deskHold.Start();else deskHold.Stop();
     }
     // A step waits for the person's OK.
-    void DeskAsks(Desk d,string text){
+    void DeskAsks(Desk d,string text,int seconds){
         d.ReviewStep=DeskRules.StepKind(text.Split('\n')[0]);
-        d.ReviewSince=DateTime.UtcNow;d.AskedAt=DeskNow();d.Called=false;
+        d.ReviewWait=seconds;d.ReviewSince=DateTime.UtcNow;d.AskedAt=DeskNow();d.Called=false;
         DeskHold();
     }
+    // Answered or taken back: the wait took nothing from the desk's time, as in the worker.
+    void DeskReviewed(Desk d){d.ReviewId=null;d.WorkFrom+=DateTime.UtcNow-d.ReviewSince;}
     // The worker takes its question back. After its whole time with no answer, nobody came.
     void DeskUnanswered(Desk d,string id){
         if(d.ReviewId==null || id!=d.ReviewId || d.Stopping || d.Taken)return;
-        if((DateTime.UtcNow-d.ReviewSince).TotalSeconds>=ReviewSeconds-1)d.Missed=d.ReviewStep??"";
+        if((DateTime.UtcNow-d.ReviewSince).TotalSeconds>=d.ReviewWait-1)d.Missed=d.ReviewStep??"";
     }
     bool deskMoved;   // the window went to a desk's choices by itself, and goes back to the table when all have ended
     // Once a second. A desk's choices can be below the edge of the window, so the window goes to them,
@@ -227,6 +229,7 @@ partial class Desktop {
         if(d.State!=DeskWorking || d.Stopping || d.Taken || d.Link==null || !d.Link.Open)return;
         d.Check=DeskPerson.Site(d.Link.Address);d.CheckUrl=DeskPerson.Own(held?d.Opened:d.Step,d.Link.Address);
         d.CheckSeen=seen;d.CheckRefused=refused;d.CheckGone=d.CheckStays=false;d.CheckSince=DateTime.UtcNow;d.Sights=0;d.Called=false;
+        if(d.ReviewId!=null)DeskReviewed(d);
         d.Left-=(int)Math.Ceiling((d.Clock.Elapsed-d.WorkFrom).TotalSeconds);
         d.ReviewId=d.QuestionId=null;d.CanAddTime=false;
         if(d.Left<DeskLeastSeconds){
@@ -276,11 +279,16 @@ partial class Desktop {
     void DeskOpenOwn(Desk d){
         if(!d.Asked || d.Stopping || d.CheckUrl==null)return;
         string site=d.Check, url=d.CheckUrl;
-        try{openLink(url);}
-        catch(System.ComponentModel.Win32Exception){DeskSay("Your browser did not open. The address is "+url);return;}
-        catch(InvalidOperationException){DeskSay("Your browser did not open. The address is "+url);return;}
+        if(!DeskOpens(url))return;
         d.Problem=DeskPerson.Opened(site);
         DeskStop(d);
+    }
+    bool DeskOpens(string url){
+        try{openLink(url);return true;}
+        catch(System.ComponentModel.Win32Exception){}
+        catch(InvalidOperationException){}
+        DeskSay("Your browser did not open. The address is "+url);
+        return false;
     }
     static string DeskCheckWords(Desk d){return d.CheckGone?DeskPerson.Gone(d.Check):d.CheckStays?DeskPerson.Stays(d.Check,d.CheckRefused):DeskPerson.Wants(d.Check,d.CheckRefused);}
     static string DeskTakeWords(Desk d){

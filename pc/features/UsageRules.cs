@@ -18,12 +18,11 @@ using System.Globalization;
 // Reaching either pauses the session. Only AllowMore raises the allowance, by
 // one more limit; the window calls it only from the person's click.
 class UsageMeter {
-    public const string LiteModel="gemini-3.5-flash-lite";
-    int liteReported;
-    decimal liteUsd;
-    public static bool Lite(int vendor,string model){
-        return vendor==3 && (model==LiteModel || model=="models/"+LiteModel);
-    }
+    // What requests cost, by the worker's price list (freefall_pc/prices.py), and for how many it is known:
+    // the session's, and of these the latest task's.
+    int priced, taskPriced, taskRequests;
+    decimal pricedUsd, taskUsd;
+    bool noPrice;   // the latest request whose price could be told had none
     public int Requests, Reported, Unreported, Images;
     public long InputTokens, OutputTokens;
     public bool ChecksUncounted;
@@ -40,7 +39,7 @@ class UsageMeter {
     public void Reset(int requestLimit,int minuteLimit,decimal usdLimit=0m){
         Requests=Reported=Unreported=Images=0;InputTokens=OutputTokens=0;ChecksUncounted=false;
         ActiveSeconds=ListeningSeconds=0;Paused=null;started.Clear();ended.Clear();live.Clear();
-        liteReported=0;liteUsd=0;liveCost.Clear();
+        noPrice=false;priced=taskPriced=taskRequests=0;pricedUsd=taskUsd=0;liveCost.Clear();
         RequestLimit=Math.Max(0,requestLimit);MinuteLimit=Math.Max(0,minuteLimit);UsdLimit=Math.Max(0m,usdLimit);
         RequestAllowance=RequestLimit;SecondAllowance=MinuteLimit*60.0;UsdAllowance=UsdLimit;
     }
@@ -56,24 +55,29 @@ class UsageMeter {
     public bool Limited {get{return RequestLimit>0 || MinuteLimit>0 || UsdLimit>0m;}}
     public int Running {get{return Math.Max(0,Requests-Reported-Unreported);}}
 
+    // A task starts: what it costs is counted from here.
+    public void TaskStarts(){taskPriced=taskRequests=0;taskUsd=0;}
+    // A desk (Desks.cs) and a question to a local model (AskConversation.cs) run beside the task and are no part of it.
+    static bool OfTask(string call){return !call.StartsWith("desk ",StringComparison.Ordinal) && !call.StartsWith("ask ",StringComparison.Ordinal);}
+
     // A request started. False when this id was seen before.
     public bool Start(string call,int images){
         if(String.IsNullOrEmpty(call) || !started.Add(call))return false;
         Requests++;Images+=Math.Max(0,images);
+        if(OfTask(call))taskRequests++;
         return true;
     }
-    // A request ended. Tokens are null when the model service did not report them.
-    public bool End(string call,long? input,long? output,bool lite=false){
+    // A request ended. Tokens are null when the model service did not report them, the cost when it is not known.
+    public bool End(string call,long? input,long? output,decimal? costUsd=null){
         if(String.IsNullOrEmpty(call) || !ended.Add(call))return false;
-        if(started.Add(call))Requests++;   // its start was not seen: it still was a request
+        if(started.Add(call)){Requests++;if(OfTask(call))taskRequests++;}   // its start was not seen: it still was a request
+        if(costUsd.HasValue && costUsd.Value>=0){
+            priced++;pricedUsd+=costUsd.Value;
+            if(OfTask(call)){taskPriced++;taskUsd+=costUsd.Value;}
+            noPrice=false;
+        }else if((input.HasValue && output.HasValue) || priced==0)noPrice=true;   // a reply cut short says nothing of the model's price
         if(input.HasValue && output.HasValue && input.Value>=0 && output.Value>=0){
             Reported++;InputTokens+=input.Value;OutputTokens+=output.Value;
-            if(lite){
-                // Direct Gemini standard rates in USD per million, 2026-12-17.
-                // https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite
-                liteReported++;
-                liteUsd+=(0.30m*input.Value+2.50m*output.Value)/1000000m;
-            }
         }else Unreported++;
         return true;
     }
@@ -122,15 +126,25 @@ class UsageMeter {
 
     public decimal EstimatedUsd {
         get{
-            decimal total=liteUsd;
+            decimal total=pricedUsd;
             foreach(var v in liveCost.Values)total+=v;
             return total;
         }
     }
 
     public string Estimate(){
-        if(liteReported==0)return null;
-        return "Flash-Lite estimate "+FormatUsd(liteUsd)+" USD"+(liteReported==Requests?"":" for "+liteReported+" of "+Requests+" requests");
+        if(priced==0)return null;
+        return "about "+FormatUsd(pricedUsd)+" USD"+(priced==Requests?"":" for "+priced+" of "+Requests+" requests");
+    }
+    // The latest task's part, when the session holds more than that task.
+    public string TaskEstimate(){
+        if(taskPriced==0 || taskRequests==Requests-live.Count)return null;
+        return "latest task about "+FormatUsd(taskUsd)+" USD"+(taskPriced==taskRequests?"":" for "+taskPriced+" of "+taskRequests+" requests");
+    }
+    // The latest request had no known price.
+    public bool PriceUnknown {get{return noPrice;}}
+    public string SpendNote(){
+        return UsdLimit>0m && PriceUnknown?"Your spend limit does not count this model: its price is not known.":null;
     }
 
     public string LiveEstimate(){
@@ -159,14 +173,16 @@ class UsageMeter {
         var b=new Dictionary<string,object>();
         b["requests"]=RequestLimit>0?(object)RequestsLeft:null;
         b["seconds"]=MinuteLimit>0?(object)Math.Round(SecondsLeft,1):null;
-        b["usd"]=UsdLimit>0m?(object)Math.Round((double)UsdLeft,4):null;
+        b["usd"]=UsdLimit>0m?(object)(double)UsdLeft:null;
         return b;
     }
+    // The worker may say that it is reached while a hair is left here.
+    bool SpendUsedUp {get{return UsdLimit>0m && (UsdLeft<=0m || Paused=="cost");}}
     // One more limit, from the person's click. Only what is used up grows.
     public void AllowMore(){
         if(RequestLimit>0 && RequestsLeft==0)RequestAllowance=Requests+RequestLimit;
         if(MinuteLimit>0 && SecondsLeft<=0)SecondAllowance=ActiveSeconds+MinuteLimit*60.0;
-        if(UsdLimit>0m && UsdLeft<=0m)UsdAllowance=EstimatedUsd+UsdLimit;
+        if(SpendUsedUp)UsdAllowance=EstimatedUsd+UsdLimit;
         Paused=null;
     }
 
@@ -191,7 +207,8 @@ class UsageMeter {
         var f=new List<string>{"This session",service};
         if(Requests>0)f.Add(Count(Requests,"model request","model requests"));
         f.Add(Tokens());
-        if(liteReported>0)f.Add(Estimate());
+        f.Add(Estimate());
+        f.Add(TaskEstimate());
         var liveEst=LiveEstimate();
         if(liveEst!=null)f.Add(liveEst);
         if(Images>0)f.Add(Count(Images,"screenshot to the model","screenshots to the model"));
@@ -229,7 +246,7 @@ class UsageMeter {
         var parts=new List<string>();
         if(RequestLimit>0 && RequestsLeft==0)parts.Add(Count(RequestLimit,"more request","more requests"));
         if(MinuteLimit>0 && SecondsLeft<=0)parts.Add(Count(MinuteLimit,"more minute","more minutes"));
-        if(UsdLimit>0m && UsdLeft<=0m)parts.Add(FormatUsdLimit(UsdLimit)+" USD more");
+        if(SpendUsedUp)parts.Add(FormatUsdLimit(UsdLimit)+" USD more");
         return parts.Count==0?"Allow more":"Allow "+String.Join(" and ",parts);
     }
 }

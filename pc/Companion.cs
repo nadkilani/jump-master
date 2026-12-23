@@ -460,7 +460,7 @@ partial class Desktop {
         var menu=new ContextMenu();
         foreach(int i in Enumerable.Range(0,Modes.Length)){
             var item=new MenuItem{Header=ModeNames[i],IsChecked=i==mode};
-            item.Click+=delegate{SetMode(i);UpdateFloat();};menu.Items.Add(item);
+            item.Click+=delegate{if(i==1)WalkKeepGuide();SetMode(i);UpdateFloat();};menu.Items.Add(item);
         }
         menu.PlacementTarget=at;menu.IsOpen=true;
     }
@@ -475,8 +475,11 @@ partial class Desktop {
         Scope.SelectedIndex=identities.IndexOf(identity);
         UpdateFloat();
         AddWatchChoice(menu,identity);
+        var labels=ScopeLabels();
         foreach(int i in Enumerable.Range(0,identities.Count)){
-            var item=new MenuItem{Header=Scope.Items[i].ToString().Replace("   ·   "," · "),IsChecked=i==Scope.SelectedIndex};
+            string entry=Scope.Items[i].ToString().Replace("   ·   "," · ");
+            var item=new MenuItem{Header=labels[i],IsChecked=i==Scope.SelectedIndex};
+            if(entry!=labels[i])item.ToolTip=entry;   // the program name and number
             item.Click+=delegate{Scope.SelectedIndex=i;UpdateFloat();};menu.Items.Add(item);
         }
         menu.PlacementTarget=at;menu.IsOpen=true;

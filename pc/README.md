@@ -19,7 +19,7 @@ Both downloads are unsigned. Windows may warn about an unknown publisher. Verify
 | --- | --- | --- |
 | **Esc twice** (within 1 s) | While a task or Live runs | Stops the task or ends the Live session. It does not work over an administrator window |
 | **Ctrl + Space** | Anywhere while Jump Master runs | Opens the companion. Settings can change the shortcut |
-| **Ctrl + K** | Main window or companion | Jump to an open app by process name or ID without losing your draft |
+| **Ctrl + K** | Main window or companion | Jump to an open app by its name, program name or process ID without losing your draft |
 | **Ctrl + L** | Empty task box, Local commands | Lists the controls of the chosen app |
 | **Ctrl + 1** to **Ctrl + 5** | Empty task box, Local commands results | Points at a numbered control in Guide |
 | **Enter** | Task field | Sends the task. The sharing notice comes first when it is needed |
@@ -40,9 +40,13 @@ The demo needs no key. While no key is saved, right-click the Jump Master icon i
 4. To use another model, click the service name at the bottom of the window or the gear to open Settings. **Local commands** handles simple tasks with no model and no network. For tasks that need ordinary language or reading the screen, choose OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Vercel AI Gateway, Ollama, LM Studio, a custom server or your ChatGPT plan (see Models and services). Replace the suggested ID with a model that can read images and that your account or server actually serves. Hosted models need their own API key and may charge you. Local servers use localhost on port 11434 for Ollama or 1234 for LM Studio.
 5. Choose what to share. Open an app with nothing private in it, click refresh, and select it in the list. The number beside the name is its process ID. Sharing one app can include every visible window of that app. If several copies are open, Jump Master keeps to the copy you selected, and a closed or replaced copy is never swapped for another. Restore a minimized window before sharing it. Windows Terminal cannot be chosen. Store apps that Windows draws inside a shared frame, such as Calculator and Settings, cannot be chosen. **Whole desktop** shares the display with the window in front, on any of your displays, including other applications.
 6. To be careful, start with **Dry run** and a request like “Find the Name field and show me the steps to fill it.” Read the sharing dialog before you approve it. A real session can send screen images, the text of the app's controls and your request to the provider you chose, even in Dry run. Keep sensitive windows closed. Password fields are blacked out in every screen image and their values are left out of the text, but only in apps that mark them as password fields. Other secrets on screen can still be sent (see Hidden apps and password fields).
-7. Move on to Guide or Background when you are ready. **Guide** explains and points, and never types or clicks. **Background** can type and press controls in the one app you selected without moving your mouse, and it asks for permission for each task. **Drive** uses your real mouse pointer and keyboard, on the whole desktop or in one app (see Drive). When a step needs your approval, a review window appears beside the app. It shows the step, where it goes (recipient, address or path, when Jump Master can tell) and up to five visible fields with their names, never password values, and says when fields are missing from it: more than five, private ones, or ones it could not read. If the app is minimized or not on the main screen, the review appears by Jump Master's own window instead and says so. Check the step and the fields against the app, then choose Allow once, Decline or Stop task. A changed screen or an expired review needs a fresh request.
+7. Move on to Guide or Background when you are ready. **Guide** explains and points, and never types or clicks. **Background** can type and press controls in the one app you selected without moving your mouse, and it asks for permission for each task. With Word, the task lends Word the keyboard, so that the text lands where your cursor is in it. Jump Master's window stays in view and takes the keyboard back for a question and at the end, if Windows allows it. While Word has it, click in Jump Master before you type there. **Drive** uses your real mouse pointer and keyboard, on the whole desktop or in one app (see Drive). When a step needs your approval, a review window appears beside the app. It shows the step, where it goes (recipient, address or path, when Jump Master can tell) and up to five visible fields with their names, never password values, and says when fields are missing from it: more than five, private ones, or ones it could not read. When a step sends something and no field names who receives it, it says that too: some mail pages show the recipients in a way Jump Master cannot read. If the app is minimized or not on the main screen, the review appears by Jump Master's own window instead and says so. When the screen seems to show something else than you asked for, such as 8 days off instead of 5, the review starts with "The screen may not match what you asked for." Jump Master learns that with one small extra request to the task's own model, which can miss a mismatch or be wrong, and which it does not make for models on this PC, ChatGPT plans, Live or a shared whole desktop or display, nor when you set a usage limit. Check the step and the fields against the app, then choose Allow once, Decline or Stop task. In Drive, and in Background while Word has the keyboard, the review does not take it: answer with the mouse. No answer is a no: after 10 minutes, or 45 seconds where a change on the screen could not be noticed (the whole screen, Live, or an app that does not list all of its controls). A changed screen or an expired review needs a fresh request.
 
 Choose Local commands and an app. Try **List controls** or **Find controls save**. Selecting an example fills the task field. Press **Ctrl + Z** before sending to restore your previous draft.
+
+## What you can ask
+
+The home screen suggests two requests that fit the app you chose: other ones for your mail than for Word. **See all**, or typing `what can you do`, lists everything with its own words. Choose one and it goes into the task field, where you can change it. Nothing is sent until you press Enter.
 
 ## Find a setting
 
@@ -61,7 +65,7 @@ Press **Enter** or **Down** to reach the first matching control. **Esc** clears 
 
 ## The floating companion
 
-Press **Ctrl + K** in Jump Master to find an open app by process name or ID. Press Enter on a single match, or use the down arrow and choose a result. Escape cancels the search. Picking an app keeps your draft and starts no task.
+Press **Ctrl + K** in Jump Master to find an open app by its name ("word"), its program name ("winword") or its process ID. Press Enter on a single match, or use the down arrow and choose a result. Escape cancels the search. Picking an app keeps your draft and starts no task.
 
 Press **Ctrl + Space**, or choose **Open companion** in the tray menu, to bring up the companion. The tray menu shows the active shortcut. If another program has claimed Ctrl + Space, Jump Master tries Ctrl + Shift + Space and then Alt + Shift + Space. To pick another one, go to Settings, **Shortcut to open the companion**: choose a preset, record your own, or choose tray and button only. Jump Master refuses a shortcut that uses Esc, Ctrl + Enter, Ctrl + D, the talk shortcut or a common Windows shortcut such as Ctrl + C, and says why. Settings refuses one that another program already owns. If a program takes it later, the home screen says so; the tray menu always works and shows the shortcut. One Esc leaves a draft with text where it is. Esc twice within one second stops a running task.
 
@@ -83,7 +87,7 @@ An app that runs as administrator is marked "administrator" in the app list. Jum
 
 ## Notes for one app
 
-Settings, **Notes for one app**, keeps up to 5 short lines for each of up to 10 apps, such as "Save as plain text" for notepad. Pick the app as the app list names it, or choose **Another app** and type its name. The notes go to the model only with a task shared with that app, matched by its program name, never by a window title, and the review before the task says they are sent. They go to model services only, not to the offline demo or local commands. They guide the model and nothing else: a note cannot approve a step, skip a confirmation or change what is shared. They are saved with your other settings, encrypted for your Windows account. Leave out passwords and keys.
+Settings, **Notes for one app**, keeps up to 5 short lines for each of up to 10 apps, such as "Save as plain text" for notepad. Pick the app by its program name, or choose **Another app** and type its name. The notes go to the model only with a task shared with that app, matched by its program name, never by a window title, and the review before the task says they are sent. They go to model services only, not to the offline demo or local commands. They guide the model and nothing else: a note cannot approve a step, skip a confirmation or change what is shared. They are saved with your other settings, encrypted for your Windows account. Leave out passwords and keys.
 
 ## Task report
 
@@ -97,6 +101,16 @@ After a task finishes or fails, the home screen shows how long it took on one li
 
 A Live session has a report too, offered after **Stop**. It lists the session in order, with the seconds from the start: what was heard and said, each action the model asked for, whether it worked, the notes the app sent the model, waits and spoken stops. By default the words are left out. With the box ticked it has what was heard and said, the steps in full and what each numbered element on screen was.
 
+### What was sent
+
+After a typed task with a model, **What was sent** under the activity shows what left your PC for the model service: each picture and the words of each request, as they were sent. Passwords and hidden apps are already blacked out in the pictures, as they were when they went. Use it to see whether something you did not want to share was on the screen.
+
+- It is held in memory only, for the last task. It is gone when the next task starts, when you clear the activity and when Jump Master closes. Nothing is saved or uploaded. The newest 40 pictures are kept.
+- A stopped task has it too.
+- Words that went with an earlier request of the task are shown once. A picture that went again is named, not repeated.
+- It does not cover Live voice, desks or the Workspace. When a second model can check steps, as it does with an OpenAI key by default, or a pointer server is set, the window says that what went there is not shown.
+- A request that the service did not take is listed too, and one that was sent again is listed once. With the ChatGPT plan, the Codex CLI may add words of its own that Jump Master does not see.
+
 ### Test log
 
 Turn on **Keep a test log** in Settings to record how Jump Master works on your PC. While it is on, the home screen says "Test log on", and each task, Live session and desks run is written in full to `Documents\Jump Master\Test log`, with one line for each in `events.jsonl`. Screenshots, audio, password fields and likely keys are left out. **Pack test log** makes one zip next to the folder and shows it in File Explorer, ready to send with a bug report. **Delete test log** removes the folder's files. Nothing is uploaded.
@@ -105,9 +119,15 @@ Turn on **Keep a test log** in Settings to record how Jump Master works on your 
 
 If a task is missing a detail, such as what an email should say, Jump Master asks instead of guessing. The question appears as its reply, the task stays open, and the home screen and companion say "Waiting for your answer" with the task and the time left to answer (2 minutes). Type a few words and press Enter or **Send answer**; in a hands-free session, say "Jump Master" and the answer. The answer goes to the same task, with the same model, mode and app, and nothing new is shared. It only fills in the detail: it never approves a step, and sensitive steps still get their own review. Nothing is clicked or typed while Jump Master waits. **Stop** cancels the task, **New task** stops it and clears the field, and no answer in time, choosing another app or closing the app stops it.
 
+## Hear the answers
+
+Settings, **Read replies aloud with Windows speech**, reads out replies and questions, for tasks you type too. It also says when a step waits for your answer and when a task did not finish, so you can look away while it works. It uses the voice that Windows has: nothing more is sent, and it costs nothing. It is off until you turn it on.
+
+Web addresses are read as the name of the site, and a long answer stops after about a minute; the rest is on the screen. A new task or your answer to a step stops the voice, and so does **Esc** in the main window or the companion. In the window of a step, Esc declines it. The voice never says what a step is about: look at its window to allow it. Steps on a desk are not announced. Anyone near you can hear it. Live has a voice of its own, so this one is quiet there.
+
 ## Time limit
 
-A task runs for up to 2 minutes unless you choose 5, 10, 15 or 30 in Settings, **Time limit per task**. A longer limit means more screenshots sent to the model, and the review before the task says how long it may run. While a task runs, the home screen and companion show the time left. 30 seconds before the end they offer **Add 2 minutes** (your limit). At the end, the next step waits 20 seconds for it; then the task stops between steps, with no half-typed text or held keys, and lists the steps that ran. No task runs past 30 minutes in all. Stop, Esc twice, locking the PC or closing the shared app still end a task at once.
+A task runs for up to 2 minutes unless you choose 5, 10, 15 or 30 in Settings, **Time limit per task**. A longer limit means more screenshots sent to the model, and the review before the task says how long it may run. While a task runs, the home screen and companion show the time left. 30 seconds before the end they offer **Add 2 minutes** (your limit). At the end, the next step waits 20 seconds for it; then the task stops between steps, with no half-typed text or held keys, and lists the steps that ran. No task runs past 30 minutes in all. Waiting for you to answer a review takes nothing from this time. Stop, Esc twice, locking the PC or closing the shared app still end a task at once.
 
 ## Routines
 
@@ -134,7 +154,7 @@ Jump Master listens only on this PC (127.0.0.1), with a new random key each time
 Jump Master can list what is due in the next seven days, read from the calendar link of Canvas. In Canvas, open **Calendar**, choose **Calendar Feed** and copy the link. In Jump Master, open **Workspace, Today, Due this week**, paste the link and press **Show what is due**. After that, `what is due this week` typed on the home screen opens the list too. No model and no key are needed.
 
 - Each item says its day, its time and its course. An item with no time is due that day: Canvas sends work due at 11:59 pm without a time. Times are in your PC's time zone. **Open** shows the item in your browser.
-- With a link saved, the home screen has one line, such as "3 due this week. Next: Problem set 4, tomorrow", in place of the second example. When some items could not be read, it says so.
+- With a link saved, the home screen has one line, such as "3 due this week. Next: Problem set 4, tomorrow", in place of the second example. When some items could not be read, it says so. With nothing due in the seven days, the line and the list name the next deadline after them, up to a year ahead.
 - The course site decides what its calendar holds. Work without a due date is not in it, and the list does not know what you have handed in. What the calendar does not call an assignment or due is shown as an event.
 - Events that repeat weekly are followed. Of any other repeating event only the first date can show, and the list says so.
 - The calendar is read when the list opens and every 30 minutes while Jump Master runs. If a read fails, the list says why and when it was last read. It is not kept when Jump Master closes.
@@ -151,6 +171,77 @@ With Outlook, Thunderbird or the browser your mail is open in chosen as the app 
 - The words of the list go to the model service you chose, once, without a picture. You are asked before the first time. Some keys and passwords are recognised and taken out first, but a password in a sentence, a PIN or a one-time code is not, and it is sent with the other words of the list. **Local commands** cannot do this.
 - The model only chooses the messages. It can miss one or choose wrongly, so check the mail itself. The list is not saved. It is gone when you close its window, and it closes when a task or Live shares a whole screen.
 
+## A table from the screen
+
+Choose the app that shows the list, not the whole screen, and type what you want: `put these hotels in a spreadsheet with name, price and rating`, `make a table of the invoices in this email`, `list the due dates on this page in a table`. It works like a Guide task: the model gets a picture and the words of that window, with the usual review before the first time, and nothing is pressed or changed. The table opens in a window of its own.
+
+- **Copy table** puts it on the clipboard for Excel or Google Sheets. **Open in Excel** saves a new workbook in Documents\Jump Master and opens it. In the workbook plain numbers and prices in $, £ and € are numbers you can add up. Text that begins like a formula stays text.
+- Every value is compared with the words the window gives. One that is not among them is marked **check**, also in what you copy or save: it was read from the picture alone, or made up. A crowded page does not give all its words, so good values can be marked too. A value without the mark stands somewhere in the window, but can still be in the wrong row, so look before you use it.
+- Only what is on the screen is read, at most 60 rows and 8 columns at a time. For more, scroll or open the next page or another site, then choose **Add from the screen**: the new rows come below under the same columns, and a row that is there already is not added twice. Each time is one more request to the model. To read another app, choose it in the app list first.
+- To change a sheet that is open already, share Excel or your browser and ask for the change as a task.
+- The table is held by its window and is gone when you close it. **Local commands** cannot make one.
+
+## Sort files into folders
+
+Type `sort my Downloads into folders`, `clean up my desktop` or `sort my photos by year` on the home screen. Jump Master shows every file and the folder it would go into. Nothing moves until you press **Move**, and **Undo** puts the files back until you close that window or quit Jump Master.
+
+- It works without a model or a key, and nothing leaves your PC. Only names, sizes and dates are used, and for photos by year or month the day the photo was taken.
+- It sorts by type, year or month, in Downloads, Desktop, Documents, Pictures, Screenshots or Videos. Leave out a group by clearing its box.
+- Only the files directly in that folder are moved, each into a folder inside it. Folders, shortcuts, hidden files, unfinished downloads and types it does not know stay where they are. So do files that belong together, such as a photo and the edits saved beside it, or a program and its parts.
+- Nothing is deleted or replaced. A file whose name is taken there gets a number, and one that is open or has changed since stays, with the reason.
+- A folder that holds a code project is left alone, and so are the pictures beside a LaTeX, video or design file that may use them. A program that remembers where a file was, such as a list of recent documents, will not find it at the old place.
+
+## Name files by what is in them
+
+Type `rename the scans in my Downloads by what they are` or `give my screenshots better names` on the home screen. A window lists the PDFs, pictures and Word files in that folder, with the ones whose name says nothing first and already chosen, such as scan_0001.pdf or Document (3).docx. Press **Read**, check the new names, such as `2026-03-14 PG&E Electricity bill.pdf`, then press **Rename**. **Undo** gives the old names back until you close that window or quit Jump Master.
+
+- It needs a model. The first page of each PDF you choose, or the picture itself, goes to the model service named in the window, with everything it shows: amounts, addresses and numbers too. Of a Word file it is the first words, about a page; passwords and keys that are recognised are taken out of them. File names are not sent. Choose a model on your PC to keep the files here.
+- Each file is one model request, at most 40 files at a time. They count toward your usage limit.
+- The model can be wrong, so check the names. It is asked to leave out account, card and tax numbers, and Jump Master takes long numbers out of the name.
+- Nothing is renamed before you press **Rename**, no file is replaced, and the contents and the ending of a file never change.
+- Older Word files (.doc), files that are only in the cloud, files over 100 MB and a photo with its edits saved beside it are left out.
+
+## Check what is on the screen against a file
+
+Show an email, an essay or a booking in its app, choose that app, and type `check this email against the price list`, `does this essay follow the rubric` or `compare this page with my booking confirmation`. Jump Master asks which file you mean: a PDF, a Word file or a picture. Then it lists what does not agree: what it is, what the screen says, what the file says and on which page. For a file with requirements, such as an assignment, it also lists what the screen seems to miss. Nothing is pressed, typed or changed.
+
+- It needs a model that takes several pictures at once; a small one on your own PC may miss pages. The picture and the words of the window go to it, as with any task, and the first 8 pages of the file with everything on them. Of a Word file it is the words, up to about 20 pages; passwords and keys that are recognised are taken out of them. The name of the file is not sent, unless you type it. It is one model request, but one with more pictures than usual, so it costs more than most.
+- Only what is on the screen is compared. For a long text, scroll and ask again.
+- The model can miss a difference or see one that is none. A value of the screen that is not in the words the window gives is marked "check". Values from the file are not marked, so look at the page it names.
+- Older Word files (.doc) and TIFF scans are not read. Save them as a PDF first. Pictures, symbols, hidden text, headers, footnotes, comments and the numbers Word gives to lists and clauses are left out of a Word file.
+
+## Put what is on the screen in your calendar
+
+Show a flight, a hotel booking, an email or a syllabus in its app, choose that app, and type `add this flight to my calendar` or `put these deadlines in my calendar`. Jump Master lists the dates it found, with the time where each thing happens and, when that differs, the time on your PC. **Google Calendar** opens one of them in your browser as a new event, filled in; you save it there. **Open in calendar app** saves the ticked ones as one calendar file in `Documents\Jump Master` and opens it in Outlook or whatever opens such files.
+
+- Jump Master adds nothing to a calendar itself, and it doesn't look for a date that is in your calendar already.
+- It needs a model. The picture and the words of the window go to it, as with any task, in one model request. Google gets a date only when you press its button.
+- Each day and time is looked up in the words of the window. It says "Check" when one isn't there or doesn't match, when 03/04 can be read two ways, when a date without a year is more than half a year away, when the window doesn't say where it is or names another US or Central European time zone, or when the clocks change in that hour. Months are read in English, Spanish, French, German, Italian, Portuguese and Dutch, weekdays in English.
+- An app such as Outlook may open a file with several dates as a calendar of its own. To add them to yours, import the file there.
+- Compare every date with the screen all the same. A model can miss one or get it wrong.
+
+## Put receipts in a spreadsheet
+
+Type `make a spreadsheet from the receipts in my Downloads`, `make an expense report from my receipts` or `add up the invoices on my desktop`. A window lists the PDFs, pictures and Word files in that folder and chooses the ones whose name says receipt, invoice or bill; tick others yourself. Press **Read**, compare each amount with its receipt, clear the ones you don't want, then press **Make a spreadsheet**. It opens in your spreadsheet app and is saved in Documents, in the Jump Master folder.
+
+- It has a row for each receipt, with the day, who was paid, what for, the amount, the currency and the file. Below them is a total for each currency, as a formula, so it stays right when you correct an amount. Currencies are never converted.
+- What is sent and what it costs are the same as for naming files. No file is changed. Of a Word file about the first four pages go along. Older Word files (.doc), files that are only in the cloud and files over 100 MB are left out. At most 40 files fit at a time, the likely ones first.
+- The model can misread an amount. One it cannot read is left empty, and the window says how many are not in the total. It also says when two receipts have the same day and amount.
+- Only the first page of a PDF is read. A total on a later page is missed, so check long invoices.
+
+## Be walked through something, one step at a time
+
+Choose the app, or the whole screen when it takes more than one, and type `walk me through turning on dark mode` or `show me step by step how to merge cells`. Jump Master says one thing to do and marks where. You do it. When you click the marked control, it looks at the app again and shows the next step, until the screen shows that you are there.
+
+- You do every step. Jump Master never clicks or types in a walkthrough.
+- When a step is to type, drag, right-click or choose something, or when nothing is marked, press **Next step** once you have done it, or type `next`.
+- Lost? Type it, such as `I don't see it`. Until the walkthrough ends, everything you type is part of it, and Jump Master stays in Guide, where it can't act. **End** or `stop` ends it, and your own mode comes back. So does stopping a step with Esc twice, choosing another app or mode, or 20 minutes without a step.
+- It needs a model, and each step is a new picture and one task of its own on your usage. After 30 steps it stops; ask again to go on.
+- While a marked step waits, Jump Master checks whether the mouse button goes down on the marked control. It doesn't keep or send where you click.
+- With **Show where Jump Master points, on the primary screen** off in Settings, the steps come as text only and you press **Next step** each time.
+- A step that asks for a password or a code is not shown. Do that one yourself, then press **Next step**.
+- A model can point at the wrong thing. Before a step that buys, sends or deletes something, read what the app says.
+
 ## Marks and pinned answers
 
 - In Guide, with pointers on in Settings, a vision model can circle a control, draw a box around an area or number the steps on the app you shared. Marks sit over that app only, follow it when it moves or its display scaling changes, hide while another app is in front and go when it changes size or closes. They never take a click: the app underneath works as usual. Jump Master hides them over a password field.
@@ -166,7 +257,9 @@ When it is on, press **Ctrl + Shift + H** in an idle task field for a local text
 
 Jump Master masks password fields that apps identify to Windows. If it can’t verify their locations, screen sharing pauses. After two seconds, look for **The screen is paused** in the activity list. Sharing can resume when Jump Master can verify the fields again.
 
-Jump Master cannot recognise a password, a code or an account number anywhere else. For apps that show those, use Settings, **Apps Jump Master never shares**: one program name per line. It starts with common password managers and authenticators, which you can edit. When you share the whole desktop or a display, the windows of those apps are blacked out in every image (the taskbar and desktop are never treated as one of them). None of them can be chosen as the one shared app; the app list marks them "never shared". The review before each task says what is hidden. The names stay on this PC and are never sent to the model.
+Jump Master cannot recognise a password, a code or an account number anywhere else. For apps that show those, use Settings, **Apps and websites Jump Master never shares**: one program name per line. It starts with common password managers and authenticators, which you can edit. When you share the whole desktop or a display, the windows of those apps are blacked out in every image (the taskbar and desktop are never treated as one of them). None of them can be chosen as the one shared app; the app list marks them "never shared". The review before each task says what is hidden. The names stay on this PC and are never sent to the model.
+
+In the same place you can list websites, such as your bank, one address per line. The list starts empty. While a browser window on the shared screen has one of them open, or any page of it, Jump Master sends no picture and no text and does nothing, and the activity list says which website paused it. It goes on a second after you leave the website; a task that waits 30 seconds for that stops. If a browser doesn't say which website a window has open, Jump Master pauses as well. Vivaldi never says, so with a list Jump Master waits while a Vivaldi window shows. The same goes for a crashed tab, for developer tools or an extension in a window of their own, and for a video in a window of its own. An empty window that a website fills by itself (its address is about:blank) counts as no website, so close such a window of your bank yourself. This works in Edge, Chrome, Firefox and other known browsers, in reader views too; an app that shows web pages inside its own window is an app, so list its program name instead. Four things it doesn't do: a website that another page shows inside itself is not noticed, the title of a tab or window can still be seen on the taskbar or in the row of tabs, so can the small pictures Windows shows there and when you switch windows with Alt+Tab, and desks don't use the list, because they have a browser of their own where you aren't signed in. The model is told the address of the website that paused it, not what is on it.
 
 When you share one app, Jump Master binds that exact process, by its process ID, not by name. For File Explorer that means its own windows only: never the taskbar or the desktop.
 
@@ -176,7 +269,7 @@ When you share one app and move its window to another display, the next image co
 
 To share a whole other display, pick it in the app list: with more than one display the list names each one with its number and resolution ("Display 2 · 2560 × 1440", in pixels as Windows Settings shows them), after Whole desktop. A display is shared like the whole desktop, in every mode; local commands need one app. The review before the task and the status line name the display, and nothing on your other displays is shared. Password fields and the apps on your hidden list are blacked out on it as on the whole desktop. If the displays change between your choice and the start, the task does not start: choose the display again. If the display is unplugged during the task, sharing stops and the task ends; Jump Master never switches to another display.
 
-The app list shows each app's window title and, with more than one display, which display it is on ("notepad · 4312 · Untitled - Notepad · display 2"), so two windows of the same program are easy to tell apart. The title is only shown in the list: the task is still bound to the process you picked, and titles are never sent to the model or written to a log.
+The app list names each app as the app names itself ("Microsoft Word") and, with more than one display, says which display it is on. When two open apps have the same name, the list adds the window's title ("Microsoft Word · Letter - Word · display 2"), and the process number if the titles match too. Point at an app to see its program name and number; notes and hidden apps use the program name. An app that does not give its name is listed by its program name. The title is only shown in the list: the task is still bound to the process you picked, and titles are never sent to the model or written to a log.
 
 Drag the companion to the top-left, top-centre or top-right of any display to dock it there. Until you drag it, it docks on the display of the app you share. If its display is unplugged it moves to the primary display, and it docks again when the layout or scaling changes.
 
@@ -256,6 +349,8 @@ Try “What changed in that chart?” When the shared area changes, Jump Master 
 
 With OpenAI Realtime, choose **Let OpenAI judge when I finish speaking** in Settings, **Live voice timing** (under More settings), to use [semantic turn detection](https://developers.openai.com/api/docs/guides/realtime-vad/) with low eagerness. The provider estimates when your sentence is complete. It can still interrupt or wait too long. This optional setting replaces the fixed pause for OpenAI only. Turn it off to resume your saved pause. Audio still goes to OpenAI.
 
+With Gemini Live, the default, your microphone is sent while someone speaks and for ten seconds after. Then the sound stays on this PC until the next voice, and the second before that voice goes along, so the first word is whole. Google charges a paid key for silence as well, and again with each later answer. A loud or changing noise, such as a TV, counts as a voice and is sent. A whisper far from the microphone can be missed: come closer or say it again. Once a minute one silent chunk made by Jump Master keeps the connection open. Your screen is still shared while it is quiet. The other Live services get the microphone all the time.
+
 **Mute** closes the microphone and clears audio still waiting in the app and worker when each receives the mute command. Audio already forwarded cannot be recalled. Screen sharing and typed requests continue. Choose **Stop** to end the session.
 
 Starting **Live** uses your Live voice service even when **Local commands** is selected. It shares microphone audio and the chosen screen or app with that service, and the sharing notice names that service before the microphone starts. Local commands without Live stay offline.
@@ -267,6 +362,8 @@ Click **Live** on the home screen or in the companion, or press the talk shortcu
 ## Desks
 
 Choose a model, then type what you want looked up on the home screen, such as “hotel in Lisbon 12 to 15 February under $200 a night”. Press Enter, read what is shared and choose **Search the web**. The results come back as one table. To set up a search yourself, open **Desks** from the home screen or tray. Write one question, list the items to research on separate lines and name the fields you want in the table. Each desk runs in its own signed-out copy of Microsoft Edge while you keep using your PC. Press **Esc** twice within a second to stop all desks.
+
+Press an address in the Source column to open that page in your own browser. The link shows the site it goes to.
 
 After the searches finish, select **Show only results to review** to see failed searches and answers with missing or unmatched values. A reported gain of 12% needs review if the source shows −12%. Check the context even when a number matches.
 
@@ -288,9 +385,11 @@ While a task runs in Background or Dry run, type in the companion and press Ente
 
 Settings, **Action pace**, sets how fast Jump Master's own clicks and typing go out in Background. **Normal** is the usual speed. **Slow, to learn by watching** waits about a second before each click, key and typed line, and types one character at a time (a long line goes out a few characters at a time, so no step takes more than about 8 seconds longer). The model, the model service and every check stay the same: Jump Master still checks the app right before each step, and Stop, Esc twice or your own click in the app stops a slow step at once. There is no faster setting: Normal already sends each step without waiting, and the waits that remain are for the app to respond.
 
+A single click that names a control of the app you shared, such as "click Save" or "press the Export button", runs at once without asking the model, so it is quicker and costs nothing. The safety check still asks before a button such as Send, Delete or Pay. If the control cannot be used, the model does the request instead.
+
 ## Opening apps, folders and links
 
-In Background, Jump Master can open an app, a folder or a web link when your request names it, such as "Open Notepad and type hello" or "Open the Downloads folder". The sharing review lists what it may open, and it opens nothing else. Anything else the model tries to open is refused, unless the safety check asked you about that one step and you chose to allow it once.
+In Background, Jump Master can open an app, a folder or a web link when your request names it, such as "Open Notepad and type hello" or "Open the Downloads folder". When the app you shared has a control by that name, such as "open the Layout tab" in Word, Jump Master uses that control instead. Say "folder" or "app" when you mean one. The sharing review lists what it may open, and it opens nothing else. Anything else the model tries to open is refused, unless the safety check asked you about that one step and you chose to allow it once.
 
 Jump Master opens only an app the Start menu lists, by its name; a folder on this PC, such as Downloads, Documents or a full path like C:\Users\you\Reports; or an https link, in your default browser. It never opens a command prompt, PowerShell, a script, an installer, a program from a temporary or Downloads folder, a network path or any other kind of link, and it never adds options to what it opens. Opening an app does not share it: Jump Master still sees and acts only in the app you shared. Guide and Dry run open nothing.
 
@@ -317,11 +416,11 @@ Windows speech is the default and needs no download. For dictation that does not
 
 ## Usage and the usage limit
 
-Choose **gemini-3.5-flash-lite** from the Gemini model menu to see an estimated USD cost. Jump Master uses the [standard paid rate](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) from December 17, 2026, $0.30 per million input tokens and $2.50 per million output tokens. The estimate covers reported prompt and candidate tokens only. It excludes Live, separate checks, unreported tokens, thinking tokens, retries without counts, discounts, free quotas and taxes. It is neither a spending limit nor a bill. Check the provider dashboard for actual charges.
+Jump Master says about what your tasks cost, in USD: the session, and the latest task when there was more than one. It knows the standard paid prices of the models it suggests (OpenAI, Claude, Gemini and DeepSeek with your own key), as each service's page gave them on December 23, 2026, and the higher Gemini Flash prices from January 1, 2027. The estimate uses the service's own counts, with thinking and cached tokens at their prices when the service reports them. It leaves out separate step checks and requests without counts, and it does not know free quotas, discounts or taxes, so it is not a bill: check the service's dashboard for actual charges. For any other model the line says "price not known", and a spend limit says that it counts nothing. Live has an estimate of its own.
 
-Once a session has usage, the home screen and the companion show it on one line: the model, the model requests Jump Master sent, the tokens by the model service's own count, the screenshots sent to the model, the time listening and the time in use (a task running or the microphone open). A count the service did not report is "not known", never 0; when only some requests reported tokens, the line says for how many. Hands-free requests and dictation send no audio, so they add no audio usage. Prices are unknown except for the direct Gemini estimate below. With a separate decision model (Settings, Speed and step checks) its requests are not counted, and the line says "step checks not counted". The counts stay in memory, hold no text and start again when you clear the activity or come back from Settings.
+Once a session has usage, the home screen and the companion show it on one line: the model, the model requests Jump Master sent, the tokens by the model service's own count, the screenshots sent to the model, the time listening and the time in use (a task running or the microphone open). A count the service did not report is "not known", never 0; when only some requests reported tokens, the line says for how many. Hands-free requests and dictation send no audio, so they add no audio usage. With a separate decision model (Settings, Speed and step checks) its requests are not counted, and the line says "step checks not counted". The counts stay in memory, hold no text and start again when you clear the activity or come back from Settings.
 
-Settings, **Usage limit**, takes a number of model requests and a number of minutes in use per session; either works without any price. Near the limit the line says when Jump Master will pause. At the limit Jump Master stops before the next model request, drops steps that have not run, mutes the hands-free microphone and refuses new tasks. Your task goes back into the task field. **Allow 20 more requests** (or minutes) raises the limit once and runs the task again after its usual review; **Stop** discards it. A model reply or a spoken phrase cannot lift the pause, and Jump Master never reopens the microphone itself: press Unmute when you want it.
+Settings, **Usage limit**, takes a number of model requests, a number of minutes in use and an estimated spend per session. The first two work without any price; the spend is known when a request has ended, so the request that reaches the limit is the last one sent. Near the limit the line says when Jump Master will pause. At the limit Jump Master stops before the next model request, drops steps that have not run, mutes the hands-free microphone and refuses new tasks. Your task goes back into the task field. **Allow 20 more requests** (or minutes) raises the limit once and runs the task again after its usual review; **Stop** discards it. A model reply or a spoken phrase cannot lift the pause, and Jump Master never reopens the microphone itself: press Unmute when you want it.
 
 ## Find a moment in a video
 
@@ -362,7 +461,7 @@ When you ask a task to take information from one app to another ("take the dates
 | An app is missing from the app list | Windows Terminal and Store apps drawn in a shared frame (Calculator, Settings) cannot be chosen | Use **Whole desktop** with Drive |
 | Ctrl + Space does not open the companion | Another program owns that shortcut | The tray menu shows the shortcut in use. Choose another in Settings, **Shortcut to open the companion** |
 | Offline speech (Parakeet v3) is unavailable | The Microsoft Visual C++ Redistributable (x64) is missing; Settings says so | Install the x64 Visual C++ Redistributable, then open Settings again |
-| A reviewed step fails with `stale_target` | The layout, a form value or the process changed after the review | Run the task again on the current screen. A review also expires after 45 seconds |
+| A reviewed step fails with `stale_target` | The layout, a form value or the process changed after the review | Run the task again on the current screen. A review also expires after 10 minutes, or after 45 seconds where a change could not be noticed |
 | Ollama or LM Studio does not answer | The server is not running or the model is still loading | Run **Check setup** in Settings. Jump Master uses port 11434 for Ollama and 1234 for LM Studio |
 
 ## Developer rebuild

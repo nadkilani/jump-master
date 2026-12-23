@@ -9,7 +9,9 @@ this task's. Nothing in the brain changes.
 - every `guards` function runs first and may refuse it by returning a reason;
   a refused request never reaches the model (`LimitReached` is raised);
 - every `observers` function gets a record when it starts and when it ends:
-  counts only, never the prompt, the reply or a screenshot.
+  counts only, never the prompt, the reply or a screenshot;
+- every `takers` function gets what is about to be sent, for the person to
+  look at (features/sent.py). It must not store it or write it to a log.
 
 `Calls.planner`, when set, writes the task's lines instead of the model (the
 video moment search, features/video_search.py). Its lines still go through the
@@ -34,6 +36,8 @@ class Calls:
         self.ctx = ctx
         self.guards = []      # fn(calls) -> None, or a reason (str) to refuse the request
         self.observers = []   # fn(record): {"n", "phase": "start"|"end", "images", tokens, "seconds", "complete"}
+        self.wait_out = None  # fn(error) -> seconds to wait before the refused request is planned again, or None
+        self.takers = []      # fn(n, messages, images): what the request sends
         self.planner = None   # async generator fn(model, messages, kw) -> text, or None
         self.started = 0      # requests sent to the model
         self.refused = None   # the reason of the first refused request
@@ -76,6 +80,10 @@ class Metered:
     def __getattr__(self, name):
         return getattr(self._inner, name)
 
+    def wait_out(self, error):
+        """The brain asks this when a model call failed and nothing of its turn ran (brain/loop.py)."""
+        return self._calls.wait_out(error) if self._calls.wait_out is not None else None
+
     async def stream(self, messages, *, images=(), tools=(), max_tokens=800):
         planner = self._calls.planner
         if planner is not None:
@@ -93,8 +101,15 @@ class Metered:
         calls.started += 1
         n = calls.started
         calls.notify({"n": n, "phase": "start", "images": len(images)})
+        for take in calls.takers:
+            try:
+                take(n, messages, images)
+            except Exception as exc:  # noqa: BLE001 - showing it never ends a task
+                log("showing what was sent failed: " + type(exc).__name__)
         start = time.perf_counter()
         complete = False
+        # Only the task's own model: a step check has a provider of its own and keeps its short retries.
+        self._inner.hand_back_limits = calls.wait_out is not None
         try:
             async for delta in self._inner.stream(messages, images=images, tools=tools, max_tokens=max_tokens):
                 yield delta
@@ -104,6 +119,7 @@ class Metered:
             calls.notify({"n": n, "phase": "end", "images": len(images), "complete": complete,
                           "input_tokens": _count(getattr(timing, "input_tokens", None)),
                           "output_tokens": _count(getattr(timing, "output_tokens", None)),
+                          "timing": timing,
                           "seconds": round(time.perf_counter() - start, 3)})
 
 
