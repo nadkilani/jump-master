@@ -176,24 +176,40 @@ partial class Desktop {
                     var first=practiceWindow;
                     await OpenPractice();
                     if(first!=practiceWindow)throw new Exception("Duplicate practice process.");
-                    // A Background task's app gets the focus from this app, and not its twin (features/Live.cs).
-                    foreach(var p in new[]{first,other,first}){
-                        string id=p.Id+"-"+p.StartTime.ToFileTimeUtc();
-                        if(Overlay.ProcessOf(WorkWindow((uint)p.Id))!=p.Id)throw new Exception("The window of a task's app was not found.");
+                    // Word alone is lent the keyboard; the sample stands in for it here (features/Live.cs).
+                    foreach(var plan in new[]{new RunPlan{Mode=2,App="WINWORD"},new RunPlan{Mode=2,App="chrome"},new RunPlan{Mode=3,App="WINWORD"}})
+                        if(NeedsKeyboard(plan)!=(plan.Mode==2 && plan.App=="WINWORD"))throw new Exception("The keyboard is lent to "+plan.App+" in mode "+plan.Mode);
+                    try{
+                        string held=first.Id+"-"+first.StartTime.ToFileTimeUtc();
                         win.Activate();await Settle();
-                        bool ours=OursInFront();
-                        await FocusTaskApp(id);
-                        CheckLog("focus: "+(ours?"given to the task's app":"not tried, another window is in front"));
-                        if(ours && !InFront(id))throw new Exception("The task's app did not get the focus.");
-                        // The home screen is still above it.
-                        IntPtr app=WorkWindow((uint)p.Id), home=new System.Windows.Interop.WindowInteropHelper(win).Handle, at=home;
-                        while(ours && at!=IntPtr.Zero && at!=app)at=GetWindow(at,2);
-                        if(ours && at!=app)throw new Exception("The task's app covers the home screen.");
-                        if(win.Topmost)throw new Exception("The home screen stayed on top of every app.");
-                    }
-                    win.Activate();await Settle();
-                    await FocusTaskApp(first.Id+"-1");   // the number of a process that is gone, taken by another
-                    if(InFront(first.Id+"-1"))throw new Exception("An app that is gone got the focus.");
+                        bool here=OursInFront();
+                        questionId="open";
+                        await LendKeyboard(held);
+                        if(here && !OursInFront())throw new Exception("The keyboard left an open question.");
+                        questionId=null;
+                        // It goes to the task's app and not to its twin, and comes back.
+                        foreach(var p in new[]{first,other,first}){
+                            string id=p.Id+"-"+p.StartTime.ToFileTimeUtc();
+                            if(Overlay.ProcessOf(WorkWindow((uint)p.Id))!=p.Id)throw new Exception("The window of a task's app was not found.");
+                            win.Activate();await Settle();
+                            bool ours=OursInFront();
+                            await LendKeyboard(id);
+                            if(!ours){CheckLog("keyboard: not lent, another window is in front");continue;}
+                            if(!InFront(id))throw new Exception("The task's app did not get the keyboard.");
+                            if(ReviewTakesFocus)throw new Exception("A review takes the keyboard it was lent.");
+                            // The home screen is still above it.
+                            IntPtr app=WorkWindow((uint)p.Id), at=new System.Windows.Interop.WindowInteropHelper(win).Handle;
+                            while(at!=IntPtr.Zero && at!=app)at=GetWindow(at,2);
+                            if(at!=app)throw new Exception("The task's app covers the home screen.");
+                            if(win.Topmost)throw new Exception("The home screen stayed on top of every app.");
+                            bool back=TakeKeyboardBack();
+                            CheckLog("keyboard: lent, and "+(back?"taken back":"Windows did not give it back"));
+                            if(back==InFront(id))throw new Exception("It is not known who has the keyboard.");
+                        }
+                        win.Activate();await Settle();
+                        await LendKeyboard(first.Id+"-1");   // the number of a process that is gone, taken by another
+                        if(InFront(first.Id+"-1"))throw new Exception("An app that is gone got the keyboard.");
+                    }finally{questionId=null;lentTo=null;}
                 }finally{
                     other.CloseMainWindow();
                     if(practiceWindow!=null && !practiceWindow.HasExited)practiceWindow.CloseMainWindow();

@@ -202,13 +202,15 @@ partial class Desktop {
             if(plan.Live){livePending=false;liveRunActive=true;OpenLive();}
             pillStep="";
             if(plan.Live || plan.Mode==3)SetBarAside(true);
-            else if(plan.Mode==2 && !testing){var given=FocusTaskApp(plan.Identity);}
+            lentTo=null;
+            if(NeedsKeyboard(plan) && !testing){var lent=LendKeyboard(plan.Identity);}
         };
         TaskEnded+=delegate(TaskResult r){
             bool wasLive=liveRunActive || liveOn;
             liveRunActive=false;
             CloseLive();
             HideCursorMark();
+            TakeKeyboardBack();lentTo=null;
             if(wasLive || r.Mode==3)ReleaseStuckKeys();
             if(!livePending)EndPill(r);   // the pill shows the result, then the idle bar (Companion.cs)
         };
@@ -690,26 +692,43 @@ partial class Desktop {
         }
         return IntPtr.Zero;
     }
-    // A Background task posts its keys to its app. While another app is in front that app can have no
-    // field with the focus, and typed text is lost or asked about each time. So a task that starts from
-    // here gives its app the focus. Only from this app: the person may have gone on in another one.
-    // The home screen, when it is open, stays above that app: Stop, the steps and a question are on it.
-    async Task FocusTaskApp(string identity){
-        if(!OursInFront() || !InstanceAlive(identity))return;
+    // A Background task posts its keys to its app. Word says where its cursor is only while it is in front;
+    // otherwise typed text is lost or asked about each time. So a task in Word lends it the keyboard. Only Word:
+    // in a chat or a mail page a key that was meant for this app could send something.
+    string lentTo;   // the Word this task lends the keyboard to, or null
+    static bool NeedsKeyboard(RunPlan plan){return plan.Mode==2 && String.Equals(plan.App,"winword",StringComparison.OrdinalIgnoreCase);}
+    // Only from this app: the person may have gone on in another one. Not while they answer, decide or write here,
+    // and not before the keys are up: the Enter that started the task belongs to this app.
+    async Task LendKeyboard(string identity){
+        lentTo=identity;
+        for(int i=0;i<40 && AnyKeyDown();i++)await Task.Delay(50);
+        if(lentTo!=identity || AnyKeyDown() || questionId!=null || actionReview!=null || (draft!=null && draft.Text!="") ||
+            !OursInFront() || !InstanceAlive(identity))return;
         var h=WorkWindow(UInt32.Parse(identity.Split('-')[0]));
-        if(h==IntPtr.Zero)return;
+        if(h==IntPtr.Zero || !IsWindowEnabled(h))return;   // a dialog of the app is open: it has the keyboard there
         SetForegroundWindow(h);
         for(int i=0;i<20 && !InFront(identity);i++)await Task.Delay(50);
+        // The home screen, when it is open, stays above that app: Stop, the steps and a question are on it.
         // On and off again: above the others without the focus.
-        if(win.IsVisible && InFront(identity)){win.Topmost=true;win.Topmost=false;}
+        if(lentTo==identity && win.IsVisible && InFront(identity)){win.Topmost=true;win.Topmost=false;}
+    }
+    // For a question and at the end: what the person types next is for this app. Windows refuses when they
+    // work in the other app themselves. True when the keyboard is here.
+    bool TakeKeyboardBack(){
+        if(lentTo!=null && InFront(lentTo))(Floating?bubble:win).Activate();
+        return OursInFront();
+    }
+    static bool AnyKeyDown(){
+        for(int key=8;key<255;key++)if(GetAsyncKeyState(key)<0)return true;
+        return false;
     }
     static bool InFront(string identity){
         return InstanceAlive(identity) && identity.StartsWith(Overlay.ProcessOf(Overlay.GetForegroundWindow())+"-",StringComparison.Ordinal);
     }
 
-    // ---- the review window does not take focus from the app being driven, nor from a Background task's
-    // app while it is in front: the step was judged by the field that has the focus there
-    bool ReviewTakesFocus{get{return mode!=3 && !liveOn && !(mode==2 && InFront(taskIdentity));}}
+    // ---- the review window does not take focus from the app being driven, nor from the
+    // Word a Background task lent the keyboard to: the step was judged by the field that has the focus there
+    bool ReviewTakesFocus{get{return mode!=3 && !liveOn && !(lentTo!=null && InFront(lentTo));}}
 
     // ---- Drive: where the next click goes (`cursor {x, y, state}`, physical pixels)
     Window cursorMark;
