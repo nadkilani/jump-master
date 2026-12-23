@@ -239,6 +239,26 @@ def test_a_button_that_books_or_hands_in_has_a_floor():
     assert not SafetyGate.floor(cmd, targets=[el(1, "listitem", "Take the Quiz", 10, 20)])
 
 
+def test_money_a_signature_and_what_cannot_be_had_back_have_a_floor():
+    cmd = parse_line("click 10 20")
+    for role in ("button", "link", "menuitem"):
+        for text in (
+            "Release funds", "Place bid", "Raise my bid", "Issue refund", "Issue a partial refund", "Refund", "Withdraw funds",
+            "Top up", "Settle up", "Make offer", "Accept offer", "Sell shares", "Redeem now", "Renew subscription", "Mark as paid",
+            "Sign document", "Sign and finish", "Cast my vote", "Vote", "Accept the terms", "Withdraw application", "Go live",
+            "Notify everyone", "Make public", "Deploy", "Merge pull request", "Start call", "Start a video call", "Grant access", "Make owner",
+            "Close account", "Deactivate my account", "End subscription", "Leave group", "Wipe device", "Purge", "Move to bin", "Roll back",
+        ):
+            assert SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), (role, text)
+    # Cookie banners, Office, filters and headings: a person is not asked about these.
+    for text in (
+        "Accept", "Accept all", "I agree", "Agree and close", "Signed copies", "Signature", "Wipe", "Clear all", "Deposits",
+        "Voting history", "Refund policy", "Refunds", "Call history", "Closed accounts", "Bids", "Renewals", "Leave a comment", "Public",
+        "Offers", "Access", "Replace all", "Resolve", "Renew", "Merge cells", "Merge & Center", "Terms", "Group", "Binding",
+    ):
+        assert not SafetyGate.floor(cmd, targets=[el(1, "button", text, 10, 20)]), text
+
+
 def test_a_button_that_may_book_or_register_always_asks_and_a_link_opens():
     cmd = parse_line("click 10 20")
     for text in (

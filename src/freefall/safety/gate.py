@@ -1785,6 +1785,21 @@ PRESS_NAMES = re.compile(
     r"(?:turn|hand)(?: it| this)? in|un-?submit|"
     r"(?:take|start|begin)(?: (?:the|this|my|your))? (?:quiz|exam|test|midterm|final)(?: now)?|"
     r"(?:drop|leave|un-?enrol?l from)(?: (?:the|this))? course|enrol?l(?: now| in (?:the |this )?course)?|"
+    # Money, a signature or a vote, and words other people get, under verbs the risk words do not have.
+    # Plain "Accept", "Agree", "Sign", "Wipe" and "Clear all" are left out: cookie banners, menus, effects and filters have them.
+    r"release (?:the )?(?:funds|payment)|(?:place|submit|raise|increase)(?: (?:a|my|your|the))? bid|bid(?: now)?|pledge(?: now)?|remit|"
+    r"(?:issue|request|send)(?: (?:a|the|my))? (?:full |partial )?refund|refund(?: (?:order|payment|customer|buyer))?|"
+    r"(?:withdraw|deposit|add|transfer) (?:funds|money|cash)|top up(?: now)?|settle (?:up|now|balance|bill)|"
+    r"(?:make|send|submit|accept)(?: (?:an|the|my|this))? offer|sell(?: now| shares?| all)|redeem(?: now| points)|renew(?: now| subscription| membership)|"
+    r"mark as paid|sign(?: (?:now|here|document|contract|agreement|and \S.*))|cast(?: (?:my|your))? vote|vote(?: now)?|"
+    r"accept (?:the )?(?:terms|contract|agreement|quote|job)(?: \S.*)?|withdraw (?:my |your |the )?(?:application|submission|offer|request)|"
+    r"go live|broadcast(?: now)?|notify (?:all|everyone)|make (?:it )?public|deploy(?: now| to production)?|(?:confirm )?merge pull request|"
+    r"(?:start|place)(?: (?:a|the))? (?:video |audio |voice )?call|call now|"
+    r"(?:grant|give) access|make owner|"
+    # What cannot be had back, or not easily.
+    r"(?:close|deactivate|terminate)(?: (?:my|your|this|the))? (?:account|subscription|membership|contract)|deactivate|terminate|"
+    r"end (?:my |your )?(?:subscription|membership)|leave (?:the |this )?(?:group|team|organi[sz]ation|workspace)|"
+    r"wipe (?:all|everything|data|device|disk|drive)|(?:purge|shred)(?: (?:all|now|data|files?|messages))?|roll ?back(?: now)?|move to (?:the )?bin|"
     # Google Drive opens a file to everyone as soon as "Anyone with the link" is chosen
     # (press_name takes a last word "link" for the kind of control).
     r"anyone with the(?: link)?)[.…!]*",
