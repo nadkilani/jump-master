@@ -19,21 +19,10 @@ desk's browser; the client refuses an app or a folder there.
 The endpoint is this computer's loopback address and nothing else. It is
 checked here and again in the client. A desk never goes with a shared app, a
 display or the whole desktop, never with Live, local commands or the demo.
-
-Desks share one key, and nobody's pointer is held up, so a limit for the minute
-is waited out (`wait_out`). The wait uses the desk's time, which the person set
-as the most it may take, and none of its turns.
-
-worker to UI  `key_limit`  `text` why, `limit` minute, day, credit or unknown,
-                           `seconds` until the desk goes on, null when it does not
 """
-import random
 import re
-import time
 
-from freefall.providers import _http
-from freefall_pc import hooks, model_calls
-from freefall_pc.features.setup_check import OTHER_SERVICE, SERVICES, plain, sentence
+from freefall_pc import hooks
 
 ENDPOINT = re.compile(r"ws://127\.0\.0\.1:([1-9][0-9]{0,4})/devtools/browser/[A-Za-z0-9-]{1,64}")
 
@@ -86,52 +75,6 @@ def apart(cfg, req):
 
 def on_desk(ctx):
     return isinstance(ctx.request.get("desk"), dict)
-
-
-# Seconds to wait when the service names no time: once for a moment's crowd, then until a minute that
-# had just begun is over (30 and 35), then a whole one twice.
-NO_TIME_S = (2, 30, 35, 60, 60)
-
-
-@hooks.on_start
-def limits(ctx):
-    _http.hand_back_limits = on_desk(ctx)  # for this task only: a worker can run another one after it
-    if not on_desk(ctx):
-        return
-    calls = model_calls.install(ctx)
-    state = ctx.state["key_limit"] = {"in_a_row": 0}
-
-    def answered(record):
-        if record.get("complete"):
-            state["in_a_row"] = 0
-    calls.observers.append(answered)
-    calls.wait_out = lambda error: wait_out(ctx, error)
-
-
-def wait_out(ctx, error):
-    """Seconds until the desk asks again, or None when `error` ends it: no limit, one that no minute
-    helps, one that names neither its kind nor a time and stays, or one that outlasts the desk."""
-    kind = getattr(error, "limit", "")
-    if not kind:
-        return None
-    service = SERVICES.get(ctx.request.get("vendor"), OTHER_SERVICE)
-    if kind in ("day", "credit"):
-        ctx.emit("key_limit", sentence(plain(str(error), service, "try again")), limit=kind, seconds=None)
-        return None
-    state, wait = ctx.state["key_limit"], error.wait
-    if wait is None:
-        if kind == "unknown" and state["in_a_row"] >= len(NO_TIME_S):
-            return None
-        wait = NO_TIME_S[min(state["in_a_row"], len(NO_TIME_S) - 1)]
-    state["in_a_row"] += 1
-    # Every desk on the key was told the same moment: a random part keeps them from asking together.
-    wait = max(1.0, wait) + random.uniform(0, 1 + wait / 8)
-    ends = ctx.state.get("time_limit", {}).get("deadline")  # features/time_limit.py, the same clock
-    if ends is not None and time.perf_counter() + wait >= ends:
-        return None
-    why = " allows this key only a few requests a minute." if kind == "minute" else " is limiting this key for now."
-    ctx.emit("key_limit", sentence(service + why), limit=kind, seconds=round(wait))
-    return wait
 
 
 @hooks.client_options

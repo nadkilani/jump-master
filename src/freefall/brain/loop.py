@@ -2136,8 +2136,6 @@ class Brain:
         self._planned_held = set(self.gate.held)
         self._plan_app = await self.front_bundle()
         table = self.table
-        self._told = self.feedback, self.extra_images  # for the same turn again after a key's limit
-        self.feedback = list(self.feedback)
         request_t = self.clock.now()
         obs_t = max(frame.t, frame.meta.get("verified_t", frame.t))
         # feedback clock: this request includes the frames that showed earlier effects
@@ -2973,20 +2971,6 @@ class Brain:
                     )
                     turn -= 1  # the same turn again
                     continue
-                wait_out = getattr(self.provider, "wait_out", None)
-                if self._model_failed and self._turn_commands == 0 and wait_out is not None:
-                    seconds = wait_out(exc)
-                    if seconds is not None:
-                        # The key's limit, and nothing of this turn ran: once the wait is over the
-                        # turn is planned from the screen as it is then, not from the picture refused.
-                        self.print(f"waiting {seconds:.0f} s for the key's limit")
-                        self._log("key_limit_wait", turn=turn, seconds=round(seconds, 1))
-                        until = self.clock.now() + seconds
-                        while self.clock.now() < until and not self._stopping():
-                            await asyncio.sleep(0.1)
-                        self.feedback, self.extra_images = self._told
-                        turn -= 1
-                        continue
                 result.commands += self._turn_commands
                 result.status, result.error = "error", error_text(exc)
                 if unreadable and reread:

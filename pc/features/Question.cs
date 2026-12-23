@@ -189,7 +189,6 @@ partial class Desktop {
         // One control line on the worker's own stdin pipe: {"op":"answer","id":...,"text":...}.
         if(!Send("answer",new Dictionary<string,object>{{"id",id},{"text",text}})){Stop();return true;}
         Add("Answer",text);
-        if(mode==2 && !testing){var given=FocusTaskApp(taskIdentity);}   // typing the answer took it (features/Live.cs)
         return true;
     }
     void QuestionNewTask(){

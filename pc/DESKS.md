@@ -176,8 +176,8 @@ boxes for you to read and change. No desk starts from a plan by itself.
   a second sheet that says what the task was and when) and opens it. **Open
   presentation**, under **More**, saves it as slides (.pptx: a title, the comparison as tables, then one
   slide for each row with its source). Both files are written by Jump Master itself, so
-  the PC needs no Office to make them. They hold no formulas, macros or pictures. A source
-  that is a plain web address is a link in the spreadsheet. Nothing is overwritten: a name that is taken gets a number. **Copy
+  the PC needs no Office to make them. They hold text only: no formulas, links, macros
+  or pictures. Nothing is overwritten: a name that is taken gets a number. **Copy
   results**, also under **More**, puts the table on the clipboard.
 - Nothing leaves the PC by itself: the files are written to your own documents folder,
   when you press, with every row in view.
@@ -262,19 +262,6 @@ model is missing. The companion does not offer it.
   model this ended desks on harmless controls whose names hold a word the review looks
   for: a pricing page's "Pay monthly" switch, a link named "blog post". Answer on the
   desk's tile, or run the desk again.
-- **The key's own limit.** Desks share one key, and a free Gemini key allows only a few
-  requests a minute. A desk refused for the minute's limit waits for as long as the service
-  asks, plus a few seconds at random so that the desks do not come back together. Its tile
-  and its row say so: "Google Gemini allows this key only a few requests a minute. Goes on in
-  31 s." When the service names no time the desk waits about 2, 30, 35, 60 and 60 seconds,
-  and gives up after those if the service does not name the limit either. A wait uses the desk's
-  time, not its turns, and a desk that would run out of time in one ends. After a wait the
-  desk looks at its page again before it asks. A limit for the day, or no credit, is not
-  waited for: the desk ends and says which, and desks still waiting to start on that key do
-  not start. Measured on Linux against a stand-in that allows 10 requests a minute: 5 desks
-  of 6 requests each all finished in 2 minutes 9 seconds, with 8 requests refused. Before,
-  all 5 ended within 6 seconds. Fewer desks at once wait less. A refused request counts
-  toward the usage limit, as every request does.
 - **Usage limit.** With a usage limit and several desks, each desk can send one request past
   the limit before it is stopped. The request is cut off as it starts.
 
@@ -358,7 +345,7 @@ Looked at and left out:
 | No input of a model reaches a check for a person: a page that is one, one that comes up in an open page or in the middle of a drag, a box on a form; an address opened or a step back in the history from one | `clients/windows/tests/desk_browser.rs`, and through the whole chain with a scripted model `pc/tests/test_desk.py` |
 | A session bound to a real browser: read, click, type, keys, dialogs, password fields, new tabs, the page's text (never a field's value or hidden text) | `clients/windows/tests/desk_browser.rs` |
 | The same against a page that fights it: its scripts answer for the browser's and it removes what is added to it; a control scrolled out of a frame; an editor with formatted text; fields that take no text; Shift with digits, and each key coming up under the name it went down under; a page that moves to another site, where the browser starts a new process, read as itself and not as a frame inside it | `clients/windows/tests/desk_browser.rs` |
-| A reported value against a page's text, the address in a source cell and what its link shows and opens, and two addresses of one page | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
+| A reported value against a page's text, the address in a source cell, and two addresses of one page | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
 | A page's text read apart from the page's scripts, against a page whose script answers for the browser; with the text inside a frame of its own site and a shadow root | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
 | In the built app on Windows: a finished desk's source page is read by its own browser and the row says its value was found | `--check` (`Check_Desks` in `features/Desks.cs`) |
 | A desk that waited sends the key and the server address its batch started with; the request that uses the last of the usage limit goes through; the start button in the shortest window | `--check` (`Check_Desks` in `features/Desks.cs`) |
