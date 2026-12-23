@@ -192,7 +192,7 @@ def _types_text(acts: list[str]) -> bool:
 
 # A model that goes nowhere ends before its turns do (`_going_nowhere`, `_refused_enough`).
 DONE_REFUSALS = 3  # done refused this often in a row, on the same screen or after the same actions
-MAX_REFUSALS = 6  # done refused this often in one run, whatever the screen did
+MAX_REFUSALS = 6  # done refused this often in one run, whatever the screen did (after waits: on the same screen)
 IDLE_NUDGE = 4  # turns in a row with nothing new on an unchanged screen: the model is told
 IDLE_TURNS = 6  # and then the task ends
 STILL_TURNS = 20  # the same when it writes something new each turn (notes, zooms, text)
@@ -665,10 +665,12 @@ class Brain:
         self._still_at: Frame | None = None  # the screen they are compared with
         self._refusals = 0  # done refused in a row on the same screen
         self._refused_at: Frame | None = None  # the screen at the first of them
-        self._refused_acts: list[str] = []  # the action lines the last refused done came with
+        self._refused_acts: list[str] = []  # the action lines before the last refused done
         self._refused_same = 0  # refused in a row with those lines
         self._refused_total = 0
+        self._refused_waits = 0  # refused after a wait in a row, on the same screen
         self._acted_since_refusal = False
+        self._acts_since_refusal: list[str] = []
 
     # ------------------------------------------------------------------ utils
     def _log(self, type_: str, **fields) -> None:
@@ -2687,15 +2689,19 @@ class Brain:
         """A done was refused: whether to stop asking. A model told each time
         to go on may act again on a task that is complete, so its own actions
         changing the screen (Add, pressed once more) is no reason to go on."""
-        acts = list(self._turn_actions)
+        if self._waits_for_something():  # it looks again later: while something moves, the time ends it
+            self._refusals = 0
+            if self._screen_moved(self._refused_at, True):
+                self._refused_waits, self._refused_at = 0, self.ring.newest()
+            self._refused_waits += 1
+            return self._refused_waits >= MAX_REFUSALS
+        # Add in one turn and done in the next is the same as both in one.
+        acts, self._acts_since_refusal = [*self._acts_since_refusal, *self._turn_actions], []
         self._refused_total += 1
         self._refused_same = self._refused_same + 1 if acts and acts == self._refused_acts else 1
         self._refused_acts = acts
         if self._refused_total >= MAX_REFUSALS or (acts and self._refused_same >= DONE_REFUSALS):
             return True
-        if self._waits_for_something():
-            self._refusals = 0
-            return False
         acted = self._acted_since_refusal or self._dispatched_this_turn
         self._acted_since_refusal = False
         if self._refusals and not self._screen_moved(self._refused_at, acted):
@@ -3253,6 +3259,7 @@ class Brain:
                 break
             self._track_repeats(changes0)
             self._acted_since_refusal |= self._dispatched_this_turn
+            self._acts_since_refusal += self._turn_actions
             if (nowhere := self._going_nowhere()) is not None and turn < self.cfg.max_turns:
                 result.status, result.error = "stuck", nowhere
                 break
