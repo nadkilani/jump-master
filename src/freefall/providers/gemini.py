@@ -161,6 +161,10 @@ class GeminiProvider:
                     if usage:
                         self.timing.input_tokens = usage.get("promptTokenCount")
                         self.timing.output_tokens = usage.get("candidatesTokenCount")
+                        self.timing.cached_tokens = usage.get("cachedContentTokenCount")
+                        self.timing.thinking_tokens = usage.get("thoughtsTokenCount")
+                        if self.timing.output_tokens is None and self.timing.thinking_tokens:
+                            self.timing.output_tokens = 0  # it only thought, and that is billed
             except ProviderError as exc:
                 if not yielded and _drop_thinking_for_retry(payload, exc):
                     retried = True

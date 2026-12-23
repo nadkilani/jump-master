@@ -97,6 +97,10 @@ class StreamTiming:
     done_at: float | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
+    # Parts that have a price of their own, when the service says them.
+    cached_tokens: int | None = None  # of input_tokens: read from the service's cache
+    cache_write_tokens: int | None = None  # of input_tokens: written to it
+    thinking_tokens: int | None = None  # billed as output and not in output_tokens
     truncated: bool = False  # the reply hit the output limit (the provider also raises ReplyCutOff)
     empty_reason: str = ""  # why a reply with no text has none, when the server said (thinking, the limit)
     # A transport EOF alone doesn't certify a command without a newline (issue 57).
