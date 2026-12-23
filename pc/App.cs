@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -614,17 +613,13 @@ partial class Desktop {
     }
     // The shared app in words ("Notepad"): the name the app gives itself, else its process
     // name. Never the process number. The first entry is the list's own words ("Whole desktop").
-    readonly ConcurrentDictionary<string,string> appTitles=new ConcurrentDictionary<string,string>();
+    readonly Dictionary<string,string> appTitles=new Dictionary<string,string>();
     string AppTitle(int index){
         if(index<0 || index>=Scope.Items.Count || index>=identities.Count)return "";
         string item=Scope.Items[index].ToString();
-        return index==0?item:AppTitle(item,identities[index]);
-    }
-    // Any thread (features/FindApp.cs asks for many at once).
-    string AppTitle(string item,string id){
         int cut=item.IndexOf("   ·   ",StringComparison.Ordinal);
-        if(cut<0)return item;
-        string title;
+        if(index==0 || cut<0)return item;
+        string id=identities[index], title;
         if(appTitles.TryGetValue(id,out title))return title;
         title=item.Substring(0,cut);
         int pid;
@@ -676,39 +671,6 @@ partial class Desktop {
     static void Kill(Process w){
         try{ if(!w.HasExited)w.Kill(); }catch(InvalidOperationException){}
     }
-    // Shows what the worker says until its output ends (-1), or until a worker that is kept for the next task is ready
-    // for it: the exit code of this one. That line counts after a stop too, or a task that Esc twice ended goes on here for ever.
-    async Task<int> HearWorker(TextReader from,bool keepAlive,bool liveRun,int runEpoch){
-        string line;
-        while((line=await from.ReadLineAsync())!=null){
-            // A line that is not one JSON object is skipped: ending this loop would leave the worker running with Stop gone.
-            Dictionary<string,object> data;
-            try{data=json.Deserialize<Dictionary<string,object>>(line);}catch(ArgumentException){continue;}catch(InvalidOperationException){continue;}
-            if(data==null)continue;
-            object value;
-            string kind=data.TryGetValue("kind",out value)?value as string:null;
-            if(keepAlive && kind=="worker_ready")return data.TryGetValue("code",out value) && value is int?(int)value:0;
-            // After a stop nothing more is shown, with one exception: End is how a Live
-            // session finishes, and its report arrives after it (features/TaskReport.cs).
-            if(epoch!=runEpoch || (cancelled && !(liveRun && kind=="task_report")))continue;
-            Dispatch(data);
-        }
-        return -1;
-    }
-    // True: the worker is kept for the next task. One that said it is ready waits for that and does not end by itself,
-    // so nothing here waits for its end; the caller ends it.
-    async Task<bool> SettleWorker(Process w,int ready,Task<string> errors,int runEpoch){
-        if(ready==0 && !cancelled && !failed && finished && epoch==runEpoch){
-            worker=null;
-            return ReturnSpare(w);
-        }
-        if(ready<0){
-            if(errors!=null)await errors;
-            w.WaitForExit();
-        }
-        if((!finished || (ready<0 && w.ExitCode!=0)) && !cancelled && !failed){failed=true;Add("Issue","The task ended early. Check that the runtime folder is intact, then run it again.");}
-        return false;
-    }
     // The worker's event kinds. A feature adds its own with On("kind", handler).
     void CoreEvents(){
         On("step",e=>Add(Acting(mode)?"Action":"Plan",StepRow(e.Text)));
@@ -753,11 +715,7 @@ partial class Desktop {
            task.Equals("clear drawings",StringComparison.OrdinalIgnoreCase)){ClearMark();Prompt.Clear();return;}
         if(!liveRun && !reviewPointer && !fromPause && TryUpdateCommand(task,false))return;
         if(!liveRun && !reviewPointer && !resume && TryDueCommand(task))return;
-        if(!liveRun && !reviewPointer && (resume || !inSession) && TryScreenTable(task,resume))return;   // features/ScreenTable.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryMailAnswers(task))return;   // features/MailAnswers.cs
-        if(!liveRun && !reviewPointer && !resume && !inSession && TryTidy(task))return;   // features/Tidy.cs
-        if(!liveRun && !reviewPointer && !resume && !inSession && TryFileNames(task))return;   // features/FileNames.cs
-        if(!liveRun && !reviewPointer && !resume && !inSession && TryReceipts(task))return;   // features/Receipts.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryWebSearch(task))return;   // features/WebSearch.cs
         int index=Scope.SelectedIndex;
         // A Live key alone starts Live: the model service the request names (features/Live.cs).
@@ -773,7 +731,7 @@ partial class Desktop {
         if(index<0 || (ScreenAt(index) && vendor==7)){Add("Issue","Choose one app from the list. Open the list again if it’s missing.");return;}
         string scope=(string)Scope.SelectedItem, name=ScreenAt(index)?"":scope.Substring(0,scope.LastIndexOf("   ·   ",StringComparison.Ordinal));
         var plan=new RunPlan{Task=task,Scope=scope,App=name,Identity=identities[index],Mode=mode,Vendor=vendor,Live=liveRun,ReviewPointer=reviewPointer};
-        bool localLookup=cfg.LocalGuide && !tableRun && LocalGuideLookup(plan,resume || inSession);
+        bool localLookup=cfg.LocalGuide && LocalGuideLookup(plan,resume || inSession);
         // Only with the setting on and a model selected; with it off nothing here changes.
         bool routedLocal=cfg.LocalGuide && cfg.Vendor!=7 && (localLookup || (reviewPointer && guideRunLocal));
         if(routedLocal)vendor=plan.Vendor=7;
@@ -896,8 +854,33 @@ partial class Desktop {
                 Task<string> errors=taken==null?w.StandardError.ReadToEndAsync():null;
                 var bytes=Encoding.UTF8.GetBytes(request+"\n");
                 w.StandardInput.BaseStream.Write(bytes,0,bytes.Length); w.StandardInput.BaseStream.Flush();
-                int ready=await HearWorker(w.StandardOutput,keepAlive,liveRun,runEpoch);
-                returned=await SettleWorker(w,ready,keepAlive?null:errors,runEpoch);
+                string line;
+                int readyCode=-1;
+                while((line=await w.StandardOutput.ReadLineAsync())!=null){
+                    // After a stop nothing more is shown, with one exception: End is how a Live
+                    // session finishes, and its report arrives after it (features/TaskReport.cs).
+                    if(epoch!=runEpoch || (cancelled && !liveRun))continue;
+                    // A line that is not one JSON object is skipped: ending this loop would leave the worker running with Stop gone.
+                    Dictionary<string,object> data;
+                    try{data=json.Deserialize<Dictionary<string,object>>(line);}catch(ArgumentException){continue;}catch(InvalidOperationException){continue;}
+                    if(data==null)continue;
+                    object kindObj;
+                    if(cancelled && !(data.TryGetValue("kind",out kindObj) && (kindObj as string)=="task_report"))continue;
+                    if(keepAlive && data.TryGetValue("kind",out kindObj) && (kindObj as string)=="worker_ready"){
+                        object codeObj;
+                        readyCode=data.TryGetValue("code",out codeObj) && codeObj is int?(int)codeObj:0;
+                        break;
+                    }
+                    Dispatch(data);
+                }
+                if(readyCode==0 && !cancelled && !failed && finished && epoch==runEpoch){
+                    worker=null;
+                    returned=ReturnSpare(w);
+                }else{
+                    if(errors!=null && !keepAlive)await errors;
+                    w.WaitForExit();
+                    if((!finished || w.ExitCode!=0) && !cancelled && !failed){failed=true;Add("Issue","The task ended early. Check that the runtime folder is intact, then run it again.");}
+                }
             }finally{
                 if(!returned){
                     Kill(w);

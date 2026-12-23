@@ -18,14 +18,8 @@ This feature
   once frames flow again. The UI gets the kind `frames_held` with a plain
   sentence, then `frames_held` with no text when it clears.
 
-The list `exclude_sites` (`["bank.example"]`) works the same way for websites:
-each goes to the client as `--exclude-site DOMAIN`, and while a browser that
-would be shown has one open, or a part of one (`login.bank.example`), the
-client holds everything: no picture, no text, no input.
-
 Names are executable names without the folder (`KeePass` or `KeePass.exe`),
-compared without case. Neither list is sent to the brain or the model, except that the reason of a
-hold names the website it is for.
+compared without case. They are never sent to the brain or the model.
 """
 import re
 
@@ -55,23 +49,7 @@ def check_list(value, req):
         raise ValueError("This app is on your list of apps Jump Master never shares. Remove it in Settings to share it.")
 
 
-SITE = re.compile(r"[^\W_](?:[^\W_]|[.-])*[^\W_]")
-
-
-def check_sites(value, _req):
-    if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
-        raise ValueError("Your list of hidden websites could not be read. Open Settings and save it again.")
-    for site in value:
-        # As the client takes them (runner.rs is_site).
-        if len(site) > 253 or not SITE.fullmatch(site) or site != site.lower() or site.startswith("www.") or ".." in site \
-                or ("." not in site and site != "localhost"):
-            raise ValueError("Write each hidden website as its address, such as bank.example.")
-    if len(set(value)) < len(value):
-        raise ValueError("Each hidden website can be listed once.")
-
-
 hooks.request_field("exclude_apps", validate=check_list)
-hooks.request_field("exclude_sites", validate=check_sites)
 
 
 @hooks.client_options
@@ -79,8 +57,6 @@ def exclude(ctx):
     args = []
     for name in ctx.request.get("exclude_apps") or []:
         args += ["--exclude-app", name.strip()]
-    for site in ctx.request.get("exclude_sites") or []:
-        args += ["--exclude-site", site]
     return args
 
 

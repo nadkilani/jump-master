@@ -124,7 +124,7 @@ partial class Desktop {
 
         // The single-use review of one action (Session.cs): one filled button, and declining closes it.
         var region=json.Deserialize<Dictionary<string,object>>("{\"region\":[110.0,120.0,440.0,200.0]}");
-        ReviewAction("Fixture","Send draft\n\nVisible fields\nTo: recipient@example.test","test",(System.Collections.IList)region["region"],seconds:600);
+        ReviewAction("Fixture","Send draft\n\nVisible fields\nTo: recipient@example.test","test",(System.Collections.IList)region["region"]);
         await Settle();
         string reviewName=Theme.Look+"-"+Theme.Current.Name+"-review";
         Snapshot(reviewName,actionReview);
@@ -134,7 +134,7 @@ partial class Desktop {
         // The heading is the step as a question; the fields stay under it; the note says what doing nothing does.
         var reviewTexts=FindAll<TextBlock>(actionReview).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
         if(!reviewTexts.Contains("Send draft?") || !reviewTexts.Contains("Visible fields\nTo: recipient@example.test") ||
-           !reviewTexts.Any(t=>t.EndsWith("If you do nothing, this is declined in 10 minutes.")) ||
+           !reviewTexts.Any(t=>t.EndsWith("If you do nothing, this is declined in "+ReviewSeconds+" seconds.")) ||
            FindAll<Button>(actionReview).Count(b=>b.IsVisible)!=3 ||
            new[]{"Stop task","Decline","Allow once"}.Any(label=>!reviewTexts.Contains(label)))
             throw new Exception(reviewName+": the review does not ask the step as a question with the same three buttons: "+String.Join(" | ",reviewTexts));

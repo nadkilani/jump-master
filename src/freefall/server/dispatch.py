@@ -22,7 +22,6 @@ from ..act.events import sync_held
 from ..act.keys import normalize_key
 from ..redact import redact
 from ..safety.gate import (
-    PERSON_CHECK_REASON,
     MODIFIER_KEYS,
     WINDOWS_EDITOR_APPS,
     SafetyGate,
@@ -239,11 +238,11 @@ class WireGate(SafetyGate):
         approved = await s.request(
             key,
             "confirm.request",
-            s.cfg.confirm_wait_s,
+            60,
             confirm_id=key,
             cmd_id=s.cmd_id,
             summary=what + (" (held: " + ", ".join(sorted(self.held)) + ")" if self.held else ""),
-            countdown_s=s.cfg.confirm_wait_s,
+            countdown_s=60,
         )
         await s.label("Working")
         return approved is True
@@ -526,11 +525,6 @@ FRONT_WAIT_S = 2.0
 OPENS_LATE_S = 1.0
 FRONT_CHANGED = "another app came to the front, so it was not sent"
 # In every mode, unlike RECOVERY_HINTS: the brain itself held the line back.
-# The app knows these words from a desk and calls the person (pc/features/DeskPerson.cs, Said).
-PERSON_CHECK_HINT = (
-    'write only say "SITE asks for a check that you are a person. Please do it yourself, then tell me." with the '
-    "name of the site or app, and stop."
-)
 FRONT_HINT = "look at the screenshot for the app in front now and decide again; the user is asked again if needed."
 
 
@@ -886,21 +880,17 @@ class SessionBrain(Brain):
             self._refused_turn = True
             self.interrupt("command rejected")
             if error == "stale_target":
-                # While the client says why it holds the screen, the next turn
-                # waits (frames_held_max_s); without a word this is the end.
-                if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5) and s.frames_held is None:
+                if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
                     self.killswitch.trigger(f"{stop_reason(cmd, timing.extra)} and no fresh frame arrived")
             elif (
-                hint := PERSON_CHECK_HINT
-                if timing.extra.get("reason") == PERSON_CHECK_REASON and not scripted(s.cfg.provider)
-                else FRONT_HINT
+                hint := FRONT_HINT
                 if error == FRONT_CHANGED and s.sent_cmd_id != s.cmd_id
                 else recoverable(error, s.mode)
             ) and self._recoveries < MAX_RECOVERIES:
                 # Nothing was posted: tell the planner why and let it try
                 # another way on the next turn.
                 self._recoveries += 1
-                self.feedback.append(f"{cmd.raw} did not run ({(error or 'refused').split(':')[0]}): {hint}")
+                self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             else:
                 self.killswitch.trigger(stop_reason(cmd, timing.extra))
         elif cmd.verb == "note":

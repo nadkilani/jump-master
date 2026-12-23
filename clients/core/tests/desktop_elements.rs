@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use freefall_client_core::backend::{DesktopRoot, DesktopTree, Focus, FrontFocus};
+use freefall_client_core::backend::{DesktopRoot, DesktopTree};
 use freefall_client_core::fakes::{self, FakeHandles};
 use freefall_client_core::media;
 use freefall_client_core::privacy::{AxNode, TargetBinding};
@@ -46,17 +46,6 @@ impl Brain {
     }
     fn idle(&mut self) -> bool {
         self.0.recv(Duration::from_millis(20)).unwrap().is_none()
-    }
-    /// What else came, by kind.
-    fn rest(&mut self) -> Vec<(String, String)> {
-        let mut out = Vec::new();
-        while let Some(m) = self.0.recv(Duration::from_millis(20)).unwrap() {
-            out.push(match m {
-                Incoming::Text(t) => (serde_json::from_str::<Value>(&t).unwrap()["type"].as_str().unwrap().into(), t),
-                _ => ("media".into(), String::new()),
-            });
-        }
-        out
     }
 }
 
@@ -179,147 +168,6 @@ fn the_whole_desktop_pushes_a_table_of_the_window_in_front_and_the_taskbar() {
     let next = brain.expect("ax.elements");
     assert_eq!(next["table"], json!("t2"));
     assert_eq!(titles(&next)[0], "Equals");
-}
-
-const BANK: &str = "frame held: bank.example is on your list of websites that are never shared";
-
-/// A website on the person's list (`--exclude-site`) can come up at any
-/// moment. `at`: which of the reads of one frame is the first to see it.
-#[test]
-fn a_website_that_is_never_shared_holds_the_picture_and_the_table_whenever_it_comes_up() {
-    for (at, sent) in [(0, 0), (1, 0), (2, 2)] {
-        let (mut c, mut brain, h, _) = desktop_session(Some(notepad()));
-        h.site_next.borrow_mut().extend((0..at).map(|_| None));
-        *h.site.borrow_mut() = Some(BANK.into());
-        c.capture_once().unwrap();
-        let kinds: Vec<String> = brain.rest().into_iter().map(|(k, _)| k).collect();
-        assert_eq!(kinds.len(), sent, "read {at}: {kinds:?}");
-        assert!(!kinds.iter().any(|k| k == "ax.elements"), "read {at}: {kinds:?}");
-        assert_eq!(*h.grabs.borrow() as usize, at.min(1), "read {at}: no picture is even taken before the first one");
-        assert_eq!(c.frames_held(), Some(BANK));
-        // It goes away: the old page may still be painted for a moment.
-        *h.site.borrow_mut() = None;
-        assert!(!c.capture_once().unwrap());
-        assert_eq!(c.frames_held(), Some(BANK));
-        // Back for one look and gone again: the wait starts anew.
-        c.site_gone_after = Duration::from_millis(80);
-        *h.site.borrow_mut() = Some(BANK.into());
-        std::thread::sleep(Duration::from_millis(100));
-        assert!(!c.capture_once().unwrap());
-        *h.site.borrow_mut() = None;
-        assert!(!c.capture_once().unwrap(), "read {at}");
-        c.site_gone_after = Duration::ZERO;
-        assert!(c.capture_once().unwrap());
-        brain.expect("media");
-        brain.expect("media.frame.meta");
-        assert_eq!(titles(&brain.expect("ax.elements"))[0], "File");
-        assert_eq!(c.frames_held(), None);
-        assert!(h.site_reads.borrow().iter().all(|r| *r == [0.0, 0.0, 1280.0, 800.0]));
-    }
-}
-
-#[test]
-fn a_website_that_is_never_shared_is_not_read_out_and_takes_no_input() {
-    let (mut c, mut brain, h, _) = desktop_session(Some(notepad()));
-    assert!(c.capture_once().unwrap());
-    brain.rest();
-    // Seen before the question is read, or only after it.
-    for before in [Some(BANK.to_string()), None] {
-        h.site_next.borrow_mut().push_back(before);
-        *h.site.borrow_mut() = Some(BANK.into());
-        brain.say("ax.query", json!({"query_id": "q1", "out_of_view": true}));
-        c.pump(T).unwrap();
-        let res = brain.expect("ax.result");
-        assert_eq!(
-            (res["elements"].clone(), res["unreadable"].clone(), res["out_of_view"].clone()),
-            (json!([]), json!(true), json!([]))
-        );
-        assert_eq!(c.frames_held(), Some(BANK));
-    }
-    // The name of the control that has the focus is on the page too. Until
-    // a new picture goes out it is not even read.
-    let focused = FrontFocus {
-        app: Some("browser".into()),
-        focus: Some(Focus { role: "field".into(), title: "Account 1234".into(), ..Default::default() }),
-    };
-    *h.front_focus.borrow_mut() = focused.clone();
-    *h.pointer.borrow_mut() = Some(Point { x: 10.0, y: 10.0 });
-    let reads = *h.front_focus_reads.borrow();
-    c.publish_state().unwrap();
-    assert_eq!(*h.front_focus_reads.borrow(), reads);
-
-    // The first to see the site is the report of the focus itself.
-    let (mut c, mut brain, h, _) = desktop_session(Some(notepad()));
-    assert!(c.capture_once().unwrap());
-    brain.rest();
-    *h.front_focus.borrow_mut() = focused;
-    *h.pointer.borrow_mut() = Some(Point { x: 10.0, y: 10.0 });
-    *h.site.borrow_mut() = Some(BANK.into());
-    for _ in 0..3 {
-        c.publish_state().unwrap();
-    }
-    assert!(!brain.rest().iter().any(|(_, text)| text.contains("1234")));
-    // So is one on a display that is not shared; the picture goes on.
-    *h.site.borrow_mut() = None;
-    *h.site_front.borrow_mut() = Some(BANK.into());
-    c.site_gone_after = Duration::ZERO;
-    for _ in 0..3 {
-        c.publish_state().unwrap();
-    }
-    assert!(!brain.rest().iter().any(|(_, text)| text.contains("1234")));
-    assert!(c.capture_once().unwrap());
-    // Off it, the name goes out: the lines above can fail.
-    *h.site_front.borrow_mut() = None;
-    c.publish_state().unwrap();
-    assert!(brain.rest().iter().any(|(_, text)| text.contains("1234")));
-}
-
-/// The website can open after the last picture, by the first of several
-/// commands too, or be in front on a display that is not shared.
-#[test]
-fn nothing_is_typed_or_clicked_on_a_website_that_is_never_shared() {
-    for (site, front, posted) in [(None, false, true), (Some(BANK), false, false), (None, true, false)] {
-        let (mut c, mut brain, h, _) = desktop_session(Some(notepad()));
-        assert!(c.capture_once().unwrap());
-        *h.site.borrow_mut() = site.map(String::from);
-        *h.site_front.borrow_mut() = front.then(|| BANK.into());
-        let cmds: Vec<Value> = ["type \"100\"", "press enter", "click 500 300"]
-            .iter()
-            .enumerate()
-            .map(|(i, line)| json!({"cmd_id": format!("c{i}"), "line": line, "frame_seq": 1, "mode": "drive"}))
-            .collect();
-        brain.say("computer.commands", json!({ "cmds": cmds }));
-        c.pump(T).unwrap();
-        assert_eq!(!h.posted.borrow().is_empty(), posted, "{site:?} {front} {:?}", c.log);
-        // The person learns why, also when the picture itself is free, and it goes on by itself.
-        assert_eq!(c.frames_held(), (!posted).then_some(BANK));
-        c.site_gone_after = Duration::ZERO;
-        assert_eq!(c.capture_once().unwrap(), posted);
-        (*h.site.borrow_mut(), *h.site_front.borrow_mut()) = (None, None);
-        assert!(c.capture_once().unwrap());
-    }
-}
-
-/// It opens after the first of three commands.
-#[test]
-fn a_website_that_opens_in_the_middle_of_a_step_gets_no_more_input() {
-    let (mut c, mut brain, h, _) = desktop_session(Some(notepad()));
-    assert!(c.capture_once().unwrap());
-    let before = h.site_reads.borrow().len();
-    let ask = |brain: &mut Brain| {
-        let cmds: Vec<Value> = ["press a", "press b", "press c"]
-            .iter()
-            .enumerate()
-            .map(|(i, line)| json!({"cmd_id": format!("c{i}"), "line": line, "frame_seq": 1, "mode": "drive"}))
-            .collect();
-        brain.say("computer.commands", json!({ "cmds": cmds }));
-    };
-    h.site_next.borrow_mut().extend([None, Some(BANK.into())]);
-    ask(&mut brain);
-    c.pump(T).unwrap();
-    assert!(h.site_reads.borrow().len() > before + 1);
-    let posted = format!("{:?}", h.posted.borrow());
-    assert!(posted.contains("\"a\"") && !posted.contains("\"b\"") && !posted.contains("\"c\""), "{posted}");
 }
 
 #[test]
@@ -497,6 +345,7 @@ fn state(brain: &mut Brain) -> Value {
 
 #[test]
 fn the_whole_desktop_reports_the_app_in_front_and_its_focus() {
+    use freefall_client_core::backend::{Focus, FrontFocus};
     let (mut c, mut brain, h, _) = desktop_session(Some(notepad()));
     *h.pointer.borrow_mut() = Some(Point { x: 400.0, y: 300.0 });
     *h.frontmost.borrow_mut() = Some(FRONT);

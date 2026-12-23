@@ -127,15 +127,6 @@ def test_a_typed_task_asks_too(monkeypatch, line, expected):
     assert typed_task(monkeypatch, line, [SEND, BOLD]) == expected
 
 
-RESERVE = [el(4, "button", "Reserve", 100, 100), dict(el(5, "text", "Reserve", 120, 105), w=40, h=14)]
-
-
-def test_the_words_inside_a_button_press_the_button(monkeypatch):
-    assert typed_task(monkeypatch, "click 140 112", RESERVE) == [("confirm", 'target is button "Reserve"')]
-    # The same words with no button around them are only words.
-    assert typed_task(monkeypatch, "click 140 112", RESERVE[1:]) == FINE
-
-
 def test_a_dialog_that_opened_since_the_turn_began_is_seen(monkeypatch):
     ((action, reason),) = typed_task(monkeypatch, "wait 0.3\nclick 540 112", [BOLD], later=[BOLD, OK])
     assert action == "confirm" and "Delete Report 12?" in reason

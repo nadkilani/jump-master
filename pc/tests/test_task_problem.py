@@ -27,8 +27,6 @@ FAILURES = {
     "used up": refused(429, "RESOURCE_EXHAUSTED", "You exceeded your current quota, please check your plan and billing "
                        "details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. "
                        "* Quota exceeded for metric: generate_content_free_tier_requests, limit: 20, model: m"),
-    "used up for today": (429, {"error": {"code": 429, "message": "You exceeded your current quota.", "status": "RESOURCE_EXHAUSTED",
-                                          "details": [{"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}),
     "busy": refused(503, "UNAVAILABLE", "The model is overloaded. Please try again later."),
 }
 SAYS = {
@@ -36,8 +34,6 @@ SAYS = {
     "no such model": "Google Gemini does not know this model name. Check the model name in Settings.",
     "used up": "Google Gemini is limiting this key or it has no credit left. "
                "Wait a minute, then try again. If it happens again, check the account's limit or credit.",
-    "used up for today": "This key has used up what Google Gemini allows it for today. Try again tomorrow, "
-                         "or choose another model or key in Settings.",
     "busy": "Google Gemini is too busy to answer right now. Wait a minute, then try again.",
 }
 
@@ -141,7 +137,6 @@ PROXY = ("The network's proxy did not let the request through. Use another netwo
          "then try again.")
 LIMITED = ("{} is limiting this key or it has no credit left. Wait a minute, then try again. "
            "If it happens again, check the account's limit or credit.")
-NO_CREDIT = "This key has no credit with {} for this model. Add credit or set up billing there, then try again."
 
 
 @pytest.mark.parametrize("message, says", [
@@ -175,14 +170,8 @@ NO_CREDIT = "This key has no credit with {} for this model. Add credit or set up
      "The secure connection to OpenAI failed, which a company network or a wrong clock on this PC can cause. "
      "Check the PC's date and time or use another network, then try again."),
     # Every service by the name the app uses.
-    ("Model call failed (openrouter:m): HTTP 402 from openrouter.ai: Insufficient credits", NO_CREDIT.format("OpenRouter")),
-    ("Model call failed (openai:m): HTTP 429 from api.openai.com: larger than the key allows: Request too large for gpt-4o on "
-     "tokens per min (TPM): Limit 30000, Requested 45000. (rate_limit_exceeded)",
-     "The request is larger than OpenAI allows this key. Choose another model in Settings or raise the key's limit with "
-     "the service, then try again."),
-    ("Model call failed (deepseek:m): HTTP 402 from api.deepseek.com: Insufficient Balance", NO_CREDIT.format("DeepSeek")),
-    ("Model call failed (openai:m): HTTP 429 from api.openai.com: no credit: You exceeded your current quota, please check your "
-     "plan and billing details. (insufficient_quota)", NO_CREDIT.format("OpenAI")),
+    ("Model call failed (openrouter:m): HTTP 402 from openrouter.ai: Insufficient credits", LIMITED.format("OpenRouter")),
+    ("Model call failed (deepseek:m): HTTP 402 from api.deepseek.com: Insufficient Balance", LIMITED.format("DeepSeek")),
     ("Model call failed (vercel:m): HTTP 429 from ai-gateway.vercel.sh: slow down", LIMITED.format("Vercel AI Gateway")),
     ("Model call failed (openai-compatible:m): HTTP 401 from h: no", "The server you set refused the key. Paste the key "
      "again in Settings, then try again."),

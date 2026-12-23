@@ -383,37 +383,3 @@ def test_a_key_release_can_still_be_delivered_during_a_hold():
             assert result == ["release shift (ok)"]
 
     asyncio.run(run())
-
-
-@pytest.mark.parametrize("held", [True, False])
-def test_a_refused_step_ends_the_run_only_when_the_client_does_not_say_why(monkeypatch, held):
-    """The client refuses the step and sends no picture: 5 seconds without a word stop the run, a hold it reports
-    does not. The next turn waits for that (frames_held_max_s) and goes on when the screen is back."""
-
-    async def run():
-        async with client("background", target_app="FixtureApp") as (ws, s):
-            b = s.brain(planning=True, model=FakeProvider(script=['click 10 10\n', 'done "ok"\n']))
-            b.cfg.verify_done = False
-            b.cfg.early_done_threshold = None
-            b.cfg.replan_check = False
-            wait = s.ring.wait_for
-
-            async def wait_for(predicate, timeout, poll=None):
-                return await wait(predicate, 0.2 if timeout == 5 else timeout, poll)
-
-            monkeypatch.setattr(s.ring, "wait_for", wait_for)
-            work = asyncio.create_task(b.run("click the fixture button"))
-            first = (await until(ws, "computer.commands"))["cmds"][0]
-            if held:
-                await state(ws, frames_held=HELD)
-                await eventually(lambda: s.frames_held is not None)
-            await ack(ws, first, False)
-            await asyncio.sleep(0.5)
-            assert b.killswitch.stopped is not held
-            await state(ws)
-            await ws.send(frame(18, "black"))
-            await send(ws, "media.frame.meta", seq=18, display=7)
-            _, result = await finish(ws, work)
-            assert (result.status == "done") is held, result
-
-    asyncio.run(run())

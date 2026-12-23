@@ -38,9 +38,6 @@ pub struct Args {
     /// `--exclude-app NAME`, repeatable: programs whose windows are blacked
     /// out of full-screen frames and that Private mode never binds (Windows).
     pub exclude_apps: Vec<String>,
-    /// `--exclude-site DOMAIN`, repeatable: websites that are never shared.
-    /// Nothing goes out while a browser shows one ([`crate::backend::Accessibility::private_site`]).
-    pub exclude_sites: Vec<String>,
     /// `--pace-slow`: a pause before each step and typing you can follow (#14).
     pub pace: Pace,
     /// `--open`: `open` lines may start an app or show a folder or link the
@@ -83,7 +80,6 @@ const CLIENT_FLAGS: &[&str] = &[
     "--fake",
     "--marks",
     "--exclude-app",
-    "--exclude-site",
     "--pace-slow",
     "--open",
     "--routines",
@@ -107,7 +103,6 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         seconds: 30,
         marks: false,
         exclude_apps: Vec::new(),
-        exclude_sites: Vec::new(),
         pace: Pace::Normal,
         open: false,
         routines: false,
@@ -150,16 +145,6 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
                     return Err(format!("--exclude-app {name} is given twice"));
                 }
                 a.exclude_apps.push(name.to_string());
-            }
-            "--exclude-site" => {
-                let site = value()?;
-                if !is_site(&site) {
-                    return Err("--exclude-site needs a website's address, such as bank.example".into());
-                }
-                if a.exclude_sites.contains(&site) {
-                    return Err(format!("--exclude-site {site} is given twice"));
-                }
-                a.exclude_sites.push(site);
             }
             "--pace-slow" => a.pace = Pace::Slow,
             "--open" => a.open = true,
@@ -257,23 +242,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
 }
 
 pub const USAGE: &str =
-    "usage: --fake [--brain URL] [--text TEXT] [--live] [--mode dry-run|guide|background|drive] [--private NAME] [--seconds N] [--marks] [--exclude-app NAME]... [--exclude-site DOMAIN]... [--pace-slow] [--open] [--routines] [--desktop | --display N [--display-bounds X,Y,W,H]] [--ui-pid N] [--desk ws://127.0.0.1:PORT/devtools/browser/ID]";
-
-/// What `--exclude-site` takes: a host name with a dot, `localhost` or an
-/// address, in lower case and without `www.` in front.
-fn is_site(name: &str) -> bool {
-    name.len() <= 253
-        && (name.contains('.') || name == "localhost")
-        && !name.starts_with(['.', '-'])
-        && !name.starts_with("www.")
-        && !name.ends_with(['.', '-'])
-        && !name.contains("..")
-        && name.to_lowercase() == name
-        && name.chars().all(|c| match c {
-            '\0'..='\x7f' => c.is_ascii_alphanumeric() || c == '.' || c == '-',
-            _ => !c.is_control() && !c.is_whitespace(),
-        })
-}
+    "usage: --fake [--brain URL] [--text TEXT] [--live] [--mode dry-run|guide|background|drive] [--private NAME] [--seconds N] [--marks] [--exclude-app NAME]... [--pace-slow] [--open] [--routines] [--desktop | --display N [--display-bounds X,Y,W,H]] [--ui-pid N] [--desk ws://127.0.0.1:PORT/devtools/browser/ID]";
 
 /// A display number for `--display`: 1 to 16, digits only.
 fn parse_display(s: &str) -> Option<u32> {
@@ -1541,19 +1510,6 @@ mod tests {
         assert!(moved.contains("changed"), "{moved}");
         assert!(chosen_display(&desk, 2, Some([-1920.0, 0.0, 2560.0, 1440.0])).is_err());
         assert!(chosen_display(&desk[..1], 2, Some([-1920.0, 0.0, 1920.0, 1080.0])).is_err());
-    }
-
-    #[test]
-    fn excluded_sites_are_bare_addresses_named_once_each() {
-        let a = parse_args(&s(&["--fake", "--exclude-site", "chase.com", "--exclude-site", "bücher.example"])).unwrap();
-        assert_eq!(a.exclude_sites, ["chase.com", "bücher.example"]);
-        assert!(parse_args(&s(&["--exclude-site", "chase.com", "--exclude-site", "chase.com"])).is_err());
-        for ok in ["localhost", "127.0.0.1", "a-b.c1"] {
-            assert!(is_site(ok), "{ok}");
-        }
-        for bad in ["", "chase", "www.chase.com", "Chase.com", ".com", "a..b", "chase.com/", "a b.c", "a.b.", "--fake", "x\0.y"] {
-            assert!(parse_args(&s(&["--exclude-site", bad])).is_err(), "{bad}");
-        }
     }
 
     #[test]

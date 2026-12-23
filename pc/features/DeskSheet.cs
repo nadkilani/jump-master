@@ -227,8 +227,7 @@ static class DeskSheet {
 }
 
 // The table as files: an .xlsx workbook and a .pptx presentation, written here with no
-// Office on the PC. No macros or pictures enter either file, no formula but the sums below
-// receipts (Grid, `sums`), and one kind of link: a source's web address in the workbook.
+// Office on the PC. Text only: no formulas, links, macros or pictures enter either file.
 static class DeskFiles {
     const string Rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const string SheetMain="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -301,57 +300,26 @@ static class DeskFiles {
         for(index++;index>0;index=(index-1)/26)name=(char)('A'+(index-1)%26)+name;
         return name;
     }
-    // Only what can be read one way: 1234, 1,234.50, $189, -3. Not a date, a phone number, 007, 1.234 or 4,5.
-    static readonly Regex Number=new Regex(@"\A(-?)([$\u00a3\u20ac]?)((?:0|[1-9]\d{0,14}|[1-9]\d{0,2}(?:,\d{3}){1,4})(?:\.(?:\d{1,2}|\d{4,6}))?)\z",RegexOptions.CultureInvariant);
-    // The number a cell holds and its currency sign ("" with none), or null when it stays text.
-    public static double? Value(string cell,out string sign){
-        var m=Number.Match((cell??"").Trim());
-        sign=m.Success?m.Groups[2].Value:"";
-        double value;
-        if(!m.Success || !Double.TryParse(m.Groups[1].Value+m.Groups[3].Value.Replace(",",""),NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out value))return null;
-        return value;
-    }
-    // A number the person can sum: plain, or with the currency sign it had on the screen (styles 4 to 7 below).
-    // One with two decimals keeps both (style 8): 10.10 can be a date.
-    static string NumberCell(int column,int row,double value,string sign,string text){
-        int style=sign=="" && Regex.IsMatch(text,@"\.\d\d\s*\z")?8:4+Array.IndexOf(Signs,sign);
-        return "<c r=\""+Column(column)+row+"\" s=\""+style+"\"><v>"+value.ToString("R",CultureInfo.InvariantCulture)+"</v></c>";
-    }
-    static readonly string[] Signs={"","$","\u00a3","\u20ac"};
     static string Cell(int column,int row,string text,int style){
         // Excel reads a literal _xNNNN_ as an escape, even in inline text.
         string safe=Regex.Replace(Clean(text),@"_(?=[xX][0-9a-fA-F]{4}_)","_x005F_");
         if(safe.Length>32000)safe=safe.Substring(0,32000);
         return "<c r=\""+Column(column)+row+"\" s=\""+style+"\" t=\"inlineStr\"><is><t xml:space=\"preserve\">"+SecurityElement.Escape(safe)+"</t></is></c>";
     }
-    static readonly string Styles=Head+"<styleSheet xmlns=\""+SheetMain+"\">"+
-        "<numFmts count=\"3\">"+String.Concat(Signs.Skip(1).Select((s,i)=>"<numFmt numFmtId=\""+(164+i)+"\" formatCode=\"&quot;"+s+"&quot;#,##0.00\"/>"))+"</numFmts>"+
-        "<fonts count=\"3\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font>"+
-        "<font><u/><sz val=\"11\"/><color rgb=\"FF0563C1\"/><name val=\"Calibri\"/></font></fonts>"+
+    const string Styles=Head+"<styleSheet xmlns=\""+SheetMain+"\">"+
+        "<fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>"+
         "<fills count=\"3\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>"+
         "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF"+Band+"\"/><bgColor indexed=\"64\"/></patternFill></fill></fills>"+
         "<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border>"+
         "<border><left/><right/><top/><bottom style=\"thin\"><color rgb=\"FF"+Rule+"\"/></bottom><diagonal/></border></borders>"+
         "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"+
-        "<cellXfs count=\"9\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"+
+        "<cellXfs count=\"3\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"+
         "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf>"+
-        "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf>"+
-        "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf>"+
-        String.Concat(new[]{0,164,165,166,4}.Select(f=>"<xf numFmtId=\""+f+"\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\"/></xf>"))+"</cellXfs>"+
+        "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf></cellXfs>"+
         "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>";
-    // What a source's cell in the workbook opens, or null. Only a cell that reads as the very address that opens is
-    // a link, apart from capitals in its site and the slash after it: a file has no place to show where any other goes.
-    static string CellLink(string source){
-        string to=DeskProof.Opens(source), text=source.Trim();
-        if(to==null)return null;
-        int path=text.IndexOf('/',text.IndexOf(':')+3);
-        text=path<0?text.ToLowerInvariant()+"/":text.Substring(0,path).ToLowerInvariant()+text.Substring(path);
-        return text==to?to:null;
-    }
-    // links: the address each row opens, in the column linked.
-    static string Grid(IList<string[]> rows,bool table,int linked=-1,IList<string> links=null,bool numbers=false,string[] sums=null){
+    static string Grid(IList<string[]> rows,bool table){
         int wide=rows.Max(r=>r.Length);
-        var xml=new StringBuilder(Head+"<worksheet xmlns=\""+SheetMain+"\" xmlns:r=\""+Rel+"\">");
+        var xml=new StringBuilder(Head+"<worksheet xmlns=\""+SheetMain+"\">");
         if(table)xml.Append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>");
         xml.Append("<cols>");
         for(int c=0;c<wide;c++){
@@ -361,30 +329,11 @@ static class DeskFiles {
         xml.Append("</cols><sheetData>");
         for(int r=0;r<rows.Count;r++){
             xml.Append("<row r=\""+(r+1)+"\">");
-            for(int c=0;c<rows[r].Length;c++){
-                string sign="";
-                double? value=numbers && r>0?Value(rows[r][c],out sign):null;
-                xml.Append(value!=null?NumberCell(c,r+1,value.Value,sign,rows[r][c]):Cell(c,r+1,rows[r][c],c==linked && links[r]!=null?3:table?(r==0?1:2):(c==0?1:2)));
-            }
+            for(int c=0;c<rows[r].Length;c++)xml.Append(Cell(c,r+1,rows[r][c],table?(r==0?1:2):(c==0?1:2)));
             xml.Append("</row>");
-        }
-        // Below the table, one line apart: what the amounts of each currency come to, as a formula, so that it stays
-        // right when the person puts an amount right. The amounts are in column D and the currencies in E (Receipts.cs).
-        for(int s=0;sums!=null && s<sums.Length;s++){
-            int at=rows.Count+2+s;string sign,range="$2:$",last=rows.Count.ToString();
-            var values=rows.Skip(1).Where(r=>r[4]==sums[s]).Select(r=>Value(r[3],out sign)??0).ToArray();
-            double sum=values.Sum();
-            string style=values.All(v=>Math.Abs(v-Math.Round(v,2))<1e-9)?"8":"4";   // 4: with as many decimals as it has
-            xml.Append("<row r=\""+at+"\">"+Cell(2,at,"Total",2)+"<c r=\"D"+at+"\" s=\""+style+"\"><f>SUMIF($E"+range+"E$"+last+",E"+at+",$D"+range+"D$"+last+")</f><v>"+
-                Math.Round(sum,4).ToString("R",CultureInfo.InvariantCulture)+"</v></c>"+Cell(4,at,sums[s],2)+"</row>");
         }
         xml.Append("</sheetData>");
         if(table && rows.Count>1)xml.Append("<autoFilter ref=\"A1:"+Column(wide-1)+rows.Count+"\"/>");
-        if(links!=null && links.Any(l=>l!=null)){
-            xml.Append("<hyperlinks>");
-            for(int r=0;r<links.Count;r++)if(links[r]!=null)xml.Append("<hyperlink ref=\""+Column(linked)+(r+1)+"\" r:id=\"rId"+(r+1)+"\"/>");
-            xml.Append("</hyperlinks>");
-        }
         return xml.Append("</worksheet>").ToString();
     }
     // The comparison on its first sheet (header frozen, filters on) and where it came from on its second.
@@ -401,26 +350,13 @@ static class DeskFiles {
             about.Add(new[]{"Review",table.Compared==0?DeskSheet.Table.NothingCompared:table.Review.Count==0?"No compared figures differ.":table.Review.Count+(table.Review.Count==1?" figure differs":" figures differ")+". Both are kept."});
             foreach(var line in table.Review)about.Add(new[]{"",line});
         }
-        int source=table.Columns.Length>0?table.Columns.Length+1:-1;
-        var links=rows.Select((row,n)=>n==0 || source<0?null:CellLink(row[source])).ToList();
         int edited=table.Rows.Count(r=>r.Edited);
         if(edited>0)about[2][1]+=", "+edited+(edited==1?" row":" rows")+" edited by hand";
-        SaveBook(path,"Comparison",rows,about,false,source,links);
-    }
-    // A table read from one screen, header first (pc/features/ScreenTable.cs). Its numbers are numbers.
-    public static void SaveTable(string path,string task,string from,IList<string[]> rows,IEnumerable<string> notes,DateTime when,string[] sums=null){
-        var about=new List<string[]>{new[]{"Task",task??""},new[]{"Made",when.ToString("yyyy-MM-dd HH:mm")},new[]{"From",from??""},new[]{"By","Jump Master"}};
-        about.AddRange(notes.Select((line,i)=>new[]{i==0?"Note":"",line}));
-        SaveBook(path,"Table",rows,about,true,-1,null,sums);
-    }
-    static void SaveBook(string path,string name,IList<string[]> rows,IList<string[]> about,bool numbers,int source=-1,IList<string> links=null,string[] sums=null){
         Write(path,delegate(Package file){
             var book=Add(file,"/xl/workbook.xml",SheetType+"sheet.main+xml",Head+"<workbook xmlns=\""+SheetMain+"\" xmlns:r=\""+Rel+"\">"+
-                "<bookViews><workbookView/></bookViews><sheets><sheet name=\""+name+"\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"About\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
+                "<bookViews><workbookView/></bookViews><sheets><sheet name=\"Comparison\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"About\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
             file.CreateRelationship(book,TargetMode.Internal,Rel+"/officeDocument","rId1");
-            var sheet=Add(file,"/xl/worksheets/sheet1.xml",SheetType+"worksheet+xml",Grid(rows,true,source,links,numbers,sums));
-            Link(file,book,sheet,"worksheet","rId1");
-            if(links!=null)for(int r=0;r<links.Count;r++)if(links[r]!=null)file.GetPart(sheet).CreateRelationship(new Uri(links[r]),TargetMode.External,Rel+"/hyperlink","rId"+(r+1));
+            Link(file,book,Add(file,"/xl/worksheets/sheet1.xml",SheetType+"worksheet+xml",Grid(rows,true)),"worksheet","rId1");
             Link(file,book,Add(file,"/xl/worksheets/sheet2.xml",SheetType+"worksheet+xml",Grid(about,false)),"worksheet","rId2");
             Link(file,book,Add(file,"/xl/styles.xml",SheetType+"styles+xml",Styles),"styles","rId3");
         });

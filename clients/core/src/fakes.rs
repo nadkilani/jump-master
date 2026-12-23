@@ -125,13 +125,6 @@ pub struct FakeAccessibility {
     pub secure_next: Rc<RefCell<VecDeque<SecureRead>>>,
     /// The target each `secure_fields` read was for.
     pub secure_reads: Rc<RefCell<Vec<Option<TargetBinding>>>>,
-    /// What `private_site` answers: `site_next` first, one read each, then
-    /// `site`. And the region of each read.
-    pub site: Rc<RefCell<Option<String>>>,
-    pub site_next: Rc<RefCell<VecDeque<Option<String>>>>,
-    pub site_reads: Rc<RefCell<Vec<[f64; 4]>>>,
-    /// What `private_front` answers before `site`.
-    pub site_front: Rc<RefCell<Option<String>>>,
     /// The next this many tree reads fail, as a hung app's would.
     pub fail_trees: Rc<RefCell<u32>>,
     /// What `desktop` answers on the whole desktop. None (the default):
@@ -274,14 +267,6 @@ impl Accessibility for FakeAccessibility {
         *at = end;
         Ok(Some(names))
     }
-    fn private_site(&mut self, _target: Option<TargetBinding>, region: [f64; 4]) -> Option<String> {
-        self.site_reads.borrow_mut().push(region);
-        let next = self.site_next.borrow_mut().pop_front();
-        next.unwrap_or_else(|| self.site.borrow().clone())
-    }
-    fn private_front(&mut self) -> Option<String> {
-        self.site_front.borrow().clone().or_else(|| self.site.borrow().clone())
-    }
     fn secure_fields(&mut self, target: Option<TargetBinding>) -> Result<Vec<[f64; 4]>, String> {
         self.secure_reads.borrow_mut().push(target);
         if let Some(next) = self.secure_next.borrow_mut().pop_front() {
@@ -407,10 +392,6 @@ pub struct FakeHandles {
     pub secure_fail: Rc<RefCell<Option<String>>>,
     pub secure_next: Rc<RefCell<VecDeque<SecureRead>>>,
     pub secure_reads: Rc<RefCell<Vec<Option<TargetBinding>>>>,
-    pub site: Rc<RefCell<Option<String>>>,
-    pub site_next: Rc<RefCell<VecDeque<Option<String>>>>,
-    pub site_reads: Rc<RefCell<Vec<[f64; 4]>>>,
-    pub site_front: Rc<RefCell<Option<String>>>,
     pub tree: Rc<RefCell<Vec<AxNode>>>,
     pub acted: Rc<RefCell<Vec<(String, AxAction)>>>,
     pub ax_reads: Rc<RefCell<Vec<TargetBinding>>>,
@@ -469,10 +450,6 @@ pub fn backends(target: Option<TargetBinding>) -> (Backends, FakeHandles) {
         secure_fail: ax.secure_fail.clone(),
         secure_next: ax.secure_next.clone(),
         secure_reads: ax.secure_reads.clone(),
-        site: ax.site.clone(),
-        site_next: ax.site_next.clone(),
-        site_reads: ax.site_reads.clone(),
-        site_front: ax.site_front.clone(),
         tree: ax.tree.clone(),
         acted: ax.acted.clone(),
         ax_reads: ax.reads.clone(),
