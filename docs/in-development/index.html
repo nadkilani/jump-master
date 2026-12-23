@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What’s new | Jump Master for Windows</title>
-<meta name="description" content="See how Gemini Live follows changes on your screen and how Desks flags a number that doesn’t match its source in Jump Master 0.5.19 for Windows.">
+<meta name="description" content="New things you can ask Jump Master for on Windows 11: forms filled in from your CV, files sorted and found, dates in your calendar, lists in Excel.">
 <link rel="canonical" href="https://nadkilani.github.io/jump-master/in-development/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jump Master">
 <meta property="og:title" content="What’s new | Jump Master for Windows">
-<meta property="og:description" content="See how Gemini Live follows changes on your screen and how Desks flags a number that doesn’t match its source in Jump Master 0.5.19 for Windows.">
+<meta property="og:description" content="New things you can ask Jump Master for on Windows 11: forms filled in from your CV, files sorted and found, dates in your calendar, lists in Excel.">
 <meta property="og:url" content="https://nadkilani.github.io/jump-master/in-development/">
 <meta property="og:image" content="https://nadkilani.github.io/jump-master/assets/share.png">
 <meta property="og:image:alt" content="Jump Master for Windows 11. Sort a spreadsheet by voice.">
@@ -32,121 +32,61 @@
   </nav>
 </header>
 <main id="main">
-<article class="wrap article">
-  <p class="eyebrow">Jump Master 0.5.19</p>
-  <h1>Keep up with a changing screen.</h1>
-  <p class="lede">Ask about a chart as it updates. When Desks checks the numbers, review just the answers that need a closer look.</p>
-  <div class="actions"><a class="button" href="../#download">Download for Windows</a><a class="more" href="https://github.com/nadkilani/jump-master/releases/tag/v0.5.19">Release notes</a></div>
-  <section class="feature">
-    <div>
-      <h2>Ask about the screen</h2>
-      <p>In Settings, choose Gemini Live under Live voice. Turn on “Follow visual changes” and start Live. Jump Master asks before sharing.</p>
-      <p>Screen sharing pauses if Jump Master can’t verify the location of password fields.</p>
-      <p><a href="https://github.com/nadkilani/jump-master/blob/main/pc/README.md#live-voice">Set up Live voice</a></p>
+<section class="hero">
+  <div class="wrap center">
+    <h1>Just ask.</h1>
+    <p class="lede">New things you can say to your PC.</p>
+  </div>
+  <div class="hero-end"></div>
+</section>
+<section class="section tint">
+  <div class="wrap">
+    <h2 class="center">Your files.</h2>
+    <ul class="asks">
+      <li><strong>“Sort my Downloads into folders”</strong><span>See every move first. Undo it with one press.</span></li>
+      <li><strong>“Find the PDF I downloaded yesterday”</strong><span>By name, day or the words inside.</span></li>
+      <li><strong>“Rename the scans in my Downloads by what they are”</strong><span>You check the new names.</span></li>
+      <li><strong>“Make a spreadsheet from the receipts in my Downloads”</strong><span>Shops, days and totals.</span></li>
+    </ul>
+  </div>
+</section>
+<section class="section">
+  <div class="wrap">
+    <h2 class="center">Your screen.</h2>
+    <ul class="asks">
+      <li><strong>“Fill in this form from my CV”</strong><span>You check every answer, then send it yourself.</span></li>
+      <li><strong>“Put this list in a spreadsheet”</strong><span>Hotels, prices, people.</span></li>
+      <li><strong>“Add these dates to my calendar”</strong><span>Flights, bookings and deadlines.</span></li>
+      <li><strong>“Check this page against a file”</strong><span>See what doesn’t agree.</span></li>
+    </ul>
+  </div>
+</section>
+<section class="section tint">
+  <div class="wrap">
+    <h2 class="center">Your day.</h2>
+    <ul class="asks">
+      <li><strong>“What needs an answer in my mail?”</strong><span>From the inbox on your screen.</span></li>
+      <li><strong>“Find hotels in Lisbon under $200 a night”</strong><span>Up to five sites at once.</span></li>
+      <li><strong>“Does this essay follow the rubric?”</strong><span>See what’s missing.</span></li>
+      <li><strong>“Walk me through making a chart”</strong><span>One step at a time.</span></li>
+    </ul>
+  </div>
+</section>
+<section class="section night">
+  <div class="wrap center">
+    <h2>See what was sent.</h2>
+    <p class="lede">The pictures and words of the task you just typed.</p>
+  </div>
+</section>
+<section class="section center">
+  <div class="wrap">
+    <h2>Free. Open source.</h2>
+    <div class="actions">
+      <a class="button" href="../#download">Download for Windows</a>
+      <a class="more" href="https://github.com/nadkilani/jump-master/releases">Release notes</a>
     </div>
-    <div>
-      <div class="change">
-        <h3>Pictures between turns</h3>
-        <p>Jump Master can now pick up smaller color changes on high-resolution displays. When the shared area changes, Gemini can receive a picture up to once a second. Brief changes can slip by, and extra pictures can cost more.</p>
-      </div>
-      <div class="change">
-        <h3>Check the sign</h3>
-        <p>If a desk reports a 12% gain and the page shows −12%, the two no longer match. A matching number can still refer to the wrong product or period.</p>
-      </div>
-      <div class="change">
-        <h3>Review fewer rows</h3>
-        <p>After a batch finishes, choose “Show only results to review”. Clear it to see all the rows again. Copying and exporting always include every row.</p>
-        <a href="../#example">Try the sample table</a>
-      </div>
-    </div>
-  </section>
-  <h2>Also in Jump Master</h2>
-  <section class="feature">
-    <div>
-      <p class="eyebrow">Teaching a routine</p>
-      <h2>If you do the same work every Friday</h2>
-    </div>
-    <div>
-      <section class="change">
-        <h3>Change the label each time</h3>
-        <p>Teach a series of button presses across apps. If the customer name changes every Friday, mark it as an input. Enter it once and review each step that uses it.</p>
-        <a href="https://github.com/nadkilani/jump-master/pull/156" aria-label="Change the label each time, pull request 156">Review #156 ↗</a>
-      </section>
-      <section class="change">
-        <h3>Walk through it yourself</h3>
-        <p>Choose Guide me to see one control at a time. Try the step yourself, repeat it, or move on. If two controls match, the lesson stops.</p>
-        <a href="https://github.com/nadkilani/jump-master/pull/161" aria-label="Walk through it yourself, pull request 161">Review #161 ↗</a>
-      </section>
-      <section class="change">
-        <h3>Pass a routine to a teammate</h3>
-        <p>Export the steps as a text file. Your teammate can inspect the control names before importing and choose their own app windows. Importing a file never runs it.</p>
-        <a href="https://github.com/nadkilani/jump-master/pull/162" aria-label="Pass a routine to a teammate, pull request 162">Review #162 ↗</a>
-      </section>
-    </div>
-  </section>
-  <section class="feature" id="project-history">
-    <div>
-      <p class="eyebrow">Project history</p>
-      <h2>Find the decision behind a number</h2>
-      <figure><a href="../assets/project-history.png"><img width="950" height="662" loading="lazy" src="../assets/project-history.png" alt="An Austin search with sources in Excel, Markdown, Word, and PowerPoint"></a><figcaption>A search across four sample files.</figcaption></figure>
-    </div>
-    <div>
-      <section class="change">
-        <h3>Search older versions</h3>
-        <p>You remember discussing Austin, but the launch plan has changed. Search snapshots of folders you saved to find the original slide, spreadsheet row, or paragraph.</p>
-        <a href="https://github.com/nadkilani/jump-master/pull/157" aria-label="Search older versions, pull request 157">Review #157 ↗</a>
-      </section>
-      <section class="change">
-        <h3>Bring back one file</h3>
-        <p>Restore last week’s spreadsheet alongside today’s documents in a new folder. Jump Master checks the copy and leaves the originals alone.</p>
-        <a href="https://github.com/nadkilani/jump-master/pull/158" aria-label="Bring back one file, pull request 158">Review #158 ↗</a>
-      </section>
-      <section class="change">
-        <h3>Check the report while you work</h3>
-        <p>Run three jobs on a saved project. One finds source passages, one checks Excel formulas, and one looks for risks and next steps. They run on your PC without using your mouse.</p>
-        <a href="https://github.com/nadkilani/jump-master/pull/160" aria-label="Check the report while you work, pull request 160">Review #160 ↗</a>
-      </section>
-    </div>
-  </section>
-  <section class="feature" id="boards">
-    <div>
-      <p class="eyebrow">Project notes</p>
-      <h2>Pick up where you left off</h2>
-      <figure><a href="../assets/boards.png"><img width="950" height="662" loading="lazy" src="../assets/boards.png" alt="Launch board with due dates, tasks, and a shipping risk"></a><figcaption>A board built from two sample notes.</figcaption></figure>
-    </div>
-    <div>
-      <section class="change">
-        <h3>See what’s due</h3>
-        <p>Today collects checkboxes with due dates from your saved notes. It shows lines like “I will call Sam” separately so you can decide whether to track them.</p>
-        <a href="https://github.com/nadkilani/jump-master/pull/163" aria-label="See what’s due, pull request 163">Review #163 ↗</a>
-      </section>
-      <section class="change">
-        <h3>Make a board from a sentence</h3>
-        <p>Type “Make a board for launch with tasks and risks.” Save the view and reopen it after you edit the notes. Each item links back to its source.</p>
-        <a href="https://github.com/nadkilani/jump-master/pull/164" aria-label="Make a board from a sentence, pull request 164">Review #164 ↗</a>
-      </section>
-      <section class="change">
-        <h3>Review a board on your phone</h3>
-        <p>Export a readable web page and transfer it privately. Mark items for follow-up in your phone’s browser. Bring the feedback file back to the same board to start a draft. This is a file exchange. It gives your phone no control over the PC.</p>
-        <a href="https://github.com/nadkilani/jump-master/pull/165" aria-label="Review a board on your phone, pull request 165">Review #165 ↗</a>
-      </section>
-    </div>
-  </section>
-  <section class="feature">
-    <div>
-      <p class="eyebrow">Windows controls</p>
-      <h2>Make room for a second window</h2>
-    </div>
-    <div>
-      <section class="change">
-        <h3>Move a window and put it back</h3>
-        <p>Select an app in Local commands and try “Snap window left.” Jump Master asks Windows to move it, then checks its position. Say “Undo window move” to restore it if you haven’t moved it since.</p>
-        <a href="https://github.com/nadkilani/jump-master/pull/159" aria-label="Move a window and put it back, pull request 159">Review #159 ↗</a>
-      </section>
-    </div>
-  </section>
-  <p>Which task would you try first? <a href="https://github.com/nadkilani/jump-master/issues/new">Tell us what you do and which Windows apps you use.</a></p>
-</article>
+  </div>
+</section>
 </main>
 <footer><div class="wrap">
   <div><a class="brand" href="../"><svg width="33" height="28" viewBox="0 0 38 32" aria-hidden="true"><path fill="currentColor" d="M0 1h38l-6 9H6zm8 13h22l-6 9H14zm8 13h6l-3 5z"/></svg>Jump Master</a>
