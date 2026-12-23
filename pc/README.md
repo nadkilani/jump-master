@@ -247,6 +247,8 @@ Try “What changed in that chart?” When the shared area changes, Jump Master 
 
 With OpenAI Realtime, choose **Let OpenAI judge when I finish speaking** in Settings, **Live voice timing** (under More settings), to use [semantic turn detection](https://developers.openai.com/api/docs/guides/realtime-vad/) with low eagerness. The provider estimates when your sentence is complete. It can still interrupt or wait too long. This optional setting replaces the fixed pause for OpenAI only. Turn it off to resume your saved pause. Audio still goes to OpenAI.
 
+With Gemini Live, the default, your microphone is sent while someone speaks and for ten seconds after. Then the sound stays on this PC until the next voice, and the second before that voice goes along, so the first word is whole. Google charges a paid key for silence as well, and again with each later answer. A loud or changing noise, such as a TV, counts as a voice and is sent. A whisper far from the microphone can be missed: come closer or say it again. Once a minute one silent chunk made by Jump Master keeps the connection open. Your screen is still shared while it is quiet. The other Live services get the microphone all the time.
+
 **Mute** closes the microphone and clears audio still waiting in the app and worker when each receives the mute command. Audio already forwarded cannot be recalled. Screen sharing and typed requests continue. Choose **Stop** to end the session.
 
 Starting **Live** uses your Live voice service even when **Local commands** is selected. It shares microphone audio and the chosen screen or app with that service, and the sharing notice names that service before the microphone starts. Local commands without Live stay offline.
