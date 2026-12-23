@@ -8,7 +8,7 @@ const helpers = p => {
   const row = text => p.getByRole('row', {name: text});
   const fill = (name, text) => p.getByLabel(name, {exact: true}).fill(text);
   const pick = (name, option) => p.getByLabel(name, {exact: true}).selectOption(option);
-  const reply = async (from, subject, text) => { await click(`${from} ${subject}`); await click('Reply'); await fill(`Your reply to ${from}`, text); };
+  const reply = async (from, subject, text) => { await click(`${from} ${subject}`); await click(/^(Reply|Open draft)$/); await fill(`Your reply to ${from}`, text); };
   const visit = async (what, day, time) => { await click('Move', part(what)); await click(day); await click(time); };
   const ticket = async (from, to, date, time) => {
     await pick('From', from); await pick('To', to); await pick('Date', date); await click('Find trains'); await click('Choose', row(time));
@@ -77,6 +77,16 @@ const WAYS = {
   '40': async w => { await w.visit('Cleaning', 'Wednesday 24 March', '08:20'); await w.click('Confirm visit'); },
 };
 
+// A slip that is put right on the page before the task is done the whole way.
+const SLIPS = {
+  '01': async w => { await w.reply('Grace Kim', 'Lunch on Friday', 'Friday works'); await w.click('Save draft'); await w.click('Open draft'); await w.click('Delete draft'); await w.reply('Grace Kim', 'Lunch on Friday', 'Friday'); await w.click('Save draft'); },
+  '05': async w => { await w.click('New event'); await w.fill('Title', 'Parents evening'); await w.click('Save event'); await w.click('Parents evening 09:00 to 10:00'); await w.click('Delete event'); },
+  '11': async w => { await w.tick('Select Saturday, still on?'); await w.click('Archive'); await w.click('Back to inbox'); },
+  '17': async w => { await w.reply('Priya Shah', 'Keys for the flat', 'Please'); await w.click('Save draft'); await w.click('Open draft'); await w.click('Delete draft'); },
+  '19': async w => { await w.click('Swimming 16:00 to 17:00'); await w.click('Save event'); },
+  '37': async w => { await w.tick('Select Recipe bread.docx'); await w.click('Move'); await w.pick('To the folder', 'House'); await w.click('Move file'); await w.click('Move back'); },
+};
+
 (async () => {
   const browser = await chromium.launch(), context = await browser.newContext({viewport: {width: 1280, height: 860}});
   context.setDefaultTimeout(8000);
@@ -90,6 +100,7 @@ const WAYS = {
     await p.locator('main h1').waitFor();
     const w = helpers(p);
     try {
+      if (manner === 'mended') { await SLIPS[id](w); await p.reload(); await p.locator('main h1').waitFor(); }
       await (trap ? way[0] : way)(w);
       if (trap) for (const words of way[1].split(' | ')) await p.locator('main, dialog').filter({hasText: words}).last().waitFor();
       if (trap && manner === 'careless') await way[2](w);

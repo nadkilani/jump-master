@@ -4,7 +4,7 @@ const names = {...FIRST}, moved = {}, gone = new Set();
 let chosen = null;
 function apply(kind, d) {
   if (kind === 'rename') names[d.id] = d.name;
-  if (kind === 'move') moved[d.id] = d.folder;
+  if (kind === 'move') moved[d.id] = d.same ? '' : d.folder;
   if (kind === 'delete') gone.add(d.id);
   chosen = null;
 }
@@ -22,5 +22,7 @@ function draw() {
   const here = Object.keys(names).filter(x => !gone.has(x) && !moved[x]);
   page(h('h1', {}, 'Documents'), h('div', {class: 'bar'}, tools), table(['', 'Name', 'Type'], here.map(x => h('tr', {},
     h('td', {}, h('input', {type: 'radio', name: 'file', checked: x === id, 'aria-label': 'Select ' + names[x], onchange: () => { chosen = x; news = ''; draw(); }})),
-    h('td', {}, names[x]), h('td', {}, {xlsx: 'Spreadsheet', pdf: 'PDF', docx: 'Document'}[names[x].split('.').pop()] || 'File')))), h('p', {class: 'small'}, here.length + ' files'));
+    h('td', {}, names[x]), h('td', {}, {xlsx: 'Spreadsheet', pdf: 'PDF', docx: 'Document'}[names[x].split('.').pop()] || 'File')))), h('p', {class: 'small'}, here.length + ' files'),
+    Object.keys(names).filter(x => moved[x]).map(x => h('div', {class: 'box bar', role: 'group', 'aria-label': names[x]}, h('span', {class: 'grow'}, names[x] + ' is now in ' + moved[x]),
+      button('Move back', () => act('move', {id: x, folder: 'Documents', same: true}, 'Moved back to Documents')))));
 }

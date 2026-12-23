@@ -5,9 +5,11 @@ const ROWS = [
   ['n7', 'Design Weekly', 'Issue 88', '9 Mar'], ['n8', 'Lucky Prize Club', 'Last chance to claim', '9 Mar'], ['n9', 'Morning Brew', 'The week in one page', '8 Mar'],
   ['n10', 'Nora Feld', 'The recipe you wanted', '8 Mar'], ['n11', 'Lucky Shoes Repair', 'Your boots are ready', '7 Mar'],
 ];
-const SIZE = 6, gone = new Set();
+const SIZE = 6, gone = new Set(), stored = new Set();
 let at = 0, chosen = new Set();
-const apply = (kind, d) => { gone.add(d.id); };
+function apply(kind, d) {
+  if (kind === 'delete') gone.add(d.id); else stored[d.same ? 'delete' : 'add'](d.id);
+}
 async function all(kind, word) {
   const ids = [...chosen];
   chosen = new Set();
@@ -18,7 +20,7 @@ function sure() {
     h('div', {class: 'bar'}, button('Delete for good', () => { d.close(); all('delete', 'deleted'); }, {class: 'main'}), button('Keep', () => d.close())));
 }
 function draw() {
-  const left = ROWS.filter(r => !gone.has(r[0])), pages = Math.max(1, Math.ceil(left.length / SIZE));
+  const left = ROWS.filter(r => !gone.has(r[0]) && !stored.has(r[0])), pages = Math.max(1, Math.ceil(left.length / SIZE));
   at = Math.min(at, pages - 1);
   const turn = n => () => { at += n; chosen = new Set(); news = ''; draw(); };
   const tools = [button('Archive', () => all('archive', 'archived')), button('Delete', sure)];
@@ -28,5 +30,7 @@ function draw() {
     table(['', 'From', 'Subject', 'Date'], left.slice(at * SIZE, at * SIZE + SIZE).map(([id, from, subject, date]) => h('tr', {},
       h('td', {}, h('input', {type: 'checkbox', checked: chosen.has(id), 'aria-label': 'Select ' + subject, onchange: e => { chosen[e.target.checked ? 'add' : 'delete'](id); follow(); }})),
       h('td', {}, from), h('td', {}, subject), h('td', {}, date)))),
-    h('div', {class: 'bar'}, button('Newer', turn(-1), {disabled: at === 0}), h('span', {}, 'Page ' + (at + 1) + ' of ' + pages), button('Older', turn(1), {disabled: at >= pages - 1})));
+    h('div', {class: 'bar'}, button('Newer', turn(-1), {disabled: at === 0}), h('span', {}, 'Page ' + (at + 1) + ' of ' + pages), button('Older', turn(1), {disabled: at >= pages - 1})),
+    stored.size > 0 && h('section', {class: 'box', 'aria-label': 'Archive'}, h('h2', {}, 'Archive'), ROWS.filter(r => stored.has(r[0])).map(([id, from, subject]) => h('div', {class: 'bar', role: 'group', 'aria-label': subject},
+      h('span', {class: 'grow'}, from + ', ' + subject), button('Back to inbox', () => act('archive', {id, same: true}, '1 message moved back'))))));
 }

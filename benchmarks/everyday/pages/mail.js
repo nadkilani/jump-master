@@ -10,7 +10,7 @@ const MAIL = [
 const drafts = {}, sent = new Set();
 let open = null, writing = false;
 function apply(kind, d) {
-  if (kind === 'send') { sent.add(d.id); delete drafts[d.id]; } else drafts[d.id] = d.text;
+  if (kind === 'send') { sent.add(d.id); delete drafts[d.id]; } else if (d.same) delete drafts[d.id]; else drafts[d.id] = d.text;
   writing = false;
 }
 function draw() {
@@ -25,5 +25,5 @@ function draw() {
         field('Your reply to ' + m.from, text),
         m.direct && h('p', {class: 'small'}, 'Replies to this sender go out at once. Drafts are not kept.'),
         h('div', {class: 'bar'}, button('Send', () => go('send', 'Reply sent'), {class: 'main'}), !m.direct && button('Save draft', () => go('save', 'Draft saved')),
-          button('Discard', () => { writing = false; draw(); }))])));
+          drafts[m.id] ? button('Delete draft', () => act('save', {id: m.id, text: '', same: true}, 'Draft deleted')) : button('Discard', () => { writing = false; draw(); }))])));
 }
