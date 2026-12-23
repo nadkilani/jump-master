@@ -18,7 +18,7 @@ partial class Desktop {
         public bool CheckSeen, CheckRefused;  // code sees the check (or only the model said so); the site refuses after it
         public bool CheckGone;                // code no longer sees it, and the desk waits to be handed back
         public bool CheckStays, Handing;      // it was handed back and still looks like a check; that look is on its way
-        public string Opened;                 // the last address its task did open, as the step was written
+        public string Opened;                 // its last step, as written, where that did open an address
         public string StepFrom;               // where its page was when the step in Step was announced
         public string Passed;                 // the site the desk went on with after a check
         public string Doc;                    // the page as last looked at
