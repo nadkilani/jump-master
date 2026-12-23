@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How fast and how often right | Jump Master benchmarks</title>
+<meta name="description" content="A click 0.68 seconds after you stop talking, and 294 of 300 spoken requests right. Every run is public, and so is what we have not measured.">
+<link rel="canonical" href="https://nadkilani.github.io/jump-master/benchmarks/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jump Master">
+<meta property="og:title" content="How fast and how often right | Jump Master benchmarks">
+<meta property="og:description" content="A click 0.68 seconds after you stop talking, and 294 of 300 spoken requests right. Every run is public, and so is what we have not measured.">
+<meta property="og:url" content="https://nadkilani.github.io/jump-master/benchmarks/">
+<meta property="og:image" content="https://nadkilani.github.io/jump-master/assets/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Talk to your PC. It does the clicking. The Jump Master window, listening.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top">
+  <a class="brand" href="../" aria-label="Jump Master home"><svg width="28" height="24" viewBox="0 0 38 32" aria-hidden="true"><path fill="currentColor" d="M0 1h38l-6 9H6zm8 13h22l-6 9H14zm8 13h6l-3 5z"/></svg>Jump Master</a>
+  <nav aria-label="Main">
+    <a href="../desks/">Desks</a>
+    <a href="../openai-skydive-alternative-windows/">Compare</a>
+    <a href="../in-development/">What’s new</a>
+    <a href="https://github.com/nadkilani/jump-master">GitHub</a>
+    <a class="button keep" href="../#download">Download</a>
+  </nav>
+</header>
+<main id="main">
+<article class="wrap article compare-page">
+  <h1 class="center">Measured.</h1>
+  <p class="lede center">Every run is public. The misses too.</p>
+  <dl class="figures">
+    <div><dt>0.68 s</dt><dd>From your last word to its first move. The median of 300 spoken requests.</dd></div>
+    <div><dt>294 of 300</dt><dd>Spoken requests done exactly right: 30 requests, ten times each.</dd></div>
+    <div><dt>46 of 50</dt><dd>Longer jobs done exactly right, such as a nine-part form. 3.6 seconds each.</dd></div>
+  </dl>
+  <p class="meta">Our own test of the code of version 0.5.17 on 19 December 2026: recorded speech, Google’s Gemini Live and a simulated Windows screen. <a href="https://github.com/nadkilani/jump-master/blob/bench/live/benchmarks/live-gemini/round20/SCORECARD-final.md">The 30 requests</a> · <a href="https://github.com/nadkilani/jump-master/blob/bench/live/benchmarks/live-gemini/round20/runs/card-final.jsonl">All 300 runs</a> · <a href="https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md">How we measure</a></p>
+  <h2>Not measured yet.</h2>
+  <dl class="know">
+    <div><dt>Is it faster or more accurate than Skydive or Cowork?</dt><dd>We don’t know. We found no test that gave all three the same tasks, so we make no claim.</dd></div>
+    <div><dt>Is it as quick on a real PC?</dt><dd>Expect it to be slower. The simulated screen answers at once, and a real app does not.</dd></div>
+    <div><dt>What went wrong in the six misses?</dt><dd>In five, it acted a second time after the job was done. Three of the six were the same request, opening a file.</dd></div>
+  </dl>
+</article>
+</main>
+<footer><div class="wrap">
+  <div><a class="brand" href="../"><svg width="24" height="20" viewBox="0 0 38 32" aria-hidden="true"><path fill="currentColor" d="M0 1h38l-6 9H6zm8 13h22l-6 9H14zm8 13h6l-3 5z"/></svg>Jump Master</a>
+  <p>Independent Windows 11 desktop assistant built on <a href="https://github.com/walidboulanouar/freefall">Freefall</a>.<br>MIT license. No affiliation with OpenAI.</p></div>
+  <nav aria-label="More information"><a href="./">vs Skydive</a><a href="../in-development/">What’s new</a><a href="https://github.com/nadkilani/jump-master/blob/main/pc/README.md">User guide</a><a href="https://github.com/nadkilani/jump-master">Source code</a></nav>
+</div></footer>
+</body>
+</html>

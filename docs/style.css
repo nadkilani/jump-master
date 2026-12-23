@@ -259,6 +259,10 @@ footer nav a:hover { color: var(--ink); text-decoration: underline }
 .compare-page .actions { justify-content: center }
 .section .actions .more { margin-top: 0; font-size: 17px }
 
+.figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin: clamp(48px, 7vw, 84px) 0 clamp(36px, 4vw, 52px) }
+.figures dt { font-size: clamp(34px, 4.4vw, 52px); font-weight: 600; letter-spacing: -.04em; line-height: 1.05 }
+.figures dd { margin: 12px auto 0; max-width: 17em; color: var(--ink-2); font-size: 17px; line-height: 1.4; text-wrap: balance }
+@media (max-width: 700px) { .figures { grid-template-columns: 1fr } }
 .compare-page .know { max-width: 760px; margin: 44px auto 0; text-align: left }
 .know div { padding: 22px 0; border-top: 1px solid var(--line) }
 .know dt { font-weight: 600; font-size: 19px }
@@ -297,7 +301,7 @@ footer nav a:hover { color: var(--ink); text-decoration: underline }
 .sample .mismatch td { color: #ffab7a; font-weight: 600 }
 .sample .explain { margin-top: 20px; font-size: 16px; color: #d5d7db }
 #review:checked ~ table tbody tr:not(.mismatch) { display: none }
-.home .fine { max-width: 38em; margin: 26px auto 0; color: #505054; text-wrap: pretty }
+.home .fine { max-width: 38em; margin: 26px auto 0; color: #505054; text-wrap: balance }
 .product-shot { margin: 52px auto 0; max-width: 721px }
 .product-shot img { border-radius: 18px; box-shadow: 0 12px 42px #18192618, 0 0 0 1px #18192619 }
 .companion { margin: 20px auto 0 }
@@ -307,7 +311,7 @@ footer nav a:hover { color: var(--ink); text-decoration: underline }
 #film { overflow-y: auto }
 
 .home .figure { font-size: clamp(56px, 11vw, 132px); letter-spacing: -.055em; line-height: 1 }
-.home #price .more { display: inline-block; margin-top: 18px; font-size: 17px }
+.home #speed .more, .home #price .more { display: inline-block; margin-top: 18px; font-size: 17px }
 
 /* Pictures of the app: real windows at twice the size (pc/features/SitePictures.cs) */
 .home .shot { margin: clamp(40px, 5vw, 64px) auto 0; max-width: 560px; border: 0; border-radius: 18px; overflow: hidden; box-shadow: 0 1px 2px #18192614, 0 24px 60px #18192622 }
