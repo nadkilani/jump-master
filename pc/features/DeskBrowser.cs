@@ -48,6 +48,8 @@ static class DeskRules {
         int most=Math.Max(0,ReviewChars-first.Length);
         return first+(text.Length<=most?text:text.Substring(0,most).TrimEnd()+"\n(cut)");
     }
+    // The line over a review whose screen may not match the request (match_check.py). Never the model's words.
+    public const string Mismatch="The screen may not match what you asked for.";
     public static string TaskFor(string task,string line){
         task=(task??"").Trim();
         return String.IsNullOrEmpty(line)?task:task+"\n\nDo this for: "+line;
@@ -94,6 +96,10 @@ static class DeskRules {
     // A desk that asks first, or asks something: whose turn it is, on its tile, in its row and over the table.
     public const string Ok="your OK", Answer="your answer";
     public static string InRow(string need){return "Waits for "+need+(need==Ok?". Allow or decline the step on its tile.":". Write it on its tile.");}
+    // A desk that waits for the key's limit for the minute (freefall_pc/features/desk.py): why, and for how long.
+    public static string GoesOn(string why,double seconds){
+        return why+" Goes on "+(seconds<1?"now.":"in "+(int)Math.Ceiling(seconds)+" s.");
+    }
     // The line over the table while desks wait: the first by name, then how many more. `need` is what the first
     // waits for ("your OK"), or "you" at a site's check.
     public static string Calls(string name,string need,int more){

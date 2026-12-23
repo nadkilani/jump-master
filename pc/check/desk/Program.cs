@@ -59,6 +59,7 @@ static class Program {
             DeskRules.BrowserClosed("Hooli")=="Hooli's browser closed. Run it again.","the next step in a desk's words");
         // A desk that waits for the person says for what, and one that nobody answered says what was not done.
         Expect(DeskRules.InRow(DeskRules.Ok).StartsWith("Waits for your OK. ") && DeskRules.InRow(DeskRules.Answer).StartsWith("Waits for your answer. "),"a row that waits");
+        Expect(DeskRules.GoesOn("Why.",30.2)=="Why. Goes on in 31 s." && DeskRules.GoesOn("Why.",0.4)=="Why. Goes on now." && DeskRules.GoesOn("Why.",-9)=="Why. Goes on now.","a wait for the key's limit");
         Expect(DeskRules.Calls("Acme",DeskRules.Ok,0)=="Acme waits for your OK." && DeskRules.Calls("Acme",DeskRules.Ok,2)=="Acme and 2 more wait for you.","the line over the table");
         Expect(DeskRules.NobodyAnswered("pressing Buy",45)=="Nobody answered in 45 seconds, so this step was not done: pressing Buy. Run it again." &&
             DeskRules.NobodyAnswered("",45)=="Nobody answered in 45 seconds, so this step was not done. Run it again.","a step nobody answered for");
@@ -588,6 +589,22 @@ static class Program {
                     }
                     Expect(parts==(path==book?4:4+14),"the parts of "+Path.GetFileName(path)+": "+parts);
                 }
+            // A source is a link in the workbook, to the site its cell shows. Any other cell stays text.
+            var named=new DeskSheet.Table{Columns=new[]{"Price"}};
+            string[] opens={"https://a.example/p?x=1&y=2#z","HTTP://B.example",""};
+            foreach(var source in opens.Concat(new[]{"https://bank.example@evil.example/","https://b\u00fccher.example/","from https://c.example/","file:///c:/x","=HYPERLINK(\"https://d.example\")",
+                "https://\u0430pple.com/xn--pple-43d.com","https://\u202Eelpmaxe.knab//:sptth","https://a.example/\u202Ecod","https://a.example.","https://"}))
+                named.Rows.Add(new DeskSheet.Row{Item="A",Cells=new[]{"5"},Source=source});
+            string sources=Path.Combine(folder,"sources.xlsx");
+            DeskFiles.SaveWorkbook(sources,task,named,when);
+            using(var file=System.IO.Packaging.Package.Open(sources,FileMode.Open,FileAccess.Read)){
+                var part=file.GetPart(new Uri("/xl/worksheets/sheet1.xml",UriKind.Relative));
+                var goes=part.GetRelationships().Where(r=>r.TargetMode==System.IO.Packaging.TargetMode.External).ToDictionary(r=>r.Id,r=>r.TargetUri.OriginalString);
+                string xml;using(var reader=new StreamReader(part.GetStream()))xml=reader.ReadToEnd();
+                Expect(goes.Count==2 && goes["rId2"]==opens[0] && goes["rId3"]=="http://b.example/" && !xml.Contains("<f>") &&
+                    xml.Contains("<autoFilter ref=\"A1:E14\"/><hyperlinks><hyperlink ref=\"C2\" r:id=\"rId2\"/><hyperlink ref=\"C3\" r:id=\"rId3\"/></hyperlinks></worksheet>"),
+                    "the sources the workbook links: "+String.Join(" ",goes.Values));
+            }
             using(var file=System.IO.Packaging.Package.Open(book,FileMode.Open,FileAccess.Read)){
                 var doc=new System.Xml.XmlDocument{XmlResolver=null};
                 using(var stream=file.GetPart(new Uri("/xl/worksheets/sheet1.xml",UriKind.Relative)).GetStream())doc.Load(stream);
@@ -725,6 +742,17 @@ static class Program {
             DeskProof.Words(names,new[]{"Porto","10,639,726","Free plan"},"Lisbon 10,639,726\nNo free plan")=="Not on its source page as written: Capital. Its source page may say otherwise: Free plan","a value beside a no is named: "+
             DeskProof.Words(names,new[]{"Porto","10,639,726","Free plan"},"Lisbon 10,639,726\nNo free plan"));
         Expect(DeskProof.Words(names,new[]{"Lisbon","","not found"},page)=="1 value found on its source page" && DeskProof.Words(names,new[]{"","not found","yes"},page)==null,"one value, and none");
+        // What a source opens, and the words of its link: the real site, first and whole.
+        string deep="https://"+String.Join(".",Enumerable.Repeat("accounts",24))+".evil.example";
+        foreach(var pair in new[]{new[]{"see https://a.example/p?x=1&y=2#z.","https://a.example/p?x=1&y=2#z","a.example/p?x=1&y=2#z"},new[]{"HTTP://A.example:8080","http://a.example:8080/","a.example:8080"},
+            new[]{"https://\u0430pple.com/id","https://xn--pple-43d.com/id","xn--pple-43d.com/id"},
+            new[]{"https://a.example/caf\u00e9\u202ecod","https://a.example/caf%C3%A9%E2%80%AEcod","a.example/caf%C3%A9%E2%80%AEcod"},
+            new[]{deep+"/"+new String('p',300),deep+"/"+new String('p',300),deep.Substring(8)+"/"+new String('p',118)+"\u2026"}}){
+            string to=DeskProof.Opens(pair[0]);
+            Expect(to==pair[1] && DeskProof.Shown(to)==pair[2],"what a source opens: "+pair[0]+" => "+to+" "+(to==null?"":DeskProof.Shown(to)));
+        }
+        foreach(var none in new[]{null,"","a.example/p","the pricing page","file:///c:/x","javascript:alert(1)","ms-settings:home","https://bank.example@evil.example/","https://bank.example:x@evil.example/","https://bank.example\\@evil.example/","https://a.example/"+new String('p',2000)})
+            Expect(DeskProof.Opens(none)==null,"a source that opens nothing opens "+DeskProof.Opens(none));
         Expect(DeskProof.Link("see https://a.example/p?x=1 (pricing).")=="https://a.example/p?x=1" && DeskProof.Link("<https://a.example/p>.")=="https://a.example/p" &&
             DeskProof.Link("(https://en.wikipedia.org/wiki/Mercury_(planet))")=="https://en.wikipedia.org/wiki/Mercury_(planet)" && DeskProof.Link("(https://a.example/p).")=="https://a.example/p" &&
             DeskProof.Link("the pricing page")=="" && DeskProof.Link("file:///c:/users")=="" && DeskProof.Link("javascript:alert(1)")=="","the address in a source cell: "+DeskProof.Link("see https://a.example/p?x=1 (pricing)."));

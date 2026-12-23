@@ -47,14 +47,26 @@ sealed class FeedException : Exception { public FeedException(string words):base
 sealed class CalendarFeed {
     public const int Days=7;             // the list: today and the six days after it
     const int Ahead=2*Days;              // read further, so a list that cannot be refreshed still moves on
+    const int Farthest=365;              // how far ahead the next deadline is looked for: then its day and month name one day
     const int MaxText=9000000, MaxLine=65536, MaxItems=20000, MaxSteps=2000000;
-    public readonly List<DueItem> Items=new List<DueItem>();
+    public readonly List<DueItem> Items=new List<DueItem>();   // the days read, then the first deadline after them
     public int RepeatsUnread;            // items that repeat in a way this does not read: only the first date is there
     public int DatesUnread;              // items left out because their date is not one
 
     // The items of the seven days from now, soonest first, and before them what began earlier and still runs.
     public List<DueItem> Week(DateTime now){
         return Items.Where(i=>i.Start<now.Date?!i.Passed(now):i.Start<now.Date.AddDays(Days)).ToList();
+    }
+    // The first deadline after the seven days when nothing in them is still due, or null.
+    DueItem Later(DateTime now){
+        if(Week(now).Any(i=>i.Due && !i.Passed(now)))return null;
+        return Items.FirstOrDefault(i=>i.Due && i.Start>=now.Date.AddDays(Days));
+    }
+    static string Named(DueItem later,DateTime now){return later.Title+", "+later.Start.ToString("dddd",CultureInfo.InvariantCulture)+", "+later.At(now);}
+    // The list's words for it, or "".
+    public string NextDue(DateTime now){
+        var later=Later(now);
+        return later==null?"":"Next due: "+Named(later,now);
     }
     // The home screen's one line. With gaps it is never the whole truth, and says so.
     public string Line(DateTime now){
@@ -64,6 +76,8 @@ sealed class CalendarFeed {
         var next=open.FirstOrDefault(i=>i.Due || due==0);
         string line=due>0?(gaps?"At least ":"")+due+" due this week"+(gaps?" (some items could not be read)":""):
             (gaps?"Some items could not be read. Nothing else is ":"Nothing ")+(next==null?"":"marked ")+"due this week";
+        var later=Later(now);
+        if(later!=null)return line+". Next: "+Named(later,now);
         return next==null?line:line+". Next: "+next.Title+", "+next.At(now);
     }
     // What the list leaves out or cannot show, or "".
@@ -79,6 +93,7 @@ sealed class CalendarFeed {
     class Prop { public string Value; public Dictionary<string,string> With; }
     class Raw {
         public bool Todo;
+        public DueItem Item;   // what it is called, once asked
         public Dictionary<string,Prop> Props=new Dictionary<string,Prop>();
         public List<Prop> Except=new List<Prop>();
         public Prop Get(string name){Prop p;return Props.TryGetValue(name,out p)?p:null;}
@@ -221,13 +236,28 @@ sealed class CalendarFeed {
         return end<=(start.AllDay?at.AddDays(1):at)?(DateTime?)null:end;
     }
     void Fill(List<Raw> raws,DateTime today){
-        var end=today.AddDays(Ahead);
         // One date of a repeating item that was moved or cancelled has an item of its own.
         var moved=new HashSet<string>();
         foreach(var r in raws){
             var from=ReadStamp(r.Get("RECURRENCE-ID"));
             if(from!=null)moved.Add(r.Text("UID")+"\n"+Local(from).Ticks);
         }
+        Take(raws,moved,today,today.AddDays(Ahead),false);
+        var ordered=Items.OrderBy(i=>i.Start.Date).ThenBy(i=>i.AllDay).ThenBy(i=>i.Start).ThenBy(i=>i.Title,StringComparer.OrdinalIgnoreCase).ToList();
+        Items.Clear();Items.AddRange(ordered);
+        // The next deadline is an extra: a calendar it takes too long in keeps its list and names none,
+        // and what is not read that far ahead is no gap in this week.
+        int unread=RepeatsUnread;steps=0;
+        try{
+            var far=Take(raws,moved,today.AddDays(Ahead),today.AddDays(Farthest),true);
+            if(far!=null)Items.Add(far);   // after all the others, so it comes into the week or passes like them
+        }catch(FeedException){}
+        RepeatsUnread=unread;
+    }
+    // Adds what the days from today to end hold to Items; or with next gives the first deadline
+    // that starts in them. Then each one found ends the days that are left to look in.
+    DueItem Take(List<Raw> raws,HashSet<string> moved,DateTime today,DateTime end,bool next){
+        DueItem far=null;
         var seen=new HashSet<string>();
         foreach(var r in raws){
             string status=r.Text("STATUS").Trim().ToUpperInvariant();
@@ -235,24 +265,27 @@ sealed class CalendarFeed {
             var date=r.Get(r.Todo?"DUE":"DTSTART");
             if(date==null && r.Todo)continue;   // a task without a due date
             var start=ReadStamp(date);
-            if(start==null){DatesUnread++;continue;}
+            if(start==null){if(!next)DatesUnread++;continue;}
             var stop=r.Todo?null:ReadStamp(r.Get("DTEND"));
             var span=stop==null || stop.AllDay!=start.AllDay || stop.Wall<=start.Wall?TimeSpan.Zero:stop.Wall-start.Wall;
             if(span>Longest)span=Longest;
-            var item=Describe(r);
+            var item=r.Item??(r.Item=Describe(r));
+            if(next && !item.Due)continue;
             foreach(DateTime wall in Dates(r,start,today-Apart-span,end+Apart)){
                 bool unknown;
                 var at=Local(start,wall,out unknown);
                 DateTime? ends=Ends(start,stop,wall,at,span,item.Due);
-                if(at>=end || (at<(unknown?today.AddDays(-1):today) && !(ends>today)) || Excepted(r,at) ||
-                    ((r.Get("RRULE")??r.Get("RDATE"))!=null && moved.Contains(r.Text("UID")+"\n"+at.Ticks)))continue;
+                var by=next && start.AllDay?at.AddDays(1):at;   // an all-day deadline lasts its day, so one at a time that day is before it
+                if(by>=end || (at<(unknown?today.AddDays(-1):today) && !(ends>today)) || Excepted(r,at) ||
+                    (next && at<today) || ((r.Get("RRULE")??r.Get("RDATE"))!=null && moved.Contains(r.Text("UID")+"\n"+at.Ticks)))continue;
                 // The same item twice, never two that only look alike.
                 if(!seen.Add(r.Text("UID")+"\n"+item.Title+"\n"+item.Course+"\n"+at.Ticks+start.AllDay))continue;
-                Items.Add(new DueItem{Title=item.Title,Course=item.Course,Link=item.Link,Due=item.Due,Start=at,End=ends,AllDay=start.AllDay,ZoneUnknown=unknown});
+                var one=new DueItem{Title=item.Title,Course=item.Course,Link=item.Link,Due=item.Due,Start=at,End=ends,AllDay=start.AllDay,ZoneUnknown=unknown};
+                if(!next){Items.Add(one);continue;}
+                far=one;end=by;
             }
         }
-        var ordered=Items.OrderBy(i=>i.Start.Date).ThenBy(i=>i.AllDay).ThenBy(i=>i.Start).ThenBy(i=>i.Title,StringComparer.OrdinalIgnoreCase).ToList();
-        Items.Clear();Items.AddRange(ordered);
+        return far;
     }
     bool Excepted(Raw r,DateTime at){
         foreach(var p in r.Except)foreach(string one in p.Value.Split(',')){
