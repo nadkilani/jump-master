@@ -580,6 +580,7 @@ partial class Desktop {
     // The approval dialog: a heading, an optional fact line, what is shared, and two
     // buttons that say what they do. The safe one is the default and the bordered one.
     // The first-time dialog for an app (Run) has the app as its heading and no fact line.
+    static string NameOf(params string[] parts){return String.Join(" ",parts.Where(p=>!String.IsNullOrWhiteSpace(p)).Select(p=>p.Trim()).Select(p=>".?!".IndexOf(p[p.Length-1])<0?p+".":p));}
     Window Approval(string task,string facts,string disclosure,string allow,out Button accept){
         var review=new Window{Title="Jump Master",Owner=Floating?bubble:win,ShowInTaskbar=false,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,Width=Theme.DialogWidth,SizeToContent=SizeToContent.Height,
@@ -602,6 +603,8 @@ partial class Desktop {
         var foot=new Border{Child=buttons,BorderThickness=Theme.RuleAbove,Padding=Theme.ApprovalFootPad,Margin=Theme.ActionsRow};
         Ui.Paint(foot,Border.BorderBrushProperty,Token.Line);
         stack.Children.Add(foot);review.Content=stack;
+        // The focus is on the safe button, so a screen reader says the window's name and that button: the name is what is asked.
+        System.Windows.Automation.AutomationProperties.SetName(review,NameOf(task,facts,disclosure));
         review.Loaded+=delegate{cancel.Focus();};
         return review;
     }
