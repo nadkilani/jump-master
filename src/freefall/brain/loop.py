@@ -122,6 +122,9 @@ RETARGET_POLL_S = 0.05
 # submits the field's form or does nothing; it presses no button).
 # "field" and "combobox": the roles the Rust clients (Windows, Linux) report.
 TEXT_ROLES = {"AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "field", "combobox"}
+# What a button is drawn with, and the buttons themselves (_seen).
+CONTENT_ROLES = {"AXStaticText", "AXImage", "AXGroup", "text", "image", "group"}
+BUTTON_ROLES = {"AXButton", "AXMenuItem", "button", "menuitem"}
 
 
 def moves_focus(cmd: Command) -> bool:
@@ -981,7 +984,8 @@ class Brain:
         anything but the planner's own table can tell (gate.assess `seen`).
         Read from the newest table each time: a dialog may have opened since
         the turn began. A page or window is left out: its title says what it
-        is about ("How to delete a file"), not what a click there does."""
+        is about ("How to delete a file"), not what a click there does. Words
+        or a picture inside a button press the button, so that one counts too."""
         v, a = cmd.verb, cmd.args
         if v in ("click", "double") and "x" in a:
             at = (a["x"], a["y"])
@@ -994,6 +998,8 @@ class Brain:
         store, frame = self.gate_elements or self.elements, self.ring.newest()
         table = store.for_frame(frame.width, frame.height) if store is not None and frame is not None else None
         over = [self._hit_in(table, *at, on_top=True), self._hit_in(table, *at)] if at is not None else []
+        if over and over[1] and over[1].get("role") in CONTENT_ROLES:
+            over.append(self._hit_in(table, *at, buttons=True))
         return [el for el in (*over, self.named_target) if el and el.get("role") not in ("document", "window")]
 
     def _asks_now(self, cmd: Command, v: Verdict) -> Verdict:
@@ -1005,9 +1011,9 @@ class Brain:
         return Verdict("confirm", why, v.risk, v.decision_ms, v.backend) if why else v
 
     @staticmethod
-    def _hit_in(table, x: int, y: int, on_top: bool = False) -> dict | None:
+    def _hit_in(table, x: int, y: int, on_top: bool = False, buttons: bool = False) -> dict | None:
         """`on_top`: only what an open menu or dialog holds, which covers the
-        smaller things under it."""
+        smaller things under it. `buttons`: only buttons and menu items."""
         if table is None:
             return None
         hits = [
@@ -1016,6 +1022,7 @@ class Brain:
             if el["x"] <= x < el["x"] + el["w"]
             and el["y"] <= y < el["y"] + el["h"]
             and (not on_top or el.get("layer"))
+            and (not buttons or el.get("role") in BUTTON_ROLES)
         ]
         return min(hits, key=lambda h: (h[0], h[1]))[2] if hits else None
 
