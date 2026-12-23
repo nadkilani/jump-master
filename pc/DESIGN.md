@@ -253,6 +253,10 @@ The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
 
+**23 December 2026. Sorting files.** Picked: the app moves the files itself, after a window that lists each one
+under the folder it would go into, with one Undo. Rejected: letting the model drag them in Explorer, which is slow,
+costs money and cannot be taken back. Names stay as they are. Not seen on a real PC yet.
+
 **22 December 2026. Due this week on the home screen.** Picked: with a calendar link saved, one
 quiet line under the task field, in the place of the second example, so the window keeps its
 height; with no link, nothing. When something on the calendar could not be read, the line says

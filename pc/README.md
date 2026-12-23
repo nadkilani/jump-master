@@ -142,6 +142,16 @@ Jump Master can list what is due in the next seven days, read from the calendar 
 - The https link of another calendar, such as the secret iCal address in Google Calendar, works too. Times are read with the time zones the calendar describes. A time in a zone that neither it nor your PC describes is shown as written and marked **time zone not known**.
 - A link to an address inside a private network is not read, and neither is one that only works through a proxy.
 
+## Sort files into folders
+
+Type `sort my Downloads into folders`, `clean up my desktop` or `sort my photos by year` on the home screen. Jump Master shows every file and the folder it would go into. Nothing moves until you press **Move**, and **Undo** puts the files back until you close that window or quit Jump Master.
+
+- It works without a model or a key, and nothing leaves your PC. Only names, sizes and dates are used, and for photos by year or month the day the photo was taken.
+- It sorts by type, year or month, in Downloads, Desktop, Documents, Pictures, Screenshots or Videos. Leave out a group by clearing its box.
+- Only the files directly in that folder are moved, each into a folder inside it. Folders, shortcuts, hidden files, unfinished downloads and types it does not know stay where they are. So do files that belong together, such as a photo and the edits saved beside it, or a program and its parts.
+- Nothing is deleted or replaced. A file whose name is taken there gets a number, and one that is open or has changed since stays, with the reason.
+- A folder that holds a code project is left alone, and so are the pictures beside a LaTeX, video or design file that may use them. A program that remembers where a file was, such as a list of recent documents, will not find it at the old place.
+
 ## Marks and pinned answers
 
 - In Guide, with pointers on in Settings, a vision model can circle a control, draw a box around an area or number the steps on the app you shared. Marks sit over that app only, follow it when it moves or its display scaling changes, hide while another app is in front and go when it changes size or closes. They never take a click: the app underneath works as usual. Jump Master hides them over a password field.

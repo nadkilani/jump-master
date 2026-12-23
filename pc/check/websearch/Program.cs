@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
 
 // Scripted cases for the web search offered from the task box (pc/features/WebSearchRules.cs).
 // C# 5, like the app. Prints one line per failure, and "web search: N checks passed" when all pass.
@@ -116,8 +118,91 @@ static class Program {
         foreach(var fine in new[]{"Find the price per night for 12 to 15 February 2026. Top amenities too, e.g. a pool.","Under $1,200.50 a night, 4.5 stars, 7 p.m. or later","Find the fare. Compare it, St. Louis to N.Y.","Note: cost/night and Wi-Fi 6 at 2.4 GHz"})
             Expect(safe("hotel in Lisbon",fine,"rating","Hotel St. Regis")=="Hotel St. Regis","a plain plan is refused: "+fine);
     }
+    // ---- "sort my Downloads into folders" (TidyRules.cs)
+    static void Tidy(){
+        foreach(var row in new[]{
+            "Sort my Downloads into folders|Downloads||Type","organize my downloads folder|Downloads||Type","Please tidy up my desktop.|Desktop||Type","clean up my Desktop|Desktop||Type",
+            "sort my downloads by file type|Downloads||Type","organise everything on my desktop into folders|Desktop||Type","sort the PDFs in my Downloads folder into folders|Downloads|PDFs|Type",
+            "sort my photos by year|Pictures|Pictures|Year","Organize my pictures by month into folders|Pictures|Pictures|Month","sort my photos into folders|Pictures|Pictures|Year","sort my pictures folder|Pictures||Year",
+            "sort my screenshots into folders|Screenshots|Screenshots|Month","sort my videos by year|Videos|Videos|Year","tidy my documents folder by kind|Documents||Type","sort my documents into folders|Documents||Type",
+            "sort my downloads into folders by date|Downloads||Month"}){
+            var want=row.Split('|');var got=TidyRules.Match(want[0]);
+            Expect(got!=null && got.Place==want[1] && got.Kind==want[2] && got.By.ToString()==want[3],"\""+want[0]+"\" is "+(got==null?"nothing":got.Place+" "+got.Kind+" "+got.By));
+        }
+        foreach(var s in new[]{"sort my files","sort my photos","sort downloads by type","group my downloads by type","sort the desktop by type","sort the photos by year","group photos by month","sort the files in Downloads by type","sort my PDFs into folders","sort my downloads by date","sort by price","sort the table by year","sort my inbox into folders","clean up this document","organize my notes",
+            "sort my downloads and delete the old ones","open the Downloads folder","delete my downloads","organize my documents","sort my Downloads into folders, then email them to Sam","group the rows by month",""})
+            Expect(TidyRules.Match(s)==null,"taken as sorting files: \""+s+"\"");
+        var now=new DateTime(2026,12,23,12,0,0);
+        foreach(var row in new[]{"IMG_20240512_101500.jpg|2024-05-12","Screenshot 2023-01-31 at 9.png|2023-01-31","PXL_20240229101500123.jpg|","20240512101500.mp4|2024-05-12","Invoice 20271301.pdf|","20230230.jpg|","IMG_20270512.jpg|","1202405129.jpg|","2024-05_12.jpg|","photo.jpg|"}){
+            var day=TidyRules.DateIn(row.Split('|')[0],now);
+            Expect((day==null?"":day.Value.ToString("yyyy-MM-dd"))==row.Split('|')[1],"the date in "+row+" is "+day);
+        }
+
+        string root=Path.Combine(Path.GetTempPath(),"jm-tidy-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root,"PDFs"));
+        try{
+            Func<string,string> at=n=>Path.Combine(root,n);
+            foreach(var n in new[]{"a.pdf","b.PDF","c.docx","gone.docx","grown.docx","taken.docx","photo.jpg","IMG_20240512.jpg","notes.xyz","half.zip.crdownload","~$c.docx",".hidden","app.lnk"})File.WriteAllText(at(n),"me: "+n);
+            File.WriteAllText(at("PDFs/a.pdf"),"the other one");
+            File.SetLastWriteTime(at("photo.jpg"),new DateTime(2019,3,4));
+            var plan=TidyRules.Plan(TidyRules.Match("sort my downloads into folders"),root,now,p=>null);
+            Expect(plan.Files.Count==8 && plan.Left==5 && Directory.GetFiles(root).Length==13,"the plan has "+plan.Files.Count+" files and leaves "+plan.Left);
+            Expect(plan.Files.Single(f=>f.Name=="a.pdf").As=="a (2).pdf" && plan.Files.Single(f=>f.Name=="b.PDF").Folder=="PDFs","a name that is taken there");
+            File.Delete(at("gone.docx"));File.AppendAllText(at("grown.docx"),"more");
+            Directory.CreateDirectory(at("Word and text"));File.WriteAllText(at("Word and text/taken.docx"),"newer");
+            TidyRules.Move(plan,new[]{"PDFs","Word and text"});
+            Expect(File.ReadAllText(at("PDFs/a.pdf"))=="the other one" && File.ReadAllText(at("PDFs/a (2).pdf"))=="me: a.pdf" && File.Exists(at("PDFs/b.PDF")) && File.Exists(at("Word and text/c.docx")),"what was chosen did not move, or over another file");
+            Expect(File.Exists(at("grown.docx")) && File.ReadAllText(at("Word and text/taken.docx"))=="newer" && File.Exists(at("taken.docx")) && File.Exists(at("photo.jpg")) && !Directory.Exists(at("Pictures")),"something moved that should stay");
+            string said=TidyRules.Done(plan,3,false);
+            Expect(said.StartsWith("Moved 3 files. gone.docx is not there any more. grown.docx has changed since. taken.docx "),said);
+            File.WriteAllText(at("b.PDF"),"new here");
+            TidyRules.Undo(plan);
+            Expect(!TidyRules.Done(plan,2,true).Contains("docx"),"undo speaks of files that never moved: "+TidyRules.Done(plan,2,true));
+            Expect(File.ReadAllText(at("a.pdf"))=="me: a.pdf" && File.Exists(at("c.docx")) && File.ReadAllText(at("b.PDF"))=="new here" && File.ReadAllText(at("PDFs/b.PDF"))=="me: b.PDF","undo lost a file or wrote over one");
+            Expect(Directory.Exists(at("PDFs")) && File.ReadAllText(at("PDFs/a.pdf"))=="the other one","undo took a folder it had not made");
+
+            // Files that belong together, and types that are not known, stay in every order.
+            string kit=at("kit");Directory.CreateDirectory(kit);
+            Func<string,string[],string> goes=(words,names)=>{
+                foreach(var old in Directory.GetFiles(kit))File.Delete(old);
+                foreach(var n in names)File.WriteAllText(Path.Combine(kit,n),n);
+                var p=TidyRules.Plan(TidyRules.Match(words),kit,now,x=>null);
+                Expect(p.Files.Count+p.Left==names.Length,"files are missing from the count: "+words);
+                return String.Join(",",p.Files.Select(f=>f.Name));
+            };
+            foreach(var words in new[]{"sort my downloads into folders","sort my downloads by year","sort my downloads into folders by date"}){
+                string got=goes(words,new[]{"app.exe","app.dll","setup.exe","arch.zip","arch.z01","IMG_1.HEIC","IMG_1.AAE","p.jpg","p.jpg.xmp","v1.2 plan.pdf","v1.3 plan.docx","clip.mp4","clip.srt","CMakeLists.txt","server.key","data.json","ok.pdf"});
+                Expect(got=="ok.pdf,v1.2 plan.pdf,v1.3 plan.docx",words+" takes apart what belongs together: "+got);
+                got=goes(words,new[]{"paper.tex","fig1.png","notes.docx"});
+                Expect(got=="notes.docx",words+" takes the pictures of a paper: "+got);
+            }
+            Expect(goes("sort my downloads by year",new[]{"a.pdf","a.docx"})=="a.docx,a.pdf" && goes("sort my downloads into folders",new[]{"a.pdf","a.docx","b.exe"})=="b.exe","one name, two types");
+            var linked=TidyRules.Linked;
+            foreach(var old in Directory.GetFiles(kit))File.Delete(old);
+            File.WriteAllText(Path.Combine(kit,"a.pdf"),"a");
+            var later=TidyRules.Plan(TidyRules.Match("sort my downloads into folders"),kit,now,x=>null);
+            Directory.CreateDirectory(Path.Combine(kit,"PDFs"));
+            try{
+                TidyRules.Linked=x=>x.EndsWith("PDFs");
+                Expect(TidyRules.Plan(TidyRules.Match("sort my downloads into folders"),kit,now,x=>null).Files.Count==0,"a folder that is a link is a target");
+                TidyRules.Move(later,new[]{"PDFs"});
+                Expect(File.Exists(Path.Combine(kit,"a.pdf")) && TidyRules.Done(later,0,false).Contains("leads somewhere else"),"a file went through a link");
+            }finally{TidyRules.Linked=linked;}
+            Directory.Delete(kit,true);
+
+            var years=TidyRules.Plan(TidyRules.Match("sort my photos by year"),root,now,p=>p.EndsWith("photo.jpg")?new DateTime(2018,7,1):(DateTime?)null);
+            Expect(String.Join(",",years.Files.Select(f=>f.Name+">"+f.Folder))=="IMG_20240512.jpg>2024,photo.jpg>2018","photos by year: "+String.Join(",",years.Files.Select(f=>f.Name+">"+f.Folder)));
+            TidyRules.Move(years,new[]{"2018","2024"});
+            Expect(File.Exists(at("2024/IMG_20240512.jpg")) && File.Exists(at("2018/photo.jpg")),"photos did not move");
+            TidyRules.Undo(years);
+            Expect(File.Exists(at("photo.jpg")) && !Directory.Exists(at("2018")) && !Directory.Exists(at("2024")),"undo left empty folders");
+            Expect(!TidyRules.Project(root),"a plain folder is taken for a project");
+            File.WriteAllText(at("package.json"),"{}");
+            Expect(TidyRules.Project(root),"a project is not seen");
+        }finally{Directory.Delete(root,true);}
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();
+        Searches();Tasks();Words();Plans();Tidy();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }
