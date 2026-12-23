@@ -141,13 +141,6 @@ def decider_key(ctx):
     ctx.state.setdefault("brain_keys", {})[DEFAULT_KEY_ENVS[vendor][0]] = key.strip()
 
 
-def checks_elsewhere(req):
-    """Whether a typed task sends text or images to a second model or a pointer server too."""
-    spec = req.get("decider")
-    default = spec is None and req.get("vendor") not in ("fake", "controls") and carried_key(req, "openai") is not None
-    return default or spec not in (None, "local") or bool(req.get("pointer_url") and req.get("app"))
-
-
 def receivers(req):
     """Hosts that receive task text or app images for this request besides the
     task's own model: the decision model and the pointer server. For tests and

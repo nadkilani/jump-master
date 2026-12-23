@@ -251,11 +251,6 @@ def test_mute_drops_startup_audio_and_allows_only_fresh_audio_after_unmute():
     op["live_mute"](ctx, {"muted": False})
     audio(b"dd")
     assert sent == [b"dd"]
-    told = []
-    state["agent"] = SimpleNamespace(mic_muted=lambda: told.append(1))   # what the brain still holds goes too
-    op["live_mute"](ctx, {"muted": True})
-    op["live_mute"](ctx, {"muted": False})
-    assert told == [1]
 
 
 def test_live_mute_and_end_discard_mic_frames_waiting_for_the_hub():

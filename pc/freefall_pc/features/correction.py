@@ -328,8 +328,7 @@ def correct(ctx, msg):
     elif q["waiting"] or q["open"]:
         _refuse(ctx, token, "Jump Master is waiting for your answer. Send it as the answer.")
     elif review._pending:
-        _refuse(ctx, token, "Jump Master is about to ask you about a step. Answer that first."
-                if review._unseen else "Answer the review first.")
+        _refuse(ctx, token, "Answer the review first.")
     else:
         _freeze(ctx, token, text)
 

@@ -11,7 +11,7 @@ partial class Desktop {
         Ui.Role(PauseTask,Ui.RoleSecondary);
         On("completed",e=>{completed=(e.Text+"\n"+completed);completed=completed.Substring(0,Math.Min(750,completed.Length));});
         On("paused",e=>{if(liveOn)return;paused=true;StopWorker();});   // Live goes on; Mute and Stop are its controls
-        On("review",e=>ReviewAction(runScope,e.Text,(string)e.Data["id"],(System.Collections.IList)e.Data["region"],ReviewDestination(e.Data),ReviewMismatch(e.Data)?DeskRules.Mismatch:null));
+        On("review",e=>ReviewAction(runScope,e.Text,(string)e.Data["id"],(System.Collections.IList)e.Data["region"],ReviewDestination(e.Data)));
         On("dismiss",e=>{if(challenge==(string)e.Data["id"])DismissReview();});
         PauseTask.Click+=delegate{PauseOrResume();};
     }
@@ -76,8 +76,6 @@ partial class Desktop {
         if(step.Length==0)return "Allow this step?";
         return Char.ToUpperInvariant(step[0])+step.Substring(1)+"?";
     }
-    const string ReviewMore="There is more above. Scroll to read it.";
-    static bool ReviewHides(ScrollViewer v){return v.VerticalOffset<v.ScrollableHeight-1;}
     void DismissReview(){
         var w=actionReview;
         actionReview=null;challenge=null;reviewing=false;
@@ -90,7 +88,7 @@ partial class Desktop {
         // One control line on the worker's own stdin pipe: {"op":"review","id":...,"approve":...}.
         if(!Send("review",new Dictionary<string,object>{{"id",id},{"approve",allow}}))Stop();
     }
-    void ReviewAction(string scope,string description,string id,System.Collections.IList region,string destination=null,string mismatch=null){
+    void ReviewAction(string scope,string description,string id,System.Collections.IList region,string destination=null){
         if(actionReview!=null){Stop();return;}
         Silence();ClearMark();reviewing=true;challenge=id;
         // In Drive and Live the review never takes focus from the app being driven (features/Live.cs):
@@ -110,21 +108,7 @@ partial class Desktop {
             SetWindowDisplayAffinity(hw,0x11);
             if(!takesFocus)SetWindowLong(hw,-20,GetWindowLong(hw,-20)|0x08000000);
         };
-        // Never taller than the screen. The text scrolls when it must; where the step goes and the buttons do not,
-        // so the choice is never in view without them, and a line there says when there is more to read.
-        w.MaxHeight=SystemParameters.WorkArea.Height;
-        var page=new Grid{Margin=Theme.WindowPad};
-        page.RowDefinitions.Add(new RowDefinition());page.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        var stack=new StackPanel();var foot=new StackPanel();
-        var body=new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false};
-        Grid.SetRow(foot,1);page.Children.Add(body);page.Children.Add(foot);
-        var more=Ui.Note(ReviewMore);
-        more.Visibility=Visibility.Collapsed;foot.Children.Add(more);
-        // The screen may show something else than was asked for (match_check.py): said first, before the question.
-        if(mismatch!=null){
-            var wrong=Ui.Text(mismatch,Theme.BodyStrong,Token.Ink);wrong.TextWrapping=TextWrapping.Wrap;wrong.TextTrimming=TextTrimming.None;wrong.Margin=Theme.Below;
-            stack.Children.Add(wrong);
-        }
+        var stack=new StackPanel{Margin=Theme.WindowPad};
         string details;
         var heading=Ui.Text(ReviewQuestion(description,out details),Theme.SayLarge,Token.Ink);
         heading.TextWrapping=TextWrapping.Wrap;heading.TextTrimming=TextTrimming.None;
@@ -133,28 +117,13 @@ partial class Desktop {
         var where=Ui.FactLine(scope);where.TextTrimming=TextTrimming.None;where.Margin=Theme.NoteGap;
         stack.Children.Add(where);
         if(!String.IsNullOrEmpty(destination)){
-            var to=Ui.Text(destination,Theme.BodyStrong,Token.Ink);to.TextWrapping=TextWrapping.Wrap;to.TextTrimming=TextTrimming.None;to.Margin=Theme.Above;
-            foot.Children.Add(to);
+            var to=Ui.Text(destination,Theme.BodyStrong,Token.Ink);to.TextWrapping=TextWrapping.Wrap;to.TextTrimming=TextTrimming.None;to.Margin=Theme.NoteGap;
+            stack.Children.Add(to);
         }
         var what=Ui.Text(details,Theme.Say,Token.Ink);what.TextWrapping=TextWrapping.Wrap;what.TextTrimming=TextTrimming.None;
-        var box=new ScrollViewer{MaxHeight=Theme.ReviewMax,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=what,Margin=Theme.Above,
-            Visibility=Show(details.Length>0)};
-        stack.Children.Add(box);
-        Action fit=delegate{
-            // One thing scrolls: the fields in their box, or all of the text when it does not fit the screen.
-            if(body.ScrollableHeight>0)box.MaxHeight=Double.PositiveInfinity;
-            // Once shown the line keeps its room, so the buttons never move under a press.
-            if(ReviewHides(body) || ReviewHides(box))more.Visibility=Visibility.Visible;
-            else if(more.Visibility==Visibility.Visible)more.Visibility=Visibility.Hidden;
-        };
-        body.ScrollChanged+=delegate{fit();};   // the box's own reach it too
-        box.PreviewMouseWheel+=(s,e)=>{
-            if(e.Delta<0?ReviewHides(box):box.VerticalOffset>0)return;
-            e.Handled=true;
-            body.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice,e.Timestamp,e.Delta){RoutedEvent=UIElement.MouseWheelEvent});
-        };
-        var note=Ui.Text("Check the destination and contents in the app. If you do nothing, this is declined in "+ReviewSeconds+" seconds."+
-            (lentTo!=null && !takesFocus?" Answer with the mouse: the keyboard stays with the app.":""),Theme.Body,Token.InkSoft);
+        stack.Children.Add(new ScrollViewer{MaxHeight=Theme.ReviewMax,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=what,Margin=Theme.Above,
+            Visibility=Show(details.Length>0)});
+        var note=Ui.Text("Check the destination and contents in the app. If you do nothing, this is declined in "+ReviewSeconds+" seconds.",Theme.Body,Token.InkSoft);
         note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=Theme.Above;
         stack.Children.Add(note);
         var why=Ui.Note("");why.Visibility=Visibility.Collapsed;stack.Children.Add(why);
@@ -163,20 +132,13 @@ partial class Desktop {
         var no=Ui.Secondary("Decline","Decline",delegate{Decide(false);});no.Margin=Theme.After;no.IsDefault=true;   // Enter declines unless the person moved to Allow once
         var yes=Ui.Primary("Allow once","Allow once",delegate{Decide(true);});
         buttons.Children.Add(stop);buttons.Children.Add(no);buttons.Children.Add(yes);
-        foot.Children.Add(buttons);w.Content=page;
+        stack.Children.Add(buttons);w.Content=stack;
         w.Loaded+=delegate{
             if(takesFocus)no.Focus();
-            fit();w.UpdateLayout();   // the line has its room before the window has its place
             // Beside the app, or beside Jump Master's own window when it cannot be (pc/features/ReviewFallback.cs).
             PlaceReview(w,region,why,scope);
         };
-        w.PreviewKeyDown+=(s,e)=>{
-            if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;Decide(false);}
-            // The text moves and the focus stays on Decline.
-            var text=body.ScrollableHeight>0?body:box;
-            if(e.Key==System.Windows.Input.Key.PageDown){e.Handled=true;text.PageDown();}
-            else if(e.Key==System.Windows.Input.Key.PageUp){e.Handled=true;text.PageUp();}
-        };
+        w.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;Decide(false);}};
         w.Closed+=delegate{if(actionReview==w){actionReview=null;Decide(false);}};
         w.Show();
     }
