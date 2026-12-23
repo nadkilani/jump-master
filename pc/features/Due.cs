@@ -95,9 +95,9 @@ partial class Desktop {
     }
     Window DueWindow(){
         if(dueWindow!=null)dueWindow.Close();
-        var view=dueWindow=new Window{Title="Due this week",Width=Theme.PageWidth,Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
-            MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);
+        var view=dueWindow=new Window{Title="Due this week",Width=Theme.PageWidth,
+            MinWidth=Theme.PracticeWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
+        DeskStyle(view);FitPage(view);
         // No screen capture holds the list either, as with the companion.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Content=DueView();
@@ -186,6 +186,7 @@ partial class Desktop {
             var next=DueText(Theme.Body);next.Text=list.NextDue(now);next.Margin=Theme.NoteGap;dueRows.Children.Add(next);
         }
         if(list.Gaps()!="")dueRows.Children.Add(Ui.Note(list.Gaps()));
+        FitMore(dueWindow);
     }
     FrameworkElement DueRow(DueItem item,DateTime now){
         var row=new DockPanel();

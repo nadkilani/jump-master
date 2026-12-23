@@ -29,9 +29,9 @@ partial class Desktop {
     }
     void OpenExamples(){
         if(exampleWindow!=null){exampleWindow.Activate();return;}
-        var view=exampleWindow=new Window{Title="What you can ask",Width=Theme.PageWidth,Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
-            MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);
+        var view=exampleWindow=new Window{Title="What you can ask",Width=Theme.PageWidth,
+            MinWidth=Theme.PracticeWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
+        DeskStyle(view);FitPage(view);
         view.Closed+=delegate{if(exampleWindow==view)exampleWindow=null;};
         var pane=new DockPanel{Margin=Theme.WindowPad};
         var head=new StackPanel();DeskDock(pane,head,Theme.Below);

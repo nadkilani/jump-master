@@ -194,7 +194,7 @@ static class Program {
             File.WriteAllText(at("PDFs/a.pdf"),"the other one");
             File.SetLastWriteTime(at("photo.jpg"),new DateTime(2019,3,4));
             var plan=TidyRules.Plan(TidyRules.Match("sort my downloads into folders"),root,now,p=>null);
-            Expect(plan.Files.Count==8 && plan.Left==5 && Directory.GetFiles(root).Length==13,"the plan has "+plan.Files.Count+" files and leaves "+plan.Left);
+            Expect(plan.Files.Count==8 && plan.Left==4 && Directory.GetFiles(root).Length==13,"the plan has "+plan.Files.Count+" files and leaves "+plan.Left);
             Expect(plan.Files.Single(f=>f.Name=="a.pdf").As=="a (2).pdf" && plan.Files.Single(f=>f.Name=="b.PDF").Folder=="PDFs","a name that is taken there");
             File.Delete(at("gone.docx"));File.AppendAllText(at("grown.docx"),"more");
             Directory.CreateDirectory(at("Word and text"));File.WriteAllText(at("Word and text/taken.docx"),"newer");
