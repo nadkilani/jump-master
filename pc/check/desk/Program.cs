@@ -585,6 +585,20 @@ static class Program {
                 var formats=looks.GetElementsByTagName("cellXfs")[0];
                 Expect(formats.ChildNodes.Count==Int32.Parse(formats.Attributes["count"].Value) && formats.ChildNodes[6].Attributes["numFmtId"].Value=="165" && inside("styles.xml").Contains("numFmtId=\"165\" formatCode=\"&quot;\u00a3&quot;#,##0.00\""),"the pound style is not the one the cell names");
             }
+            // Receipts (features/Receipts.cs): below the table one formula for each currency.
+            string spent=Path.Combine(folder,"spent.xlsx");
+            DeskFiles.SaveTable(spent,"Receipts","",new[]{new[]{"Date","Paid to","For","Amount","Currency","File"},new[]{"2026-12-01","A","hotel","312.40","EUR","a.pdf"},new[]{"2026-12-02","=1+1","taxi","","USD","b.pdf"},new[]{"2026-12-03","C","meal","0.10","EUR","c.pdf"}},new[]{"Note"},when,new[]{"EUR","USD"});
+            using(var file=System.IO.Packaging.Package.Open(spent,FileMode.Open,FileAccess.Read))
+            using(var s=new StreamReader(file.GetPart(new Uri("/xl/worksheets/sheet1.xml",UriKind.Relative)).GetStream())){
+                string xml=s.ReadToEnd();new System.Xml.XmlDocument{XmlResolver=null}.LoadXml(xml);
+                Expect(xml.Contains("<c r=\"D6\" s=\"8\"><f>SUMIF($E$2:$E$4,E6,$D$2:$D$4)</f><v>312.5</v></c>") && xml.Contains("<c r=\"D7\" s=\"8\"><f>SUMIF($E$2:$E$4,E7,$D$2:$D$4)</f><v>0</v></c>") && xml.Contains("<autoFilter ref=\"A1:F4\"/>") && xml.Contains(">=1+1</t>"),"the sums of the receipts: "+xml);
+            }
+            DeskFiles.SaveTable(spent+"3.xlsx","Receipts","",new[]{new[]{"Date","Paid to","For","Amount","Currency","File"},new[]{"","A","fuel","1.2340","KWD","a.pdf"},new[]{"","B","fuel","2.3450","KWD","b.pdf"}},new[]{"Note"},when,new[]{"KWD"});
+            using(var file=System.IO.Packaging.Package.Open(spent+"3.xlsx",FileMode.Open,FileAccess.Read))
+            using(var s=new StreamReader(file.GetPart(new Uri("/xl/worksheets/sheet1.xml",UriKind.Relative)).GetStream())){
+                string xml=s.ReadToEnd();
+                Expect(xml.Contains("<c r=\"D5\" s=\"4\"><f>SUMIF($E$2:$E$3,E5,$D$2:$D$3)</f><v>3.579</v></c>"),"a sum with three decimals: "+xml);
+            }
             // The facts end above where the source starts, however long its address is.
             var crowded=new DeskSheet.Table{Columns=new[]{"Price","Free plan","Founded","Seats","Support","Storage","Trial","Contract"}};
             string full=String.Join("; ",crowded.Columns.Select(c=>c+": "+String.Join(" ",Enumerable.Repeat("a long answer about "+c.ToLowerInvariant(),9))));

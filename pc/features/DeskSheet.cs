@@ -227,8 +227,8 @@ static class DeskSheet {
 }
 
 // The table as files: an .xlsx workbook and a .pptx presentation, written here with no
-// Office on the PC. No formulas, macros or pictures enter either file, and one kind of link:
-// a source's web address in the workbook.
+// Office on the PC. No macros or pictures enter either file, no formula but the sums below
+// receipts (Grid, `sums`), and one kind of link: a source's web address in the workbook.
 static class DeskFiles {
     const string Rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const string SheetMain="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -349,7 +349,7 @@ static class DeskFiles {
         return text==to?to:null;
     }
     // links: the address each row opens, in the column linked.
-    static string Grid(IList<string[]> rows,bool table,int linked=-1,IList<string> links=null,bool numbers=false){
+    static string Grid(IList<string[]> rows,bool table,int linked=-1,IList<string> links=null,bool numbers=false,string[] sums=null){
         int wide=rows.Max(r=>r.Length);
         var xml=new StringBuilder(Head+"<worksheet xmlns=\""+SheetMain+"\" xmlns:r=\""+Rel+"\">");
         if(table)xml.Append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>");
@@ -367,6 +367,16 @@ static class DeskFiles {
                 xml.Append(value!=null?NumberCell(c,r+1,value.Value,sign,rows[r][c]):Cell(c,r+1,rows[r][c],c==linked && links[r]!=null?3:table?(r==0?1:2):(c==0?1:2)));
             }
             xml.Append("</row>");
+        }
+        // Below the table, one line apart: what the amounts of each currency come to, as a formula, so that it stays
+        // right when the person puts an amount right. The amounts are in column D and the currencies in E (Receipts.cs).
+        for(int s=0;sums!=null && s<sums.Length;s++){
+            int at=rows.Count+2+s;string sign,range="$2:$",last=rows.Count.ToString();
+            var values=rows.Skip(1).Where(r=>r[4]==sums[s]).Select(r=>Value(r[3],out sign)??0).ToArray();
+            double sum=values.Sum();
+            string style=values.All(v=>Math.Abs(v-Math.Round(v,2))<1e-9)?"8":"4";   // 4: with as many decimals as it has
+            xml.Append("<row r=\""+at+"\">"+Cell(2,at,"Total",2)+"<c r=\"D"+at+"\" s=\""+style+"\"><f>SUMIF($E"+range+"E$"+last+",E"+at+",$D"+range+"D$"+last+")</f><v>"+
+                Math.Round(sum,4).ToString("R",CultureInfo.InvariantCulture)+"</v></c>"+Cell(4,at,sums[s],2)+"</row>");
         }
         xml.Append("</sheetData>");
         if(table && rows.Count>1)xml.Append("<autoFilter ref=\"A1:"+Column(wide-1)+rows.Count+"\"/>");
@@ -398,17 +408,17 @@ static class DeskFiles {
         SaveBook(path,"Comparison",rows,about,false,source,links);
     }
     // A table read from one screen, header first (pc/features/ScreenTable.cs). Its numbers are numbers.
-    public static void SaveTable(string path,string task,string from,IList<string[]> rows,IEnumerable<string> notes,DateTime when){
+    public static void SaveTable(string path,string task,string from,IList<string[]> rows,IEnumerable<string> notes,DateTime when,string[] sums=null){
         var about=new List<string[]>{new[]{"Task",task??""},new[]{"Made",when.ToString("yyyy-MM-dd HH:mm")},new[]{"From",from??""},new[]{"By","Jump Master"}};
         about.AddRange(notes.Select((line,i)=>new[]{i==0?"Note":"",line}));
-        SaveBook(path,"Table",rows,about,true);
+        SaveBook(path,"Table",rows,about,true,-1,null,sums);
     }
-    static void SaveBook(string path,string name,IList<string[]> rows,IList<string[]> about,bool numbers,int source=-1,IList<string> links=null){
+    static void SaveBook(string path,string name,IList<string[]> rows,IList<string[]> about,bool numbers,int source=-1,IList<string> links=null,string[] sums=null){
         Write(path,delegate(Package file){
             var book=Add(file,"/xl/workbook.xml",SheetType+"sheet.main+xml",Head+"<workbook xmlns=\""+SheetMain+"\" xmlns:r=\""+Rel+"\">"+
                 "<bookViews><workbookView/></bookViews><sheets><sheet name=\""+name+"\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"About\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
             file.CreateRelationship(book,TargetMode.Internal,Rel+"/officeDocument","rId1");
-            var sheet=Add(file,"/xl/worksheets/sheet1.xml",SheetType+"worksheet+xml",Grid(rows,true,source,links,numbers));
+            var sheet=Add(file,"/xl/worksheets/sheet1.xml",SheetType+"worksheet+xml",Grid(rows,true,source,links,numbers,sums));
             Link(file,book,sheet,"worksheet","rId1");
             if(links!=null)for(int r=0;r<links.Count;r++)if(links[r]!=null)file.GetPart(sheet).CreateRelationship(new Uri(links[r]),TargetMode.External,Rel+"/hyperlink","rId"+(r+1));
             Link(file,book,Add(file,"/xl/worksheets/sheet2.xml",SheetType+"worksheet+xml",Grid(about,false)),"worksheet","rId2");
