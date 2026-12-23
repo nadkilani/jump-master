@@ -2,10 +2,13 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 
 // Where the review of one sensitive action (issue 1, Session.cs ReviewAction) appears.
 // Beside the shared app when the worker sent its screen region and the app is on the
@@ -97,6 +100,7 @@ partial class Desktop {
             if(t.Text.StartsWith("Fixture is minimized") && t.IsVisible)why=true;
         }
         if(!destination)throw new Exception("The destination is not its own line");
+        if(texts.Any(t=>t.Text==ReviewMore && t.Visibility!=Visibility.Collapsed))throw new Exception("A short review says that there is more to read");
         if(!why)throw new Exception("The fallback does not say why it is not beside the app");
         int filled=0;
         foreach(var b in FindAll<Button>(actionReview))if(b.IsVisible && Ui.Filled(b))filled++;
@@ -105,5 +109,45 @@ partial class Desktop {
         if(reviewing || challenge!=null || actionReview!=null)throw new Exception("Fallback review did not close.");
         var data=new Dictionary<string,object>{{"destination",null}};
         if(ReviewDestination(data)!=null || ReviewDestination(null)!=null)throw new Exception("Bad destination");
+        await CheckReviewFits("a long step",new String('W',2000));
+        await CheckReviewFits("many fields","send");
+    }
+    // The most a review can hold: the window stays on the screen, and the choice, where the step goes and the line
+    // that there is more to read stay in it. Page Down and the wheel move the text to its end.
+    async Task CheckReviewFits(string name,string label){
+        ReviewAction("Fixture","press #2 (button \""+label+"\")\n\nVisible fields\n"+String.Join("\n",Enumerable.Repeat("Name: "+new String('W',60),40)),
+            "fits",null,"To · sam@example.test");
+        await Settle();
+        var w=actionReview;var page=(Grid)w.Content;
+        var body=(ScrollViewer)page.Children[0];
+        var box=((StackPanel)body.Content).Children.OfType<ScrollViewer>().Single();
+        var more=FindAll<TextBlock>(w).Single(t=>t.Text==ReviewMore);
+        Action<string> inside=when=>{
+            var held=FindAll<Button>(w).Where(b=>b.IsVisible).Cast<FrameworkElement>()
+                .Concat(FindAll<TextBlock>(w).Where(t=>t.Text=="To · sam@example.test" || t==more && t.IsVisible)).ToList();
+            var ends=held.Select(b=>b.TransformToAncestor(page).TransformBounds(new Rect(b.RenderSize))).ToList();
+            if(held.Count!=(more.IsVisible?5:4) || w.ActualHeight>SystemParameters.WorkArea.Height+1 ||
+               ends.Any(r=>r.Top<0 || r.Bottom>page.ActualHeight+1 || r.Top<body.ActualHeight-1))
+                throw new Exception("A review with "+name+", "+when+": its buttons or destination are out of view, or it is taller than the screen: "+
+                    w.ActualHeight+" of "+SystemParameters.WorkArea.Height+"; "+String.Join(" ",ends));
+        };
+        inside("as it opens");
+        if(!more.IsVisible)throw new Exception("A review with "+name+" does not say that there is more to read");
+        double tall=w.ActualHeight;
+        // The wheel over the fields moves whichever of the two can move.
+        box.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice,0,-120){RoutedEvent=UIElement.PreviewMouseWheelEvent});
+        if(body.ScrollableHeight==0)box.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice,0,-120){RoutedEvent=UIElement.MouseWheelEvent});
+        await Settle();
+        if(body.VerticalOffset+box.VerticalOffset<=0)throw new Exception("A review with "+name+": the wheel over the fields moves nothing");
+        for(int i=0;i<200 && more.IsVisible;i++){
+            w.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(w),0,Key.PageDown){RoutedEvent=UIElement.PreviewKeyDownEvent});
+            await Settle();
+        }
+        if(more.IsVisible || ReviewHides(body) || ReviewHides(box))throw new Exception("A review with "+name+": paging down does not reach the end");
+        inside("at its end");
+        if(Math.Abs(w.ActualHeight-tall)>1)throw new Exception("A review with "+name+" changes its height as it is read");
+        var no=FindAll<Button>(w).Single(b=>b.IsDefault);
+        if((string)no.Content!="Decline" || ReviewTakesFocus && FocusManager.GetFocusedElement(w)!=no)throw new Exception("Reading a review moves the focus from the safe choice");
+        Decide(false);
     }
 }
