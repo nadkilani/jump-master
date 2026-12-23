@@ -253,6 +253,12 @@ The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
 
+**23 December 2026. A review that is taller than the screen.** On a laptop at 150% a long step pushed
+the buttons off the screen. Picked: the window stops at the work area and its text scrolls; where the
+step goes stands directly above the buttons and never scrolls, and while there is more to read a quiet
+line there says so. The line keeps its room once shown, so no button moves under a press. Rejected:
+holding Allow once back until the text was read, which slows every long review. Not seen on Windows yet.
+
 **22 December 2026. What needs an answer.** Picked: one list in the style of Due this week, opened
 by asking. A row is the line of the mail list itself; what could not be read stands above. Rejected:
 the model's own words for a row, which cannot be checked, and an answer button. Not seen on a real mailbox yet.
