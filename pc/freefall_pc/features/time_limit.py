@@ -13,8 +13,8 @@ at 140 s, and the brain's own limit was 120 s. Now:
   cleanly, between steps, so no text is half typed; the client lets go of
   held input as it ends. The UI is told what ran.
 - The brain agrees: this worker is the task's clock (the brain's own is
-  out of the way). Its turn budget only stops a model that spins: a typed
-  task that acts gets 20 turns per minute of allowance (one every 3 s), so the
+  out of the way). Its turn budget only stops a model that spins: a
+  task that acts, typed or handed on by Live, gets 20 turns per minute of allowance (one every 3 s), so the
   time the person chose is what ends it, and no limit gets as many as 30
   minutes do. A desk, a step from Guide, Guide and Dry run keep 3 per minute.
   Continue raises the budget by the same amount.
@@ -67,8 +67,8 @@ def allowance(req):
 
 
 def turns(seconds, req):
-    typed = req.get("mode") in ACTING and not live(req) and "desk" not in req and "guide_act" not in req
-    if typed:
+    acts = req.get("mode") in ACTING and "desk" not in req and "guide_act" not in req
+    if acts:
         return max(1, math.ceil((seconds or NO_LIMIT_TURNS_S) / 60 * ACTING_TURNS_PER_MINUTE))
     return math.ceil(seconds / 60 * TURNS_PER_MINUTE)
 
