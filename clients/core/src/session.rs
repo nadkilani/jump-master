@@ -1317,8 +1317,10 @@ impl<T: Transport> Client<T> {
                 }
                 // The screen no longer holds what the last table said: the
                 // next frame and its table are due now, not at the idle gap.
+                // Not while captures fail: a run ends after so many of them.
                 if let Some((elements, size)) = &self.last_table
                     && !self.site_held
+                    && self.capture_failures == 0
                     && (*elements != read.elements || Some(*size) != read.frame)
                 {
                     self.refresh_due = true;
@@ -2325,6 +2327,12 @@ mod tests {
         assert!(c.capture_once().unwrap());
         ask(&mut c);
         assert!(!c.refresh_due, "the new table went out");
+        // Nor while captures fail: MAX_CAPTURE_FAILURES in a row end the run.
+        *h.desktop.borrow_mut() = Some(Ok(tree("Private")));
+        c.capture_failures = 1;
+        ask(&mut c);
+        assert!(!c.refresh_due);
+        c.capture_failures = 0;
         // Nothing is hurried while a website that is never shared shows.
         *h.desktop.borrow_mut() = Some(Ok(tree("Private")));
         c.site_held = true;
