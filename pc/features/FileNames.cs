@@ -55,7 +55,7 @@ partial class Desktop {
         catch(Exception){problem="Your "+ask.Place+" folder could not be read.";}
         finally{nameListing=false;}
         if(closing || NamesHeld())return;
-        if(problem==null && plan.Files.Count==0)problem="No PDF or picture in your "+ask.Place+" folder can be read. Files in folders inside it are left alone.";
+        if(problem==null && plan.Files.Count==0)problem="No PDF, picture or Word file in your "+ask.Place+" folder can be read. Files in folders inside it are left alone.";
         if(problem!=null){Add("Issue",problem);return;}
         nameBills=bills;
         NamesShow(ask,plan);

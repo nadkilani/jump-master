@@ -77,3 +77,12 @@ def test_what_is_no_word_file_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(word_text, "LARGEST", 2000)
     with pytest.raises(ValueError):
         word_text.words(docx(tmp_path / "large.docx", p("a" * 5000)), 100)
+
+
+def test_no_part_of_a_key_goes_out_where_the_text_is_cut(tmp_path):
+    key = "ghp_" + "aB3dE6gH9k" * 4
+    path = docx(tmp_path / "a.docx", p("word " * 20 + key + " end"))
+    for most in range(90, 160):
+        text, more = word_text.to_send(path, most)
+        assert "ghp_" not in text and len(text) <= most and more is (most < len("word " * 20 + "[redacted] end"))
+    assert word_text.to_send(docx(tmp_path / "b.docx", p("Dates and " * 100)), 50) == (("Dates and " * 100)[:50], True)

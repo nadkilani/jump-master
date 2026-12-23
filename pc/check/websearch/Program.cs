@@ -318,8 +318,8 @@ static class Program {
         }
         foreach(var s in new[]{"put these receipts in a spreadsheet","make a spreadsheet of the receipts on this page","add up the receipts","send my receipts to Ana","make a spreadsheet from my receipts and email it","find my receipts","make a spreadsheet","create a spreadsheet for my bills","make a Google sheet from my receipts",""})
             Expect(ReceiptRules.Match(s)==null,"taken as receipts: \""+s+"\"");
-        foreach(var s in new[]{"receipt.pdf","Uber eReceipt 12.pdf","invoice_8391.pdf","INVOICE-1.PDF","Hotel folio.pdf","电子发票.pdf","Hotelrechnung.pdf","Quittungen.pdf","facturas.pdf","PG&E bill.pdf","receipt from Bill.jpg"})Expect(ReceiptRules.Likely(s),s+" is not chosen");
-        foreach(var s in new[]{"IMG_0001.jpg","Billboard.png","scan1.pdf","passport.pdf","billing plan.pdf","Bill and me at the beach.jpg"})Expect(!ReceiptRules.Likely(s),s+" is chosen");
+        foreach(var s in new[]{"receipt.pdf","Uber eReceipt 12.pdf","invoice_8391.pdf","INVOICE-1.PDF","Hotel folio.pdf","电子发票.pdf","Hotelrechnung.pdf","Quittungen.pdf","facturas.pdf","PG&E bill.pdf","receipt from Bill.jpg","Invoice 12.docx"})Expect(ReceiptRules.Likely(s),s+" is not chosen");
+        foreach(var s in new[]{"IMG_0001.jpg","Billboard.png","scan1.pdf","passport.pdf","billing plan.pdf","Bill and me at the beach.jpg","Letter to Bill.docx"})Expect(!ReceiptRules.Likely(s),s+" is chosen");
 
         var now=new DateTime(2026,12,23);
         Func<string,ReceiptRules.Row> read=line=>{var p=line.Split('|');return ReceiptRules.Read(p[0],p[1],p[2],p[3],p[4],"a.pdf",now);};

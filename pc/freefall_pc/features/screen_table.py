@@ -219,10 +219,9 @@ class Reader:
 
         if self.word:
             try:
-                text, more = await asyncio.wait_for(asyncio.to_thread(word_text.words, self.file, WORDS), READING_S)
+                text, more = await asyncio.wait_for(asyncio.to_thread(word_text.to_send, self.file, WORDS), READING_S)
             except (ValueError, asyncio.TimeoutError):
                 return "", False, "That Word file could not be read. If it is open in Word, close it there, then ask again. A file with a password cannot be read."
-            text = redact_provider_text(text)
             self.lines = text.split("\n")
             return text, more, "" if text.strip() else "That Word file has no words to compare. If it is a scan, save it as a PDF."
         out, began = [], time.perf_counter()
