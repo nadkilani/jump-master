@@ -45,6 +45,19 @@ partial class Desktop {
             await TidyOpen(TidyRules.Match(NoKeyTask));await Settle();
             if(tidyWindow==null)throw new Exception("Site pictures: no files to sort");
             SaveSnapshot("site-sort",tidyWindow,2);tidyWindow.Close();
+            SlidesShow(@"C:\x\Bees.pdf");
+            SlidesEvent(json.Deserialize<Dictionary<string,object>>("{\"kind\":\"slides_ready\",\"title\":\"How bees find flowers\",\"under\":\"Biology, week 3\",\"pages\":4,\"more\":false,\"aimed\":false,\"slides\":["+
+                "{\"title\":\"Bees see colours we cannot\",\"points\":[\"Ultraviolet marks lead to the nectar\",\"Red looks black to a bee\"],\"say\":\"Start with the photo of the poppy.\",\"page\":2,\"check\":[]},"+
+                "{\"title\":\"Scent guides them from afar\",\"points\":[\"Each flower has a smell of its own\",\"They remember the best ones\"],\"say\":\"\",\"page\":3,\"check\":[]}]}"));
+            await Settle();
+            SaveSnapshot("site-slides",slideWindow,2);slideWindow.Close();
+            FileDatesShow(@"C:\x\Biology syllabus.pdf");
+            FileDatesEvent(json.Deserialize<Dictionary<string,object>>("{\"kind\":\"file_dates\",\"pages\":6,\"more\":false,\"full\":false,\"left\":0,\"aimed\":false,\"items\":["+
+                "{\"what\":\"Essay 1 due\",\"place\":\"\",\"start\":\"2027-02-12\",\"end\":\"\",\"zone\":\"\",\"end_zone\":\"\",\"check\":[]},"+
+                "{\"what\":\"Midterm\",\"place\":\"Room 120\",\"start\":\"2027-03-04\",\"end\":\"\",\"zone\":\"\",\"end_zone\":\"\",\"check\":[]},"+
+                "{\"what\":\"Final paper due\",\"place\":\"\",\"start\":\"2027-05-07\",\"end\":\"\",\"zone\":\"\",\"end_zone\":\"\",\"check\":[]}]}"));
+            await Settle();
+            SaveSnapshot("site-deadlines",dateWindow,2);DatesClose();
             Theme.Use("dark");
             ReviewAction("Outlook","Send email\n\nTo: ribeiro@example.edu\nSubject: Essay draft","site",new ArrayList{110.0,120.0,440.0,200.0},seconds:600);
             await Settle();
@@ -53,7 +66,7 @@ partial class Desktop {
         }finally{
             if(actionReview!=null)Decide(false);
             tidyPlace=place;
-            foreach(var w in new[]{formWindow,dateWindow,tableWindow,tidyWindow})if(w!=null)w.Close();
+            foreach(var w in new[]{formWindow,dateWindow,tableWindow,tidyWindow,slideWindow})if(w!=null)w.Close();
             tableFrom=from;tableFile=file;tableTask=asked;tableApp=app;formApp=formed;cfg.Vendor=vendor;Theme.Use(palette);
             while(Scope.Items.Count>items)Scope.Items.RemoveAt(Scope.Items.Count-1);
             while(identities.Count>ids)identities.RemoveAt(identities.Count-1);
