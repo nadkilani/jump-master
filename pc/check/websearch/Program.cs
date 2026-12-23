@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 
 // Scripted cases for the web search offered from the task box (pc/features/WebSearchRules.cs).
@@ -135,11 +136,36 @@ static class Program {
         foreach(string title in new[]{"","World Economic Outlook - Google Chrome","Calendar - Sam Lee - Outlook - Google Chrome","Inbox zero: a guide to mail - Google Chrome"}){all(named,"chrome",title,MailFit.Yes);all(open,"chrome",title,MailFit.No);}
         foreach(string app in new[]{null,"","notepad","slack"}){all(named,app,gmail,MailFit.Share);all(open,app,gmail,MailFit.No);all(others,app,gmail,MailFit.No);}
         All(WebSearchFit.No,named);All(WebSearchFit.No,open);
+        // A table is asked for first (App.cs), so no words for the mail list may ask for one.
+        foreach(var words in new[]{named,open})foreach(var s in words)Expect(TableRules.Fit(s,"olk")==TableFit.No,"\""+s+"\" is taken for a table");
         Expect(MailRules.Gaps(false,0,false,false).Count==0 && MailRules.Gaps(true,2,true,true).Count==4,"a gap is not said, or said without one");
         Expect(MailRules.None(3,true).StartsWith("None of these 3") && !MailRules.None(3,false).Contains("None"),"a partial reading sounds complete");
     }
+    // A table of what is on the screen (pc/features/TableRules.cs): the words, by the app that is chosen.
+    static void Tables(){
+        var asks=new[]{"Put these hotels in a spreadsheet","put these hotels in a spreadsheet with name, price and rating","turn this page into a table","make a spreadsheet of these restaurants","Can you make me a table from this email",
+            "copy the flights on this page into Excel","list the invoices in this email in a table","get the assignments on the screen into a Google Sheet","make a table of the due dates on this page","put these hotels in a spreadsheet. thanks","put these hotels in a spreadsheet sorted by price","give me a table of the unanswered emails in my inbox","list the pending invoices in my mail in a table","Make a spreadsheet of these hotels. Include name and price.",
+            "make a table with the name and price of these hotels please","give me a table of the invoices in my email with date, vendor and amount","I need a spreadsheet of these","pull the prices on my screen into a new sheet"};
+        var others=new[]{null,"",new string('a',5000),"open the first hotel","sort this table by price","make this table bold","add a row to this spreadsheet","create a table in Word","make a spreadsheet of my expenses","how do I put this in a table",
+            "put these in a spreadsheet and email it to Omar","put these hotels in my budget spreadsheet","put these numbers in Budget.xlsx","put this in the shared sheet","make a chart from this table","put these books on a table in the picture. Then save",
+            "convert this spreadsheet to a PDF","find hotels in Lisbon and put them in a spreadsheet","insert a table with these columns","put these slides in a table",
+            "make a table reservation for this Friday","write a table of contents for this document","create a spreadsheet for this month's expenses","make a table of this week's spending","export this list as CSV using the Export button",
+            "put these numbers into my spreadsheet, fill column B","put these in a table, delete the old list","get a CSV of these orders with the export button","put these in a table. Then delete them","Put these in a table\n\nItems from Chrome:\n1. Casa Azul"};
+        foreach(var s in asks){
+            Expect(TableRules.Fit(s,"chrome")==TableFit.Yes && TableRules.Fit(s,"OUTLOOK")==TableFit.Yes,"\""+s+"\" does not ask for a table");
+            Expect(TableRules.Fit(s,null)==TableFit.Share && TableRules.Fit(s,"")==TableFit.Share && TableRules.Fit(s,"EXCEL")==TableFit.No,"\""+s+"\" is taken with no app, or in Excel itself");
+        }
+        foreach(var s in others)Expect(TableRules.Fit(s,"chrome")==TableFit.No && TableRules.Fit(s,null)==TableFit.No,"\""+s+"\" is taken for a table of the screen");
+        foreach(var s in asks)Expect(WebSearchRules.Match(s,new string[0])!=WebSearchFit.Yes,"\""+s+"\" is a search of the web too");
+        // More rows: none twice, with the mark or without, and never against the heading.
+        var held=new List<string[]>{new[]{"Hotel","Price"},new[]{"A","$1 (check)"},new[]{"B","$2"}};
+        var added=TableRules.AddNew(held,new List<string[]>{new[]{"A","$1"},new[]{"B","$3"},new[]{"B","$3 (check)"},new[]{"Hotel","Price"}});
+        Expect(String.Join(",",added)=="1,2,3" && held.Count==6 && held[3][1]=="$3" && held[4][1]=="$3 (check)" && held[1][1]=="$1 (check)","new rows only, two equal ones of one screen both: "+String.Join(",",added));
+        Expect(TableRules.Added(2,4)=="Added 2 rows. 2 were there already." && TableRules.Added(1,1)=="Added 1 row." && TableRules.Added(0,1).Contains("the row on the screen is in"),TableRules.Added(0,1));
+        Expect(TableRules.Notes(0,false).Count==1 && TableRules.Notes(1,true).Count==3 && TableRules.Notes(1,false)[1].StartsWith("1 value is ") && TableRules.Notes(2,false)[1].StartsWith("2 values are "),"the notes on a table");
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();
+        Searches();Tasks();Words();Plans();Mail();Tables();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

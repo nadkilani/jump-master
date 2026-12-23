@@ -460,6 +460,13 @@ and words of the last task, request by request, as they went. People who will no
 what it sees as the reason, so it shows the thing itself, not a promise. Rejected: a count or a summary, which
 cannot be checked, and keeping it on disk. Not seen on a real PC yet.
 
+**23 December 2026. A table from the screen.** Picked: one sentence in the task box, one question to the
+model with the picture and the words a Guide task sends anyway, and a window with Copy table. Each value is
+compared with the window's own words, and one that is not there says "check". Moving lists into a
+spreadsheet is the job people name most often for such an app. Rejected: letting the model type into the
+sheet cell by cell, which is slow and can overwrite, and a card on the home screen. Not tried with a real
+page and model yet.
+
 ## 10. Windows testing
 
 The development preview passed the desktop self-check and two-window practice check
