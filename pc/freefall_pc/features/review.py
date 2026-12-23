@@ -45,6 +45,7 @@ FRESH_WHOLE_S = 1  # the same on a display or the whole desktop, where a table m
 
 # Open challenges of this worker: token -> future. One task per worker.
 _pending = {}
+_unseen = set()  # those of them whose review is not on the screen yet
 
 # A field whose name says where the step goes: a recipient, an address or a path.
 DESTINATION = re.compile(r"^\s*(to|recipients?|send to|cc|bcc|address|e-?mail( address)?|phone( number)?|number|"
@@ -90,6 +91,7 @@ async def ask(ctx, summary, region, where=None, check=None):
     try:
         mismatch = None
         if checking is not None:
+            _unseen.add(token)
             await asyncio.wait({checking, future}, timeout=CHECK_S, return_when=asyncio.FIRST_COMPLETED)
             if future.done():
                 return future.result()
@@ -98,6 +100,7 @@ async def ask(ctx, summary, region, where=None, check=None):
             else:
                 events.log("match check: no answer in time")
         asked = True
+        _unseen.discard(token)
         ctx.emit("review", summary, id=token, region=region, destination=where, mismatch=mismatch)
         return await asyncio.wait_for(future, ANSWER_S)
     except asyncio.TimeoutError:
@@ -106,6 +109,7 @@ async def ask(ctx, summary, region, where=None, check=None):
         if checking is not None:
             checking.cancel()
         _pending.pop(token, None)
+        _unseen.discard(token)
         if asked:
             ctx.emit("dismiss", id=token)
 
@@ -116,8 +120,7 @@ async def _mismatch(ctx, session, step, data):
         if data is not None:  # no private field's value, also not one the app does not mark secure
             data = dict(data, elements=[{k: v for k, v in el.items() if k != "value"} if _private(el) else el
                                         for el in data["elements"]])
-        why = await match_check.doubt(ctx, session, _clean(step), data)
-        return MISMATCH + _short(why, REASON_CHARS) if why else None
+        return await match_check.doubt(ctx, session, _clean(step), data, _clean)
     except Exception as exc:  # noqa: BLE001 - the review is asked as it is
         events.log("match check failed: " + type(exc).__name__)
         return None
@@ -154,8 +157,6 @@ def _shown(el):
     return el.get("role") == "field" and el.get("value") and not _private(el)
 
 
-MISMATCH = "Does not match your request: "
-REASON_CHARS = 154  # with " (cut)" after it, 160
 MOST_FIELDS = 5   # the fields a review shows; the rest are counted
 NAME_CHARS = 60
 VALUE_CHARS = 140

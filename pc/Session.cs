@@ -108,7 +108,12 @@ partial class Desktop {
             SetWindowDisplayAffinity(hw,0x11);
             if(!takesFocus)SetWindowLong(hw,-20,GetWindowLong(hw,-20)|0x08000000);
         };
-        var stack=new StackPanel{Margin=Theme.WindowPad};
+        // Never taller than the screen: what does not fit scrolls, and the buttons under it stay in view.
+        w.MaxHeight=SystemParameters.WorkArea.Height;
+        var page=new Grid{Margin=Theme.WindowPad};
+        page.RowDefinitions.Add(new RowDefinition());page.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        var stack=new StackPanel();
+        page.Children.Add(new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false});
         // What the task's model says does not match the request comes first, before the question (match_check.py).
         if(!String.IsNullOrEmpty(mismatch)){
             var wrong=Ui.Text(mismatch,Theme.BodyStrong,Token.Ink);wrong.TextWrapping=TextWrapping.Wrap;wrong.TextTrimming=TextTrimming.None;wrong.Margin=Theme.Below;
@@ -137,7 +142,7 @@ partial class Desktop {
         var no=Ui.Secondary("Decline","Decline",delegate{Decide(false);});no.Margin=Theme.After;no.IsDefault=true;   // Enter declines unless the person moved to Allow once
         var yes=Ui.Primary("Allow once","Allow once",delegate{Decide(true);});
         buttons.Children.Add(stop);buttons.Children.Add(no);buttons.Children.Add(yes);
-        stack.Children.Add(buttons);w.Content=stack;
+        Grid.SetRow(buttons,1);page.Children.Add(buttons);w.Content=page;
         w.Loaded+=delegate{
             if(takesFocus)no.Focus();
             // Beside the app, or beside Jump Master's own window when it cannot be (pc/features/ReviewFallback.cs).

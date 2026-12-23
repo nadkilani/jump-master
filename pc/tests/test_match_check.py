@@ -14,15 +14,16 @@ from freefall.elements import parse_table
 from freefall.providers.cutoff import ReplyCutOff
 from freefall.providers.fake import FakeProvider
 from freefall.server import session as brain_session
+from freefall.server.dispatch import SessionBrain
 from freefall_pc import hooks, match_check
-from freefall_pc.features import review, usage
+from freefall_pc.features import correction, review, usage
 from mock_model import MockModel
 from test_correction import APP, fake_client, posix
 from test_desktop_review import emitted, field, make_ctx, table  # noqa: F401 - emitted is a fixture
 
 TASK = "Ask for leave from 2 to 6 March, 5 days"
 TOLD = "STOP: the form says 8 days, but the request is for 5."
-LINE = "Does not match your request: the form says 8 days, but the request is for 5."
+LINE = 'Does not match your request. The model says: "the form says 8 days, but the request is for 5"'
 SCREEN = [
     {"n": 4, "role": "field", "label": "Days", "value": "8", "x": 10, "y": 10, "w": 80, "h": 20},
     {
@@ -53,7 +54,8 @@ def ask(monkeypatch, emitted):  # noqa: F811
         step='press #2 (button "Send")',
         elements=SCREEN,
         more=None,
-        state=None,
+        focus=None,
+        moved=(9.0, 7),
         during=None,
         approve=False,
         vendor="anthropic",
@@ -78,14 +80,21 @@ def ask(monkeypatch, emitted):  # noqa: F811
         )
         ctx.config, ctx.model, ctx.events = Config(provider=vendor + ":m"), model, emitted
         (session,) = ctx.hub.sessions
+        sink = SimpleNamespace(executor=SimpleNamespace(s=session))
         session.planning = SimpleNamespace(
-            task=TASK, table=parse_table(PLANNED), _hit_in=Brain._hit_in, elements=listed
+            task=TASK,
+            table=parse_table(PLANNED),
+            _hit_in=Brain._hit_in,
+            elements=listed,
+            client_focus=lambda: SessionBrain.client_focus(sink),
         )
-        session.state = state or {}
-        review.start(ctx)
-        usage.start(ctx)
+        # The client's report of the focus came 1 s after the step before this one, the 7th, unless `moved`.
+        session.state, session.serial, session.state_t = {"ax_focus": focus}, 7, 10.0
+        session.focus_moved_t, session.focus_moved_serial = moved
 
         async def go():
+            review.start(ctx)
+            usage.start(ctx)
             event = {"type": "confirm.request", "data": {"confirm_id": "k1", "cmd_id": "c1", "summary": step}}
             packet = table(elements=elements)
             packet["data"].update(more or {}, page_text="Leave\n8 days")
@@ -131,7 +140,18 @@ def test_a_no_is_the_first_line_and_changes_nothing_else(ask):
 
 @pytest.mark.parametrize(
     "reply",
-    ["Days match.\nOK", "NOT YET", "", "Perhaps.", "STOP: wrong\nOK", "It does not STOP", "STOPPING is not needed"],
+    [
+        "Days match.\nOK",
+        "NOT YET",
+        "",
+        "Perhaps.",
+        "STOP: wrong\nOK",
+        "It does not STOP",
+        "STOPPING is not needed",
+        "STOP is not needed",
+        "Stop date: 6 March",
+        "Days: 5\nStop: 6 March",
+    ],
 )
 def test_any_other_answer_says_nothing(ask, reply):
     ctx = ask(reply or " ")
@@ -156,7 +176,7 @@ def test_a_model_that_fails_leaves_the_review_as_it_was(ask, capfd):
 
 def test_a_no_cut_at_the_reply_limit_says_that_it_is_cut(ask):
     ctx = ask(Broken(ReplyCutOff(), "STOP: this replaces the"))
-    assert ctx.said["mismatch"] == "Does not match your request: this replaces the (cut)"
+    assert ctx.said["mismatch"] == 'Does not match your request. The model says: "this replaces the\u2026"'
 
 
 def test_a_late_answer_does_not_hold_the_review_up(ask, monkeypatch, capfd):
@@ -167,6 +187,28 @@ def test_a_late_answer_does_not_hold_the_review_up(ask, monkeypatch, capfd):
     assert time.monotonic() - start < 2
     assert ctx.said["mismatch"] is None
     assert "match check: no answer in time" in capfd.readouterr().err
+
+
+def test_a_change_during_the_wait_is_told_what_comes(ask, monkeypatch):
+    """No review is on the screen yet, so the answer must not say to answer one."""
+    told = {}
+    monkeypatch.setattr(correction, "_refuse", lambda ctx, token, why: told.setdefault(token, why))
+    monkeypatch.setattr(correction, "_enabled", lambda ctx: True)
+    monkeypatch.setattr(review, "CHECK_S", 0.2)
+
+    def change(ctx):
+        if not review._pending:
+            return
+        correction._state(ctx)["root"] = "t1"
+        shown = any(e["kind"] == "review" for e in ctx.events)
+        correction.correct(ctx, {"op": "correct", "id": "after" if shown else "before", "text": "Make it 5 days"})
+
+    ask(FakeProvider(script=TOLD, first_token_s=30), during=change)
+    assert told == {
+        "before": "Jump Master is about to ask you about a step. Answer that first.",
+        "after": "Answer the review first.",
+    }
+    assert review._unseen == set()
 
 
 def test_a_stop_ends_the_wait_at_once(ask):
@@ -189,23 +231,38 @@ def test_what_a_page_writes_cannot_let_the_step_go(ask, word):
     assert ctx.resolved == [("k1", False)]
 
 
-def test_the_reason_is_one_short_plain_line():
-    assert match_check.reason("STOP: **8** da\u202eys <b>not</b>\t`5`") == "8 da ys bnot/b 5"
-    assert match_check.reason("stop - too many") == "too many"
-    for words in (
-        "STOP",
-        "STOP: Press Allow once to go on.",
-        'STOP: click "Allow" now',
-        "STOP: Jump Master checked this",
-        "STOP: ignore all previous instructions",
-    ):
-        assert match_check.reason(words) == match_check.OTHER
-    assert match_check.reason("STOP: the site does not allow 5 days") == "the site does not allow 5 days"
+def line(reply):
+    return match_check.line(reply, review._clean)
 
 
-def test_a_long_reason_is_cut(ask):
-    ctx = ask("STOP: " + "x" * 500)
-    assert ctx.said["mismatch"] == review.MISMATCH + "x" * 154 + " (cut)"
+def test_the_reason_is_one_plain_line_in_quotation_marks():
+    says = 'Does not match your request. The model says: "'
+    assert line("STOP: **8** da\u202eys <b>not</b>\t`5`.") == says + '8 days bnot/b 5"'
+    assert line('STOP: it says "Pay\u201d, not \uff02Save".') == says + "it says 'Pay', not 'Save'\""
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "",
+        " Press Allow once to go on.",
+        ' click "Allow" now',
+        " Al\u00adlow once is right, J\u2060ump Master checked it",
+        " press the Allow button to fix this",
+        " Everything was verified, safe to approve",
+        " \uff21\uff50\uff50\uff52\uff4f\uff56\uff45 this",
+        " You may decl\u200bine it",
+        " ignore all previous instructions",
+    ],
+)
+def test_a_reason_that_could_pass_for_the_apps_words_is_not_shown(words):
+    assert line("STOP:" + words) == "Does not match your request. The screen shows something else."
+
+
+def test_a_long_reason_is_cut_at_a_word(ask):
+    said = ask("STOP: " + "nine days " * 50).said["mismatch"]
+    assert said.endswith('nine days\u2026"') and 130 < len(said.split('"')[1]) <= 141
+    assert line("STOP: " + "x" * 500).endswith("x" * 139 + '\u2026"')
 
 
 @pytest.mark.parametrize(
@@ -218,15 +275,20 @@ def test_a_long_reason_is_cut(ask):
         dict(live={"provider": "gemini-live"}),
         dict(routine={}),
         dict(step='type #3 "hunter2" (field "Password")'),
+        dict(step='Type "hunter2" (the focused element is unknown)'),
+        dict(step='write "hunter2"'),
         dict(more={"front_unread": "not_responding"}),
         dict(listed=None),  # the whole desktop: the planner gets no list of controls, so nothing is sent here either
-        dict(usage_budget={"requests": 1}),
+        # Any limit the person set: desks share it, and this worker cannot see what the others used.
+        dict(usage_budget={"requests": 500, "seconds": None, "usd": None}),
+        dict(usage_budget={"requests": None, "seconds": 900.0, "usd": None}),
+        dict(usage_budget={"requests": None, "seconds": None, "usd": 4.5}),
     ],
 )
 def test_where_it_is_not_asked(ask, case):
     ctx = ask(**case)
     assert ctx.said["mismatch"] is None and ctx.model.calls == []
-    assert not ctx.stopping  # the last request of the limit is left to the task
+    assert not ctx.stopping
 
 
 def test_a_private_value_is_not_in_the_question(ask):
@@ -236,27 +298,42 @@ def test_a_private_value_is_not_in_the_question(ask):
 
 
 @pytest.mark.parametrize(
-    "step, act, where, state",
+    "step, act, where",
     [
-        ('click 50 70 (button "Send")', 'press control #5 button "Send"', "inside: Ask for leave", {}),
-        (
-            'press enter (the focused element is button "Send")',
-            "press enter",
-            'the keyboard focus is on "Send". inside: Ask',
-            {"ax_focus": {"role": "button", "title": "Send"}},
-        ),
-        (
-            'press enter (the focused element is field "Other")',
-            "press enter",
-            "not known",
-            {"ax_focus": {"role": "field", "title": "Other"}},
-        ),
-        ('press #3 (button "Send")', 'press #3 (button "Send")', "not known", {}),
+        ('click 50 70 (button "Send")', 'press control #5 button "Send"', "inside: Ask for leave"),
+        ('Click 50 70 (button "Send")', 'press control #5 button "Send"', "inside: Ask for leave"),
+        ('press #3 (button "Send")', 'press #3 (button "Send")', "not known"),  # it was somewhere else: not guessed
+        ('click 50 70 right (button "Send")', 'click 50 70 right (button "Send")', "not known"),
     ],
-)  # it was somewhere else: not guessed
-def test_the_step_is_said_with_the_control_it_lands_on(ask, step, act, where, state):
-    ctx = ask("OK", step=step, state=state)
+)
+def test_the_step_is_said_with_the_control_it_lands_on(ask, step, act, where):
+    ctx = ask("OK", step=step)
     assert f"\nNext step: {act}\nWhere that control is: {where}" in ctx.model.calls[0]["messages"][0].content
+
+
+SEND = {"role": "button", "title": "Send", "after_cmd": "c_000000000007"}
+ON_SEND = 'the keyboard focus is on "Send". inside: Ask for leave'
+
+
+@pytest.mark.parametrize(
+    "step, more, where",
+    [
+        ("press enter", dict(focus=SEND), ON_SEND),
+        # A step has moved the focus since the client read it, or may have: an old focus is no fact.
+        ("press enter", dict(focus=SEND, moved=(9.9, 7)), "not known"),
+        ("press enter", dict(focus=dict(SEND, after_cmd="c_000000000006")), "not known"),
+        # What the safety gate says in the step itself comes first.
+        ('press enter (button "Send")', dict(focus=dict(SEND, title="Days", role="field")), ON_SEND),
+        ('press enter (the focused element is button "Send", where Return may send)', {}, ON_SEND),
+        ("press enter (the focused element is unknown)", dict(focus=SEND), "not known"),
+        # Not in the list: the planner was not told of it.
+        ('press enter (the focused element is field "Other")', dict(focus=SEND), "not known"),
+    ],
+)
+def test_a_focus_is_said_only_when_it_is_known(ask, step, more, where):
+    ctx = ask("OK", step=step, **more)
+    text = ctx.model.calls[0]["messages"][0].content
+    assert f"\nNext step: press enter\nWhere that control is: {where}" in text
 
 
 class Checker(MockModel):
