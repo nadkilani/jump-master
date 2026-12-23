@@ -571,12 +571,39 @@ static class Program {
             NameRules.Match(task)==null && ReceiptRules.Match(task)==null && WebSearchRules.Match(task,new[]{"chrome"})!=WebSearchFit.Yes && !ExampleRules.Asked(task),"the task that fills it in is taken for something else");
         Expect(FormRules.Notes(2,true,true,new[]{"Phone"}).Count==3 && FormRules.Notes(0,false,false,new string[0]).Count==1,"the notes on a form");
     }
+    // What a dropped file can become: every sentence is taken by its feature, so a click never starts a task that clicks.
+    static void Drops(){
+        Func<string,string,bool> taken=(s,app)=>{var m=SlideRules.Match(s,app);return m==SlideAsk.File || m==SlideAsk.Paper || FileTableRules.Match(s,app!=null) || DateRules.FromFile(s) || CheckRules.Fit(s,app)==TableFit.Yes || FormRules.Fit(s,app)==TableFit.Yes;};
+        foreach(string name in new[]{"syllabus.pdf","My_CV_2026.docx","bank-statement.pdf","bees.png"})
+            foreach(string app in new[]{null,"chrome","WINWORD","EXCEL","POWERPNT"})foreach(var o in DropRules.Offers(name,"",app!=null))
+                Expect(taken(o.Words,app) && WalkRules.Goal(o.Words)==null && MailRules.Fit(o.Words,app,"")==MailFit.No && TableRules.Fit(o.Words,app)==TableFit.No,"no feature takes the offer \""+o.Words+"\" in "+app);
+        Expect(DropRules.Offers("My_CV_2026.docx","",false)[0].Label=="Write a cover letter" && DropRules.Offers("bank-statement.pdf","",false)[0].Label.Contains("Excel") && DropRules.Offers("syllabus.pdf","",false)[0].Label.Contains("calendar") &&
+            DropRules.Offers("recipe cvetok.pdf","",false)[0].Label=="Make slides" && DropRules.Offers("a.pdf","make a quiz from this PDF",false)[0].Words=="make a quiz from this PDF","the likely offer first");
+        Expect(DropRules.Offers("statement.pdf","",true).Count==7 && DropRules.Offers("statement.pdf","",false).Count==5,"each offer once");
+        Expect(DropRules.Problem(new[]{"C:\\a.PDF"})==null && DropRules.Problem(new[]{"C:\\a.xlsx"})!=null && DropRules.Problem(new string[0])!=null && DropRules.Problem(new[]{"a.pdf","b.pdf"}).Contains("one file"),"which files can be dropped");
+    }
+    static void FileTables(){
+        var now=new DateTime(2026,12,23);
+        foreach(var s in new[]{"Put the table in this PDF into Excel","turn this PDF into a spreadsheet","convert this pdf to excel","make a spreadsheet from bank-statement.pdf","put the prices from price list.pdf into a spreadsheet","extract the tables from this PDF","get the transactions from statement.pdf into Excel",
+            "Can you make an Excel sheet from the PDF in my downloads?","copy the table in timetable.png to a Google Sheet","convert Invoice 2026-03.pdf to csv, please","create a table of all the transactions in this file with date, amount and shop","put this scan in a spreadsheet","make me a spreadsheet out of a PDF","export the line items from order.docx to Excel","put the table in this file into Excel","convert PDF to Excel","I want this PDF in Excel","convert this PDF to Excel format","put the table in this picture into Excel"})
+            foreach(bool app in new[]{true,false})Expect(FileTableRules.Match(s,app) && ReceiptRules.Match(s)==null && DateRules.FromFile(s)==false && FindRules.Match(s,now)==null && TidyRules.Match(s)==null && NameRules.Match(s)==null,"no table from a file, or something else too: "+s);
+        foreach(var s in new[]{"put my bank statement into Excel","turn the price list into a spreadsheet","make a spreadsheet from this invoice","turn my file into a table","export this file to Excel","get the transactions from my credit card statement"})
+            Expect(FileTableRules.Match(s,false) && !FileTableRules.Match(s,true),"a kind of file, only without an app: "+s);
+        foreach(var s in new[]{"put these hotels in a spreadsheet","put this list in a spreadsheet","make a spreadsheet of these prices","turn this page into a table","put my receipts into Excel","make a spreadsheet","make a table with three columns","convert this Word document to PDF","turn this PDF into a Word document","make a spreadsheet of the files in this folder","put the table in this PDF into my budget spreadsheet",
+            "put the table in this PDF into this sheet","turn this PDF into a spreadsheet and email it to Ann","open the PDF in Excel","make a table from this email","attach this PDF to the sheet","make slides from this PDF","make a table of contents for this file","sort the table in this file","make a spreadsheet from the receipts in my Downloads","add a table to this file","list the files in my downloads in a table","insert this file as a table","convert this Excel file to CSV","convert this csv file to excel","turn this text file into a spreadsheet","convert this JSON file to Excel","put this picture in Excel","enter the invoice number from this PDF in Excel"})
+            foreach(bool app in new[]{true,false})Expect(!FileTableRules.Match(s,app),"taken as a wish for a table from a file: "+s);
+        var sums=new List<FileTableRules.Sum>{new FileTableRules.Sum{Column="Amount",Added="11.40",Said="11.40",Agrees=true},new FileTableRules.Sum{Column="Fee",Added="1.00",Said="2.00"}};
+        Expect(FileTableRules.Odd(sums).Count==1 && FileTableRules.Odd(sums)[0].Contains("1.00, but the file says 2.00"),"a sum that is not the file's");
+        var notes=FileTableRules.Notes(sums,250,FileTableRules.Seen(4),1,0,true,"03/05",1,0,true,true);
+        Expect(notes.Count==8 && notes[0].StartsWith("\u201cAmount\u201d adds up to 11.40") && notes[1].Contains("\u201c03/05\u201d") && notes[2].StartsWith("Only the first part") && notes[6].Contains("all 250"),"what is said about a table: "+String.Join(" | ",notes));
+        Expect(FileTableRules.Notes(new List<FileTableRules.Sum>(),3,200,0,0,false,"",0,2,false,false).Count==1 && FileTableRules.Seen(4)==200 && FileTableRules.Seen(24)==100 && FileTableRules.Seen(900)==20,"a plain table has one note");
+    }
     // What the home screen offers (ExampleRules.cs): each sentence is taken by the feature it belongs to, and by none that
     // Run (App.cs) asks before it.
     static void Examples(){
-        Func<string,string,string> taker=(s,app)=>WalkRules.Goal(s)!=null?"walk":TableRules.Fit(s,app)==TableFit.Yes?"table":MailRules.Fit(s,app,"")==MailFit.Yes?"mail":CheckRules.Fit(s,app)==TableFit.Yes?"check":
+        Func<string,string,string> taker=(s,app)=>WalkRules.Goal(s)!=null?"walk":FileTableRules.Match(s,app!=null)?"filetable":TableRules.Fit(s,app)==TableFit.Yes?"table":MailRules.Fit(s,app,"")==MailFit.Yes?"mail":CheckRules.Fit(s,app)==TableFit.Yes?"check":
             DateRules.FromFile(s)?"filedates":DateRules.Fit(s,app)==TableFit.Yes?"dates":FormRules.Fit(s,app)==TableFit.Yes?"form":TidyRules.Match(s)!=null?"tidy":NameRules.Match(s)!=null?"names":ReceiptRules.Match(s)!=null?"receipts":SlideRules.Match(s,app)==SlideAsk.File?"slides":SlideRules.Match(s,app)==SlideAsk.Paper?"paper":FindRules.Match(s,new DateTime(2026,12,23))!=null?"find":WebSearchRules.Match(s,new[]{app})==WebSearchFit.Yes?"web":"task";
-        var want=new Dictionary<string,string>{{"Sort my Downloads into folders","tidy"},{"Find the PDF I downloaded yesterday","find"},{"Make a spreadsheet from the receipts in my Downloads","receipts"},{"Rename the scans in my Downloads by what they are","names"},{"Make slides from a PDF","slides"},{"Add the dates in a PDF to my calendar","filedates"},{"Make a study guide from a PDF","paper"},
+        var want=new Dictionary<string,string>{{"Sort my Downloads into folders","tidy"},{"Find the PDF I downloaded yesterday","find"},{"Make a spreadsheet from the receipts in my Downloads","receipts"},{"Rename the scans in my Downloads by what they are","names"},{"Make slides from a PDF","slides"},{"Add the dates in a PDF to my calendar","filedates"},{"Make a study guide from a PDF","paper"},{"Put the table in a PDF into Excel","filetable"},
             {"Put this list in a spreadsheet","table"},{"Add these dates to my calendar","dates"},{"What needs an answer in my mail?","mail"},{"Check this page against a file","check"},{"Does this essay follow the rubric?","check"},{"Fill in this form from my CV","form"},
             {"Walk me through turning on dark mode","walk"},{"Walk me through adding page numbers","walk"},{"Walk me through making a chart","walk"},{"Where do I change the settings?","task"},
             {"Find hotels in Lisbon under $200 a night","web"},{"What does this window show?","task"},{"Open Notepad and write a shopping list","task"}};
@@ -597,7 +624,7 @@ static class Program {
         foreach(var s in new[]{null,"","help me with this form","what can you do about this error","what can I do here","what does this do","show me examples of recursion"})Expect(!ExampleRules.Asked(s),"taken for the list: "+s);
     }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Backs();Names();Finds();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Slides();Examples();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Backs();Names();Finds();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Slides();Examples();FileTables();Drops();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

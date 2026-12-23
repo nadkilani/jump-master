@@ -18,6 +18,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../features/WebSearchRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/MailRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/TableRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/FileTableRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/TidyRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/NameRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/FindRules.cs" />
@@ -28,6 +29,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../features/WalkRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/FormRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/SlideRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/DropRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/ExampleRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/MarkGeometry.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />

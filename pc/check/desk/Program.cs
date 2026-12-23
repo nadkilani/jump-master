@@ -582,6 +582,19 @@ static class Program {
                 Expect(formats.ChildNodes.Count==Int32.Parse(formats.Attributes["count"].Value) && formats.ChildNodes[6].Attributes["numFmtId"].Value=="165" && inside("styles.xml").Contains("numFmtId=\"165\" formatCode=\"&quot;\u00a3&quot;#,##0.00\""),"the pound style is not the one the cell names");
             }
             // Receipts (features/Receipts.cs): below the table one formula for each currency.
+            // Of a table from a file the numbers were read already: the workbook has them as they are, and the clipboard as the PC writes them.
+            string read=Path.Combine(folder,"read.xlsx");
+            var given=new[]{new[]{"What","Amount"},new[]{"Fuel","1,859"},new[]{"-5","+2.500,00"},new[]{"Rent","12 kg"}};
+            var values=new[]{new[]{"","1.859"},new[]{"","2500.00"},new[]{"",""}};
+            DeskFiles.SaveTable(read,"Put this in Excel","a.pdf",given,new string[0],DateTime.Now,null,values);
+            using(var file=System.IO.Packaging.Package.Open(read,FileMode.Open,FileAccess.Read))
+            using(var text=new StreamReader(file.GetPart(new Uri("/xl/worksheets/sheet1.xml",UriKind.Relative)).GetStream())){
+                string sheet=text.ReadToEnd();
+                Expect(sheet.Contains("<v>1.859</v>") && sheet.Contains("<v>2500</v>") && sheet.Contains(">12 kg<") && sheet.Contains(">-5<") && !sheet.Contains("<v>-5</v>"),"the numbers of a table from a file: "+sheet);
+            }
+            Expect(DeskRules.Pasted(given,values,",").EndsWith("Fuel\t1,859\r\n'-5\t2500,00\r\nRent\t12 kg") && DeskRules.Pasted(given,values,".").Contains("\t2500.00"),"the clipboard: "+DeskRules.Pasted(given,values,","));
+            string dollars;
+            Expect(DeskFiles.Given("-$1204.50",out dollars)==-1204.5 && dollars=="$" && DeskFiles.Given("1,2",out dollars)==null && DeskFiles.Given("",out dollars)==null,"a number that was read");
             string spent=Path.Combine(folder,"spent.xlsx");
             DeskFiles.SaveTable(spent,"Receipts","",new[]{new[]{"Date","Paid to","For","Amount","Currency","File"},new[]{"2026-12-01","A","hotel","312.40","EUR","a.pdf"},new[]{"2026-12-02","=1+1","taxi","","USD","b.pdf"},new[]{"2026-12-03","C","meal","0.10","EUR","c.pdf"}},new[]{"Note"},when,new[]{"EUR","USD"});
             using(var file=System.IO.Packaging.Package.Open(spent,FileMode.Open,FileAccess.Read))

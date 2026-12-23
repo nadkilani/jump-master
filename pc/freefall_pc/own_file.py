@@ -80,21 +80,28 @@ async def _pages(path, env):
     return out, False
 
 
-async def answer(model, system, asked, images, most):
-    """The reply to the one question, and whether it was cut off."""
+async def answer(model, system, asked, images, most, seconds=ANSWER_S, partly=False):
+    """The reply to the one question, and whether it was cut off. `partly`: what came before the time was up is a reply."""
     from freefall.providers.cutoff import ReplyCutOff
     from freefall.types import Message
 
+    parts = []
+
     async def stream():
-        reply, cut = "", False
         try:
             async for delta in model.stream([Message("system", system), Message("user", asked)], images=images, max_tokens=most):
-                reply += str(delta)
+                parts.append(str(delta))
         except ReplyCutOff:
-            cut = True
-        return reply, cut
+            return True
+        return False
 
-    return await asyncio.wait_for(stream(), ANSWER_S)
+    try:
+        cut = await asyncio.wait_for(stream(), seconds)
+    except asyncio.TimeoutError:
+        if not (partly and parts):
+            raise asyncio.TimeoutError(seconds) from None
+        cut = True
+    return "".join(parts), cut
 
 
 def aimed(text):
@@ -121,8 +128,8 @@ async def run(ctx, kind, work):
         said = await work(brain_session.get_provider(ctx.config.provider, ctx.config), env)
     except Problem as exc:
         said = {"problem": str(exc)}
-    except asyncio.TimeoutError:
-        said = {"problem": f"{service} did not answer in {int(ANSWER_S / 60)} minutes. Ask again, or for less at once."}
+    except asyncio.TimeoutError as exc:
+        said = {"problem": f"{service} did not answer in {int((exc.args or (ANSWER_S,))[0] / 60)} minutes. Ask again, or for less at once."}
     except model_calls.LimitReached:
         said = {"problem": "It stopped at your usage limit."}
     except Exception as exc:  # noqa: BLE001 - said in plain words, without the key

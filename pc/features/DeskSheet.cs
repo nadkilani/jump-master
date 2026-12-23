@@ -311,6 +311,12 @@ static partial class DeskFiles {   // also SlideFile.cs
         if(!m.Success || !Double.TryParse(m.Groups[1].Value+m.Groups[3].Value.Replace(",",""),NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out value))return null;
         return value;
     }
+    // The same of a number that was read already: no groups, and any decimals.
+    public static double? Given(string plain,out string sign){
+        var m=Regex.Match(plain??"",@"\A(-?)([$\u00a3\u20ac]?)(\d{1,15}(?:\.\d{1,6})?)\z",RegexOptions.CultureInvariant);
+        sign=m.Groups[2].Value;
+        return m.Success?Double.Parse(m.Groups[1].Value+m.Groups[3].Value,NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture):(double?)null;
+    }
     // A number the person can sum: plain, or with the currency sign it had on the screen (styles 4 to 7 below).
     // One with two decimals keeps both (style 8): 10.10 can be a date.
     static string NumberCell(int column,int row,double value,string sign,string text){
@@ -349,7 +355,7 @@ static partial class DeskFiles {   // also SlideFile.cs
         return text==to?to:null;
     }
     // links: the address each row opens, in the column linked.
-    static string Grid(IList<string[]> rows,bool table,int linked=-1,IList<string> links=null,bool numbers=false,string[] sums=null){
+    static string Grid(IList<string[]> rows,bool table,int linked=-1,IList<string> links=null,bool numbers=false,string[] sums=null,IList<string[]> values=null){
         int wide=rows.Max(r=>r.Length);
         var xml=new StringBuilder(Head+"<worksheet xmlns=\""+SheetMain+"\" xmlns:r=\""+Rel+"\">");
         if(table)xml.Append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>");
@@ -363,8 +369,8 @@ static partial class DeskFiles {   // also SlideFile.cs
             xml.Append("<row r=\""+(r+1)+"\">");
             for(int c=0;c<rows[r].Length;c++){
                 string sign="";
-                double? value=numbers && r>0?Value(rows[r][c],out sign):null;
-                xml.Append(value!=null?NumberCell(c,r+1,value.Value,sign,rows[r][c]):Cell(c,r+1,rows[r][c],c==linked && links[r]!=null?3:table?(r==0?1:2):(c==0?1:2)));
+                double? value=!numbers || r==0?null:values==null?Value(rows[r][c],out sign):Given(values[r-1][c],out sign);
+                xml.Append(value!=null?NumberCell(c,r+1,value.Value,sign,values==null?rows[r][c]:values[r-1][c]):Cell(c,r+1,rows[r][c],c==linked && links[r]!=null?3:table?(r==0?1:2):(c==0?1:2)));
             }
             xml.Append("</row>");
         }
@@ -372,9 +378,9 @@ static partial class DeskFiles {   // also SlideFile.cs
         // right when the person puts an amount right. The amounts are in column D and the currencies in E (Receipts.cs).
         for(int s=0;sums!=null && s<sums.Length;s++){
             int at=rows.Count+2+s;string sign,range="$2:$",last=rows.Count.ToString();
-            var values=rows.Skip(1).Where(r=>r[4]==sums[s]).Select(r=>Value(r[3],out sign)??0).ToArray();
-            double sum=values.Sum();
-            string style=values.All(v=>Math.Abs(v-Math.Round(v,2))<1e-9)?"8":"4";   // 4: with as many decimals as it has
+            var amounts=rows.Skip(1).Where(r=>r[4]==sums[s]).Select(r=>Value(r[3],out sign)??0).ToArray();
+            double sum=amounts.Sum();
+            string style=amounts.All(v=>Math.Abs(v-Math.Round(v,2))<1e-9)?"8":"4";   // 4: with as many decimals as it has
             xml.Append("<row r=\""+at+"\">"+Cell(2,at,"Total",2)+"<c r=\"D"+at+"\" s=\""+style+"\"><f>SUMIF($E"+range+"E$"+last+",E"+at+",$D"+range+"D$"+last+")</f><v>"+
                 Math.Round(sum,4).ToString("R",CultureInfo.InvariantCulture)+"</v></c>"+Cell(4,at,sums[s],2)+"</row>");
         }
@@ -408,17 +414,18 @@ static partial class DeskFiles {   // also SlideFile.cs
         SaveBook(path,"Comparison",rows,about,false,source,links);
     }
     // A table read from one screen, header first (pc/features/ScreenTable.cs). Its numbers are numbers.
-    public static void SaveTable(string path,string task,string from,IList<string[]> rows,IEnumerable<string> notes,DateTime when,string[] sums=null){
+    // values: for each cell under the header the number it is, as "-$1204.50", or "" (freefall_pc/features/view_table.py).
+    public static void SaveTable(string path,string task,string from,IList<string[]> rows,IEnumerable<string> notes,DateTime when,string[] sums=null,IList<string[]> values=null){
         var about=new List<string[]>{new[]{"Task",task??""},new[]{"Made",when.ToString("yyyy-MM-dd HH:mm")},new[]{"From",from??""},new[]{"By","Jump Master"}};
         about.AddRange(notes.Select((line,i)=>new[]{i==0?"Note":"",line}));
-        SaveBook(path,"Table",rows,about,true,-1,null,sums);
+        SaveBook(path,"Table",rows,about,true,-1,null,sums,values);
     }
-    static void SaveBook(string path,string name,IList<string[]> rows,IList<string[]> about,bool numbers,int source=-1,IList<string> links=null,string[] sums=null){
+    static void SaveBook(string path,string name,IList<string[]> rows,IList<string[]> about,bool numbers,int source=-1,IList<string> links=null,string[] sums=null,IList<string[]> values=null){
         Write(path,delegate(Package file){
             var book=Add(file,"/xl/workbook.xml",SheetType+"sheet.main+xml",Head+"<workbook xmlns=\""+SheetMain+"\" xmlns:r=\""+Rel+"\">"+
                 "<bookViews><workbookView/></bookViews><sheets><sheet name=\""+name+"\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"About\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
             file.CreateRelationship(book,TargetMode.Internal,Rel+"/officeDocument","rId1");
-            var sheet=Add(file,"/xl/worksheets/sheet1.xml",SheetType+"worksheet+xml",Grid(rows,true,source,links,numbers,sums));
+            var sheet=Add(file,"/xl/worksheets/sheet1.xml",SheetType+"worksheet+xml",Grid(rows,true,source,links,numbers,sums,values));
             Link(file,book,sheet,"worksheet","rId1");
             if(links!=null)for(int r=0;r<links.Count;r++)if(links[r]!=null)file.GetPart(sheet).CreateRelationship(new Uri(links[r]),TargetMode.External,Rel+"/hyperlink","rId"+(r+1));
             Link(file,book,Add(file,"/xl/worksheets/sheet2.xml",SheetType+"worksheet+xml",Grid(about,false)),"worksheet","rId2");

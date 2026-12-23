@@ -334,6 +334,7 @@ partial class Desktop {
     void OpenLive(){
         if(!liveOn){
             liveOn=true;liveMuted=false;liveSeq=0;liveUndoCount=0;liveWorkerReady=liveClientUp=liveBargeNext=false;liveEarly.Clear();liveEarlyText.Clear();
+            liveUsedLast=null;liveRestTold=false;   // LiveRest.cs
             liveBarge=new BargeIn();
             ILiveSpeaker speaker;
             try{speaker=newLiveSpeaker();}
@@ -372,7 +373,7 @@ partial class Desktop {
     // microphone and the speaker close and what was kept goes.
     void CloseLive(){
         liveOn=liveMuted=liveWorkerReady=liveClientUp=liveConnected=liveShowReply=false;
-        liveUndoCount=0;
+        liveUndoCount=0;liveRestTold=false;
         liveSharedView="";
         liveEsc.Stop();liveMeter.Stop();livePeak=0;
         liveEarly.Clear();liveEarlyText.Clear();
