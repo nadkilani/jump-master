@@ -33,7 +33,9 @@ partial class Desktop {
     string ChosenFile(int index,string task,string title,string nothing){
         string app=index<0?"":identities[index],file;
         reviewing=true;   // as other dialogs: nothing starts behind it
-        try{file=checkPick!=null?checkPick(task):CheckPick(task,title);}finally{reviewing=false;}
+        string given=givenFile;givenFile=null;   // dropped on the window (FileDrop.cs), for this one wish
+        try{file=given??(checkPick!=null?checkPick(task):CheckPick(task,title));}
+        finally{reviewing=false;}
         string problem=file==null?null:CheckProblem(file);
         if(file==null)Add("Jump Master","No file was chosen, so "+nothing+". If you meant something else, ask in other words.");
         else if(problem!=null)Add("Issue",problem);
@@ -43,6 +45,7 @@ partial class Desktop {
     }
     static string CheckProblem(string file){
         try{
+            if(!File.Exists(file))return "That file is not there any more. Save it in a folder first, then ask again.";
             var info=new FileInfo(file);
             if(((int)info.Attributes&(0x400000|0x40000|0x1000))!=0)return "That file is only in the cloud. Open it once so that it is on this PC, then ask again.";
             if(info.Length>100L*1024*1024)return "That file is larger than 100 MB. Choose a smaller one, or save the pages you need as a new PDF.";
