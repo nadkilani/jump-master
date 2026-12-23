@@ -92,6 +92,11 @@ pub fn disclosure(a: &Args) -> String {
 /// Windows backends (Windows only).
 pub fn main() -> i32 {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if let [flag, path] = &args[..]
+        && flag == "--picture"
+    {
+        return picture(path);
+    }
     // An empty task goes with a Live session, which needs none.
     if let Ok(task) = std::env::var("FREEFALL_PC_TASK")
         && !task.trim().is_empty()
@@ -117,6 +122,27 @@ pub fn main() -> i32 {
         run_real(&a, print)
     };
     runner::exit_code(result)
+}
+
+/// `--picture PATH`: one file as a JPEG on stdout (`win::picture`). Nothing
+/// else starts: no session, no capture, no network.
+#[cfg(windows)]
+fn picture(path: &str) -> i32 {
+    use std::io::Write;
+    let made = win::init().and_then(|()| win::picture::picture(path));
+    match made.and_then(|jpeg| std::io::stdout().write_all(&jpeg).map_err(|e| e.to_string())) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn picture(_path: &str) -> i32 {
+    eprintln!("Pictures of files are made on Windows only.");
+    2
 }
 
 /// A desk run: the session is bound to the browser at `endpoint`, which the

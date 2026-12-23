@@ -1,5 +1,5 @@
 <!-- Which sentences are a search of the web (pc/features/WebSearchRules.cs), ask about the mail (MailRules.cs), for a
-     table (TableRules.cs) or to sort files (TidyRules.cs), on any OS: the
+     table (TableRules.cs) or to sort or name files (TidyRules.cs, NameRules.cs), on any OS: the
      same C# 5 source the app compiles, built for .NET 8 with the scripted cases in Program.cs.
      pc/tests/test_web_search.py builds and runs it. -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -19,6 +19,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../features/MailRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/TableRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/TidyRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/NameRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />
   </ItemGroup>
 </Project>

@@ -92,7 +92,7 @@ static class TidyRules {
         string type;
         return Types.TryGetValue(Path.GetExtension(name),out type)?type:null;
     }
-    static bool Wanted(string kind,string name){
+    public static bool Wanted(string kind,string name){
         string type=TypeOf(name);
         return kind=="" || kind==type || (kind=="Documents" && (type=="PDFs" || type=="Word and text")) ||
             (kind=="Screenshots" && type=="Pictures" && Shot.IsMatch(name));
@@ -108,20 +108,20 @@ static class TidyRules {
 
     // Hidden files, downloads that have not finished, shortcuts and the marks of an open Office file stay.
     static readonly string[] Stay={".lnk",".url",".ini",".crdownload",".part",".partial",".download",".tmp",".opdownload"};
-    static bool Skip(FileInfo f){
+    public static bool Skip(FileInfo f){
         return (f.Attributes&(FileAttributes.Hidden|FileAttributes.System))!=0 || f.Name.StartsWith("~$",StringComparison.Ordinal) ||
             f.Name.StartsWith(".",StringComparison.Ordinal) || Lists.Contains(f.Name,StringComparer.OrdinalIgnoreCase) || Stay.Contains(f.Extension.ToLowerInvariant());
     }
     // Files that stand beside others under the same name belong to them: a photo and its edits, a film and its subtitles,
     // the parts of an archive.
-    static string Stem(string name,HashSet<string> names){
+    public static string Stem(string name,HashSet<string> names){
         string stem=Path.GetFileNameWithoutExtension(name);
         return names.Contains(stem)?Path.GetFileNameWithoutExtension(stem):stem;   // photo.jpg.xmp beside photo.jpg
     }
     static readonly string[] Parts={".dll",".bin",".cab",".pak",".jar"};   // beside a program they are parts of it
     static readonly string[] Lists={"CMakeLists.txt","requirements.txt"};  // text, but part of a project
     // They use the pictures, films and sounds beside them by name.
-    static readonly string[] Users={".tex",".prproj",".aep",".blend",".veg",".kdenlive",".indd",".fcpxml",".drp",".flp",".als"};
+    public static readonly string[] Users={".tex",".prproj",".aep",".blend",".veg",".kdenlive",".indd",".fcpxml",".drp",".flp",".als"};
     static readonly string[] Media={"Pictures","Videos","Audio"};
     // A link, or a folder that is one, leads somewhere the person was not shown. The app asks Windows (Tidy.cs), because
     // a folder kept in OneDrive has the same mark.
@@ -186,7 +186,7 @@ static class TidyRules {
                 if(!now.Exists){f.Problem="is not there any more";continue;}
                 if(now.Length!=f.Size || now.LastWriteTimeUtc!=f.Written){f.Problem="has changed since";continue;}
                 if(File.Exists(into)){f.Problem="needs a folder with the name of a file";continue;}
-                if(Directory.Exists(into) && Linked(into)){f.Problem="stayed: that folder leads somewhere else";continue;}
+                if(f.Folder!="" && Directory.Exists(into) && Linked(into)){f.Problem="stayed: that folder leads somewhere else";continue;}
                 if(!Directory.Exists(into)){Directory.CreateDirectory(into);plan.Made.Add(into);}
                 File.Move(from,to);   // never over another file
                 f.Moved=to;
