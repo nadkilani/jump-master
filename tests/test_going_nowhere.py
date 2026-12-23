@@ -141,6 +141,11 @@ def test_the_same_click_with_done_stops_at_the_third_refusal_though_the_screen_c
     assert result.error.endswith("no turns left)")
 
 
+def test_the_same_click_with_done_in_the_next_turn_stops_there_too():
+    result, _, backend, _ = run(["click 100 100\n", 'done "added"\n'] * MANY, moves=True)
+    assert result.status == "unverified" and _clicks(backend) == DONE_REFUSALS
+
+
 def test_done_is_refused_six_times_in_a_run_at_most():
     script = [f'click {n} 100\ndone "added"\n' for n in range(100, 100 + MANY)]
     result, _, backend, _ = run(script, moves=True)
@@ -212,6 +217,12 @@ def test_a_wait_for_something_is_never_cut(first, wait, task):
 def test_a_done_checked_again_while_waiting_has_the_run_limit_only():
     result, provider, _, _ = run('wait 5000\ndone "downloaded"\n')
     assert result.status == "unverified" and len(provider.calls) == MAX_REFUSALS
+
+
+def test_a_done_checked_again_while_a_download_moves_is_not_cut():
+    script = ['wait 5000\ndone "downloaded"\n'] * (MAX_REFUSALS + 6) + ['say "still loading"\n']
+    result, provider, _, _ = run(script, before=shows(bar))
+    assert result.status == "asked" and len(provider.calls) == MAX_REFUSALS + 7
 
 
 def test_a_reason_to_wait_is_closed_by_the_next_action():
