@@ -848,6 +848,8 @@ class ChatGPTProvider:
     supports_images = True
     supports_audio_in = False
     coordinate_space = "pixels"
+    # False for a request that wants words only: no tool goes with it, and a tool call ends it.
+    offers_commands = True
 
     def __init__(
         self,
@@ -898,7 +900,7 @@ class ChatGPTProvider:
             "sandbox": "read-only",
             "approvalPolicy": "never",
             "ephemeral": True,
-            "dynamicTools": [TOOL_SPEC],
+            "dynamicTools": [TOOL_SPEC] if self.offers_commands else [],
             "config": {"web_search": "disabled"},
             "serviceName": "freefall",
         }
@@ -919,6 +921,8 @@ class ChatGPTProvider:
         self.timing = StreamTiming()
         client = await self._client()
         instructions, items = build_input(messages, images)
+        if not self.offers_commands:
+            instructions = instructions.removeprefix(TOOL_PREAMBLE)
         started = await client.request("thread/start", self._thread_params(instructions))
         thread_id = str(((started or {}).get("thread") or {}).get("id") or "")
         if not thread_id:
@@ -962,7 +966,8 @@ class ChatGPTProvider:
                 method = msg.get("method")
                 params = msg.get("params") or {}
                 if "id" in msg:  # a request from Codex
-                    if method == "item/tool/call" and params.get("tool") == TOOL_NAME and not params.get("namespace"):
+                    ours = self.offers_commands and params.get("tool") == TOOL_NAME and not params.get("namespace")
+                    if method == "item/tool/call" and ours:
                         call = str(params.get("callId") or "")
                         lines = split_lines(params.get("arguments"))
                         repeat = bool(call) and call in calls_seen
@@ -995,7 +1000,9 @@ class ChatGPTProvider:
                 if method == "item/started":
                     kind = (params.get("item") or {}).get("type")
                     tool = (params.get("item") or {}).get("tool")
-                    if kind not in ALLOWED_ITEMS or (kind == "dynamicToolCall" and tool != TOOL_NAME):
+                    if kind not in ALLOWED_ITEMS or (
+                        kind == "dynamicToolCall" and (tool != TOOL_NAME or not self.offers_commands)
+                    ):
                         raise ProviderError(
                             f"Codex started a {kind} step, which Freefall does not allow; the step was stopped"
                         )
