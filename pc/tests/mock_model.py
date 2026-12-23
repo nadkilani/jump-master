@@ -16,7 +16,6 @@ class MockModel:
         self.plan = list(plan)
         self.done, self.risk, self.redirect = done, risk, redirect
         self.error = error  # (status, body): the answer once the plan has run out
-        self.refusals = {}  # turn -> [(status, body), ...]: answers before that turn's line, each once
         self.requests = []
         self.turn = 0
         self.again = False
@@ -39,9 +38,8 @@ class MockModel:
                     self.send_header("content-length", "0")
                     self.end_headers()
                     return
-                refused = owner.refusals.get(owner.turn)
-                if refused or (owner.error and owner.turn >= len(owner.plan)):
-                    status, body = refused.pop(0) if refused else owner.error
+                if owner.error and owner.turn >= len(owner.plan):
+                    status, body = owner.error
                     data = json.dumps(body).encode()
                     self.send_response(status)
                     self.send_header("content-type", "application/json")
