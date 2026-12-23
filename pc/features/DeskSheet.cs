@@ -229,7 +229,7 @@ static class DeskSheet {
 // The table as files: an .xlsx workbook and a .pptx presentation, written here with no
 // Office on the PC. No macros or pictures enter either file, no formula but the sums below
 // receipts (Grid, `sums`), and one kind of link: a source's web address in the workbook.
-static class DeskFiles {
+static partial class DeskFiles {   // also SlideFile.cs
     const string Rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const string SheetMain="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     const string SheetType="application/vnd.openxmlformats-officedocument.spreadsheetml.";

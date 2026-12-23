@@ -234,10 +234,13 @@ Show the form in its app, choose that app, and type `fill in this form from my C
 
 ## Put what is on the screen in your calendar
 
-Show a flight, a hotel booking, an email or a syllabus in its app, choose that app, and type `add this flight to my calendar` or `put these deadlines in my calendar`. Jump Master lists the dates it found, with the time where each thing happens and, when that differs, the time on your PC. **Google Calendar** opens one of them in your browser as a new event, filled in; you save it there. **Open in calendar app** saves the ticked ones as one calendar file in `Documents\Jump Master` and opens it in Outlook or whatever opens such files.
+Show a flight, a hotel booking, an email or a syllabus in its app, choose that app, and type `add this flight to my calendar` or `put these deadlines in my calendar`. Jump Master lists the dates it found, with the time where each thing happens and, when that differs, the time on your PC. **Google Calendar** opens one of them in your browser as a new event, filled in; you save it there. **Open in calendar app** saves the ticked ones as one calendar file in `Documents\Jump Master` and opens it in Outlook or whatever opens such files. **Import into Google Calendar** saves the same file and opens the page where Google Calendar imports it: choose the file there.
+
+For dates in a file, type `add the deadlines in this PDF to my calendar` or `add the dates from syllabus.pdf to my calendar` and choose the file: a PDF, a picture or a Word file. No app has to be open. Dates in the past come unticked, and at most 60 fit at a time.
 
 - Jump Master adds nothing to a calendar itself, and it doesn't look for a date that is in your calendar already.
 - It needs a model. The picture and the words of the window go to it, as with any task, in one model request. Google gets a date only when you press its button.
+- Of a file, the first 20 pages go to your model as pictures, or the words of a Word file without the keys and passwords that are recognised. A PDF gives no words to look dates up in: there "Check" means that the weekday, the day or the time the model copied doesn't fit its date.
 - Each day and time is looked up in the words of the window. It says "Check" when one isn't there or doesn't match, when 03/04 can be read two ways, when a date without a year is more than half a year away, when the window doesn't say where it is or names another US or Central European time zone, or when the clocks change in that hour. Months are read in English, Spanish, French, German, Italian, Portuguese and Dutch, weekdays in English.
 - An app such as Outlook may open a file with several dates as a calendar of its own. To add them to yours, import the file there.
 - Compare every date with the screen all the same. A model can miss one or get it wrong.
@@ -250,6 +253,16 @@ Type `make a spreadsheet from the receipts in my Downloads`, `make an expense re
 - What is sent and what it costs are the same as for naming files. No file is changed. Of a Word file about the first four pages go along. Older Word files (.doc), files that are only in the cloud and files over 100 MB are left out. At most 40 files fit at a time, the likely ones first.
 - The model can misread an amount. One it cannot read is left empty, and the window says how many are not in the total. It also says when two receipts have the same day and amount.
 - Only the first page of a PDF is read. A total on a later page is missed, so check long invoices.
+
+## Make slides from a file
+
+Type `make slides from this PDF`, `turn my essay into an 8 slide presentation` or `make slides about photosynthesis for 6th grade`. For the first two, choose the file: a PDF, a picture or a Word file. A window lists the slides. Correct them, untick the ones you don't want, then press **Make**. A new PowerPoint file is saved in `Documents\Jump Master` and opens. What the speaker can say is in the notes under each slide.
+
+- The first 20 pages of a PDF, or the first 60,000 characters of a Word file, go to your AI service. Nothing on the screen does.
+- A model can leave out what matters or get it wrong, so compare the slides with the file. For a Word file, figures the file does not have are marked "Check".
+- Slides about a subject come from what the model knows, without a source.
+- For a Word document, type `make a study guide from this PDF`, `make a quiz from Chapter 3.pdf` or `write a cover letter from my CV`. The window lists its parts, and **Make Word file** saves it with Word's own headings and lists. What the file does not say is left in square brackets, such as [name of the company]. With Word or a notes app chosen, `from my notes` is a task for that app, so name the file instead. `In Google Forms` and other apps' names also make it a task.
+- There are no pictures on the slides. Google Slides can open the file from Drive.
 
 ## Be walked through something, one step at a time
 

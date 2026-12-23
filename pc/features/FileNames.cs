@@ -134,61 +134,27 @@ partial class Desktop {
 
     // ---- reading: a worker of its own
     Dictionary<string,object> NamesRequest(){
-        int v=nameVendor;
-        var fields=new Dictionary<string,object>{{"vendor",Vendors[v]},{"model",RunModel(v)},{"key",RunKey(v)},{"task","Name files"},{"context",""},
-            {"instructions",""},{"desktop",true},{"mode","dry-run"},{"app",""},{"identity",""},{"approved",true},
-            {"view_for",nameBills?"receipts":"names"},{"view_files",nameAsked.Select(r=>Path.Combine(namePlan.Root,r.File.Name)).ToArray()}};
-        // As a desk: the model's address and the usage limit. The rest is about an app or the screen.
-        var extra=DeskFeatureFields(new RunPlan{Task="Name files",Scope="",App="",Identity="",Mode=0,Vendor=v});
-        foreach(var name in new[]{"base_url","key_for","usage_budget"})if(extra.ContainsKey(name))fields[name]=extra[name];
+        var fields=OwnRequest(nameVendor,"Name files");
+        fields["view_for"]=nameBills?"receipts":"names";
+        fields["view_files"]=nameAsked.Select(r=>Path.Combine(namePlan.Root,r.File.Name)).ToArray();
         return fields;
     }
     async Task NamesRead(){
         if(nameBusy || nameWindow==null)return;
-        UsageMeasure();
-        if(usage.Check()!=null){UsagePause(false);nameSaid.Text=usage.PauseText();return;}
-        int v=nameVendor;
-        string address=v==VendorCustom && !String.IsNullOrEmpty(cfg.Keys[v]) && Normal(cfg.KeyAddresses[v])!=AddressFor(v)?"The key was saved for another address. Enter the key for this address in Settings.":
-            v==VendorCustom && AddressFor(v)==""?"Enter the server address in Settings.":null;
-        if(v!=cfg.Vendor)address="You chose another model service since. Close this window and ask again.";   // the window names the old one
-        if(address!=null){nameSaid.Text=address;return;}
+        string not=OwnProblem(nameVendor);
+        if(not!=null){nameSaid.Text=not;return;}
         var view=nameWindow;
         nameAsked=nameRows.Where(r=>r.Box.IsChecked==true).ToList();
         foreach(var r in nameAsked){r.Given=null;r.Bill=null;DueSay(r.Note,"");}
         nameBusy=true;nameStopped=nameLimit=false;
-        string problem=null,request=json.Serialize(NamesRequest());
-        workspaceCalls++;UsageMeasure();   // time in use, as a working desk is (features/Usage.cs)
-        try{
-            using(var w=nameWorker=Process.Start(WorkerStart(false))){
-                try{
-                    NamesProgress();
-                    var errors=w.StandardError.ReadToEndAsync();
-                    var bytes=Encoding.UTF8.GetBytes(request+"\n");
-                    w.StandardInput.BaseStream.Write(bytes,0,bytes.Length);w.StandardInput.BaseStream.Flush();
-                    string line;
-                    while((line=await w.StandardOutput.ReadLineAsync())!=null){
-                        Dictionary<string,object> data;
-                        try{data=json.Deserialize<Dictionary<string,object>>(line);}catch(ArgumentException){continue;}catch(InvalidOperationException){continue;}
-                        if(data!=null && nameWindow==view)NamesEvent(data);
-                    }
-                    await errors;w.WaitForExit();
-                }catch(Exception){Kill(w);throw;}   // never on its own, with files still to send
-            }
-        }catch(Exception e){if(!nameStopped)problem=e.Message;}
-        finally{nameWorker=null;nameBusy=false;workspaceCalls--;UsageMeasure();UsageShow();}
+        string problem=await OwnWork(NamesRequest(),w=>{nameWorker=w;nameBusy=w!=null;if(nameBusy)NamesProgress();},()=>nameStopped,data=>{if(nameWindow==view)NamesEvent(data);});
         if(nameWindow!=view || closing)return;
         NamesReady(nameLimit?"It stopped at your usage limit.":nameStopped?"You stopped the reading.":nameEnd??problem??"The reading ended early. Ask again.");
     }
     void NamesEvent(Dictionary<string,object> data){
         string kind=DeskWord(data,"kind");
-        if(kind=="usage"){
-            // Counted as a task's. The limit on requests holds in the worker; one on cost or time ends the reading here.
-            Dispatch(data);UsageMeasure();
-            string reached=usage.Check();
-            if(reached!=null && reached!="requests"){nameLimit=true;NamesStop();UsagePause(true);}
-        }
-        else if(kind=="usage_limit"){nameLimit=true;if(usage.Check()!=null)UsagePause(true);}
-        else if(kind=="error" && nameEnd==null)nameEnd=DeskWord(data,"text");
+        if(OwnUsage(data,stop=>{nameLimit=true;if(stop)NamesStop();}))return;
+        if(kind=="error" && nameEnd==null)nameEnd=DeskWord(data,"text");
         else if(kind=="view_files_end")nameEnd=DeskWord(data,"text")??"";
         else if(kind=="view_file"){
             object n;

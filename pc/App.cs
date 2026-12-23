@@ -580,6 +580,7 @@ partial class Desktop {
     // The approval dialog: a heading, an optional fact line, what is shared, and two
     // buttons that say what they do. The safe one is the default and the bordered one.
     // The first-time dialog for an app (Run) has the app as its heading and no fact line.
+    static string NameOf(params string[] parts){return String.Join(" ",parts.Where(p=>!String.IsNullOrWhiteSpace(p)).Select(p=>p.Trim()).Select(p=>".?!".IndexOf(p[p.Length-1])<0?p+".":p));}
     Window Approval(string task,string facts,string disclosure,string allow,out Button accept){
         var review=new Window{Title="Jump Master",Owner=Floating?bubble:win,ShowInTaskbar=false,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,Width=Theme.DialogWidth,SizeToContent=SizeToContent.Height,
@@ -595,13 +596,15 @@ partial class Desktop {
         var text=Ui.Text(disclosure,Theme.Body,Token.Ink);text.TextWrapping=TextWrapping.Wrap;text.TextTrimming=TextTrimming.None;text.Margin=Theme.Above;
         stack.Children.Add(text);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
-        var cancel=Ui.Secondary(paused?"Stay paused":"Don't start",paused?"Stay paused":"Don't start this task",delegate{review.DialogResult=false;});
+        var cancel=Ui.Secondary(paused?"Stay paused":"Don\u2019t start",paused?"Stay paused":"Don\u2019t start this task",delegate{review.DialogResult=false;});
         cancel.IsCancel=true;cancel.IsDefault=true;cancel.Margin=Theme.After;
         accept=Ui.Primary(allow,allow,delegate{review.DialogResult=true;});
         buttons.Children.Add(cancel);buttons.Children.Add(accept);
         var foot=new Border{Child=buttons,BorderThickness=Theme.RuleAbove,Padding=Theme.ApprovalFootPad,Margin=Theme.ActionsRow};
         Ui.Paint(foot,Border.BorderBrushProperty,Token.Line);
         stack.Children.Add(foot);review.Content=stack;
+        // The focus is on the safe button, so a screen reader says the window's name and that button: the name is what is asked.
+        System.Windows.Automation.AutomationProperties.SetName(review,NameOf(task,facts,disclosure));
         review.Loaded+=delegate{cancel.Focus();};
         return review;
     }
@@ -781,6 +784,7 @@ partial class Desktop {
         if(!liveRun && !reviewPointer && !resume && !inSession && TryFilesBack(task))return;   // features/FilesUndo.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryFileNames(task))return;   // features/FileNames.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryReceipts(task))return;   // features/Receipts.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TrySlides(task))return;   // features/Slides.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryFindFile(task))return;   // features/FindFile.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryWebSearch(task))return;   // features/WebSearch.cs
         int index=Scope.SelectedIndex;
