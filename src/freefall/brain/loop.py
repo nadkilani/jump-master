@@ -22,6 +22,7 @@ from ..act.events import HeldState, OSEvent
 from ..act.executor import ExecResult, type_refusal
 from ..act.focus import FrontApp, bring_to_front
 from ..act.mapping import Mapping
+from ..capture.gate import picture_change
 from ..clock import ActionTiming, SessionClock
 from .. import draw
 from ..commands import (
@@ -190,7 +191,8 @@ def _types_text(acts: list[str]) -> bool:
 
 
 # A model that goes nowhere ends before its turns do (`_going_nowhere`, `_refused_enough`).
-DONE_REFUSALS = 3  # done refused this often in a row, on the same screen
+DONE_REFUSALS = 3  # done refused this often in a row, on the same screen or after the same actions
+MAX_REFUSALS = 6  # done refused this often in one run, whatever the screen did
 IDLE_NUDGE = 4  # turns in a row with nothing new on an unchanged screen: the model is told
 IDLE_TURNS = 6  # and then the task ends
 STILL_TURNS = 20  # the same when it writes something new each turn (notes, zooms, text)
@@ -660,8 +662,12 @@ class Brain:
         self._turn_new = False  # this turn wrote one of those for the first time
         self._turn_waited_ms = 0
         self._wait_reason = False  # the model said what it waits for, and has not acted since
+        self._still_at: Frame | None = None  # the screen they are compared with
         self._refusals = 0  # done refused in a row on the same screen
-        self._refused_at: tuple | None = None  # the screen at the last of them
+        self._refused_at: Frame | None = None  # the screen at the first of them
+        self._refused_acts: list[str] = []  # the action lines the last refused done came with
+        self._refused_same = 0  # refused in a row with those lines
+        self._refused_total = 0
         self._acted_since_refusal = False
 
     # ------------------------------------------------------------------ utils
@@ -2601,24 +2607,28 @@ class Brain:
                     "Verify whether the target was missed, disabled, covered, or already in that state before retrying."
                 )
 
-    def _screen(self) -> tuple:
-        """The screen as it is now, for `_screen_moved`."""
-        return getattr(self.ring, "changes", None), self.ring.newest()
-
-    def _screen_moved(self, was: tuple, acted: bool) -> bool:
-        """The screen changed since `was` (`_screen`). With no action in
-        between, a small change (a caret, a clock) is not one."""
-        changes0, base = was
-        if changes0 is None or base is None:
+    def _screen_moved(self, base: Frame | None, looks_close: bool) -> bool:
+        """The screen shows something else than in `base`. Compared by the
+        pictures: the Windows client does not say what changed, and a blinking
+        caret or a clock changes every frame's bytes. `looks_close` (after an
+        action or a wait): anything but a caret counts, else only a change of
+        some size. `base` stays the same while nothing counts, so a progress
+        bar adds up and a caret does not."""
+        now = self.ring.newest()
+        if base is None or now is None:
             return True  # cannot tell
-        n = self.ring.changes - changes0
-        if acted:
-            # Also a change too small for a local capture to mark.
-            return n > 0 or self.ring.newest().jpeg != base.jpeg
-        if n <= 0:
+        if now.jpeg == base.jpeg:
             return False
-        new = [f for f in self.ring.latest(1 << 16) if f.changed and f.seq > base.seq]
-        return len(new) < n or not all(self._small_change(f, base) for f in new)
+        if now.meta.get("windows") != base.meta.get("windows") or (now.width, now.height) != (base.width, base.height):
+            return True  # as in _small_change: a dialog matters however small
+        seen = picture_change(base.jpeg, now.jpeg)
+        if seen is None:
+            return True
+        box, share = seen
+        if not looks_close:
+            return share >= self.cfg.replan_min_area
+        # A caret is a thin upright line. A change too faint to see is still one.
+        return box is None or not (box[2] - box[0] <= 4 and box[3] - box[1] >= 3 * (box[2] - box[0]))
 
     def _waits_for_something(self) -> bool:
         """This turn waited and did not act, and not for nothing as far as anyone can tell:
@@ -2630,7 +2640,7 @@ class Brain:
             self._wait_reason = True
         return self._wait_reason or self._turn_waited_ms >= LONG_WAIT_MS or bool(ASKS_TO_WAIT.search(self.task))
 
-    def _going_nowhere(self, was: tuple) -> str | None:
+    def _going_nowhere(self) -> str | None:
         """After a turn: why the run should end as stuck, or None. Counts
         turns on a screen that stays the same; one that waits for something
         is not counted, and neither is one the person or a refusal cut short
@@ -2641,7 +2651,8 @@ class Brain:
         if acted:
             self._wait_reason = False
         # A wait looks for any change (a progress bar moves a few pixels at a time).
-        if self._screen_moved(was, acted or "wait" in self._turn_verbs):
+        if self._screen_moved(self._still_at, acted or "wait" in self._turn_verbs):
+            self._still_at = self.ring.newest()
             self._idle = self._still = self._cycles = 0
             self._still_acts, self._still_new = [], set()
             return None
@@ -2673,16 +2684,24 @@ class Brain:
         return None
 
     def _refused_enough(self) -> bool:
-        """A done was refused: whether to stop asking. The verifier has now
-        seen the same screen DONE_REFUSALS times, and a model told each time
-        to go on may act again on a task that is complete."""
-        acted = self._acted_since_refusal or self._dispatched_this_turn
+        """A done was refused: whether to stop asking. A model told each time
+        to go on may act again on a task that is complete, so its own actions
+        changing the screen (Add, pressed once more) is no reason to go on."""
+        acts = list(self._turn_actions)
+        self._refused_total += 1
+        self._refused_same = self._refused_same + 1 if acts and acts == self._refused_acts else 1
+        self._refused_acts = acts
+        if self._refused_total >= MAX_REFUSALS or (acts and self._refused_same >= DONE_REFUSALS):
+            return True
         if self._waits_for_something():
             self._refusals = 0
             return False
-        same = self._refused_at is not None and not self._screen_moved(self._refused_at, acted)
-        self._refusals = self._refusals + 1 if same else 1
-        self._refused_at, self._acted_since_refusal = self._screen(), False
+        acted = self._acted_since_refusal or self._dispatched_this_turn
+        self._acted_since_refusal = False
+        if self._refusals and not self._screen_moved(self._refused_at, acted):
+            self._refusals += 1
+        else:
+            self._refusals, self._refused_at = 1, self.ring.newest()
         return self._refusals >= DONE_REFUSALS
 
     async def _replan_watch(self, request_t: float) -> None:
@@ -3050,7 +3069,8 @@ class Brain:
             self._turn_click_px = None
             self._turn_new, self._turn_waited_ms = False, 0
             changes0 = getattr(self.ring, "changes", None)
-            was = self._screen()
+            if self._still_at is None:
+                self._still_at = self.ring.newest()
             self._model_failed = False
             self._turn_commands = 0
             turn_task = asyncio.create_task(self._turn(turn))
@@ -3179,7 +3199,7 @@ class Brain:
                     enough = self._refused_enough()
                     if turn < self.cfg.max_turns and not enough:
                         self._track_repeats(changes0)
-                        self._going_nowhere(was)
+                        self._going_nowhere()
                         self._done_summary = None
                         continue
                     result.status, result.summary = "unverified", summary
@@ -3210,7 +3230,7 @@ class Brain:
                     if not self.cfg.dry_run and turn < self.cfg.max_turns and not enough:
                         # Verification already waited for the screen. Count this attempt.
                         self._track_repeats(changes0)
-                        self._going_nowhere(was)
+                        self._going_nowhere()
                         self.print(f"not done yet: step_done p={p:.2f} < {self.cfg.done_threshold}, continuing")
                         self.feedback.append(
                             f"Verifier thinks the task is not done yet (p={p:.2f}). Check the screen and continue."
@@ -3233,7 +3253,7 @@ class Brain:
                 break
             self._track_repeats(changes0)
             self._acted_since_refusal |= self._dispatched_this_turn
-            if (nowhere := self._going_nowhere(was)) is not None and turn < self.cfg.max_turns:
+            if (nowhere := self._going_nowhere()) is not None and turn < self.cfg.max_turns:
                 result.status, result.error = "stuck", nowhere
                 break
         result.turns = turn

@@ -61,10 +61,11 @@ def test_shorter_third_attempt_reports_only_the_skipped_prefix():
 
 
 def test_retries_with_a_changed_screen_can_make_progress():
+    """Up to the third done refused with the same click: it may be done and clicked once more."""
     brain, _, backend, _ = _live('click 746 519\ndone "finished"\n', max_turns=4)
     _screen_moves_after_each_action(brain)
     result = asyncio.run(brain.run("finish the setup wizard"))
-    assert result.status == "unverified" and _clicks(backend) == 4
+    assert result.status == "unverified" and _clicks(backend) == 3
 
 
 def test_a_failed_done_check_does_not_settle_twice():
