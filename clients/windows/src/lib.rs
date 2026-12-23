@@ -39,6 +39,7 @@ pub mod keys;
 pub mod mask;
 pub mod open;
 pub mod reuse;
+pub mod sites;
 pub mod staging;
 pub mod uia;
 pub mod winlist;
@@ -201,6 +202,7 @@ fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
         &a.exclude_apps,
         a.display.is_some(),
         a.ui_pid.unwrap_or(0),
+        &a.exclude_sites,
     )?;
     let scope = if a.mode == freefall_client_core::protocol::Mode::Background {
         target.ok_or("no_target_app")?.pid
