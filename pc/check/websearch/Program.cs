@@ -368,8 +368,23 @@ static class Program {
             Expect(cut.Length<=AloudRules.Most+AloudRules.Rest.Length+1 && cut.EndsWith(AloudRules.Rest) && !Char.IsHighSurrogate(cut[cut.Length-AloudRules.Rest.Length-1]),"a text without sentences: "+cut.Length);
         }
     }
+    // ---- "check this email against the price list" (CheckRules.cs)
+    static void CheckFiles(){
+        foreach(var s in new[]{"check this email against the price list","Check my essay against the rubric.","compare this draft with Prices 2026.pdf","please compare this with the contract in my downloads","does this essay meet the assignment requirements?",
+            "Does my draft follow the instructions","check if this matches my booking confirmation","can you check whether this essay covers the rubric?","check this page against a file","compare my itinerary to the hotel booking","proofread this against the brief, please","what is missing compared to the assignment brief?","what am I missing from the rubric","what\u2019s missing from my essay compared to the rubric","check my essay against the assignment sheet","check this invoice against the purchase order","compare this to \"Prices 2026.pdf\"","compare this email to the price list"}){
+            Expect(CheckRules.Fit(s,"winword")==TableFit.Yes && CheckRules.Fit(s,"")==TableFit.Share,"\""+s+"\" is no check against a file");
+            Expect(TableRules.Fit(s,"chrome")==TableFit.No && MailRules.Fit(s,"olk","")==MailFit.No && TidyRules.Match(s)==null && NameRules.Match(s)==null && ReceiptRules.Match(s)==null,"\""+s+"\" is something else too");
+        }
+        foreach(var s in new[]{null,"","check my email","check this","compare hotel prices in Lisbon","compare these two hotels","check this email for mistakes","check this against the price list and fix it","check in for my flight","compare the flights with the train","send this with the invoice","check my email for the booking confirmation","does this match","check the weather",
+            "compare this with that","check if my flight is on time","does this hotel have a pool","check the box to accept the policy","check the box to agree to the contract","check this box to add a photo","check the option to print the ticket","check my email to find the booking confirmation","check my inbox to see the ticket","check the calendar to confirm the booking",
+            "check the site to see ticket prices","proofread this to finish the assignment","compare the sites to find ticket prices","match the colours to finish the picture","check the box with the ticket","match this transaction to the receipt","match the payments to the invoice","match the font to the picture","what's missing from my order","what am I missing from the checklist","does the insurance cover my booking","compare this photo with the other photo"})
+            Expect(CheckRules.Fit(s,"winword")==TableFit.No,"taken as a check against a file: \""+s+"\"");
+        Func<string,string> name=s=>CheckRules.Name(s,n=>n=="Prices 2026.pdf" || n=="brief.PDF");
+        Expect(name("compare this draft with Prices 2026.pdf")=="Prices 2026.pdf" && name("check this against brief.PDF, please")=="brief.PDF" && name("check this against other.pdf")=="" && name("check my essay against the rubric")=="","the file that is named");
+        Expect(CheckRules.Notes(0,false,1,false).Count==1 && CheckRules.Notes(1,true,8,true).Count==3 && CheckRules.Notes(1,false,8,true)[0].Contains("the first 8 pages"),"the notes on a check");
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

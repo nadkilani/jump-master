@@ -17,6 +17,7 @@ import json
 import os
 import re
 import sys
+from contextlib import suppress
 
 from freefall_pc import hooks, model_calls
 from freefall_pc.features import setup_check
@@ -79,12 +80,13 @@ hooks.request_field("view_files", validate=check)
 hooks.request_field("view_for", validate=check_for)
 
 
-async def picture(path, env):
-    """The first page or the picture as a JPEG, or None. The client gets the environment without the key."""
+async def picture(path, env, page=1):
+    """That page or the picture as a JPEG, None when it cannot be drawn, b"" when the file has no such page. The client
+    gets the environment without the key."""
     from freefall_pc.worker import client_path
 
     extra = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
-    proc = await asyncio.create_subprocess_exec(client_path(), "--picture", path, env=env, stdin=asyncio.subprocess.DEVNULL,
+    proc = await asyncio.create_subprocess_exec(client_path(), "--picture", path, *([str(page)] if page > 1 else []), env=env, stdin=asyncio.subprocess.DEVNULL,
                                                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, **extra)
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), PICTURE_S)
@@ -92,6 +94,12 @@ async def picture(path, env):
         proc.kill()
         await proc.wait()
         return None
+    except BaseException:   # the task ended
+        with suppress(ProcessLookupError):
+            proc.kill()
+        raise
+    if proc.returncode == 3 and page > 1:
+        return b""
     return out if proc.returncode == 0 and out[:2] == b"\xff\xd8" and len(out) <= LARGEST else None
 
 
