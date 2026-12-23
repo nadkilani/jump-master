@@ -85,9 +85,9 @@ partial class Desktop {
         var pane=new DockPanel{Margin=Theme.WindowPad};
         var head=new StackPanel();DeskDock(pane,head,Theme.Below);
         head.Children.Add(Ui.Text(title,Theme.SayLarge,Token.Ink));
-        head.Children.Add(DeskGap(Ui.FactLine(TidyRules.Count(plan.Files.Count),"PDFs and pictures",plan.Left>0?TidyRules.Count(plan.Left)+" left out":""),Theme.NoteGap));
-        head.Children.Add(Ui.Note("Choose the files to read. The first page of each PDF, or the picture itself, is sent to "+ServiceWords(nameVendor)+
-            ", with everything it shows. "+(nameBills?"You see each amount before the spreadsheet is made, and no file is changed.":"You see each new name before a file is renamed.")+
+        head.Children.Add(DeskGap(Ui.FactLine(TidyRules.Count(plan.Files.Count),"PDFs, pictures and Word files",plan.Left>0?TidyRules.Count(plan.Left)+" left out":""),Theme.NoteGap));
+        head.Children.Add(Ui.Note("Choose the files to read. The first page of each PDF, the picture itself or the first words of a Word file go to "+ServiceWords(nameVendor)+
+            ", with everything in them. "+(nameBills?"You see each amount before the spreadsheet is made, and no file is changed.":"You see each new name before a file is renamed.")+
             (!plan.More?"":nameBills?" Only "+NameRules.Most+" files fit here: move those you are done with to another folder to reach the rest.":" There are more than these "+NameRules.Most+": rename them, close this window and ask again for the rest.")+
             (plan.Used!=null?" Pictures are left out, because "+plan.Used+" may use them.":"")));
         var foot=new StackPanel{Margin=Theme.Above};DockPanel.SetDock(foot,Dock.Bottom);pane.Children.Add(foot);

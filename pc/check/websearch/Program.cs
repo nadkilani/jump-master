@@ -281,10 +281,10 @@ static class Program {
         Directory.CreateDirectory(root);
         try{
             Func<string,string> at=n=>Path.Combine(root,n);
-            foreach(var n in new[]{"scan1.pdf","scan2.pdf","scan3.pdf","Lease.pdf","IMG_1.heic","IMG_1.aae","pic.png","notes.txt","Bill.pdf"})File.WriteAllText(at(n),"me: "+n);
+            foreach(var n in new[]{"scan1.pdf","scan2.pdf","scan3.pdf","Lease.pdf","IMG_1.heic","IMG_1.aae","pic.png","notes.txt","Bill.pdf","Document (3).docx","old.doc"})File.WriteAllText(at(n),"me: "+n);
             File.WriteAllText(at("empty.pdf"),"");
             var plan=NameRules.Find(NameRules.Match("rename the files in my downloads"),root);
-            Expect(String.Join(",",plan.Files.Select(f=>f.Name).OrderBy(n=>n,StringComparer.Ordinal))=="Bill.pdf,Lease.pdf,pic.png,scan1.pdf,scan2.pdf,scan3.pdf" && plan.Left==2,"the files to read: "+String.Join(",",plan.Files.Select(f=>f.Name))+" and "+plan.Left);
+            Expect(String.Join(",",plan.Files.Select(f=>f.Name).OrderBy(n=>n,StringComparer.Ordinal))=="Bill.pdf,Document (3).docx,Lease.pdf,pic.png,scan1.pdf,scan2.pdf,scan3.pdf" && plan.Left==2,"the files to read: "+String.Join(",",plan.Files.Select(f=>f.Name))+" and "+plan.Left);
             Expect(NameRules.Find(new TidyAsk{Kind="PDFs",Place="Downloads"},root).Files.Count==5,"only the PDFs");
             var want=new Dictionary<TidyFile,string>();
             foreach(var f in plan.Files.Where(f=>f.Name.StartsWith("scan")))want[f]="Bill.pdf";
@@ -292,7 +292,7 @@ static class Program {
             File.AppendAllText(at("scan3.pdf"),"more");
             TidyRules.Move(plan,new[]{""});
             string all=String.Join(",",Directory.GetFiles(root).Select(Path.GetFileName).OrderBy(n=>n,StringComparer.Ordinal));
-            Expect(plan.Files.Count(f=>f.Moved!=null)==2 && all.EndsWith("Bill.pdf,IMG_1.aae,IMG_1.heic,Lease.pdf,empty.pdf,notes.txt,pic.png,scan3.pdf") && File.ReadAllText(at("Bill.pdf"))=="me: Bill.pdf","after renaming: "+all);
+            Expect(plan.Files.Count(f=>f.Moved!=null)==2 && all.EndsWith("Bill.pdf,Document (3).docx,IMG_1.aae,IMG_1.heic,Lease.pdf,empty.pdf,notes.txt,old.doc,pic.png,scan3.pdf") && File.ReadAllText(at("Bill.pdf"))=="me: Bill.pdf","after renaming: "+all);
             Expect(NameRules.Done(plan,2,false)=="Renamed 2 files. scan3.pdf has changed since.",NameRules.Done(plan,2,false));
             TidyRules.Undo(plan);
             Expect(File.ReadAllText(at("scan1.pdf"))=="me: scan1.pdf" && File.ReadAllText(at("scan2.pdf"))=="me: scan2.pdf" && NameRules.Done(plan,2,true)=="2 files have their old names again.","undo of the names: "+NameRules.Done(plan,2,true));

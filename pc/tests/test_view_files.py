@@ -92,6 +92,20 @@ def test_receipts_are_asked_about_in_their_own_words(bridge, tmp_path):
 
 
 @posix
+def test_of_a_word_file_only_the_first_words_are_sent(bridge, tmp_path):
+    from test_word_text import docx
+    docx(tmp_path / "Document (3).docx", f"<w:p><w:r><w:t>Lease, key {KEY}</w:t></w:r></w:p><w:p><w:r><w:t>{'word ' * 900}THE END</w:t></w:r></w:p>")
+    docx(tmp_path / "empty.docx", "<w:p/>")
+    (tmp_path / "broken.docx").write_text("no zip")
+    w, client = look(bridge, tmp_path, ["Document (3).docx", "empty.docx", "broken.docx"], [BILL])
+    assert [e.get("problem") for e in said(w, "view_file")] == [None, "has no words that can be read", "could not be opened"]
+    (call,) = calls(tmp_path)
+    asked = json.loads(call["text"][1])["words"]
+    assert asked.startswith("Lease, key ") and len(asked) <= 3000 and "THE END" not in asked and "SENTINEL" not in json.dumps(call) and call["sizes"] == []
+    assert client == [] and "Document (3)" not in json.dumps(call)
+
+
+@posix
 def test_the_usage_limit_ends_it(bridge, tmp_path):
     w, _ = look(bridge, tmp_path, ["a.pdf", "b.pdf", "c.pdf"], [BILL], usage_budget={"requests": 1, "seconds": None})
     assert len(calls(tmp_path)) == 1 and len(said(w, "view_file")) == 1

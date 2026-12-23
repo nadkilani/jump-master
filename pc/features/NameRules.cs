@@ -51,7 +51,7 @@ static class NameRules {
         foreach(var f in all.OrderBy(f=>(likely??Vague)(f.Name)?0:1).ThenByDescending(f=>f.LastWriteTimeUtc).ThenBy(f=>f.Name,StringComparer.OrdinalIgnoreCase)){
             string end=f.Extension.ToLowerInvariant();
             bool picture=Pictures.Contains(end);
-            if(!(end==".pdf" || picture) || !TidyRules.Wanted(ask.Kind,f.Name))continue;
+            if(!(end==".pdf" || end==".docx" || picture) || !TidyRules.Wanted(ask.Kind,f.Name))continue;
             if(picture && user!=null){plan.Used=user.Name;plan.Left++;continue;}
             if(TidyRules.Skip(f) || ((int)f.Attributes&cloud)!=0 || f.Length==0 || f.Length>Largest ||
                 (likely==null && paired.Contains(TidyRules.Stem(f.Name,names))) || TidyRules.Linked(f.FullName)){plan.Left++;continue;}
