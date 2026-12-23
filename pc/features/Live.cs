@@ -202,6 +202,7 @@ partial class Desktop {
             if(plan.Live){livePending=false;liveRunActive=true;OpenLive();}
             pillStep="";
             if(plan.Live || plan.Mode==3)SetBarAside(true);
+            else if(plan.Mode==2 && !testing){var given=FocusTaskApp(plan.Identity);}
         };
         TaskEnded+=delegate(TaskResult r){
             bool wasLive=liveRunActive || liveOn;
@@ -673,20 +674,42 @@ partial class Desktop {
     // (visible, not minimized, titled, not a tool window, not this app's).
     void GiveFocusBack(){
         if(testing || !OursInFront())return;
+        var h=WorkWindow(0);
+        if(h!=IntPtr.Zero)SetForegroundWindow(h);
+    }
+    // The top one of those windows, of the process `only` or, with 0, of any.
+    static IntPtr WorkWindow(uint only){
         uint self=(uint)Process.GetCurrentProcess().Id;
         for(IntPtr h=GetTopWindow(IntPtr.Zero);h!=IntPtr.Zero;h=GetWindow(h,2)){
             uint pid;
             GetWindowThreadProcessId(h,out pid);
-            if(pid==self || !IsWindowVisible(h) || IsIconic(h) || GetWindow(h,4)!=IntPtr.Zero || GetWindowTextLength(h)==0)continue;
+            if(pid==self || (only!=0 && pid!=only) || !IsWindowVisible(h) || IsIconic(h) || GetWindow(h,4)!=IntPtr.Zero || GetWindowTextLength(h)==0)continue;
             int ex=GetWindowLong(h,-20);
             if((ex&0x80)!=0 || (ex&0x08000000)!=0)continue;   // tool windows and windows that never take focus
-            SetForegroundWindow(h);
-            return;
+            return h;
         }
+        return IntPtr.Zero;
+    }
+    // A Background task posts its keys to its app. While another app is in front that app can have no
+    // field with the focus, and typed text is lost or asked about each time. So a task that starts from
+    // here gives its app the focus. Only from this app: the person may have gone on in another one.
+    // The home screen, when it is open, stays above that app: Stop, the steps and a question are on it.
+    async Task FocusTaskApp(string identity){
+        if(!OursInFront() || !InstanceAlive(identity))return;
+        var h=WorkWindow(UInt32.Parse(identity.Split('-')[0]));
+        if(h==IntPtr.Zero)return;
+        SetForegroundWindow(h);
+        for(int i=0;i<20 && !InFront(identity);i++)await Task.Delay(50);
+        // On and off again: above the others without the focus.
+        if(win.IsVisible && InFront(identity)){win.Topmost=true;win.Topmost=false;}
+    }
+    static bool InFront(string identity){
+        return InstanceAlive(identity) && identity.StartsWith(Overlay.ProcessOf(Overlay.GetForegroundWindow())+"-",StringComparison.Ordinal);
     }
 
-    // ---- Drive: the review window does not take focus from the app being driven
-    bool ReviewTakesFocus{get{return mode!=3 && !liveOn;}}
+    // ---- the review window does not take focus from the app being driven, nor from a Background task's
+    // app while it is in front: the step was judged by the field that has the focus there
+    bool ReviewTakesFocus{get{return mode!=3 && !liveOn && !(mode==2 && InFront(taskIdentity));}}
 
     // ---- Drive: where the next click goes (`cursor {x, y, state}`, physical pixels)
     Window cursorMark;

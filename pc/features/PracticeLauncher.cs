@@ -176,6 +176,24 @@ partial class Desktop {
                     var first=practiceWindow;
                     await OpenPractice();
                     if(first!=practiceWindow)throw new Exception("Duplicate practice process.");
+                    // A Background task's app gets the focus from this app, and not its twin (features/Live.cs).
+                    foreach(var p in new[]{first,other,first}){
+                        string id=p.Id+"-"+p.StartTime.ToFileTimeUtc();
+                        if(Overlay.ProcessOf(WorkWindow((uint)p.Id))!=p.Id)throw new Exception("The window of a task's app was not found.");
+                        win.Activate();await Settle();
+                        bool ours=OursInFront();
+                        await FocusTaskApp(id);
+                        CheckLog("focus: "+(ours?"given to the task's app":"not tried, another window is in front"));
+                        if(ours && !InFront(id))throw new Exception("The task's app did not get the focus.");
+                        // The home screen is still above it.
+                        IntPtr app=WorkWindow((uint)p.Id), home=new System.Windows.Interop.WindowInteropHelper(win).Handle, at=home;
+                        while(ours && at!=IntPtr.Zero && at!=app)at=GetWindow(at,2);
+                        if(ours && at!=app)throw new Exception("The task's app covers the home screen.");
+                        if(win.Topmost)throw new Exception("The home screen stayed on top of every app.");
+                    }
+                    win.Activate();await Settle();
+                    await FocusTaskApp(first.Id+"-1");   // the number of a process that is gone, taken by another
+                    if(InFront(first.Id+"-1"))throw new Exception("An app that is gone got the focus.");
                 }finally{
                     other.CloseMainWindow();
                     if(practiceWindow!=null && !practiceWindow.HasExited)practiceWindow.CloseMainWindow();
