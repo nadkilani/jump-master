@@ -561,6 +561,24 @@ static class Program {
             using(var file=System.IO.Packaging.Package.Open(edited,FileMode.Open,FileAccess.Read))
             using(var about=new StreamReader(file.GetPart(new Uri("/xl/worksheets/sheet2.xml",UriKind.Relative)).GetStream()))
                 Expect(about.ReadToEnd().Contains("Jump Master desks, 1 row edited by hand<"),"the workbook does not say a row was edited by hand");
+            // A table read from the screen (features/ScreenTable.cs): what can be read one way only is a number.
+            string sign;
+            foreach(var n in new[]{"189=189","1,204.50=1204.5","$189=189","\u20ac2,000=2000","-3=-3","0.75=0.75","0=0","-$50.00=-50"})
+                Expect(DeskFiles.Value(n.Split('=')[0],out sign)==Double.Parse(n.Split('=')[1],System.Globalization.CultureInfo.InvariantCulture),n+" is not read as that number");
+            foreach(var words in new[]{"",null,"007","1.234","4,5","1,23","12/23","2026-12-23","555-0100","3 nights","10%","$","=1+1","1e5","12345678901234567"})
+                Expect(DeskFiles.Value(words,out sign)==null,"\""+words+"\" is stored as a number");
+            Expect(DeskRules.Tabbed(new[]{new[]{"-$50.00","-3","-A1","=1+1","-1+2"}},true)=="-$50.00\t-3\t'-A1\t'=1+1\t'-1+2","a number is guarded as a formula, or a formula is not");
+            string screen=Path.Combine(folder,"screen.xlsx");
+            DeskFiles.SaveTable(screen,"Put these hotels in a spreadsheet","Chrome",new[]{new[]{"Hotel","Price"},new[]{"Casa Azul","\u00a31,204.50"},new[]{"=1+1","about $20"},new[]{"10.10","$1,205 (check)"}},new[]{"First note","Second note"},when);
+            using(var file=System.IO.Packaging.Package.Open(screen,FileMode.Open,FileAccess.Read)){
+                Func<string,string> inside=name=>{using(var s=new StreamReader(file.GetPart(new Uri("/xl/"+name,UriKind.Relative)).GetStream()))return s.ReadToEnd();};
+                string sheetXml=inside("worksheets/sheet1.xml");
+                Expect(sheetXml.Contains("<c r=\"B2\" s=\"5\"><v>1204.5</v></c>") && sheetXml.Contains(">=1+1</t>") && sheetXml.Contains(">about $20</t>") && sheetXml.Contains("s=\"7\"><v>10.1</v>") && sheetXml.Contains(">$1,205 (check)</t>") && !sheetXml.Contains("<f>"),"the screen's table is not stored as it should be: "+sheetXml);
+                Expect(inside("worksheets/sheet2.xml").Contains("Second note") && inside("workbook.xml").Contains("name=\"Table\""),"the workbook does not say where it came from");
+                var looks=new System.Xml.XmlDocument{XmlResolver=null};looks.LoadXml(inside("styles.xml"));
+                var formats=looks.GetElementsByTagName("cellXfs")[0];
+                Expect(formats.ChildNodes.Count==Int32.Parse(formats.Attributes["count"].Value) && formats.ChildNodes[5].Attributes["numFmtId"].Value=="165" && inside("styles.xml").Contains("numFmtId=\"165\" formatCode=\"&quot;\u00a3&quot;#,##0.00\""),"the pound style is not the one the cell names");
+            }
             // The facts end above where the source starts, however long its address is.
             var crowded=new DeskSheet.Table{Columns=new[]{"Price","Free plan","Founded","Seats","Support","Storage","Trial","Contract"}};
             string full=String.Join("; ",crowded.Columns.Select(c=>c+": "+String.Join(" ",Enumerable.Repeat("a long answer about "+c.ToLowerInvariant(),9))));

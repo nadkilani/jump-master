@@ -251,8 +251,10 @@ static class DeskRules {
         return String.Join("\r\n",rows.Select(r=>String.Join(",",r.Select(c=>"\""+Guarded(c).Replace("\"","\"\"")+"\""))))+"\r\n";
     }
     // For the clipboard: pastes into a spreadsheet as rows and columns.
-    public static string Tabbed(IEnumerable<string[]> rows){
-        return String.Join("\r\n",rows.Select(r=>String.Join("\t",r.Select(c=>Regex.Replace(Guarded(c),"[\\t\\n]+"," ")))));
+    // numbers: -3 and -$50.00 go as they are, to be numbers there (features/ScreenTable.cs).
+    public static string Tabbed(IEnumerable<string[]> rows,bool numbers=false){
+        string sign;
+        return String.Join("\r\n",rows.Select(r=>String.Join("\t",r.Select(c=>Regex.Replace(numbers && DeskFiles.Value(c,out sign)!=null?c.Trim():Guarded(c),"[\\t\\n]+"," ")))));
     }
 }
 

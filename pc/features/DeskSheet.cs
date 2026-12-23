@@ -300,24 +300,43 @@ static class DeskFiles {
         for(index++;index>0;index=(index-1)/26)name=(char)('A'+(index-1)%26)+name;
         return name;
     }
+    // Only what can be read one way: 1234, 1,234.50, $189, -3. Not a date, a phone number, 007, 1.234 or 4,5.
+    static readonly Regex Number=new Regex(@"\A(-?)([$\u00a3\u20ac]?)((?:0|[1-9]\d{0,14}|[1-9]\d{0,2}(?:,\d{3}){1,4})(?:\.(?:\d{1,2}|\d{4,6}))?)\z",RegexOptions.CultureInvariant);
+    // The number a cell holds and its currency sign ("" with none), or null when it stays text.
+    public static double? Value(string cell,out string sign){
+        var m=Number.Match((cell??"").Trim());
+        sign=m.Success?m.Groups[2].Value:"";
+        double value;
+        if(!m.Success || !Double.TryParse(m.Groups[1].Value+m.Groups[3].Value.Replace(",",""),NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out value))return null;
+        return value;
+    }
+    // A number the person can sum: plain, or with the currency sign it had on the screen (styles 3 to 6 below).
+    // One with two decimals keeps both (style 7): 10.10 can be a date.
+    static string NumberCell(int column,int row,double value,string sign,string text){
+        int style=sign=="" && Regex.IsMatch(text,@"\.\d\d\s*\z")?7:3+Array.IndexOf(Signs,sign);
+        return "<c r=\""+Column(column)+row+"\" s=\""+style+"\"><v>"+value.ToString("R",CultureInfo.InvariantCulture)+"</v></c>";
+    }
+    static readonly string[] Signs={"","$","\u00a3","\u20ac"};
     static string Cell(int column,int row,string text,int style){
         // Excel reads a literal _xNNNN_ as an escape, even in inline text.
         string safe=Regex.Replace(Clean(text),@"_(?=[xX][0-9a-fA-F]{4}_)","_x005F_");
         if(safe.Length>32000)safe=safe.Substring(0,32000);
         return "<c r=\""+Column(column)+row+"\" s=\""+style+"\" t=\"inlineStr\"><is><t xml:space=\"preserve\">"+SecurityElement.Escape(safe)+"</t></is></c>";
     }
-    const string Styles=Head+"<styleSheet xmlns=\""+SheetMain+"\">"+
+    static readonly string Styles=Head+"<styleSheet xmlns=\""+SheetMain+"\">"+
+        "<numFmts count=\"3\">"+String.Concat(Signs.Skip(1).Select((s,i)=>"<numFmt numFmtId=\""+(164+i)+"\" formatCode=\"&quot;"+s+"&quot;#,##0.00\"/>"))+"</numFmts>"+
         "<fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>"+
         "<fills count=\"3\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>"+
         "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF"+Band+"\"/><bgColor indexed=\"64\"/></patternFill></fill></fills>"+
         "<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border>"+
         "<border><left/><right/><top/><bottom style=\"thin\"><color rgb=\"FF"+Rule+"\"/></bottom><diagonal/></border></borders>"+
         "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"+
-        "<cellXfs count=\"3\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"+
+        "<cellXfs count=\"8\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"+
         "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf>"+
-        "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf></cellXfs>"+
+        "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf>"+
+        String.Concat(new[]{0,164,165,166,4}.Select(f=>"<xf numFmtId=\""+f+"\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\"/></xf>"))+"</cellXfs>"+
         "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>";
-    static string Grid(IList<string[]> rows,bool table){
+    static string Grid(IList<string[]> rows,bool table,bool numbers=false){
         int wide=rows.Max(r=>r.Length);
         var xml=new StringBuilder(Head+"<worksheet xmlns=\""+SheetMain+"\">");
         if(table)xml.Append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>");
@@ -329,7 +348,11 @@ static class DeskFiles {
         xml.Append("</cols><sheetData>");
         for(int r=0;r<rows.Count;r++){
             xml.Append("<row r=\""+(r+1)+"\">");
-            for(int c=0;c<rows[r].Length;c++)xml.Append(Cell(c,r+1,rows[r][c],table?(r==0?1:2):(c==0?1:2)));
+            for(int c=0;c<rows[r].Length;c++){
+                string sign="";
+                double? value=numbers && r>0?Value(rows[r][c],out sign):null;
+                xml.Append(value!=null?NumberCell(c,r+1,value.Value,sign,rows[r][c]):Cell(c,r+1,rows[r][c],table?(r==0?1:2):(c==0?1:2)));
+            }
             xml.Append("</row>");
         }
         xml.Append("</sheetData>");
@@ -352,11 +375,20 @@ static class DeskFiles {
         }
         int edited=table.Rows.Count(r=>r.Edited);
         if(edited>0)about[2][1]+=", "+edited+(edited==1?" row":" rows")+" edited by hand";
+        SaveBook(path,"Comparison",rows,about,false);
+    }
+    // A table read from one screen, header first (pc/features/ScreenTable.cs). Its numbers are numbers.
+    public static void SaveTable(string path,string task,string from,IList<string[]> rows,IEnumerable<string> notes,DateTime when){
+        var about=new List<string[]>{new[]{"Task",task??""},new[]{"Made",when.ToString("yyyy-MM-dd HH:mm")},new[]{"From",from??""},new[]{"By","Jump Master"}};
+        about.AddRange(notes.Select((line,i)=>new[]{i==0?"Note":"",line}));
+        SaveBook(path,"Table",rows,about,true);
+    }
+    static void SaveBook(string path,string name,IList<string[]> rows,IList<string[]> about,bool numbers){
         Write(path,delegate(Package file){
             var book=Add(file,"/xl/workbook.xml",SheetType+"sheet.main+xml",Head+"<workbook xmlns=\""+SheetMain+"\" xmlns:r=\""+Rel+"\">"+
-                "<bookViews><workbookView/></bookViews><sheets><sheet name=\"Comparison\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"About\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
+                "<bookViews><workbookView/></bookViews><sheets><sheet name=\""+name+"\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"About\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
             file.CreateRelationship(book,TargetMode.Internal,Rel+"/officeDocument","rId1");
-            Link(file,book,Add(file,"/xl/worksheets/sheet1.xml",SheetType+"worksheet+xml",Grid(rows,true)),"worksheet","rId1");
+            Link(file,book,Add(file,"/xl/worksheets/sheet1.xml",SheetType+"worksheet+xml",Grid(rows,true,numbers)),"worksheet","rId1");
             Link(file,book,Add(file,"/xl/worksheets/sheet2.xml",SheetType+"worksheet+xml",Grid(about,false)),"worksheet","rId2");
             Link(file,book,Add(file,"/xl/styles.xml",SheetType+"styles+xml",Styles),"styles","rId3");
         });

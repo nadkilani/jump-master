@@ -142,6 +142,16 @@ Jump Master can list what is due in the next seven days, read from the calendar 
 - The https link of another calendar, such as the secret iCal address in Google Calendar, works too. Times are read with the time zones the calendar describes. A time in a zone that neither it nor your PC describes is shown as written and marked **time zone not known**.
 - A link to an address inside a private network is not read, and neither is one that only works through a proxy.
 
+## A table from the screen
+
+Choose the app that shows the list, not the whole screen, and type what you want: `put these hotels in a spreadsheet with name, price and rating`, `make a table of the invoices in this email`, `list the due dates on this page in a table`. It works like a Guide task: the model gets a picture and the words of that window, with the usual review before the first time, and nothing is pressed or changed. The table opens in a window of its own.
+
+- **Copy table** puts it on the clipboard for Excel or Google Sheets. **Open in Excel** saves a new workbook in Documents\Jump Master and opens it. In the workbook plain numbers and prices in $, £ and € are numbers you can add up. Text that begins like a formula stays text.
+- Every value is compared with the words the window gives. One that is not among them is marked **check**, also in what you copy or save: it was read from the picture alone, or made up. A crowded page does not give all its words, so good values can be marked too. A value without the mark stands somewhere in the window, but can still be in the wrong row, so look before you use it.
+- Only what is on the screen is read, at most 60 rows and 8 columns. Scroll and ask again for more.
+- To change a sheet that is open already, share Excel or your browser and ask for the change as a task.
+- The table is held by its window and is gone when you close it. **Local commands** cannot make one.
+
 ## Marks and pinned answers
 
 - In Guide, with pointers on in Settings, a vision model can circle a control, draw a box around an area or number the steps on the app you shared. Marks sit over that app only, follow it when it moves or its display scaling changes, hide while another app is in front and go when it changes size or closes. They never take a click: the app underneath works as usual. Jump Master hides them over a password field.

@@ -444,6 +444,13 @@ sections sit right after their parent in order, behind More settings. Updates lo
 switch: Jump Master checks once a day for everyone, and Check for updates still checks at
 once.
 
+**23 December 2026. A table from the screen.** Picked: one sentence in the task box, one question to the
+model with the picture and the words a Guide task sends anyway, and a window with Copy table. Each value is
+compared with the window's own words, and one that is not there says "check". Moving lists into a
+spreadsheet is the job people name most often for such an app. Rejected: letting the model type into the
+sheet cell by cell, which is slow and can overwrite, and a card on the home screen. Not tried with a real
+page and model yet.
+
 ## 10. Windows testing
 
 The development preview passed the desktop self-check and two-window practice check
