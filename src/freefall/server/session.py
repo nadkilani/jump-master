@@ -37,7 +37,7 @@ from ..providers import get_provider
 from ..redact import error_text, redact
 from ..safety.acting import AgentActing, LockUnavailable
 from ..safety import egress
-from ..safety.gate import TypedLine
+from ..safety.gate import PERSON_CHECK_REASON, TypedLine
 from ..tasks import TaskStore
 from ..tasks.routines import Recording
 from ..elements import MAX_ITEM_NAMES, ElementStore, ax_answer
@@ -1420,6 +1420,8 @@ class Session:
                     else (
                         "guide_mode"
                         if failed and b.cfg.guide
+                        else PERSON_CHECK_REASON
+                        if failed and failed[0].extra.get("reason") == PERSON_CHECK_REASON
                         else "blocked by the safety gate"
                         if failed
                         else "stopped"
