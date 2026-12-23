@@ -10,7 +10,10 @@ values, what of them is missing (review_text), and the
 screen region (none when the app is minimized, off screen or on another
 display: the UI then shows the review by its own window) and the destination
 when the step or a visible field names one, and waits up to 45 s for the
-answer. Only the UI's own stdin pipe can answer: a control line `{"op": "review", "id": <challenge>,
+answer. Before it is sent, the task's own model is asked whether that screen
+matches the request (match_check.py), for at most CHECK_S: a no is the event's
+`mismatch`, one line the UI shows first. It changes nothing else.
+Only the UI's own stdin pipe can answer: a control line `{"op": "review", "id": <challenge>,
 "approve": true|false}`. A challenge is a fresh random token, used once;
 unknown, repeated and late answers are ignored, and no answer is a decline.
 `dismiss` tells the UI to close the window.
@@ -33,10 +36,11 @@ import re
 import secrets
 import unicodedata
 
-from freefall_pc import events, hooks
+from freefall_pc import events, hooks, match_check
 
 ANSWER_S = 45   # the UI says "declined in 45 seconds" (pc/Session.cs ReviewSeconds)
 FRESH_S = 4     # wait for a table of the screen as it is now
+CHECK_S = 2.5   # the longest a review waits to hear whether the screen matches the request
 FRESH_WHOLE_S = 1  # the same on a display or the whole desktop, where a table may never come
 
 # Open challenges of this worker: token -> future. One task per worker.
@@ -76,22 +80,52 @@ def decline_all():
             future.set_result(False)
 
 
-async def ask(ctx, summary, region, where=None):
+async def ask(ctx, summary, region, where=None, check=None):
+    """`check`: a coroutine that gives the line to show first, or None (_mismatch). It is waited for at most
+    CHECK_S, and a stop ends that wait like the one for the answer."""
     token = secrets.token_hex(24)
     future = _pending[token] = asyncio.get_running_loop().create_future()
-    ctx.emit("review", summary, id=token, region=region, destination=where)
+    checking = asyncio.ensure_future(check) if check is not None else None
+    asked = False
     try:
+        mismatch = None
+        if checking is not None:
+            await asyncio.wait({checking, future}, timeout=CHECK_S, return_when=asyncio.FIRST_COMPLETED)
+            if future.done():
+                return future.result()
+            if checking.done():
+                mismatch = checking.result()
+            else:
+                events.log("match check: no answer in time")
+        asked = True
+        ctx.emit("review", summary, id=token, region=region, destination=where, mismatch=mismatch)
         return await asyncio.wait_for(future, ANSWER_S)
     except asyncio.TimeoutError:
         return False
     finally:
+        if checking is not None:
+            checking.cancel()
         _pending.pop(token, None)
-        ctx.emit("dismiss", id=token)
+        if asked:
+            ctx.emit("dismiss", id=token)
+
+
+async def _mismatch(ctx, session, step, data):
+    """The line over a review whose screen the task's model says does not match the request, or None. Never fails."""
+    try:
+        if data is not None:  # no private field's value, also not one the app does not mark secure
+            data = dict(data, elements=[{k: v for k, v in el.items() if k != "value"} if _private(el) else el
+                                        for el in data["elements"]])
+        why = await match_check.doubt(ctx, session, _clean(step), data)
+        return MISMATCH + _short(why, REASON_CHARS) if why else None
+    except Exception as exc:  # noqa: BLE001 - the review is asked as it is
+        events.log("match check failed: " + type(exc).__name__)
+        return None
 
 
 def _state(ctx):
-    return ctx.state.setdefault("review", {"latest": None, "elements": [], "partial": False, "reviewed": {},
-                                           "fresh": asyncio.Event()})
+    return ctx.state.setdefault("review", {"latest": None, "elements": [], "data": None, "partial": False,
+                                           "reviewed": {}, "fresh": asyncio.Event()})
 
 
 def _clean(text):
@@ -120,6 +154,8 @@ def _shown(el):
     return el.get("role") == "field" and el.get("value") and not _private(el)
 
 
+MISMATCH = "Does not match your request: "
+REASON_CHARS = 154  # with " (cut)" after it, 160
 MOST_FIELDS = 5   # the fields a review shows; the rest are counted
 NAME_CHARS = 60
 VALUE_CHARS = 140
@@ -321,7 +357,7 @@ def observe(ctx, event):
     data = event["data"]
     s["latest"] = data.get("frame_seq")
     if "elements" in data and data["elements"] is not None:
-        s["elements"] = data["elements"]
+        s["elements"], s["data"] = data["elements"], data
         # The client lists 150 controls at most, and says when it could not read the window in front.
         s["partial"] = data.get("truncated") is True or bool(data.get("front_unread"))
     s["fresh"].set()
@@ -348,14 +384,14 @@ async def review(ctx, event):
             frames = ctx.activity.frames if ctx.activity is not None else {}
             try:
                 await asyncio.wait_for(s["fresh"].wait(), FRESH_S if bound else FRESH_WHOLE_S)
-                seq, elements = s["latest"], s["elements"]
+                seq, elements, seen = s["latest"], s["elements"], s["data"]
                 missing = PARTIAL if s["partial"] else ""
             except asyncio.TimeoutError:
                 if bound:
                     raise
                 # No app to re-read: ask with what is known, never with an
                 # older table's field values (they may show another screen).
-                seq, elements, missing = None, [], UNREAD
+                seq, elements, seen, missing = None, [], None, UNREAD
             # No region (minimized, off screen, another display, or no app to
             # sit beside): the UI shows the review by its own window instead.
             # Same token and expiry.
@@ -366,7 +402,7 @@ async def review(ctx, event):
             summary = desk_text(data["summary"], elements, missing, where) \
                 if isinstance(ctx.request.get("desk"), dict) else whole
             if max(len(whole), len(data["summary"])) <= 4000 and data.get("cmd_id"):
-                approved = await ask(ctx, summary, region, where)
+                approved = await ask(ctx, summary, region, where, _mismatch(ctx, session, data["summary"], seen))
                 if approved:
                     # None: comes back alone with this id, sent without reviewed_seq.
                     s["reviewed"][data["cmd_id"]] = seq if bound else None

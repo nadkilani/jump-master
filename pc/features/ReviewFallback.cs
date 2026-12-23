@@ -86,11 +86,13 @@ partial class Desktop {
     async Task Check_ReviewFallback(){
         Restore();Back();
         taskIdentity="";
-        ReviewAction("Fixture   ·   1","press #2 (button \"send\")","fallback",null,"To · sam@example.test");
+        ReviewAction("Fixture   ·   1","press #2 (button \"send\")","fallback",null,"To · sam@example.test","Does not match your request: 8 days, not 5.");
         await Task.Yield();
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if(actionReview==null || !reviewing)throw new Exception("No review without a region");
         var texts=FindAll<TextBlock>(actionReview);
+        var first=((StackPanel)actionReview.Content).Children[0] as TextBlock;
+        if(first==null || !first.IsVisible || first.Text!="Does not match your request: 8 days, not 5.")throw new Exception("What does not match the request is not the review's first line");
         bool destination=false, why=false;
         foreach(var t in texts){
             if(t.Text=="To · sam@example.test" && t.IsVisible)destination=true;
