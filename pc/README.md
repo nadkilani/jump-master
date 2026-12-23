@@ -283,7 +283,7 @@ A single click that names a control of the app you shared, such as "click Save" 
 
 ## Opening apps, folders and links
 
-In Background, Jump Master can open an app, a folder or a web link when your request names it, such as "Open Notepad and type hello" or "Open the Downloads folder". The sharing review lists what it may open, and it opens nothing else. Anything else the model tries to open is refused, unless the safety check asked you about that one step and you chose to allow it once.
+In Background, Jump Master can open an app, a folder or a web link when your request names it, such as "Open Notepad and type hello" or "Open the Downloads folder". When the app you shared has a control by that name, such as "open the Layout tab" in Word, Jump Master uses that control instead. Say "folder" or "app" when you mean one. The sharing review lists what it may open, and it opens nothing else. Anything else the model tries to open is refused, unless the safety check asked you about that one step and you chose to allow it once.
 
 Jump Master opens only an app the Start menu lists, by its name; a folder on this PC, such as Downloads, Documents or a full path like C:\Users\you\Reports; or an https link, in your default browser. It never opens a command prompt, PowerShell, a script, an installer, a program from a temporary or Downloads folder, a network path or any other kind of link, and it never adds options to what it opens. Opening an app does not share it: Jump Master still sees and acts only in the app you shared. Guide and Dry run open nothing.
 

@@ -1111,18 +1111,25 @@ class Session:
             intent = instant.match(
                 text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform, app=app
             )
+            acting = (mode or self.mode) != "guide"
             if (
-                intent is None
-                and (mode or self.mode) != "guide"
-                and self.private_capture
+                self.private_capture
                 and "ax.elements" in self.capabilities
                 and self.elements is not None
                 and self.elements.latest is not None
+                and not scripted(self.cfg.provider)
             ):
-                # A click only: "type my address in Address" and "search for flights" need the model to
-                # know what to type, and where. Local commands and playbooks (scripted) find controls themselves.
-                if not scripted(self.cfg.provider):
-                    intent = instant.match_element(text, self.elements.latest.elements)
+                # Local commands and playbooks (scripted) find controls themselves.
+                known = self.elements.latest.elements
+                if intent is not None and intent.kind == "open":
+                    # The chosen app shows a control by that name: that comes before an app called that.
+                    click, named = instant.open_here(text, intent, known, app)
+                    if named:
+                        intent = click if acting else None
+                elif intent is None and acting:
+                    # A click only: "type my address in Address" and "search for flights" need the model
+                    # to know what to type, and where.
+                    intent = instant.match_element(text, known)
             if intent is not None:
                 return self.start_instant(text, intent, mode, decider, user=user)
         self.require_key(provider or self.cfg.provider)

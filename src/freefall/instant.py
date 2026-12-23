@@ -485,6 +485,40 @@ def match_element(text: str, elements: dict[int, dict] | None) -> Intent | None:
     return Intent("click_element", text=label, role_hint=role_hint)
 
 
+_OPENS = _CLICKABLE_ELEMENT_ROLES | {"row", "AXRow", "combobox"}
+_ELSEWHERE = re.compile(r"\b(?:app|application|folder|website|site)$|[/\\]", re.I)
+_CONTROL_KIND = re.compile(r"\s+(?:button|link|tab|menu|menu item|page|sheet|section)$", re.I)
+
+
+def open_here(
+    text: str, intent: Intent, elements: dict[int, dict] | None, app: str | None = None
+) -> tuple[Intent | None, bool]:
+    """"open the Layout tab" with Word chosen means Word's tab, not an app called "layout tab".
+
+    Returns (click, named): the click "click the Layout tab" gives, only when the person says what
+    kind of control it is ("open Outlook" may mean the app or a link: the model decides), and
+    whether the name of something to press begins with the words. An app, a folder or a link that
+    the person says is one stays an open, and so does the chosen `app` itself.
+    """
+    request = _PLEASE_SUFFIX.sub("", text.strip()).rstrip(".!? ")
+    if not elements or intent.kind != "open" or ":" in intent.text or _ELSEWHERE.search(request):
+        return None, False
+    if isinstance(app, str) and intent.text.lower() == re.sub(r"\.exe$", "", app.strip().lower()):
+        return None, False
+    if (click := match_element("click " + intent.text, elements)) and click.role_hint:
+        return click, True
+    from .commands import element_name
+
+    words = re.findall(r"[^\W_]+", _CONTROL_KIND.sub("", intent.text).lower())
+    for el in elements.values():
+        if not isinstance(el, dict) or el.get("enabled") is False or el.get("role") not in _OPENS:
+            continue
+        for name in (element_name(el), el.get("title"), el.get("label")):
+            if isinstance(name, str) and words and re.findall(r"[^\W_]+", name.lower())[: len(words)] == words:
+                return None, True
+    return None, False
+
+
 _TEXT_FIELD_ROLES = frozenset({"AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "field", "combobox"})
 _TYPE_ELEMENT = re.compile(
     r"^(?:type|enter|write|put)\s+(.+?)\s+(?:in|into)\s+(?:the\s+)?(.+?)(?:\s+(?:field|box|input|textbox|searchbox|bar))?$",
