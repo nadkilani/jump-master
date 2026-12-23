@@ -1004,7 +1004,7 @@ partial class Desktop {
         if(kind=="dismiss")DeskUnanswered(d,DeskWord(data,"id"));
         switch(kind){
             case "step": d.Steps++;d.Step=text;d.StepFrom=d.Link==null?null:d.Link.Address;break;
-            case "completed": if(d.Done.Count<DeskDoneMost)d.Done.Add(text);if(text.StartsWith("open "))d.Opened=text;break;
+            case "completed": if(d.Done.Count<DeskDoneMost)d.Done.Add(text);d.Opened=DeskPerson.Opens(text)?text:null;break;
             case "summary": d.Result=text;break;
             case "reply": d.Said=text;break;
             case "error":
@@ -1413,7 +1413,7 @@ partial class Desktop {
         DeskShow(d);
     }
     void DeskResume(Desk d,string first){
-        d.Taken=false;
+        d.Taken=false;d.Step="";d.StepFrom=d.Opened=null;   // the person may have left the page those were about
         var take=d.Takeover;
         if(take!=null)take.Close();
         string context=first+"The person took over this desk and may have changed the page. Look at the page as it is now before you act. "+
@@ -1726,6 +1726,7 @@ partial class Desktop {
         server.Passed=true;
         await quick.Link.Go(server.Url+"/gate");
         DeskExpect(await DeskUntil(()=>quick.Ended,120000) && quick.State==DeskFinished && quick.Result.Contains("54") && quick.Alone.Contains("127.0.0.1"),"a desk did not go on once a check had gone by itself: "+quick.State+" "+quick.Problem+" "+quick.Outcome);
+        DeskExpect(quick.Step=="" && quick.Opened==null,"a step from before the check is still taken for what the desk did last: "+quick.Step+" "+quick.Opened);
         // An address the model opens at the check does not run, and the person's browser gets the page the desk had opened.
         // Left with the person and then closed, the desk's row says that nothing was read there.
         server.Passed=false;
@@ -1739,6 +1740,8 @@ partial class Desktop {
         DeskEvent(past,new Dictionary<string,object>{{"kind","step"},{"text","open \""+server.Url+"/pass\""}});
         DeskCall(past,true,false);past.State=DeskYours;
         DeskExpect(past.CheckUrl==server.Url+"/gate","an address held back at a check became the person's page: "+past.CheckUrl);
+        DeskEvent(past,new Dictionary<string,object>{{"kind","completed"},{"text","click 10 10"}});
+        DeskExpect(past.Opened==null,"a page from before a click is taken for the one the check stands on: "+past.Opened);
         DeskStop(past);
         DeskExpect(past.State==DeskStopped && past.Problem==DeskPerson.Left("127.0.0.1") && past.Outcome=="","a desk closed at a check does not say what was not read: "+past.State+" "+past.Problem);
         // Nobody comes: the desk ends and says so, with nothing in its place.
