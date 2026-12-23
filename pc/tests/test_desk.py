@@ -39,6 +39,10 @@ document.getElementById('name').addEventListener('input',function(){fetch('/type
 </script>"""
 
 
+# A page that shows what the site says at the moment (Site.now).
+LATER = (b"<!doctype html><meta charset=utf-8><title>Rates</title><h1 id=out>Rate 54</h1><script>setInterval(function(){"
+         b"fetch('/now').then(r=>r.text()).then(t=>{var o=document.getElementById('out');if(o.textContent!=t)o.textContent=t;});},200)</script>")
+
 # A made-up check for a person, and a page that puts one over itself at the first press. Both report every
 # pointer, wheel and key event that reaches them once the check is up.
 WATCH = b"""<script>
@@ -184,6 +188,7 @@ class Site:
 
     def __init__(self):
         self.hits = []
+        self.now = b"Rate 54"
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -192,7 +197,7 @@ class Site:
 
             def do_GET(self):
                 owner.hits.append(self.path)
-                body = {"/": PAGE, "/gate": GATE, "/opened": OPENED,
+                body = {"/": PAGE, "/later": LATER, "/now": owner.now, "/gate": GATE, "/opened": OPENED,
                         "/framed": FRAMED.replace(b"PORT", owner.url.encode().rstrip(b"/").rpartition(b":")[2])}.get(self.path, b"")
                 self.send_response(403 if self.path == "/gate" else 200)
                 self.send_header("content-type", "text/html")
@@ -332,6 +337,95 @@ def test_no_input_of_a_model_reaches_a_check(bridge, browser, way, act):
         time.sleep(0.5)
         assert not [h for h in site.hits if h.startswith("/reached") or h == "/pass"], site.hits
         assert "summary" not in w.kinds(), w.events
+
+
+def limited(quota=None, delay=None):
+    details = [{"violations": [{"quotaId": quota}]}] if quota else []
+    details += [{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": delay}] if delay else []
+    return 429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "You exceeded your current quota.", "details": details}}
+
+
+MINUTE, DAY = "GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "GenerateRequestsPerDayPerProjectPerModel-FreeTier"
+
+
+def test_a_desk_waits_out_the_keys_minute_and_then_reads_the_page_as_it_is(bridge, browser):
+    """Refused twice for the minute's limit, the desk goes on by itself. The page changed in the wait:
+    what the model is asked after it holds the page of now, not the one of the refused request."""
+    site = Site()
+    with MockModel(plan=[f'open "{site.url}later"', 'done "rate: 99"']) as m:
+        m.refusals[1] = [limited(MINUTE, "4s"), limited(MINUTE, "1s")]
+        w = bridge.start(vendor="openai-compatible", model="m", key="", base_url=m.url, key_for=m.url,
+                         mode="background", desk={"endpoint": browser}, task="Find the rate", time_limit=120)
+        w.wait_kind("key_limit")
+        site.now = b"Rate now 99"
+        assert w.finish(timeout=60) == 0, (w.events, w.stderr)
+        sent = [json.dumps(r["body"]) for r in m.plans()]
+    waits = [e for e in w.events if e["kind"] == "key_limit"]
+    assert [e["limit"] for e in waits] == ["minute", "minute"] and 4 <= waits[0]["seconds"] <= 6, waits
+    assert waits[0]["text"] == "The server you set allows this key only a few requests a minute."
+    assert len(sent) == 4 and "Rate now 99" not in sent[1] and "Rate now 99" in sent[2] and "Rate now 99" in sent[3]
+    assert w.texts("summary") == ["rate: 99"] and not w.texts("error"), w.events
+
+
+def test_stop_ends_a_wait_for_the_keys_limit_at_once(bridge, browser):
+    with MockModel(plan=[], error=limited(MINUTE, "50s")) as m:
+        w = bridge.start(vendor="openai-compatible", model="m", key="", base_url=m.url, key_for=m.url,
+                         mode="background", desk={"endpoint": browser}, task="Find the rate", time_limit=120)
+        w.wait_kind("key_limit")
+        w.send("stop")
+        w.finish(timeout=10)
+    assert "stopped" in w.kinds() and not w.texts("error") and len(m.requests) == 1, w.events
+
+
+class Limited:
+    """A desk's task as wait_out sees it."""
+
+    def __init__(self, left=300, **request):
+        self.request = dict(vendor="gemini", desk={"endpoint": ENDPOINT}, **request)
+        self.state = {"time_limit": {"deadline": time.perf_counter() + left}}
+        self.said = []
+
+    def emit(self, kind, text="", **fields):
+        self.said.append((kind, text, fields))
+
+
+def asked(ctx, limit, wait=None):
+    from freefall.providers.base import ProviderError
+    error = ProviderError("HTTP 429 from h: " + {"day": "used up for today: ", "credit": "no credit: "}.get(limit, "") + "Quota")
+    error.limit, error.wait = limit, wait
+    return desk.wait_out(ctx, error)
+
+
+def test_what_a_desk_waits_for_and_for_how_long(monkeypatch):
+    from freefall.providers import _http
+    monkeypatch.setattr(_http, "hand_back_limits", False)
+    ctx = Limited()
+    desk.limits(ctx)
+    assert _http.hand_back_limits is True
+    waits = [asked(ctx, "minute", 31) for _ in range(20)]
+    assert min(waits) >= 31 and max(waits) < 37 and len(set(waits)) == 20, "desks on one key must not ask together"
+    assert asked(ctx, "") is None, "no limit: nothing to wait for"
+    # With no time and no name for the limit it tries for three minutes, then the task ends.
+    calls = ctx.state["model_calls"]
+    calls.notify({"phase": "end", "complete": True})
+    got = [asked(ctx, "unknown") for _ in range(6)]
+    assert got[5] is None and all(n <= g < n * 1.2 + 1 for n, g in zip(desk.NO_TIME_S, got)), got
+    calls.notify({"phase": "end", "complete": True})
+    assert asked(ctx, "unknown") is not None, "an answer in between starts it over"
+    # Never past the desk's own end.
+    short = Limited(left=20)
+    desk.limits(short)
+    assert asked(short, "minute", 31) is None and asked(short, "minute", 2) is not None
+    # A limit no minute helps: said once for the desks that have not started, and no wait.
+    for limit, words in (("day", "used up what Google Gemini allows it for today"), ("credit", "no credit with Google Gemini")):
+        ctx.said.clear()
+        assert asked(ctx, limit, 5) is None
+        (kind, text, fields), = ctx.said
+        assert kind == "key_limit" and words in text and fields == {"limit": limit, "seconds": None}
+    plain = Limited()
+    del plain.request["desk"]
+    desk.limits(plain)
+    assert _http.hand_back_limits is False and "model_calls" not in plain.state
 
 
 def test_a_page_that_does_not_open_does_not_end_the_desk(bridge, browser):
