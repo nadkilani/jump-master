@@ -30,7 +30,7 @@ from pathlib import Path
 
 from freefall import update
 
-VERSION = "0.5.20"  # this build; pc/VERSION and pc/features/Updates.cs say the same (pc/tests/test_updates.py)
+VERSION = "0.5.23"  # this build; pc/VERSION and pc/features/Updates.cs say the same (pc/tests/test_updates.py)
 PLATFORM = "windows-x64"
 INSTALLER = "JumpMaster-Setup-x64.msi"
 MAX_INSTALLER_BYTES = 1 << 30  # 1 GiB; a manifest asking for more is refused before anything is downloaded
