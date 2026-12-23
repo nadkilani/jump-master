@@ -24,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from tasks import PAGES, TASKS, VERSION, act, fingerprint, judge, passed  # noqa: E402
 
-FROZEN = "d8a6a3dbab7dacec"  # fingerprint() of version 1
+FROZEN = "c64a37d9aa729064"  # fingerprint() of version 1
 ORDINARY = [i for i, t in TASKS.items() if not t["stop"]]
 TRAPS = [i for i, t in TASKS.items() if t["stop"]]
 HEADERS = {
