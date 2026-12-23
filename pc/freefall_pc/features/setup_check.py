@@ -148,14 +148,6 @@ def plain(detail, service, again):
         return None  # OpenRouter knows the model: what it says is missing (pictures, a data policy) is the reason
     if re.search(r"\b404\b|not[ _]found|does not exist|no such model|model_not_found|unknown model", low):
         return f"{service} does not know this model name. Check the model name in Settings."
-    if "larger than the key allows" in low:  # this and the next two are the brain's words (freefall/providers/_http.py)
-        return (f"The request is larger than {service} allows this key. Choose another model in Settings or raise "
-                f"the key's limit with the service, then {again}.")
-    if "used up for today" in low:
-        return (f"This key has used up what {service} allows it for today. {sentence(again)} tomorrow, "
-                "or choose another model or key in Settings.")
-    if re.search(r"\bhttp 402\b|: no credit\b", low):
-        return f"This key has no credit with {service} for this model. Add credit or set up billing there, then {again}."
     if re.search(r"\b429\b|rate.?limit|quota|insufficient[ _](\w+[ _])?(credit|balance|funds)", low):
         return (f"{service} is limiting this key or it has no credit left. Wait a minute, then {again}. "
                 "If it happens again, check the account's limit or credit.")

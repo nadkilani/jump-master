@@ -69,7 +69,6 @@ def build_payload(model: str, messages: list[Message], images: Sequence[Frame], 
 class AnthropicProvider:
     supports_images = True
     supports_audio_in = False
-    hand_back_limits = False
 
     def __init__(self, model: str, api_key: str | None, base_url: str, effort: str = ""):
         self.model = model
@@ -96,12 +95,7 @@ class AnthropicProvider:
         if self.effort:
             payload["output_config"] = {"effort": self.effort}
         events = sse_json(
-            f"{self.base_url}/messages",
-            headers=headers,
-            payload=payload,
-            timing=self.timing,
-            base_url=self.base_url,
-            hand_back_limits=self.hand_back_limits,
+            f"{self.base_url}/messages", headers=headers, payload=payload, timing=self.timing, base_url=self.base_url
         )
         cut_off = wrote = False
         async for ev in events:

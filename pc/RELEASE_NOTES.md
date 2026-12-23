@@ -1,4 +1,4 @@
-Jump Master 0.5.23 for Windows 11 x64
+Jump Master 0.5.20 for Windows 11 x64
 
 ## Search the web from the home screen
 
@@ -6,31 +6,19 @@ Type what you want looked up on the home screen, such as “hotel in Lisbon 12 t
 
 **Desks** now starts with examples for hotels, restaurants and flights. It never books or pays. When a site asks for a check that you’re a person, the desk stops and calls you: do the check yourself and hand it back, or open the site in your own browser. Some sites don’t allow automated tools, so look at a site’s terms if you use it often.
 
-The source of each answer is a link. It opens in your own browser, from the table and from the spreadsheet.
-
-When an AI service allows your key only a few requests a minute, a desk now waits, says for how long, and goes on. When the key is used up for the day, it says so and ends.
-
 A desk that needs your OK now says so and comes into view. If nobody answers in 45 seconds, the step isn’t done, and the table says so.
-
-## See which mails ask for an answer
-
-With your inbox in view in Outlook, Thunderbird or the browser, type “what needs an answer”. Jump Master reads the list on the screen and shows the mails that seem to ask you for something, in their own words. It opens, marks and sends nothing. The words of the list go to the AI service you chose. It’s made for an inbox in English and can miss a mail.
 
 ## See what is due this week
 
-Copy the calendar link from Canvas into **Workspace, Today, Due this week**. From then on the home screen says what’s due next, also when this week is empty. No AI service is involved, and the link stays encrypted on your PC. The list doesn’t know what you’ve handed in.
+Copy the calendar link from Canvas into **Workspace, Today, Due this week**. From then on the home screen says what’s due next. No AI service is involved, and the link stays encrypted on your PC. The list doesn’t know what you’ve handed in.
 
 ## It asks before it sends, pays or deletes
 
 With the whole desktop shared, Jump Master could press Send, Pay or Delete in Live, or in a typed Drive task, without asking first. It now asks. It also asks before Order, Subscribe, booking a table or a room, handing in coursework, starting a timed test, making a link public, Empty Recycle Bin, Restart and Shut down. If you switch to another app while it is asking, the step isn’t sent there. We recommend updating if you share your whole desktop.
 
-It also asks before a button named “Book”, “Register”, “Sign up”, “RSVP” and the like, on every site and in every mode. Some of these only open a form, so you may be asked once more than needed. It may still miss a button with an unusual name or in another language, so stay with it when it books.
-
-Before a send, the approval now names each field it shows, such as To and Subject, and says how many more there are. When it can’t read who a message goes to, it says that.
+Before a send, the approval now names each field it shows, such as To and Subject, and says how many more there are.
 
 It also asks less where nothing is at stake. A task that says “reply” or “submit” no longer asks at every step, and with Word as the shared app, typing a paragraph no longer asks.
-
-A Background task in Word now lends Word the keyboard, so the text lands where your cursor is. It comes back for a question and at the end. The app list says “Microsoft Word”, not “WINWORD”.
 
 ## Teach it a task once
 
