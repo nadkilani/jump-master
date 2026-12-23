@@ -49,7 +49,7 @@ sealed class CalendarFeed {
     const int Ahead=2*Days;              // read further, so a list that cannot be refreshed still moves on
     const int Farthest=365;              // how far ahead the next deadline is looked for: then its day and month name one day
     const int MaxText=9000000, MaxLine=65536, MaxItems=20000, MaxSteps=2000000;
-    public readonly List<DueItem> Items=new List<DueItem>();
+    public readonly List<DueItem> Items=new List<DueItem>();   // the days read, then the first deadline after them
     public int RepeatsUnread;            // items that repeat in a way this does not read: only the first date is there
     public int DatesUnread;              // items left out because their date is not one
 
@@ -58,10 +58,9 @@ sealed class CalendarFeed {
         return Items.Where(i=>i.Start<now.Date?!i.Passed(now):i.Start<now.Date.AddDays(Days)).ToList();
     }
     // The first deadline after the seven days when nothing in them is still due, or null.
-    DueItem far;   // the first one after the days Items holds
     DueItem Later(DateTime now){
         if(Week(now).Any(i=>i.Due && !i.Passed(now)))return null;
-        return Items.FirstOrDefault(i=>i.Due && i.Start>=now.Date.AddDays(Days))??far;
+        return Items.FirstOrDefault(i=>i.Due && i.Start>=now.Date.AddDays(Days));
     }
     static string Named(DueItem later,DateTime now){return later.Title+", "+later.Start.ToString("dddd",CultureInfo.InvariantCulture)+", "+later.At(now);}
     // The list's words for it, or "".
@@ -249,13 +248,16 @@ sealed class CalendarFeed {
         // The next deadline is an extra: a calendar it takes too long in keeps its list and names none,
         // and what is not read that far ahead is no gap in this week.
         int unread=RepeatsUnread;steps=0;
-        try{Take(raws,moved,today.AddDays(Ahead),today.AddDays(Farthest),true);}
-        catch(FeedException){far=null;}
+        try{
+            var far=Take(raws,moved,today.AddDays(Ahead),today.AddDays(Farthest),true);
+            if(far!=null)Items.Add(far);   // after all the others, so it comes into the week or passes like them
+        }catch(FeedException){}
         RepeatsUnread=unread;
     }
-    // Adds what the days from today to end hold to Items; or with next sets far to the first deadline
+    // Adds what the days from today to end hold to Items; or with next gives the first deadline
     // that starts in them. Then each one found ends the days that are left to look in.
-    void Take(List<Raw> raws,HashSet<string> moved,DateTime today,DateTime end,bool next){
+    DueItem Take(List<Raw> raws,HashSet<string> moved,DateTime today,DateTime end,bool next){
+        DueItem far=null;
         var seen=new HashSet<string>();
         foreach(var r in raws){
             string status=r.Text("STATUS").Trim().ToUpperInvariant();
@@ -283,6 +285,7 @@ sealed class CalendarFeed {
                 far=one;end=by;
             }
         }
+        return far;
     }
     bool Excepted(Raw r,DateTime at){
         foreach(var p in r.Except)foreach(string one in p.Value.Split(',')){

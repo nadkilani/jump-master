@@ -82,6 +82,10 @@ static class Program {
         // Six days later, without a new read, it is still a week ahead or this week's.
         Same(Read(Now,far,set).Line(Now.AddDays(6)),"1 due this week. Next: Problem set 1, tomorrow","it comes into the week");
         Same(Read(Now,far).Line(Now.AddDays(6)),"Nothing due this week. Next: Essay due, Tuesday, March 02 at 10:00","it stays the next one");
+        // Weeks later, still without a new read: it is due in its week, and gone when it has passed.
+        Same(Read(Now,far).Line(new DateTime(2027,3,1,9,0,0)),"1 due this week. Next: Essay due, tomorrow at 10:00","an old list, the day before");
+        Same(Read(Now,far).NextDue(new DateTime(2027,3,1,9,0,0)),"","an old list, nothing after the week");
+        Same(Read(Now,far).Line(new DateTime(2027,3,3,9,0,0)),"Nothing due this week","an old list, the day after");
         // The first date of a repeat that is not taken out, and one that is read only to its first date.
         string weekly=Event("DTSTART:20270201T150000Z","RRULE:FREQ=WEEKLY","EXDATE:20270201T150000Z","SUMMARY:Log due");
         says("Nothing due this week. Next: Log due, Monday, February 08 at 10:00","Next due: Log due, Monday, February 08 at 10:00",Read(Now,weekly,far));
