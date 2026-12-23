@@ -65,7 +65,7 @@ def calls(tmp_path):
 
 
 def said(w, kind):
-    return [{k: v for k, v in e.items() if k in ("n", "date", "from", "what", "problem", "text") and v != ""} for e in w.events if e["kind"] == kind]
+    return [{k: v for k, v in e.items() if k in ("n", *view_files.FACTS, "problem", "text") and v != ""} for e in w.events if e["kind"] == kind]
 
 
 @posix
@@ -80,6 +80,15 @@ def test_each_file_is_drawn_and_asked_about_once_and_no_screen_is_shared(bridge,
     assert not any("a.pdf" in t or str(tmp_path) in t for c in calls(tmp_path) for t in c["text"])   # nor the model a path
     assert len([e for e in w.events if e["kind"] == "usage" and e["phase"] == "end"]) == 2   # counted (features/usage.py)
     assert w.kinds()[-1] == "stopped"
+
+
+@posix
+def test_receipts_are_asked_about_in_their_own_words(bridge, tmp_path):
+    w, _ = look(bridge, tmp_path, ["a.pdf", "b.jpg"], view_for="receipts", replies=[
+        '{"date": "2026-12-01", "from": "Hotel do Mar", "what": "hotel", "total": 312.4, "currency": "EUR", "card": "4111"}', '{"what": "", "total": "5"}'])
+    assert said(w, "view_file") == [{"n": 0, "date": "2026-12-01", "from": "Hotel do Mar", "what": "hotel", "total": "312.4", "currency": "EUR"},
+                                    {"n": 1, "problem": "does not look like a receipt"}]
+    assert all(c["text"][0] == view_files.ASK_RECEIPT for c in calls(tmp_path))
 
 
 @posix
@@ -117,8 +126,14 @@ def test_other_requests_are_refused(fields):
         view_files.check(req["view_files"], req)
 
 
+@pytest.mark.parametrize("value,req", [("bills", {"view_files": ["/tmp/a.pdf"]}), (None, {"view_files": ["/tmp/a.pdf"]}), ("receipts", {})])
+def test_files_are_read_for_two_things_only(value, req):
+    with pytest.raises(ValueError):
+        view_files.check_for(value, req)
+
+
 def test_what_the_model_said_is_read_as_three_short_lines():
     assert view_files.facts("Here:\n```json\n" + BILL + "\n```") == {"date": "2026-03-14", "from": "PG&E", "what": "Electricity bill"}
-    assert view_files.facts('{"note": {}} {"what": "A\\n  B", "date": null}') == {"date": "", "from": "", "what": "A B"}
+    assert view_files.facts('{"note": {}} {"what": "A\\n  B", "date": null}') == {"what": "A B"}
     assert view_files.facts("{" * 5000) is None and view_files.facts('["what"]') is None and view_files.facts('{"what": 5}') is None
     assert len(view_files.facts('{"what": "' + "x" * 9000 + '"}')["what"]) == view_files.PART

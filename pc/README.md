@@ -191,6 +191,15 @@ Type `rename the scans in my Downloads by what they are` or `give my screenshots
 - Nothing is renamed before you press **Rename**, no file is replaced, and the contents and the ending of a file never change.
 - Word files, files that are only in the cloud, files over 100 MB and a photo with its edits saved beside it are left out.
 
+## Put receipts in a spreadsheet
+
+Type `make a spreadsheet from the receipts in my Downloads`, `make an expense report from my receipts` or `add up the invoices on my desktop`. A window lists the PDFs and pictures in that folder and chooses the ones whose name says receipt, invoice or bill; tick others yourself. Press **Read**, compare each amount with its receipt, clear the ones you don't want, then press **Make a spreadsheet**. It opens in your spreadsheet app and is saved in Documents, in the Jump Master folder.
+
+- It has a row for each receipt, with the day, who was paid, what for, the amount, the currency and the file. Below them is a total for each currency, as a formula, so it stays right when you correct an amount. Currencies are never converted.
+- What is sent and what it costs are the same as for naming files. No file is changed. Word files, files that are only in the cloud and files over 100 MB are left out. At most 40 files fit at a time, the likely ones first.
+- The model can misread an amount. One it cannot read is left empty, and the window says how many are not in the total. It also says when two receipts have the same day and amount.
+- Only the first page of a PDF is read. A total on a later page is missed, so check long invoices.
+
 ## Marks and pinned answers
 
 - In Guide, with pointers on in Settings, a vision model can circle a control, draw a box around an area or number the steps on the app you shared. Marks sit over that app only, follow it when it moves or its display scaling changes, hide while another app is in front and go when it changes size or closes. They never take a click: the app underneath works as usual. Jump Master hides them over a password field.

@@ -40,20 +40,21 @@ static class NameRules {
 
     public static readonly string[] Pictures={".jpg",".jpeg",".png",".heic",".webp",".bmp",".tif",".tiff"};
     // Changes nothing: the files that can be read and renamed, those whose name says nothing first, then the newest. One that is only in the cloud is not fetched.
-    public static TidyPlan Find(TidyAsk ask,string root){
+    // With `likely` the files are only read, so ones that belong together are taken too, and the likely ones come first.
+    public static TidyPlan Find(TidyAsk ask,string root,Func<string,bool> likely=null){
         const int cloud=0x400000|0x40000|0x1000;
         var plan=new TidyPlan{Root=root};
         var all=new DirectoryInfo(root).EnumerateFiles().ToList();
         var names=new HashSet<string>(all.Select(f=>f.Name),StringComparer.OrdinalIgnoreCase);
         var paired=new HashSet<string>(all.GroupBy(f=>TidyRules.Stem(f.Name,names),StringComparer.OrdinalIgnoreCase).Where(g=>g.Count()>1).Select(g=>g.Key),StringComparer.OrdinalIgnoreCase);
-        var user=all.FirstOrDefault(f=>TidyRules.Users.Contains(f.Extension.ToLowerInvariant()));
-        foreach(var f in all.OrderBy(f=>Vague(f.Name)?0:1).ThenByDescending(f=>f.LastWriteTimeUtc).ThenBy(f=>f.Name,StringComparer.OrdinalIgnoreCase)){
+        var user=likely!=null?null:all.FirstOrDefault(f=>TidyRules.Users.Contains(f.Extension.ToLowerInvariant()));
+        foreach(var f in all.OrderBy(f=>(likely??Vague)(f.Name)?0:1).ThenByDescending(f=>f.LastWriteTimeUtc).ThenBy(f=>f.Name,StringComparer.OrdinalIgnoreCase)){
             string end=f.Extension.ToLowerInvariant();
             bool picture=Pictures.Contains(end);
             if(!(end==".pdf" || picture) || !TidyRules.Wanted(ask.Kind,f.Name))continue;
             if(picture && user!=null){plan.Used=user.Name;plan.Left++;continue;}
             if(TidyRules.Skip(f) || ((int)f.Attributes&cloud)!=0 || f.Length==0 || f.Length>Largest ||
-                paired.Contains(TidyRules.Stem(f.Name,names)) || TidyRules.Linked(f.FullName)){plan.Left++;continue;}
+                (likely==null && paired.Contains(TidyRules.Stem(f.Name,names))) || TidyRules.Linked(f.FullName)){plan.Left++;continue;}
             if(plan.Files.Count==Most){plan.More=true;break;}
             plan.Files.Add(new TidyFile{Name=f.Name,Size=f.Length,Written=f.LastWriteTimeUtc});
         }
@@ -81,7 +82,7 @@ static class NameRules {
         if(Regex.IsMatch(name,@"\A(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|\z)",Plain))name="File "+name;
         return name+Path.GetExtension(old);
     }
-    static string Day(string date,DateTime now){
+    public static string Day(string date,DateTime now){
         DateTime day;
         foreach(var form in new[]{"yyyy-MM-dd","yyyy-MM"})
             if(DateTime.TryParseExact(date??"",form,CultureInfo.InvariantCulture,DateTimeStyles.None,out day))
@@ -90,7 +91,7 @@ static class NameRules {
     }
     // Words for a file name: no sign Windows refuses, none that hides or turns text round, and no long number, such as
     // that of an account or a card.
-    static string Clean(string text,int most){
+    public static string Clean(string text,int most){
         var plain=new StringBuilder();
         foreach(char c in text??""){
             var kind=Char.GetUnicodeCategory(c);

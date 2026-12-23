@@ -308,8 +308,46 @@ static class Program {
             Expect(plan.Used=="paper.tex" && !plan.Files.Any(f=>f.Name=="pic.png"),"a picture a paper uses is renamed");
         }finally{Directory.Delete(root,true);}
     }
+    // ---- "make a spreadsheet from the receipts in my Downloads" (ReceiptRules.cs)
+    static void Receipts(){
+        foreach(var row in new[]{"Make a spreadsheet from the receipts in my Downloads|Downloads","make an expense report from my receipts|Downloads","put my receipts in a spreadsheet|Downloads","can you please turn the invoices and receipts on my desktop into an Excel file?|Desktop",
+            "Do my expenses from the receipts in my Pictures folder.|Pictures","add up my taxi receipts|Downloads","put all of the bills in Documents into a table|Documents","make a spreadsheet from my receipts, please|Downloads","give me an expense spreadsheet of my restaurant receipts|Downloads","make a table for the invoices in my download folder|Downloads"}){
+            var want=row.Split('|');var got=ReceiptRules.Match(want[0]);
+            Expect(got!=null && got.Place==want[1],"\""+want[0]+"\" is "+(got==null?"nothing":got.Place));
+            Expect(NameRules.Match(want[0])==null && TidyRules.Match(want[0])==null && TableRules.Fit(want[0],"chrome")==TableFit.No,"\""+want[0]+"\" is something else too");
+        }
+        foreach(var s in new[]{"put these receipts in a spreadsheet","make a spreadsheet of the receipts on this page","add up the receipts","send my receipts to Ana","make a spreadsheet from my receipts and email it","find my receipts","make a spreadsheet","create a spreadsheet for my bills","make a Google sheet from my receipts",""})
+            Expect(ReceiptRules.Match(s)==null,"taken as receipts: \""+s+"\"");
+        foreach(var s in new[]{"receipt.pdf","Uber eReceipt 12.pdf","invoice_8391.pdf","INVOICE-1.PDF","Hotel folio.pdf","电子发票.pdf","Hotelrechnung.pdf","Quittungen.pdf","facturas.pdf","PG&E bill.pdf","receipt from Bill.jpg"})Expect(ReceiptRules.Likely(s),s+" is not chosen");
+        foreach(var s in new[]{"IMG_0001.jpg","Billboard.png","scan1.pdf","passport.pdf","billing plan.pdf","Bill and me at the beach.jpg"})Expect(!ReceiptRules.Likely(s),s+" is chosen");
+
+        var now=new DateTime(2026,12,23);
+        Func<string,ReceiptRules.Row> read=line=>{var p=line.Split('|');return ReceiptRules.Read(p[0],p[1],p[2],p[3],p[4],"a.pdf",now);};
+        foreach(var row in new[]{"2026-12-01|Hotel do Mar|hotel|312.4|eur=2026-12-01 \u00b7 Hotel do Mar \u00b7 hotel \u00b7 312.40 EUR","2026-12|X|Meal|1,204.50|USD=no day \u00b7 X \u00b7 meal \u00b7 no amount",
+            "||spa|-20|$=no day \u00b7 no name \u00b7 other \u00b7 -20.00 (no currency)","||fuel|1.234|KWD=no day \u00b7 no name \u00b7 fuel \u00b7 1.234 KWD","||fuel|1.234|EUR=no day \u00b7 no name \u00b7 fuel \u00b7 no amount","2031-05-01||meal|150.000|VND=no day \u00b7 no name \u00b7 meal \u00b7 no amount","||meal|\u0661\u0662|EGP=no day \u00b7 no name \u00b7 meal \u00b7 no amount","|a\u202eb|taxi|12.00 EUR|EURO=no day \u00b7 a b \u00b7 taxi \u00b7 no amount"}){
+            int at=row.IndexOf('=');var got=read(row.Substring(0,at));
+            Expect(got!=null && ReceiptRules.Line(got)==row.Substring(at+1),row+" reads "+(got==null?"nothing":ReceiptRules.Line(got)));
+        }
+        Expect(read("2026-12-01|Dog|||")==null,"a photo is a receipt");
+        var rows=new[]{"2026-12-03|B|meal|10.10|USD","2026-12-01|A|hotel|0.20|USD","|C|taxi|5|","2026-12-03|D|meal|10.10|USD","2026-12-02|E|train||EUR","2026-12-02|F|train|7|EUR"}.Select(read).ToList();
+        Expect(ReceiptRules.Sums(rows)=="Total 7.00 EUR, 20.40 USD, 5.00 with no currency. 1 has no amount and is not in it. 1 has the same day and amount as another. See that no receipt is there twice.",ReceiptRules.Sums(rows));
+        Expect(ReceiptRules.Sums(new List<ReceiptRules.Row>())=="","nothing adds up to \""+ReceiptRules.Sums(new List<ReceiptRules.Row>())+"\"");
+        Expect(ReceiptRules.Sums(new[]{read("||taxi||GBP")})=="No amount was read.",ReceiptRules.Sums(new[]{read("||taxi||GBP")}));
+        Expect(String.Join(",",ReceiptRules.Currencies(new[]{read("||taxi||GBP"),read("||taxi|5|USD")}))=="GBP,USD","a currency without an amount has no sum to fill");
+        Expect(ReceiptRules.Notes(rows,"You stopped the reading.",2,true).Count==5 && ReceiptRules.Notes(rows,"",0,false).Count==2,"the notes: "+String.Join(" / ",ReceiptRules.Notes(rows,"You stopped the reading.",2,true)));
+        var table=ReceiptRules.Table(rows);
+        Expect(ReceiptRules.Table(new[]{read("||fuel|1.234|KWD")})[1][3]=="1.2340","three decimals would be text in the workbook");
+        Expect(table.Count==7 && String.Join("|",table[1])=="2026-12-01|A|hotel|0.20|USD|a.pdf" && table[6][0]=="" && table[6][4]=="not shown" && String.Join(",",ReceiptRules.Currencies(rows))=="EUR,USD,not shown","the table: "+String.Join(" / ",table.Select(r=>String.Join("|",r))));
+        string root=Path.Combine(Path.GetTempPath(),"jm-receipts-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try{
+            foreach(var n in new[]{"receipt.pdf","receipt.jpg","IMG_1.jpg","paper.tex"})File.WriteAllText(Path.Combine(root,n),n);
+            var plan=NameRules.Find(new TidyAsk{Kind="",Place="Downloads"},root,ReceiptRules.Likely);
+            Expect(plan.Files.Count==3 && plan.Files[2].Name=="IMG_1.jpg","the receipts to read: "+String.Join(",",plan.Files.Select(f=>f.Name)));
+        }finally{Directory.Delete(root,true);}
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }
