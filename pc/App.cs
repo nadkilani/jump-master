@@ -106,11 +106,14 @@ partial class Desktop {
     }
     // A PNG of a window's content on its background, with the main window's padding around it.
     void Snapshot(string name,Window source=null) {
-        if(source==null)source=win;
+        SaveSnapshot(name,source??win,1);
+        if(SitePictures.Contains(name))SaveSnapshot(name+"-2x",source??win,2);   // features/SitePictures.cs
+    }
+    static void SaveSnapshot(string name,Window source,int scale) {
         source.UpdateLayout();
         FrameworkElement surface=(FrameworkElement)source.Content;
         var pad=Theme.WindowPad;
-        var image=new RenderTargetBitmap((int)(surface.ActualWidth+pad.Left+pad.Right),(int)(surface.ActualHeight+pad.Top+pad.Bottom),96,96,PixelFormats.Pbgra32);
+        var image=new RenderTargetBitmap((int)(surface.ActualWidth+pad.Left+pad.Right)*scale,(int)(surface.ActualHeight+pad.Top+pad.Bottom)*scale,96*scale,96*scale,PixelFormats.Pbgra32);
         var visual=new DrawingVisual();
         using(var pen=visual.RenderOpen()){
             pen.DrawRectangle(Theme.Current.Ground,null,new Rect(0,0,image.PixelWidth,image.PixelHeight));
