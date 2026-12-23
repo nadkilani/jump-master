@@ -12,22 +12,28 @@ using System.Windows.Interop;
 // "Put these hotels in a spreadsheet": a table of what one app shows now, to copy into Excel or Google Sheets or to
 // save as a workbook. It is a Guide task with one more field: the worker (freefall_pc/features/screen_table.py) asks
 // the model once, runs nothing, and marks each value that is not in the words the window gives. The words are a
-// stranger's, so they are shown as text only. The table is held by its window and is gone when that closes.
+// stranger's, so they are shown as text only. "Add from the screen" asks the same again with the same columns, for the
+// next page or another site, and puts the new rows below. The table is held by its window and is gone when that closes.
 partial class Desktop {
     bool tableRun;                // only while its own Run is under way
     string tableFrom="", tableTask="";   // of the last task when it was a table; an open window keeps its own
+    bool tableMore;               // that Run adds to the table in the open window
+    const int TableMost=300;      // rows in one window
     List<string[]> tableRows=new List<string[]>();   // header first
     List<string> tableNotes=new List<string>();
+    string tableSource="";bool tableAimed;int tableChecks;   // the apps it was read from; whether one screen seemed to give orders; how many values are marked
     Window tableWindow;
     TextBlock tableSaid;
+    Button tableAdd;
+    bool TableAdding{get{return tableMore && tableWindow!=null;}}
 
     void Init_ScreenTable(){
         AddApprovalLine(delegate(RunPlan plan){return tableRun && plan.Task==tableTask?"You get a table of what is on the screen. Nothing is pressed or changed.":null;});
-        AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> fields){if(tableRun && plan.Task==tableTask)fields["screen_table"]=true;});
+        AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> fields){if(tableRun && plan.Task==tableTask)fields["screen_table"]=TableAdding?(object)tableRows[0]:true;});
         On("screen_table",e=>TableShow(e.Data));
         AppClosing+=TableClose;ConversationCleared+=TableClose;
         // Before a model is shown a whole screen, as with the other lists.
-        TaskStarting+=delegate(RunPlan plan){if(!tableRun)tableTask="";if(tableRun || (plan.Vendor!=0 && plan.Vendor!=7 && ScreenAt(Scope.SelectedIndex)))TableClose();};
+        TaskStarting+=delegate(RunPlan plan){if(!tableRun)tableTask="";if((tableRun && !TableAdding) || (plan.Vendor!=0 && plan.Vendor!=7 && ScreenAt(Scope.SelectedIndex)))TableClose();};
     }
     void TableClose(){if(tableWindow!=null)tableWindow.Close();}
 
@@ -40,21 +46,48 @@ partial class Desktop {
             if(task!=tableTask)return false;
             if(live)Add("Issue","Stop hands-free, then ask for the table again.");
             else if(index<0 || ScreenAt(index) || cfg.Vendor==7)Add("Issue","Choose the app that shows it and a model, then ask again.");
-            else TableRun(index,task,true);
+            else{var t=TableRun(index,task,true);}
             return true;
         }
         var fit=TableRules.Fit(task,index<0?null:ScreenAt(index)?"":VideoApp());
         if(fit==TableFit.No || RoutineRules.Match(task,routineList.Select(r=>SavedOf(r.Name,PlanOf(r))))!=null)return false;
         if(fit==TableFit.Share)Add("Issue","Choose the app that shows it, not the whole screen, then ask again.");
         else if(cfg.Vendor==7)Add("Issue","Making a table needs a model. Choose one in Settings, then ask again.");
-        else TableRun(index,task);
+        else{var t=TableRun(index,task);}
         return true;
     }
-    async void TableRun(int index,string task,bool resume=false){
+    async Task TableRun(int index,string task,bool resume=false,bool more=false){
         int before=mode;
-        tableRun=true;tableFrom=AppTitle(index);tableTask=task;SetMode(1);
+        tableRun=true;tableMore=more;tableFrom=AppTitle(index);tableTask=task;SetMode(1);
         try{await Run(resume);}catch(Exception ex){Add("Issue",ex.Message);}
-        finally{tableRun=false;if(!Busy && mode==1)SetMode(before);}
+        finally{tableRun=tableMore=false;if(!Busy && mode==1)SetMode(before);}
+    }
+    // "Add from the screen": why not, or null.
+    string TableMoreProblem(){
+        int index=Scope.SelectedIndex;
+        return Busy || speech!=null || reviewing || paused || usage.Paused!=null?"Something is still under way or paused. Finish it, then add again.":
+            live?"Stop hands-free, then add again.":
+            Prompt.Text.Trim().Length>0?"Send or clear the words in the task field, then add again.":
+            index<0 || ScreenAt(index)?"Choose the app that shows more, then add again.":
+            cfg.Vendor==0 || cfg.Vendor==7?"Reading the screen needs a model. Choose one in Settings, then add again.":
+            tableRows.Count>TableMost?"This table is full. Copy or save it, then ask for a new one.":null;
+    }
+    async Task TableMore(string task){
+        string problem=TableMoreProblem();
+        if(problem!=null){tableSaid.Text=problem;return;}
+        const string reading="Reading the screen.";
+        tableSaid.Text=reading;tableAdd.IsEnabled=false;
+        Prompt.Text=task;
+        await TableRun(Scope.SelectedIndex,task,false,true);
+        // However it ended, it is over: words left in the task field, or a task kept for after the usage limit, would
+        // make a new table and close this one.
+        if(Prompt.Text==task)Prompt.Clear();
+        if(usageInterrupted==task){usageInterrupted=null;UsageShow();}
+        tableTask="";
+        if(tableWindow==null)return;
+        tableAdd.IsEnabled=true;
+        if(usage.Paused!=null && tableSaid.Text==reading)tableSaid.Text="Nothing was added. "+usage.PauseText()+" Allow more on the home screen, then add again.";
+        else if(tableSaid.Text==reading)tableSaid.Text="Nothing was added.";
     }
 
     // ---- the window
@@ -62,7 +95,9 @@ partial class Desktop {
     void TableShow(Dictionary<string,object> data){
         object value;
         string problem=Field(data,"problem");
-        if(!String.IsNullOrEmpty(problem)){Add("Issue",problem);return;}
+        bool adding=TableAdding;
+        if(tableMore && !adding)return;   // its window was closed meanwhile
+        if(!String.IsNullOrEmpty(problem)){Add("Issue",problem);if(adding)tableSaid.Text=problem;return;}
         data.TryGetValue("columns",out value);
         var columns=TableTexts(value);
         data.TryGetValue("rows",out value);
@@ -70,39 +105,56 @@ partial class Desktop {
         if(columns.Count==0 || rows.Count==0)return;
         data.TryGetValue("check",out value);
         var doubt=new HashSet<string>((value as IEnumerable??new object[0]).Cast<object>().OfType<IEnumerable>().Select(p=>String.Join(",",p.Cast<object>())));
-        TableClose();
-        string from=tableFrom,task=tableTask;
         // What is copied or saved says "check" too.
-        tableRows=new[]{columns.ToArray()}.Concat(rows.Select((r,i)=>r.Select((text,c)=>doubt.Contains(i+","+c)?text+" (check)":text).ToArray())).ToList();
-        tableNotes=TableRules.Notes(doubt.Count,Flag(data,"aimed"));
+        var read=rows.Select((r,i)=>r.Select((text,c)=>doubt.Contains(i+","+c)?text+TableRules.Check:text).ToArray()).ToList();
+        if(adding){
+            if(!tableRows[0].SequenceEqual(columns)){tableSaid.Text="Nothing was added.";return;}
+            var added=TableRules.AddNew(tableRows,read);
+            tableChecks+=added.Sum(i=>columns.Where((h,c)=>doubt.Contains(i+","+c)).Count());
+            if(!tableSource.Split(new[]{", "},StringSplitOptions.None).Contains(tableFrom))tableSource+=", "+tableFrom;
+            tableAimed|=Flag(data,"aimed");
+            TableFill(tableWindow,tableTask);
+            tableSaid.Text=TableRules.Added(added.Count,read.Count);
+            return;
+        }
+        TableClose();
+        tableSource=tableFrom;tableAimed=Flag(data,"aimed");tableChecks=doubt.Count;
+        tableRows=new[]{columns.ToArray()}.Concat(read).ToList();
         var view=tableWindow=new Window{Title="Table from the screen",Width=Math.Min(columns.Count>3?Theme.DeskWidth:Theme.PageWidth,SystemParameters.WorkArea.Width),
             Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
         DeskStyle(view);
         // No screen capture holds the table either, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
-        view.Closed+=delegate{if(tableWindow==view){tableWindow=null;tableRows=new List<string[]>();}};
+        view.Closed+=delegate{if(tableWindow==view){tableWindow=null;tableAdd=null;tableRows=new List<string[]>();}};
+        TableFill(view,tableTask);
+        view.Show();
+    }
+    void TableFill(Window view,string task){
+        int count=tableRows.Count-1;
+        tableNotes=TableRules.Notes(tableChecks,tableAimed);
         var pane=new DockPanel{Margin=Theme.WindowPad};
         var head=new StackPanel();DeskDock(pane,head,Theme.Below);
         head.Children.Add(Ui.Text("Table from the screen",Theme.SayLarge,Token.Ink));
-        head.Children.Add(DeskGap(Ui.FactLine(from,rows.Count+(rows.Count==1?" row":" rows"),"Read at "+DateTime.Now.ToString("t")),Theme.NoteGap));
+        head.Children.Add(DeskGap(Ui.FactLine(tableSource,count+(count==1?" row":" rows"),"Read at "+DateTime.Now.ToString("t")),Theme.NoteGap));
         foreach(string line in tableNotes)head.Children.Add(Ui.Note(line));
         var foot=new StackPanel{Margin=Theme.Above};DockPanel.SetDock(foot,Dock.Bottom);pane.Children.Add(foot);
         var actions=new WrapPanel();foot.Children.Add(actions);
         var copy=Ui.Primary("Copy table","Copy the table to paste into a spreadsheet",TableCopy);copy.Margin=Theme.After;actions.Children.Add(copy);
-        actions.Children.Add(Ui.Secondary("Open in Excel","Save the table as a new workbook and open it",delegate{TableOpen(task,from);}));
+        var open=Ui.Secondary("Open in Excel","Save the table as a new workbook and open it",delegate{TableOpen(task,tableSource);});open.Margin=Theme.After;actions.Children.Add(open);
+        tableAdd=Ui.Secondary("Add from the screen","Read what the app shows now and add the new rows",delegate{var t=TableMore(task);});actions.Children.Add(tableAdd);
         tableSaid=Ui.Note("");foot.Children.Add(tableSaid);
         var grid=new Grid();
-        foreach(var c in columns)grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=Theme.RowLabelWidth});
+        foreach(string c in tableRows[0])grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=Theme.RowLabelWidth});
         for(int r=0;r<tableRows.Count;r++){
             grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            for(int c=0;c<columns.Count;c++){
+            for(int c=0;c<tableRows[0].Length;c++){
                 var text=DueText(r==0?Theme.Small:Theme.Body);text.Text=tableRows[r][c];text.Margin=Theme.After;
                 var ruled=Ui.Card(text);Grid.SetRow(ruled,r);Grid.SetColumn(ruled,c);grid.Children.Add(ruled);
             }
         }
         pane.Children.Add(new ScrollViewer{Content=grid,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto});
-        view.Content=pane;view.Show();
+        view.Content=pane;
     }
     void TableCopy(){
         try{Clipboard.SetText(DeskRules.Tabbed(tableRows,true));tableSaid.Text="Copied. Click a cell in a spreadsheet and press Ctrl+V.";}
@@ -141,17 +193,32 @@ partial class Desktop {
             Dispatch(json.Deserialize<Dictionary<string,object>>("{\"kind\":\"screen_table\",\"text\":\"\",\"problem\":\"\",\"aimed\":true,\"columns\":[\"Hotel\",\"Price\",\"Rating\",\"Area\"],"+
                 "\"rows\":[[\"Hotel one\",\"$189\",\"8.9\",\"north\"],[\"=1+1\",\"$1,204.50\",\"\",\"south\"],[\"short\"]],\"check\":[[1,1]]}"));
             await Settle();
-            string all=String.Join(" | ",FindAll<TextBlock>(tableWindow).Where(t=>t.IsVisible).Select(t=>t.Text));
+            string all=String.Join(" | ",FindAll<TextBlock>(tableWindow).Where(t=>t.IsVisible).Select(t=>t.Text).Reverse());   // it finds the last first
             foreach(string part in new[]{"Chrome \u00b7 2 rows","Only what was on the screen","1 value is marked","seems to give orders","Hotel one | $189 | 8.9 | north","$1,204.50 (check)"})
                 if(!all.Contains(part))throw new Exception("The table does not say \""+part+"\": "+all);
             if(all.Split(new[]{"(check)"},StringSplitOptions.None).Length!=2)throw new Exception("Other values are marked too: "+all);
             foreach(string p in new[]{"dark","light"}){Theme.Use(p);await Settle();Snapshot(Theme.Look+"-"+p+"-screen-table",tableWindow);}
+            // The next screen: a row that is there already, one that is new, from another app.
+            tableMore=true;tableFrom="Edge";
+            Dispatch(json.Deserialize<Dictionary<string,object>>("{\"kind\":\"screen_table\",\"text\":\"\",\"problem\":\"\",\"aimed\":false,\"columns\":[\"Hotel\",\"Price\",\"Rating\",\"Area\"],"+
+                "\"rows\":[[\"=1+1\",\"$1,204.50\",\"\",\"south\"],[\"Hotel three\",\"$95\",\"7.1\",\"west\"]],\"check\":[]}"));
+            await Settle();
+            all=String.Join(" | ",FindAll<TextBlock>(tableWindow).Where(t=>t.IsVisible).Select(t=>t.Text).Reverse());   // it finds the last first
+            foreach(string part in new[]{"Chrome, Edge \u00b7 3 rows","Hotel one | $189","Hotel three | $95 | 7.1 | west","seems to give orders","Added 1 row. 1 was there already."})
+                if(!all.Contains(part))throw new Exception("After adding, the table does not say \""+part+"\": "+all);
+            Snapshot(Theme.Look+"-screen-table-added",tableWindow);
+            await TableMore(tableTask);
+            if(Busy || !tableSaid.Text.Contains("needs a model") || Prompt.Text!="")throw new Exception("Adding began without a model, or left words behind: "+tableSaid.Text);
+            Prompt.Text="my own words";await TableMore(tableTask);
+            if(Busy || Prompt.Text!="my own words")throw new Exception("Adding took the person's own words");
+            Prompt.Clear();tableMore=false;
+            if(tableRows.Count!=4 || tableWindow==null)throw new Exception("Refused adds changed the table");
             string path=TableOpen(tableTask,tableFrom,folder);
             if(path==null || !File.Exists(path) || !tableSaid.Text.Contains(path))throw new Exception("The workbook was not saved: "+tableSaid.Text);
             TableClose();
             if(tableRows.Count!=0)throw new Exception("The table outlives its window");
         }finally{
-            TableClose();Theme.Use(palette);tableFrom=from;tableTask=asked;cfg.Vendor=vendor;Scope.SelectedIndex=scope;
+            tableMore=false;TableClose();Theme.Use(palette);tableFrom=from;tableTask=asked;cfg.Vendor=vendor;Scope.SelectedIndex=scope;
             while(Scope.Items.Count>items)Scope.Items.RemoveAt(Scope.Items.Count-1);
             while(identities.Count>ids)identities.RemoveAt(identities.Count-1);
             cfg.ScopeIdentity=identity;Prompt.Clear();Back();

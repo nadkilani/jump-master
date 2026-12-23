@@ -51,7 +51,7 @@ partial class Desktop {
     }
     partial class Desk {
         public string ReviewStep, Missed;     // the kind of step it asks for (DeskRules.StepKind); that of the one nobody answered for in time
-        public DateTime ReviewSince;
+        public DateTime ReviewSince;public int ReviewWait;
         public int Allowed;                   // steps the person allowed in this run
         public Button Allow;                  // Allow once, while a step waits for it
         public Point AllowAt;                 // where that stands in the window, and on deskWatch: since when, and since when it asks
@@ -108,15 +108,15 @@ partial class Desktop {
         if(wait)deskHold.Start();else deskHold.Stop();
     }
     // A step waits for the person's OK.
-    void DeskAsks(Desk d,string text){
+    void DeskAsks(Desk d,string text,int seconds){
         d.ReviewStep=DeskRules.StepKind(text.Split('\n')[0]);
-        d.ReviewSince=DateTime.UtcNow;d.AskedAt=DeskNow();d.Called=false;
+        d.ReviewWait=seconds;d.ReviewSince=DateTime.UtcNow;d.AskedAt=DeskNow();d.Called=false;
         DeskHold();
     }
     // The worker takes its question back. After its whole time with no answer, nobody came.
     void DeskUnanswered(Desk d,string id){
         if(d.ReviewId==null || id!=d.ReviewId || d.Stopping || d.Taken)return;
-        if((DateTime.UtcNow-d.ReviewSince).TotalSeconds>=ReviewSeconds-1)d.Missed=d.ReviewStep??"";
+        if((DateTime.UtcNow-d.ReviewSince).TotalSeconds>=d.ReviewWait-1)d.Missed=d.ReviewStep??"";
     }
     bool deskMoved;   // the window went to a desk's choices by itself, and goes back to the table when all have ended
     // Once a second. A desk's choices can be below the edge of the window, so the window goes to them,

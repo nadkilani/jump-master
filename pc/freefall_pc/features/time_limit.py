@@ -20,6 +20,9 @@ at 140 s, and the brain's own limit was 120 s. Now:
   this feature leaves it alone. A task Live hands to the planner keeps the
   allowance as the brain's own per-task limit.
 
+While a step waits for the person's OK (`waiting`, features/review.py) the time stands still: reading a review takes
+nothing from the task.
+
 Everything else that ends a task ends it at once as before: Stop, Esc twice,
 a closed UI, a lost approval, a takeover. The UI also stops the task when
 the PC locks or the app closes (pc/features/TimeLimit.cs).
@@ -30,6 +33,7 @@ worker to UI  `time_left`  `seconds` left (while holding: left to choose Continu
 UI to worker  `time_continue`
 """
 import asyncio
+import contextlib
 import math
 import time
 
@@ -87,6 +91,23 @@ def can_continue(s):
     return True
 
 
+@contextlib.contextmanager
+def waiting(ctx):
+    """The person is asked: the task's time stands still until they answered."""
+    s = _state(ctx)
+    if s.get("watch") is None:
+        yield
+        return
+    began, s["waiting"] = now(), True
+    try:
+        yield
+    finally:
+        s["waiting"] = False
+        s["deadline"] += now() - began
+        if not ctx.stopping and not s["ended"]:
+            _report(ctx, "holding" if s["holding"] else "warning" if s["warned"] else "running")
+
+
 def _report(ctx, state, **extra):
     s = _state(ctx)
     # While holding, the seconds left are those of the grace for Continue.
@@ -122,6 +143,9 @@ def connected(ctx, event):
 async def _watch(ctx):
     s = _state(ctx)
     while not ctx.stopping:
+        if s.get("waiting"):
+            await asyncio.sleep(0.1)
+            continue
         left = s["deadline"] - now()
         if not s["warned"] and left <= WARN_S:
             s["warned"] = True

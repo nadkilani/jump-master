@@ -773,6 +773,7 @@ def test_on_the_whole_desktop_a_fresh_table_shows_its_fields(emitted):
 def test_on_the_whole_desktop_a_decline_is_still_a_decline(emitted, monkeypatch):
     monkeypatch.setattr(review, "FRESH_WHOLE_S", 0.05)
     monkeypatch.setattr(review, "ANSWER_S", 0.2)
+    monkeypatch.setattr(review, "ANSWER_UNSEEN_S", 0.2)
     ctx = make_ctx(WHOLE | {"mode": "drive"})
     assert asyncio.run(review.review(ctx, confirm())) is hooks.DROP  # nobody answers
     (session,) = ctx.hub.sessions
@@ -796,6 +797,7 @@ def test_drive_in_one_app_still_needs_a_fresh_table(emitted, monkeypatch):
 def test_in_live_a_decline_is_a_not_done_row_and_never_an_error(emitted, monkeypatch):
     monkeypatch.setattr(review, "FRESH_WHOLE_S", 0.05)
     monkeypatch.setattr(review, "ANSWER_S", 0.2)
+    monkeypatch.setattr(review, "ANSWER_UNSEEN_S", 0.2)
     ctx = make_ctx(WHOLE | {"mode": "drive", "live": LIVE, "task": ""})
     assert asyncio.run(review.review(ctx, confirm())) is hooks.DROP  # nobody answers
     (session,) = ctx.hub.sessions
@@ -913,9 +915,30 @@ def test_withdrawn_command_releases_the_correction_wait(route, emitted, monkeypa
     asyncio.run(run())
 
 
-def test_the_review_window_says_the_same_expiry_the_worker_keeps():
-    """No answer is a decline after ANSWER_S; the window says so with the same number."""
+@pytest.mark.parametrize("req, seconds", [
+    ({}, 600), ({"app": "", "desk": {"n": 1}}, 600),
+    # Nothing can check the screen again after a long wait, or the person is there and Live waits with them.
+    ({"app": "", "whole": True}, 45), ({"live": {"provider": "gemini"}}, 45)])
+def test_how_long_a_review_waits(emitted, req, seconds):
+    from freefall.config import Config
+    ctx = make_ctx(DESKTOP | req)
+    assert asyncio.run(answer_ask(ctx, emitted)) is True
+    assert [e["seconds"] for e in emitted if e["kind"] == "review"] == [seconds]
+    cfg = Config()
+    review.patience(cfg, DESKTOP | req)
+    assert cfg.confirm_wait_s == seconds + 15   # the brain never gives up before the review does
+
+
+async def answer_ask(ctx, emitted):
+    asking = asyncio.ensure_future(review.ask(ctx, "Send draft", None))
+    await asyncio.sleep(0)
+    review.reply({"id": next(e["id"] for e in emitted if e["kind"] == "review"), "approve": True})
+    return await asking
+
+
+def test_the_review_window_says_the_expiry_the_worker_sent():
+    """No answer is a decline after the event's `seconds`; the window says that number, and 45 without one."""
     session = (Path(__file__).resolve().parents[1] / "Session.cs").read_text(encoding="utf-8")
-    assert int(re.search(r"const int ReviewSeconds=(\d+);", session).group(1)) == review.ANSWER_S
-    assert 'If you do nothing, this is declined in "+ReviewSeconds+" seconds."' in session
+    assert int(re.search(r"const int ReviewSeconds=(\d+);", session).group(1)) == review.ANSWER_UNSEEN_S
+    assert 'If you do nothing, this is declined in "+DeskRules.Wait(seconds)+"."' in session
     assert "expires" not in session

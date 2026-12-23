@@ -52,13 +52,14 @@ Add a row when you add an op or a kind.
 | worker to UI | `done` | `text` | The task finished | core |
 | UI to worker | `review` | `id`, `approve` | The answer to one open review challenge. Unknown, repeated and late answers are ignored | review (issue 1) |
 | worker to UI | `review` | `text`, `id`, `region` | Ask to allow one sensitive step once: the step, up to five visible fields as "Name: value" and what is missing, the app's screen region | review (issue 1) |
-| worker to UI | `dismiss` | `id` | Close that review window (answered or expired after 45 s) | review (issue 1) |
+| worker to UI | `dismiss` | `id` | Close that review window (answered or expired) | review (issue 1) |
 | worker to UI | `paused` | | The user took over the selected app; the client ended. The UI offers Resume | pause (issue 2) |
 | worker to UI | `completed` | `text` | A step the client acknowledged; Resume passes these to the next task | pause (issue 2) |
 | worker to UI | `toolbar_check` | `id`, `points` | Physical pixels to clear before an acting batch with `avoid_toolbar` | companion |
 | UI to worker | `toolbar_ready` | `id`, `clear` | Matches one batch. After a refusal or a 1.5 s timeout the batch is still sent. | companion |
 | worker to UI | `setup_ping` | `text`, `ok` | The answer of Test model connection (request field `setup_ping`); the worker then stops before the client starts | setup_check |
 | worker to UI | `task_report` | `report`, `detailed`, `steps`, `screen_ms`, `model_ms`, `app_ms` | Once per finished or failed task, before `done`: the report text in two renderings and timing medians (null when not measured) | task_report |
+| worker to UI | `review` (added) | `seconds` | How long it waits for the answer: 600 with a shared app or a desk, where the client reads the screen again before the step, else 45 (whole screen, Live). The task's time limit stands still meanwhile | review (issue 1) |
 | worker to UI | `review` (added) | `destination` | Where the step goes ("To · sam@example.com"), or null; `region` is null when the app is minimized, off screen or on another display (the UI then shows the review by its own window) | review (issue 1) |
 | worker to UI | `review` (added) | `mismatch` | true when the task's own model says that the screen does not match the request; false when it says anything else, fails, takes over 2.5 s or is not asked. Never its words: the UI shows a line of its own over the question. It informs only | match_check.py, review (issue 1); `DeskRules.Mismatch` |
 | worker to UI | `question` | `text`, `id`, `task`, `seconds` | Jump Master asked a clarifying question; the task stays open. `id` is a single-use token | question (issue 8) |

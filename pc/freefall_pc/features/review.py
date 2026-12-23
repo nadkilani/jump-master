@@ -9,8 +9,10 @@ event with the step, up to five visible non-secret fields by name with their
 values, what of them is missing (review_text), and the
 screen region (none when the app is minimized, off screen or on another
 display: the UI then shows the review by its own window) and the destination
-when the step or a visible field names one, and waits up to 45 s for the
-answer. Before it is sent, the task's own model is asked whether that screen
+when the step or a visible field names one, and waits for the answer: 10
+minutes when the client reads the screen again before the step (below), so that
+the person can be away for a moment, else 45 s. The task's time limit stands
+still meanwhile. Before it is sent, the task's own model is asked whether that screen
 matches the request (match_check.py), for at most CHECK_S: a no is the event's
 `mismatch` (true), for which the UI shows a line of its own first. It changes
 nothing else.
@@ -38,8 +40,10 @@ import secrets
 import unicodedata
 
 from freefall_pc import events, hooks, match_check
+from freefall_pc.features import time_limit
 
-ANSWER_S = 45   # the UI says "declined in 45 seconds" (pc/Session.cs ReviewSeconds)
+ANSWER_S = 600        # with a shared app; the UI says how long, from the event's `seconds`
+ANSWER_UNSEEN_S = 45  # when nothing can check the screen again after the answer, and in Live, where the person is there
 FRESH_S = 4     # wait for a table of the screen as it is now
 CHECK_S = 2.5   # the longest a review waits to hear whether the screen matches the request
 FRESH_WHOLE_S = 1  # the same on a display or the whole desktop, where a table may never come
@@ -62,6 +66,16 @@ def reply(packet):
     future = _pending.pop(packet["id"], None)
     if future and not future.done():
         future.set_result(packet.get("approve") is True)
+
+
+def answer_s(req):
+    checked = req.get("app") or isinstance(req.get("desk"), dict)
+    return ANSWER_S if checked and not isinstance(req.get("live"), dict) else ANSWER_UNSEEN_S
+
+
+@hooks.on_config
+def patience(cfg, req):
+    cfg.confirm_wait_s = max(cfg.confirm_wait_s, answer_s(req) + 15)   # the brain waits longer than the review
 
 
 @hooks.on_op("review")
@@ -102,8 +116,10 @@ async def ask(ctx, summary, region, where=None, check=None):
                 events.log("match check: no answer in time")
         asked = True
         _unseen.discard(token)
-        ctx.emit("review", summary, id=token, region=region, destination=where, mismatch=mismatch)
-        return await asyncio.wait_for(future, ANSWER_S)
+        wait = answer_s(ctx.request)
+        ctx.emit("review", summary, id=token, region=region, destination=where, mismatch=mismatch, seconds=wait)
+        with time_limit.waiting(ctx):
+            return await asyncio.wait_for(future, wait)
     except asyncio.TimeoutError:
         return False
     finally:

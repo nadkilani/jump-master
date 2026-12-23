@@ -165,3 +165,31 @@ def test_continue_raises_the_running_brains_turn_budget():
     ctx = Ctx()
     time_limit._more_turns(ctx, 15)
     assert ctx.config.max_turns == 21 and next(iter(Hub.sessions)).planning.cfg.max_turns == 21
+
+
+def test_waiting_for_the_persons_ok_takes_nothing_from_the_time(monkeypatch):
+    import asyncio
+    from freefall_pc.features import time_limit
+    from freefall_pc.context import TaskContext
+    clock = [100.0]
+    monkeypatch.setattr(time_limit, "now", lambda: clock[0])
+    ctx = TaskContext({"time_limit": 60}, None)
+    said, stopped = [], []
+    monkeypatch.setattr(ctx, "emit", lambda kind, text="", **data: said.append((data["state"], data["seconds"])))
+    monkeypatch.setattr(ctx, "stop", lambda: stopped.append(True))
+
+    async def go():
+        time_limit.start(ctx)
+        time_limit.connected(ctx, {})
+        clock[0] += 20
+        with time_limit.waiting(ctx):
+            clock[0] += 500   # the person was away
+            await asyncio.sleep(0.25)
+            assert said == [("running", 60)] and not stopped
+        assert said[-1] == ("running", 40)
+        # From here the time counts again.
+        clock[0] += 70
+        await asyncio.sleep(1.2)
+        assert stopped
+        ctx.state["time_limit"]["watch"].cancel()
+    asyncio.run(go())

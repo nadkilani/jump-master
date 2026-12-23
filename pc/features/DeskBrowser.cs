@@ -110,8 +110,9 @@ static class DeskRules {
     public const string NotRun="Review cancelled or expired. The action was declined.";
     // `kind` is what StepKind says of the step, never the step itself: these words go on to the table, the
     // files and the test log.
+    public static string Wait(int seconds){return seconds>=120?seconds/60+" minutes":seconds+" seconds";}
     public static string NobodyAnswered(string kind,int seconds){
-        return "Nobody answered in "+seconds+" seconds, so this step was not done"+(String.IsNullOrEmpty(kind)?"":": "+kind)+". Run it again.";
+        return "Nobody answered in "+Wait(seconds)+", so this step was not done"+(String.IsNullOrEmpty(kind)?"":": "+kind)+". Run it again.";
     }
     // Why a desk ended without finishing, with what running it again can do: the steps the person allowed in
     // this run may be done already. Said before the words that send the person to Run again; plain "Run it

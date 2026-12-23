@@ -146,6 +146,10 @@ class OpenAICompatibleProvider:
             if usage:
                 self.timing.input_tokens = usage.get("prompt_tokens")
                 self.timing.output_tokens = usage.get("completion_tokens")
+                self.timing.cached_tokens = usage.get("prompt_cache_hit_tokens")  # DeepSeek's name for it
+                details = usage.get("prompt_tokens_details")
+                if self.timing.cached_tokens is None and isinstance(details, dict):
+                    self.timing.cached_tokens = details.get("cached_tokens")
         # Some Chat Completions servers send [DONE] without a finish_reason.
         # An explicit non-stop reason still vetoes the buffered command.
         self.timing.allow_final_line &= finished or self.timing.saw_done_marker

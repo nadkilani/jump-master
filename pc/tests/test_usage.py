@@ -90,7 +90,7 @@ def test_usage_events_carry_counts_only(bridge):
     for e in usage(w):
         assert secret not in json.dumps(e)
         assert set(e) <= {"kind", "text", "call", "phase", "images", "input_tokens", "output_tokens", "complete",
-                          "checks_uncounted"}
+                          "cost_usd", "checks_uncounted"}
 
 
 def test_a_request_limit_stops_before_the_request_that_would_pass_it(bridge):
@@ -174,6 +174,94 @@ def test_the_guard_runs_before_the_model_is_called():
         asyncio.run(run())
     assert Model.sent == 1
     assert model.name == "m"
+
+
+# ---- what a request costs
+
+def timing(**counts):
+    from freefall.providers.base import StreamTiming
+    return StreamTiming(**counts)
+
+
+def at(text):
+    from datetime import datetime, timezone
+    return datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("vendor, model, counts, when, usd", [
+    ("gemini", "gemini-3.5-flash-lite", dict(input_tokens=2515, output_tokens=34), "2026-12-23T12:00", 0.0008395),
+    ("gemini", "models/gemini-3.5-flash", dict(input_tokens=1_000_000, output_tokens=0), "2026-12-31T23:59", 0.75),
+    ("gemini", "gemini-3.5-flash", dict(input_tokens=1_000_000, output_tokens=0), "2027-01-01T00:00", 1.50),
+    # Thinking is billed as output, and what came from the cache has its own price.
+    ("gemini", "gemini-3.5-flash", dict(input_tokens=0, output_tokens=400_000, thinking_tokens=600_000), "2026-12-23T12:00", 3.75),
+    ("openai", "gpt-4.1-mini", dict(input_tokens=1_000_000, cached_tokens=500_000, output_tokens=0), "2026-12-23T12:00", 0.25),
+    ("anthropic", "claude-sonnet-5-5", dict(input_tokens=1_000_000, cached_tokens=400_000, cache_write_tokens=600_000,
+                                            output_tokens=0), "2026-12-23T12:00", 1.54),
+    ("anthropic", "claude-haiku-5-5", dict(input_tokens=100_000, output_tokens=0), "2026-12-23T12:00", 0.01),
+    ("anthropic", "claude-haiku-5-5", dict(input_tokens=200_000, output_tokens=0), "2026-12-23T12:00", 0.10),
+    ("deepseek", "deepseek-flash", dict(input_tokens=1_000_000, output_tokens=0), "2026-12-23T02:00", 0.30),
+    ("deepseek", "deepseek-flash", dict(input_tokens=1_000_000, output_tokens=0), "2026-12-26T02:00", 0.15),
+    ("gemini", "gemini-3.5-flash", dict(input_tokens=1000), "2026-12-23T12:00", None),            # a count is missing
+    ("openrouter", "gemini-3.5-flash", dict(input_tokens=1, output_tokens=1), "2026-12-23T12:00", None),
+    ("openai", "gpt-4.1-mini-other", dict(input_tokens=1, output_tokens=1), "2026-12-23T12:00", None),
+])
+def test_what_a_request_costs(vendor, model, counts, when, usd):
+    from freefall_pc import prices
+    got = prices.cost(vendor, model, timing(**counts), at(when))
+    assert got == (None if usd is None else pytest.approx(usd))
+
+
+def test_every_suggested_model_has_a_price():
+    from freefall_pc import prices
+    app = (PC / "App.cs").read_text(encoding="utf-8")
+    vendors = re.findall(r'"([^"]+)"', re.search(r"string\[\] Vendors = \{(.*?)\}", app)[1])
+    default = re.search(r'GeminiDefault="([^"]+)"', app)[1]
+    block = re.search(r"Suggestions=new.*?\n    \};", (PC / "features" / "Models.cs").read_text(encoding="utf-8"), re.S)[0]
+    seen = [(vendors[int(v)], name.strip('"') if name.startswith('"') else {"GeminiDefault": default}[name])
+            for v, names in re.findall(r"\{(\d+),new\[\]\{(.*?)\}\}", block) for name in names.split(",")]
+    assert len(seen) >= 8 and [s for s in seen if s not in prices.PRICES] == []
+
+
+PRICED = REPORTS_TOKENS + '''
+from freefall_pc import prices
+prices.PRICES[("fake", "demo")] = (10.0, 1.0, 10.0, 100.0)    # 1200 and 34 tokens: $0.0154
+'''
+
+
+def test_each_request_says_what_it_cost_and_a_spend_limit_refuses_the_next(bridge, tmp_path):
+    w = bridge.start(scripts={"demo": TWO_TURNS}, features=[feature(tmp_path, "priced.py", PRICED)], usage_budget={"usd": 1.0})
+    assert w.finish() == 0 and "done" in w.kinds()
+    assert [e["cost_usd"] for e in usage(w, "end")] == [pytest.approx(0.0154)] * 2
+    w = bridge.start(scripts={"demo": TWO_TURNS}, features=[feature(tmp_path, "priced2.py", PRICED)], usage_budget={"usd": 0.01})
+    assert w.finish() == 0, w.events
+    assert len(usage(w, "start")) == 1 and len(usage(w, "end")) == 1   # the second was never sent
+    assert w.wait_kind("usage_limit")["limit"] == "cost" and "stopped" in w.kinds() and "done" not in w.kinds()
+
+
+def test_what_live_hands_to_the_planner_counts_beside_live_itself(monkeypatch):
+    from freefall_pc import hooks, model_calls, prices
+    from freefall_pc.context import TaskContext
+    from freefall_pc.features import usage as feature
+    hooks.load_features()
+    ctx = TaskContext(dict(vendor="gemini", model="gemini-3.5-flash-lite", live={"provider": "gemini"}, usage_budget={"usd": 0.10}), None)
+    calls, said = model_calls.Calls(ctx), []
+    monkeypatch.setattr(model_calls, "install", lambda ctx: calls)
+    monkeypatch.setattr(prices, "cost", lambda *a: 0.04)
+    monkeypatch.setattr(ctx, "emit", lambda kind, text="", **data: said.append((kind, data.get("cost_usd"), data.get("limit"))))
+    monkeypatch.setattr(ctx, "stop", lambda: None)
+    feature.start(ctx)
+    assert feature.check_cost(ctx, 0.03) is False and calls.check() is None
+    end = dict(n=1, phase="end", images=0, input_tokens=1, output_tokens=1, complete=True, timing=None)
+    calls.notify(end)
+    assert said == [("usage", 0.04, None)] and calls.check() is None      # 0.07 of 0.10
+    calls.notify(end | {"n": 2})
+    assert calls.check() and said[-1] == ("usage_limit", None, "cost")    # 0.11
+
+
+def test_a_model_without_a_price_costs_an_unknown_amount(bridge, tmp_path):
+    w = bridge.start(features=[feature(tmp_path, "tokens2.py", REPORTS_TOKENS)], usage_budget={"usd": 0.01})
+    assert w.finish() == 0 and "done" in w.kinds()
+    assert [e["cost_usd"] for e in usage(w, "end")] == [None]
 
 
 # ---- the session meter (C#), built for .NET 8
