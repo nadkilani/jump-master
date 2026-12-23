@@ -115,6 +115,12 @@ Turn on **Keep a test log** in Settings to record how Jump Master works on your 
 
 If a task is missing a detail, such as what an email should say, Jump Master asks instead of guessing. The question appears as its reply, the task stays open, and the home screen and companion say "Waiting for your answer" with the task and the time left to answer (2 minutes). Type a few words and press Enter or **Send answer**; in a hands-free session, say "Jump Master" and the answer. The answer goes to the same task, with the same model, mode and app, and nothing new is shared. It only fills in the detail: it never approves a step, and sensitive steps still get their own review. Nothing is clicked or typed while Jump Master waits. **Stop** cancels the task, **New task** stops it and clears the field, and no answer in time, choosing another app or closing the app stops it.
 
+## Hear the answers
+
+Settings, **Read replies aloud with Windows speech**, reads out replies and questions, for tasks you type too. It also says when a step waits for your answer and when a task did not finish, so you can look away while it works. It uses the voice that Windows has: nothing more is sent, and it costs nothing. It is off until you turn it on.
+
+Web addresses are read as the name of the site, and a long answer stops after about a minute; the rest is on the screen. A new task or your answer to a step stops the voice, and so does **Esc** in the main window or the companion. In the window of a step, Esc declines it. The voice never says what a step is about: look at its window to allow it. Steps on a desk are not announced. Anyone near you can hear it. Live has a voice of its own, so this one is quiet there.
+
 ## Time limit
 
 A task runs for up to 2 minutes unless you choose 5, 10, 15 or 30 in Settings, **Time limit per task**. A longer limit means more screenshots sent to the model, and the review before the task says how long it may run. While a task runs, the home screen and companion show the time left. 30 seconds before the end they offer **Add 2 minutes** (your limit). At the end, the next step waits 20 seconds for it; then the task stops between steps, with no half-typed text or held keys, and lists the steps that ran. No task runs past 30 minutes in all. Waiting for you to answer a review takes nothing from this time. Stop, Esc twice, locking the PC or closing the shared app still end a task at once.
