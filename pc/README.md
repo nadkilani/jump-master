@@ -134,7 +134,7 @@ Jump Master listens only on this PC (127.0.0.1), with a new random key each time
 Jump Master can list what is due in the next seven days, read from the calendar link of Canvas. In Canvas, open **Calendar**, choose **Calendar Feed** and copy the link. In Jump Master, open **Workspace, Today, Due this week**, paste the link and press **Show what is due**. After that, `what is due this week` typed on the home screen opens the list too. No model and no key are needed.
 
 - Each item says its day, its time and its course. An item with no time is due that day: Canvas sends work due at 11:59 pm without a time. Times are in your PC's time zone. **Open** shows the item in your browser.
-- With a link saved, the home screen has one line, such as "3 due this week. Next: Problem set 4, tomorrow", in place of the second example. When some items could not be read, it says so.
+- With a link saved, the home screen has one line, such as "3 due this week. Next: Problem set 4, tomorrow", in place of the second example. When some items could not be read, it says so. With nothing due in the seven days, the line and the list name the next deadline after them, up to a year ahead.
 - The course site decides what its calendar holds. Work without a due date is not in it, and the list does not know what you have handed in. What the calendar does not call an assignment or due is shown as an event.
 - Events that repeat weekly are followed. Of any other repeating event only the first date can show, and the list says so.
 - The calendar is read when the list opens and every 30 minutes while Jump Master runs. If a read fails, the list says why and when it was last read. It is not kept when Jump Master closes.
