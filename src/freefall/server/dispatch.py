@@ -22,6 +22,7 @@ from ..act.events import sync_held
 from ..act.keys import normalize_key
 from ..redact import redact
 from ..safety.gate import (
+    PERSON_CHECK_REASON,
     MODIFIER_KEYS,
     WINDOWS_EDITOR_APPS,
     SafetyGate,
@@ -525,6 +526,11 @@ FRONT_WAIT_S = 2.0
 OPENS_LATE_S = 1.0
 FRONT_CHANGED = "another app came to the front, so it was not sent"
 # In every mode, unlike RECOVERY_HINTS: the brain itself held the line back.
+# The app knows these words from a desk and calls the person (pc/features/DeskPerson.cs, Said).
+PERSON_CHECK_HINT = (
+    'write only say "SITE asks for a check that you are a person. Please do it yourself, then tell me." with the '
+    "name of the site or app, and stop."
+)
 FRONT_HINT = "look at the screenshot for the app in front now and decide again; the user is asked again if needed."
 
 
@@ -883,14 +889,16 @@ class SessionBrain(Brain):
                 if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
                     self.killswitch.trigger(f"{stop_reason(cmd, timing.extra)} and no fresh frame arrived")
             elif (
-                hint := FRONT_HINT
+                hint := PERSON_CHECK_HINT
+                if timing.extra.get("reason") == PERSON_CHECK_REASON and not scripted(s.cfg.provider)
+                else FRONT_HINT
                 if error == FRONT_CHANGED and s.sent_cmd_id != s.cmd_id
                 else recoverable(error, s.mode)
             ) and self._recoveries < MAX_RECOVERIES:
                 # Nothing was posted: tell the planner why and let it try
                 # another way on the next turn.
                 self._recoveries += 1
-                self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
+                self.feedback.append(f"{cmd.raw} did not run ({(error or 'refused').split(':')[0]}): {hint}")
             else:
                 self.killswitch.trigger(stop_reason(cmd, timing.extra))
         elif cmd.verb == "note":

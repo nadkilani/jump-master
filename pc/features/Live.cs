@@ -202,12 +202,16 @@ partial class Desktop {
             if(plan.Live){livePending=false;liveRunActive=true;OpenLive();}
             pillStep="";
             if(plan.Live || plan.Mode==3)SetBarAside(true);
+            lentTo=null;lent=false;
+            if(NeedsKeyboard(plan) && !testing){var lending=LendKeyboard(plan.Identity);}
         };
         TaskEnded+=delegate(TaskResult r){
             bool wasLive=liveRunActive || liveOn;
             liveRunActive=false;
             CloseLive();
             HideCursorMark();
+            if(lent && !TakeKeyboardBack() && InFront(lentTo))Add("Keyboard","Word still has it. Click here before you type.");
+            lentTo=null;
             if(wasLive || r.Mode==3)ReleaseStuckKeys();
             if(!livePending)EndPill(r);   // the pill shows the result, then the idle bar (Companion.cs)
         };
@@ -673,20 +677,62 @@ partial class Desktop {
     // (visible, not minimized, titled, not a tool window, not this app's).
     void GiveFocusBack(){
         if(testing || !OursInFront())return;
+        var h=WorkWindow(0);
+        if(h!=IntPtr.Zero)SetForegroundWindow(h);
+    }
+    // The top one of those windows, of the process `only` or, with 0, of any.
+    static IntPtr WorkWindow(uint only){
         uint self=(uint)Process.GetCurrentProcess().Id;
         for(IntPtr h=GetTopWindow(IntPtr.Zero);h!=IntPtr.Zero;h=GetWindow(h,2)){
             uint pid;
             GetWindowThreadProcessId(h,out pid);
-            if(pid==self || !IsWindowVisible(h) || IsIconic(h) || GetWindow(h,4)!=IntPtr.Zero || GetWindowTextLength(h)==0)continue;
+            if(pid==self || (only!=0 && pid!=only) || !IsWindowVisible(h) || IsIconic(h) || GetWindow(h,4)!=IntPtr.Zero || GetWindowTextLength(h)==0)continue;
             int ex=GetWindowLong(h,-20);
             if((ex&0x80)!=0 || (ex&0x08000000)!=0)continue;   // tool windows and windows that never take focus
-            SetForegroundWindow(h);
-            return;
+            return h;
         }
+        return IntPtr.Zero;
+    }
+    // A Background task posts its keys to its app. Word says where its cursor is only while it is in front;
+    // otherwise typed text is lost or asked about each time. So a task in Word lends it the keyboard. Only Word:
+    // in a chat or a mail page a key that was meant for this app could send something.
+    string lentTo;   // the Word this task lends the keyboard to, or null
+    bool lent;       // it has it now: only what was lent is taken back
+    static bool NeedsKeyboard(RunPlan plan){return plan.Mode==2 && String.Equals(plan.App,"winword",StringComparison.OrdinalIgnoreCase);}
+    // Only from this app: the person may have gone on in another one. Not while they answer, decide or write here,
+    // and not before the keys are up: the Enter that started the task belongs to this app.
+    async Task LendKeyboard(string identity){
+        lentTo=identity;
+        for(int i=0;i<40 && AnyKeyDown();i++)await Task.Delay(50);
+        if(lentTo!=identity || AnyKeyDown() || questionId!=null || actionReview!=null || (draft!=null && draft.Text!="") ||
+            !OursInFront() || !InstanceAlive(identity))return;
+        var h=WorkWindow(UInt32.Parse(identity.Split('-')[0]));
+        if(h==IntPtr.Zero || !IsWindowEnabled(h))return;   // a dialog of the app is open: it has the keyboard there
+        SetForegroundWindow(h);
+        lent=true;
+        for(int i=0;i<20 && !InFront(identity);i++)await Task.Delay(50);
+        // The home screen, when it is open, stays above that app: Stop, the steps and a question are on it.
+        // On and off again: above the others without the focus.
+        if(lentTo==identity && win.IsVisible && InFront(identity)){win.Topmost=true;win.Topmost=false;}
+    }
+    // For a question and at the end: what the person types next is for this app. Windows refuses when they
+    // work in the other app themselves. True when the keyboard is here.
+    bool TakeKeyboardBack(){
+        if(lent && InFront(lentTo) && (Floating || win.IsVisible))(Floating?bubble:win).Activate();
+        lent=false;
+        return OursInFront();
+    }
+    static bool AnyKeyDown(){
+        for(int key=8;key<255;key++)if(GetAsyncKeyState(key)<0)return true;
+        return false;
+    }
+    static bool InFront(string identity){
+        return InstanceAlive(identity) && identity.StartsWith(Overlay.ProcessOf(Overlay.GetForegroundWindow())+"-",StringComparison.Ordinal);
     }
 
-    // ---- Drive: the review window does not take focus from the app being driven
-    bool ReviewTakesFocus{get{return mode!=3 && !liveOn;}}
+    // ---- the review window does not take focus from the app being driven, nor from the
+    // Word a Background task lent the keyboard to: the step was judged by the field that has the focus there
+    bool ReviewTakesFocus{get{return mode!=3 && !liveOn && !(lentTo!=null && InFront(lentTo));}}
 
     // ---- Drive: where the next click goes (`cursor {x, y, state}`, physical pixels)
     Window cursorMark;

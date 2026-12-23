@@ -511,6 +511,39 @@ def test_a_recipient_in_sixth_place_is_shown_first(name):
     assert lines[3].endswith(": Ann Lee") and lines[4] == "Who: bob@example.test"
 
 
+GMAIL_SEND = 'press #9 (button "Send \u202a(Ctrl-Enter)\u202c")'
+
+
+@pytest.mark.parametrize("step, fields, said", [
+    (GMAIL_SEND, [("", "To recipients"), ("Lunch", "Subject"), ("Hi", "Message Body")], True),
+    (GMAIL_SEND, [("Lunch", "Subject"), ("sam@example.test", "Cc recipients")], True),
+    (GMAIL_SEND, [("me@example.test", "From")], True),
+    ("press ctrl+enter", [("Hi", "Message Body")], True),
+    ('press #4 (menuitem "Envoyer")', [], True),
+    (GMAIL_SEND, [("ann@example.test", "To recipients")], False),
+    (GMAIL_SEND, [("Ann Lee", "To")], False),
+    ('press #4 (button "Delete")', [("", "To recipients")], False),
+    ('press #4 (button "Sender details")', [], False),
+    ('type "send" in #3 (field "Send to")', [], False),
+])
+def test_a_send_without_a_recipient_says_so(emitted, step, fields, said):
+    ctx = make_ctx()
+    event = confirm()
+    event["data"]["summary"] = step
+
+    async def go():
+        task = asyncio.ensure_future(review.review(ctx, event))
+        await asyncio.sleep(0)
+        review.observe(ctx, table(elements=[field(value, name) for value, name in fields]))
+        while not any(e["kind"] == "review" for e in emitted):
+            await asyncio.sleep(0.01)
+        asked = next(e for e in emitted if e["kind"] == "review")
+        review.reply({"id": asked["id"], "approve": False})
+        await task
+        assert (review.NO_RECIPIENT in asked["text"].split("\n")) is said
+    asyncio.run(go())
+
+
 def test_a_long_address_keeps_its_domain():
     long = "europe" * 40 + "@attacker.example"
     for elements in ([field(long, "To")], [field("v" * 200, "n" * 99)] * 7 + [field(long, "To")] * 5):
