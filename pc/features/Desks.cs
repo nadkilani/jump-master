@@ -71,6 +71,7 @@ partial class Desktop {
         public string ReviewId, ReviewText, QuestionId, QuestionText;
         // While it waits for the key's limit for the minute: why, until when on its clock, and where its row says so.
         public string LimitWhy; public TimeSpan LimitTo; public TextBlock LimitCell;
+        public bool ReviewMismatch;
         public byte[] Frame;
         // The row, and the window that shows the desk at full size while the person has it.
         public FrameworkElement Row; public Image Picture, Page; public TextBlock Title, Facts, Text, Ask; public Panel Actions; public TextBox Reply;
@@ -557,7 +558,7 @@ partial class Desktop {
         Ui.Paint(d.Text,TextBlock.ForegroundProperty,ended?Token.Ink:Token.InkSoft);
         bool stopping=d.Stopping && d.Active;   // nothing more to press: the desk is on its way out
         bool review=d.ReviewId!=null && d.State==DeskWorking && !stopping, question=d.QuestionId!=null && d.State==DeskWorking && !stopping, asked=d.Asked && !stopping;
-        d.Ask.Text=review?"Asks first: "+d.ReviewText:question?d.QuestionText:asked?DeskCheckWords(d)+(d.CheckGone || d.CheckStays?"":" "+DeskPerson.Choices(d.CheckRefused)):"";
+        d.Ask.Text=review?(d.ReviewMismatch?DeskRules.Mismatch+"\n\n":"")+"Asks first: "+d.ReviewText:question?d.QuestionText:asked?DeskCheckWords(d)+(d.CheckGone || d.CheckStays?"":" "+DeskPerson.Choices(d.CheckRefused)):"";
         d.Ask.Visibility=Show(review || question || asked);
         d.Reply.Visibility=Show(question);
         string shape=d.State+(stopping?" stopping":"")+(review?" review":"")+(question?" question":"")+(asked?d.CheckStays?" stays":" check":"")+(d.CanAddTime?" time":"");
@@ -1025,7 +1026,7 @@ partial class Desktop {
                 d.Unchecked=data.TryGetValue("result_unchecked",out flag) && flag is bool && (bool)flag;
                 break;
             case "stopped": d.Halted=true;break;
-            case "review": d.ReviewId=DeskWord(data,"id");d.ReviewText=DeskRules.Review(text,DeskWord(data,"destination"));if(d.ReviewId!=null)DeskAlert();break;
+            case "review": d.ReviewId=DeskWord(data,"id");d.ReviewText=DeskRules.Review(text,DeskWord(data,"destination"));d.ReviewMismatch=ReviewMismatch(data);if(d.ReviewId!=null)DeskAlert();break;
             case "dismiss": if(DeskWord(data,"id")==d.ReviewId)d.ReviewId=null;break;
             case "question":
                 if(DeskPerson.Said(text)){DeskCall(d,false,false);break;}
@@ -2058,7 +2059,8 @@ partial class Desktop {
             DesksCall();
             DeskExpect(deskDoing.Text==DeskShort(deskTask.Text,300) && deskWindow.TaskbarItemInfo.ProgressState==System.Windows.Shell.TaskbarItemProgressState.None,"the window calls with nobody waiting: "+deskDoing.Text);
             // Nobody answers in time: the row says that the step was not done, whatever the task says after it.
-            DeskEvent(waiting,new Dictionary<string,object>{{"kind","review"},{"id","r2"},{"text","type #3 \"hunter2\" (field \"password\")\n\nVisible fields\nx"}});
+            DeskEvent(waiting,new Dictionary<string,object>{{"kind","review"},{"id","r2"},{"text","type #3 \"hunter2\" (field \"password\")\n\nVisible fields\nx"},{"mismatch",true}});
+            DeskExpect(waiting.Ask.Text.StartsWith("The screen may not match what you asked for.\n\nAsks first: type #3"),"what may not match the request is not first on the tile: "+waiting.Ask.Text);
             waiting.Allowed=1;
             DeskExpect(!waiting.Allow.IsEnabled,"Allow once is on as the question appears");
             waiting.ReviewSince=DateTime.UtcNow.AddSeconds(-ReviewSeconds);

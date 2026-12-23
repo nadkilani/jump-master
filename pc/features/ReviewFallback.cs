@@ -31,6 +31,11 @@ partial class Desktop {
         object v;
         return data!=null && data.TryGetValue("destination",out v)?v as string:null;
     }
+    // Whether the task's model said that the screen does not match the request. Never its words.
+    static bool ReviewMismatch(Dictionary<string,object> data){
+        object v;
+        return data!=null && data.TryGetValue("mismatch",out v) && v is bool && (bool)v;
+    }
     // The shared app's main window is minimized or gone. Not known counts as not visible.
     bool TargetHidden(){
         if(String.IsNullOrEmpty(taskIdentity) || taskIdentity.StartsWith(MonitorMap.Prefix,StringComparison.Ordinal))return false;
@@ -89,11 +94,13 @@ partial class Desktop {
     async Task Check_ReviewFallback(){
         Restore();Back();
         taskIdentity="";
-        ReviewAction("Fixture   ·   1","press #2 (button \"send\")","fallback",null,"To · sam@example.test");
+        ReviewAction("Fixture   ·   1","press #2 (button \"send\")","fallback",null,"To · sam@example.test",DeskRules.Mismatch);
         await Task.Yield();
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if(actionReview==null || !reviewing)throw new Exception("No review without a region");
         var texts=FindAll<TextBlock>(actionReview);
+        var first=((StackPanel)((ScrollViewer)((Grid)actionReview.Content).Children[0]).Content).Children[0] as TextBlock;
+        if(first==null || !first.IsVisible || first.Text!=DeskRules.Mismatch)throw new Exception("What may not match the request is not the review's first line");
         bool destination=false, why=false;
         foreach(var t in texts){
             if(t.Text=="To · sam@example.test" && t.IsVisible)destination=true;
@@ -109,6 +116,10 @@ partial class Desktop {
         if(reviewing || challenge!=null || actionReview!=null)throw new Exception("Fallback review did not close.");
         var data=new Dictionary<string,object>{{"destination",null}};
         if(ReviewDestination(data)!=null || ReviewDestination(null)!=null)throw new Exception("Bad destination");
+        data["mismatch"]="Allow once is right";
+        if(ReviewMismatch(data) || ReviewMismatch(null))throw new Exception("Words count as a mismatch");
+        data["mismatch"]=true;
+        if(!ReviewMismatch(data))throw new Exception("A mismatch is not seen");
         await CheckReviewFits("a long step",new String('W',2000));
         await CheckReviewFits("many fields","send");
     }

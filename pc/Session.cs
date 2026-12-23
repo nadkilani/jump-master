@@ -11,7 +11,7 @@ partial class Desktop {
         Ui.Role(PauseTask,Ui.RoleSecondary);
         On("completed",e=>{completed=(e.Text+"\n"+completed);completed=completed.Substring(0,Math.Min(750,completed.Length));});
         On("paused",e=>{if(liveOn)return;paused=true;StopWorker();});   // Live goes on; Mute and Stop are its controls
-        On("review",e=>ReviewAction(runScope,e.Text,(string)e.Data["id"],(System.Collections.IList)e.Data["region"],ReviewDestination(e.Data)));
+        On("review",e=>ReviewAction(runScope,e.Text,(string)e.Data["id"],(System.Collections.IList)e.Data["region"],ReviewDestination(e.Data),ReviewMismatch(e.Data)?DeskRules.Mismatch:null));
         On("dismiss",e=>{if(challenge==(string)e.Data["id"])DismissReview();});
         PauseTask.Click+=delegate{PauseOrResume();};
     }
@@ -90,7 +90,7 @@ partial class Desktop {
         // One control line on the worker's own stdin pipe: {"op":"review","id":...,"approve":...}.
         if(!Send("review",new Dictionary<string,object>{{"id",id},{"approve",allow}}))Stop();
     }
-    void ReviewAction(string scope,string description,string id,System.Collections.IList region,string destination=null){
+    void ReviewAction(string scope,string description,string id,System.Collections.IList region,string destination=null,string mismatch=null){
         if(actionReview!=null){Stop();return;}
         Silence();ClearMark();reviewing=true;challenge=id;
         // In Drive and Live the review never takes focus from the app being driven (features/Live.cs):
@@ -120,6 +120,11 @@ partial class Desktop {
         Grid.SetRow(foot,1);page.Children.Add(body);page.Children.Add(foot);
         var more=Ui.Note(ReviewMore);
         more.Visibility=Visibility.Collapsed;foot.Children.Add(more);
+        // The screen may show something else than was asked for (match_check.py): said first, before the question.
+        if(mismatch!=null){
+            var wrong=Ui.Text(mismatch,Theme.BodyStrong,Token.Ink);wrong.TextWrapping=TextWrapping.Wrap;wrong.TextTrimming=TextTrimming.None;wrong.Margin=Theme.Below;
+            stack.Children.Add(wrong);
+        }
         string details;
         var heading=Ui.Text(ReviewQuestion(description,out details),Theme.SayLarge,Token.Ink);
         heading.TextWrapping=TextWrapping.Wrap;heading.TextTrimming=TextTrimming.None;
