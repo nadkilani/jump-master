@@ -17,6 +17,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from freefall.elements import ElementStore
 from freefall.live import agent as live_agent
 from freefall.live import resolve
 from freefall.live.agent import (
@@ -171,6 +172,94 @@ def test_after_a_click_the_wait_starts_from_the_screen_the_click_left():
 
     out = asyncio.run(run())
     assert out["ok"] is True and '+ #3 button "Retry"' in out["screen_changes"]
+
+
+class Client:
+    """A client that pushes a table with each frame and has gone idle: the
+    next frame is far off, unless a question finds its last table out of date
+    (clients/core session.rs, `AxQuery`)."""
+
+    def __init__(self, a, calls, elements):
+        self.a, self.elements, self.calls = a, elements, calls
+        self.store = a.resolver.elements = ElementStore()
+        self.pushed = None
+        ask = a.resolver.ax_query
+
+        async def ax_query():
+            answer = await ask()
+            if self.elements != self.pushed:
+                asyncio.get_running_loop().call_later(0.01, self.push)
+            return answer
+
+        a.resolver.ax_query = ax_query
+        self.push()
+
+    def push(self):
+        self.pushed = [dict(e) for e in self.elements]
+        seq = self.a.s.ring.push(Frame(_jpeg(), 1280, 831, self.a.s.clock.now(), changed=False)).seq
+        numbered = [dict(e, n=i + 1) for i, e in enumerate(self.pushed)]
+        self.store.receive(dict(table=f"t{seq}", frame_seq=seq, frame=[1280, 831], elements=numbered))
+
+
+@pytest.mark.parametrize("line", ["wait change 1", 'wait @"Retry" 1'])
+def test_an_idle_client_is_asked_to_look_while_an_act_waits(line):
+    # An idle client pushes a table every 1 to 1.5 s, and the wait only read
+    # those: the change was told 0.6 to 0.8 s late on average.
+    elements = [NAME]
+    a, calls, _act = agent(elements)
+
+    async def run():
+        Client(a, calls, elements)
+        await a.refresh_list(force=True)
+        assert not calls, "outside a wait the pushed table is enough"
+        asyncio.get_running_loop().call_later(0.1, elements.append, RETRY)
+        out = await a.tool_act([line])
+        asked = len(calls)
+        await asyncio.sleep(0.1)
+        assert len(calls) == asked, "nobody waits any more"
+        return out
+
+    out = asyncio.run(run())
+    assert out["ok"] is True, out
+    assert float(out["done"][0].split("after ")[1].split()[0]) <= 0.5
+
+
+def test_a_client_that_keeps_pushing_is_not_asked_as_well(monkeypatch):
+    monkeypatch.setattr(live_agent, "WAIT_FOR_POLL_S", 0.2)
+    elements = [NAME]
+    a, calls, _act = agent(elements)
+
+    async def run():
+        client = Client(a, calls, elements)
+        await a.refresh_list(force=True)
+        task = asyncio.create_task(a.tool_act(["wait change 0.8"]))
+        while not task.done():
+            client.push()
+            await asyncio.sleep(0.05)
+        return await task
+
+    assert asyncio.run(run())["ok"] is False
+    assert not calls
+
+
+def test_a_page_that_is_slow_to_read_is_read_less_often():
+    elements = [NAME]
+    a, calls, _act = agent(elements)
+
+    async def run():
+        Client(a, calls, elements)
+        look = a.resolver.ax_query
+
+        async def slow():
+            await asyncio.sleep(0.1)
+            return await look()
+
+        a.resolver.ax_query = slow
+        await a.refresh_list(force=True)
+        await a.tool_act(["wait change 1.2"])
+
+    asyncio.run(run())
+    assert 1 <= len(calls) <= 3  # 0.1 s of reading, 0.4 s of rest
 
 
 def test_talking_over_the_wait_ends_the_act_at_once():

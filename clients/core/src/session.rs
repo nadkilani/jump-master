@@ -1315,6 +1315,14 @@ impl<T: Transport> Client<T> {
                     (revealed, item_names) = (None, None);
                     reveal_error = asked_to_show.then(|| format!("the screen is held: {NOTHING}"));
                 }
+                // The screen no longer holds what the last table said: the
+                // next frame and its table are due now, not at the idle gap.
+                if let Some((elements, size)) = &self.last_table
+                    && !self.site_held
+                    && (*elements != read.elements || Some(*size) != read.frame)
+                {
+                    self.refresh_due = true;
+                }
                 let app = match &self.cfg.scope {
                     CaptureScope::Private { name, .. } => Some(name.clone()),
                     CaptureScope::FullScreen { .. } => None,
@@ -2271,6 +2279,57 @@ mod tests {
         *h.front_window.borrow_mut() = Some(4);
         c.pump(Duration::ZERO).unwrap();
         assert!(c.refresh_due);
+    }
+
+    #[test]
+    fn a_question_that_finds_the_last_table_out_of_date_brings_the_next_frame_forward() {
+        use crate::backend::{DesktopRoot, DesktopTree};
+        use crate::privacy::AxNode;
+        use crate::transport::Transport;
+        let owner = TargetBinding { pid: 50, start_time: 5 };
+        let tree = |title: &str| DesktopTree {
+            roots: vec![DesktopRoot {
+                owner,
+                front: true,
+                nodes: vec![AxNode {
+                    role: "button".into(),
+                    title: Some(title.into()),
+                    enabled: true,
+                    owner: Some(owner),
+                    rect: [100, 100, 80, 30],
+                    ..Default::default()
+                }],
+            }],
+            ..Default::default()
+        };
+        let (transport, mut brain) = crate::transport::mem_pair();
+        let (b, h) = crate::fakes::backends(None);
+        *h.desktop.borrow_mut() = Some(Ok(tree("Wait")));
+        let mut c = Client::new(ClientConfig::new("windows"), transport, b);
+        let mut ask = |c: &mut Client<_>| {
+            let query = json!({"type": "ax.query", "id": "e", "session": "s", "ts": 1.0, "data": {"query_id": "q"}});
+            brain.send_text(query.to_string()).unwrap();
+            c.pump(Duration::from_secs(1)).unwrap();
+        };
+        // No table went out yet: there is nothing to be out of date.
+        ask(&mut c);
+        assert!(!c.refresh_due);
+        assert!(c.capture_once().unwrap());
+        // The screen is as the table says: the idle gap stays.
+        ask(&mut c);
+        assert!(!c.refresh_due);
+        *h.desktop.borrow_mut() = Some(Ok(tree("Continue")));
+        ask(&mut c);
+        assert!(c.refresh_due);
+        c.refresh_due = false;
+        assert!(c.capture_once().unwrap());
+        ask(&mut c);
+        assert!(!c.refresh_due, "the new table went out");
+        // Nothing is hurried while a website that is never shared shows.
+        *h.desktop.borrow_mut() = Some(Ok(tree("Private")));
+        c.site_held = true;
+        ask(&mut c);
+        assert!(!c.refresh_due);
     }
 
     #[test]

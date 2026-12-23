@@ -646,6 +646,11 @@ RAW_TOLERANCE_PX = 16
 WAIT_FOR_DEFAULT_S = 30.0
 WAIT_FOR_MAX_S = 120.0
 WAIT_FOR_POLL_S = AX_POLL_S  # the elements are read again at least this often
+# With pushed tables an idle client sends one every 1 to 1.5 s. While an act
+# waits it is asked to look in between (_look), resting this many times as long
+# as its last look took, so a page that is slow to read is not read all the time.
+LOOK_REST = 4
+LOOK_REST_MAX_S = 1.0
 # `wait "France" 30`, the @ left out (gemini-live-1, after the line before it
 # had run), is read as `wait @"France" 30`.
 _WAIT_WORD = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?wait\s+(?=[@#\"'\u201c])", re.I)
@@ -3294,7 +3299,7 @@ class LiveAgent:
                 # to end it; without this the wait is invisible.
                 told = True
                 await self.s.emit("say", text=WAITING.format(target=wanted[:60]))
-            await r._wait_for_retry(wanted, previous, min(WAIT_FOR_POLL_S, remaining), seq)
+            await self._wait_for_news(wanted, previous, seq, remaining)
         self.trace.append({"t": round(self.s.clock.now(), 3), "wait_timed_out": label, "s": w.seconds})
         verbs = set()
         for line in after:
@@ -3362,6 +3367,25 @@ class LiveAgent:
                 out.append(t)
         return out
 
+    async def _wait_for_news(self, wanted: str | None, previous, seq: int, remaining: float) -> None:
+        """One round of a wait: until a new table or a changed frame comes, at
+        most a poll. When the client pushed nothing at all in that time it is
+        asked to look: one that finds its last table out of date sends the
+        next frame and table at once, and only those are read. So the wait
+        and the click after it go by the same table."""
+        r = self.resolver
+        store = r.elements
+        received = store.received if store is not None else 0
+        pause = max(WAIT_FOR_POLL_S, min(LOOK_REST_MAX_S, LOOK_REST * getattr(self, "_look_s", 0.0)))
+        await r._wait_for_retry(wanted, previous, min(pause, remaining), seq)
+        if previous is None or pause >= remaining:
+            return  # without a table the wait asks the client itself
+        if store.received != received or (r.ring is not None and r.ring.seq != seq):
+            return
+        t0 = time.perf_counter()
+        await r.refresh()
+        self._look_s = time.perf_counter() - t0
+
     async def _wait_change(self, w: WaitFor, *, after_lines: bool) -> tuple[str | None, str]:
         """Wait up to w.seconds for the screen list to differ from the one
         the model last read: (None, the changed lines) once it does, else
@@ -3412,7 +3436,7 @@ class LiveAgent:
             if not told:
                 told = True
                 await self.s.emit("say", text=WAITING_CHANGE)
-            await r._wait_for_retry(None, previous, min(WAIT_FOR_POLL_S, remaining), seq)
+            await self._wait_for_news(None, previous, seq, remaining)
         self.trace.append({"t": round(self.s.clock.now(), 3), "wait_timed_out": "change", "s": w.seconds})
         return f"nothing on screen changed in {w.seconds:g} s; nothing after the wait ran", ""
 
