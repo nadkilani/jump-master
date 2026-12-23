@@ -434,8 +434,38 @@ static class Program {
         foreach(string line in file.Split(new[]{"\r\n"},StringSplitOptions.None))Expect(System.Text.Encoding.UTF8.GetByteCount(line)<=75 && !line.Contains("\ufffd"),"a line that is too long: "+line);
         Expect(file.Replace("\r\n ","").Split(new[]{"\r\nEND:VEVENT"},StringSplitOptions.None).Length==2,"words on the screen end an entry");
     }
+
+    // ---- "walk me through turning on dark mode" (WalkRules.cs)
+    static void Walks(){
+        foreach(var s in new[]{"Walk me through turning on dark mode.=turning on dark mode","please walk me through how to merge cells=merge cells","guide me through the steps to add a signature=add a signature","show me step by step how to submit my essay=submit my essay",
+            "teach me one step at a time, how to make a pivot table=make a pivot table","show me how to share this folder step by step=share this folder","help me book a table step by step, please=book a table","walk me step by step through making a chart=making a chart","show me how to crop a picture step-by-step=crop a picture","walk me through sharing a file=sharing a file","walk me through how I turn on captions=turn on captions","guide me through setting up two factor=setting up two factor","can you talk me through this page setup dialog=this page setup dialog"}){
+            var want=s.Split('=');
+            Expect(WalkRules.Goal(want[0])==want[1],"\""+want[0]+"\" gives \""+WalkRules.Goal(want[0])+"\"");
+            Expect(WebSearchRules.Match("Step 1: "+want[1],new string[0])!=WebSearchFit.Yes,"the first step is a search too: "+want[1]);
+        }
+        Expect(WebSearchRules.Match("Step 1: find hotels in Lisbon for 12 to 15 February",new string[0])!=WebSearchFit.Yes,"a step is taken as a search");
+        foreach(var s in new[]{null,"","turn on dark mode","show me the bold button","walk me through","walk me through this","walk me through this paper","walk me through the numbers in this table","walk me through my slides","where is the save button","find hotels in Lisbon","help me write an email","write a step by step guide to baking","walk me through question 4","walk me through this assignment","walk me through chapter 3","walk me through the second paragraph","walk me through why the answer is 5","walk me through what this does","tell me step by step what this code does","walk me through the difference between them","walk me through everything","walk me through your reasoning"})
+            Expect(WalkRules.Goal(s)==null,"taken as a walkthrough: \""+s+"\"");
+        foreach(var s in new[]{"next","Next step","ok, next","done","I did that.","what's next?","what\u2019s next","I'm done","all done","I\u2019ve done it","I clicked it","next please","ready","finished"})Expect(WalkRules.IsNext(s),"no next step: "+s);
+        foreach(var s in new[]{"","next to the button","done with this, email Ann","what is next week","stop","I don't see it"})Expect(!WalkRules.IsNext(s),"a next step: "+s);
+        Expect(WalkRules.IsEnd("Stop.") && WalkRules.IsEnd("end the walkthrough") && !WalkRules.IsEnd("stop the video"),"the end of a walkthrough");
+        var told=new System.Collections.Generic.List<string>();
+        string ask=WalkRules.Ask("merge cells",told,null,true);
+        Expect(ask.Contains("What I want: merge cells\nThis is step 1.\nRules") && ask.Contains("step 1 on it"),ask);
+        for(int i=1;i<=WalkRules.MostSteps;i++)told.Add("said "+i+"\n"+new string('x',5000));
+        ask=WalkRules.Ask("merge cells",told,"I don't\n see it",false);
+        Expect(ask.Contains("\nI say now: I don't see it\n") && !ask.Contains(" mark") && !ask.Contains("answer line"),"a step without marks: "+ask);
+        ask=WalkRules.Ask("merge cells",told,null,true);
+        Expect(ask.Contains("This is step 31.") && ask.Contains("\n- step 19: said 19 xxx") && !ask.Contains("said 18") && ask.Length<5000,"the earlier steps: "+ask.Length);
+        foreach(var s in new[]{"Done: dark mode is on.","done. It is on","**Done:** it is on","Done! It is on.","Done - it is on","All done: it is on.","You\u2019re done: it is on","done\uFF1A\u5b8c\u6210"})Expect(WalkRules.Finished(s,false) && !WalkRules.Finished(s,true),"not finished: "+s);
+        foreach(var s in new[]{null,"","Click Done.","Done is the button at the top right. Click it.","Click Save. Then you are done.","\"Done\": click that button.","Done. Now click Save."})Expect(!WalkRules.Finished(s,false),"finished: "+s);
+        Expect(WalkRules.After("done","Click Save.",true,false)==WalkTurn.Wait && WalkRules.After("done",null,false,false)==WalkTurn.Wait && WalkRules.After("done","Done: it is on.",false,false)==WalkTurn.Over &&
+            WalkRules.After("failed",null,false,false)==WalkTurn.Again && WalkRules.After("stopped",null,false,false)==WalkTurn.Over && WalkRules.After("stopped","Click Save.",true,true)==WalkTurn.Again,"what follows a step");
+        var button=new Box(10,10,40,20);
+        Expect(WalkRules.On(button,50,30,24) && !WalkRules.On(button,51,30,24) && WalkRules.On(new Box(10,10,0,0),30,10,24) && !WalkRules.On(new Box(10,10,0,0),35,10,24) && !WalkRules.On(null,0,0,24),"a click on the mark");
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();Dates();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();Dates();Walks();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }
