@@ -7,7 +7,7 @@ from dataclasses import asdict
 
 import httpx
 
-from ._http import _safe_error_text, _sse_lines, client, read_to_end, refusal
+from ._http import _safe_error_text, _sse_lines, client, read_to_end
 from .base import Frame, Message, ProviderError, StreamTiming
 from .cutoff import ReplyCutOff
 
@@ -74,7 +74,8 @@ class OpenAIResponses:
             if not response.is_success:
                 # The body says why (invalid_api_key, model_not_found,
                 # rate_limit_exceeded); keys are scrubbed from it.
-                raise refusal(response, await response.aread(), limit=200)
+                reason = _safe_error_text(await response.aread(), limit=200)
+                raise ProviderError(f"HTTP {response.status_code} from {host}" + (f": {reason}" if reason else ""))
             saw_event = wrote = False
             lines = _sse_lines(response)
             async for line in lines:

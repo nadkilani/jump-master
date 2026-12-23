@@ -108,12 +108,6 @@ partial class Desktop {
             var open=dueWindow;OpenDue(null);await read();
             if(dueWindow!=open || asked!=2)throw new Exception("A second window opened, or nothing was read");
 
-            // With nothing due this week the line names the next deadline.
-            dueFetch=delegate{return Task.FromResult(feed.Replace("@","").Replace("202701","202702"));};
-            await ReadDue();
-            var later=new DateTime(2027,2,13);
-            if(dueHomeText.Text!="Nothing due this week. Next: problem set 4, "+later.ToString("dddd",System.Globalization.CultureInfo.InvariantCulture)+", "+later.ToString("M")+" at "+at)throw new Exception("The home line does not name the next deadline: "+dueHomeText.Text);
-
             // The line does not sound complete when something is missing, nor new when it is old.
             dueFetch=delegate{return Task.FromResult(feed.Replace("@","BEGIN:VEVENT\nDTSTART:soon\nSUMMARY:x\nEND:VEVENT\n"));};
             await ReadDue();

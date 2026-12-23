@@ -86,21 +86,15 @@ async def aclose_all() -> None:
         await _clients.pop(key)[1].aclose()
 
 
-def _error_of(text: str) -> Any:
-    """The error an error body holds. ValueError when the body is not JSON."""
-    data = json.loads(text)
-    err = data.get("error", data) if isinstance(data, dict) else data
-    if isinstance(err, list) and err and isinstance(err[0], dict):
-        err = err[0].get("error", err[0])
-    return err
-
-
 def _safe_error_text(body: bytes, limit: int = 400) -> str:
     """Error message only, with credentials scrubbed. Drops account ids and
     other echoed fields; keeps the error code when the body has one."""
     text = body.decode("utf-8", "replace")
     try:
-        err = _error_of(text)
+        data = json.loads(text)
+        err = data.get("error", data) if isinstance(data, dict) else data
+        if isinstance(err, list) and err and isinstance(err[0], dict):
+            err = err[0].get("error", err[0])
         if isinstance(err, dict):
             text = str(err.get("message") or err.get("type") or err.get("status") or err)
             code = err.get("code") or err.get("status")
@@ -206,7 +200,7 @@ _RETRY_ERRORS = (
 )
 
 
-# The wait a busy server asks for is honoured up to this many seconds. A longer
+# A busy server's Retry-After is honoured up to this many seconds. A longer
 # wait is not slept through mid-task: the request fails at once with its error.
 RETRY_AFTER_MAX_S = 10.0
 
@@ -234,64 +228,10 @@ def retry_after_s(value: str | None, now: float | None = None) -> float | None:
     return max(0.0, seconds)
 
 
-# Which limit a refusal is about, in the names services use: Google's quotaId (GenerateRequestsPerDay...),
-# OpenAI's "requests per min (RPM)" and insufficient_quota, OpenRouter's free-models-per-day. Google's
-# "limit: 0" is a model this key may not use without billing. OpenAI's "Request too large ... on tokens per
-# min (TPM)" can never pass, however long the wait. The first that matches counts.
-_LIMITS = (
-    ("size", re.compile(r"request too large", re.I)),
-    (
-        "credit",
-        re.compile(r"insufficient[ _](quota|credit|balance|funds)|credits? (is|are) depleted|limit: 0(?![\d.])", re.I),
-    ),
-    ("day", re.compile(r"per[ _-]?day|\([rt]pd\)|daily", re.I)),
-    ("minute", re.compile(r"per[ _-]?min|\([rt]pm\)", re.I)),
-)
-_WAIT_WORDS = re.compile(r"(?:try again|retry) in ((?:\d+(?:\.\d+)?\s*(?:ms|[hms])[a-z]*\s*)+)", re.I)
-# Said before the service's own words, which seldom name the limit. The app reads them (pc, setup_check.py).
-# No wait helps against these.
-_LIMIT_WORDS = {"day": "used up for today", "credit": "no credit", "size": "larger than the key allows"}
-
-
-def _duration(text: str) -> float | None:
-    """Seconds in "31s", "6m0s", "1.2 seconds" or "20ms"."""
-    parts = re.findall(r"(\d+(?:\.\d+)?)\s*(ms|[hms])", text.lower())
-    return sum(float(n) * {"h": 3600, "m": 60, "s": 1, "ms": 0.001}[unit] for n, unit in parts) if parts else None
-
-
-def refusal(resp: httpx.Response, body: bytes, limit: int = 400) -> ProviderError:
-    """The error for a reply of 400 or more. `wait` and `limit` come from the Retry-After header, from
-    Google's `details` (RetryInfo, QuotaFailure) or from the message. Some 429s say neither."""
-    text = body.decode("utf-8", "replace")
-    try:
-        err = _error_of(text)
-    except (ValueError, AttributeError):
-        err = None
-    err = err if isinstance(err, dict) else {"message": text}
-    details = err.get("details")
-    details = [d for d in details if isinstance(d, dict)] if isinstance(details, list) else []
-    message = str(err.get("message") or "")[:2000]
-    wait = retry_after_s(resp.headers.get("retry-after"))
-    if wait is None:
-        wait = next((_duration(d["retryDelay"]) for d in details if isinstance(d.get("retryDelay"), str)), None)
-    if wait is None and (said := _WAIT_WORDS.search(message)):
-        wait = _duration(said[1])
-    kind = ""
-    if resp.status_code == 402:
-        kind = "credit"
-    elif resp.status_code == 429:
-        quotas = [str(d.get("violations"))[:2000] for d in details if "violations" in d]
-        words = " ".join([*quotas, str(err.get("code")), str(err.get("type")), message])
-        kind = next((name for name, pattern in _LIMITS if pattern.search(words)), "unknown")
-    reason = ": ".join(filter(None, (_LIMIT_WORDS.get(kind), _safe_error_text(body, limit))))
-    error = ProviderError(f"HTTP {resp.status_code} from {resp.url.host}" + (f": {reason}" if reason else ""))
-    error.limit, error.wait = kind, wait
-    return error
-
-
 class _Retry(Exception):
-    def __init__(self, error: ProviderError):
+    def __init__(self, error: ProviderError, after: float | None = None):
         self.error = error
+        self.after = after  # the server's Retry-After, in seconds, when it sent one
 
 
 async def sse_json(
@@ -301,11 +241,9 @@ async def sse_json(
     payload: dict[str, Any],
     timing: StreamTiming | None = None,
     base_url: str = "",
-    hand_back_limits: bool = False,
 ) -> AsyncIterator[dict[str, Any]]:
     """POST `payload` and yield each SSE `data:` JSON object as it arrives.
-    Retried (RETRY_DELAYS_S) only while nothing has been yielded. `hand_back_limits`: the caller
-    waits out a key's limit itself, so a refusal for one goes to it at once."""
+    Retried (RETRY_DELAYS_S) only while nothing has been yielded."""
     for attempt in range(len(RETRY_DELAYS_S) + 1):
         last = attempt == len(RETRY_DELAYS_S)
         yielded = False
@@ -315,10 +253,9 @@ async def sse_json(
                 yield event
             return
         except _Retry as exc:
-            after, limit = exc.error.wait, exc.error.limit
-            if last or limit in _LIMIT_WORDS or (limit and hand_back_limits) or (after or 0) > RETRY_AFTER_MAX_S:
+            if last or (exc.after is not None and exc.after > RETRY_AFTER_MAX_S):
                 raise exc.error from None
-            delay = max(after or 0, RETRY_DELAYS_S[attempt])
+            delay = RETRY_DELAYS_S[attempt] if exc.after is None else max(exc.after, RETRY_DELAYS_S[attempt])
             await asyncio.sleep(delay)
             continue
         except _RETRY_ERRORS:
@@ -340,9 +277,10 @@ async def _sse_once(
         if timing:
             timing.mark_headers()
         if resp.status_code >= 400:
-            error = refusal(resp, await resp.aread())
+            body = await resp.aread()
+            error = ProviderError(f"HTTP {resp.status_code} from {httpx.URL(url).host}: {_safe_error_text(body)}")
             if resp.status_code in RETRY_STATUSES:
-                raise _Retry(error)
+                raise _Retry(error, retry_after_s(resp.headers.get("retry-after")))
             raise error
         pending: list[str] = []
         async for data in _sse_data(resp, timing):
