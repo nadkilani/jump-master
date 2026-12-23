@@ -459,6 +459,7 @@ static class Program {
         string gate="https://shop.example/gate", past="open \"https://shop.example/pass\"", came="open \"https://shop.example/gate\"";
         Expect(DeskPerson.Brought(past,came,gate,gate,false)==came && DeskPerson.Brought(past,came,gate,gate,true)==came && DeskPerson.Brought(past,null,gate,gate,false)==null,"an address a model asks for at a check is not the person's page, whoever sees the check first");
         Expect(DeskPerson.Brought(came,null,"about:blank",gate,false)==came && DeskPerson.Brought("click 10 10",came,gate,gate,false)=="click 10 10" && DeskPerson.Brought(null,null,null,gate,false)==null,"the step that did bring the check up is kept");
+        Expect(DeskPerson.Brought(past.Replace("open","Open"),came,gate,gate,false)==came,"a capital letter does not make an address the person's page");
     }
     static void Sheet(){
         Expect(DeskSheet.Columns(" Price, free plan;\nFounded:\nprice, Source ,").SequenceEqual(new[]{"Price","Free plan","Founded"}),"the facts to report are read from a list, each with a capital first");
