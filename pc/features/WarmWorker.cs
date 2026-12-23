@@ -66,9 +66,21 @@ partial class Desktop {
         try{if(!p.HasExited)p.Kill();}catch(Exception){}
         p.Dispose();
     }
-    System.Threading.Tasks.Task Check_WarmWorker(){
+    async System.Threading.Tasks.Task Check_WarmWorker(){
         if(!NeedsSpare(7,false) || !NeedsSpare(3,true) || !NeedsSpare(0,true) || !NeedsSpare(1,false) || !NeedsSpare(3,false) || NeedsSpare(0,false))
             throw new Exception("Unexpected preloading policy");
-        return System.Threading.Tasks.Task.FromResult(0);
+        bool wasCancelled=cancelled,wasFailed=failed,wasFinished=finished;
+        try{
+            // Esc twice ends the task in the worker; the app must hear that it is over.
+            cancelled=failed=finished=false;
+            var said=new System.IO.StringReader("{\"kind\":\"stopped\",\"text\":\"\"}\n{\"kind\":\"worker_ready\",\"text\":\"\",\"code\":0}\n{\"kind\":\"next\"}\n");
+            if(await HearWorker(said,true,false,epoch)!=0 || !cancelled || said.ReadLine()==null)throw new Exception("A stopped task goes on after its worker is ready");
+            // A task with a step that failed: its worker waits for the next task, and nothing may wait for its end.
+            cancelled=false;failed=finished=true;
+            using(var waits=Process.Start(new ProcessStartInfo("cmd.exe","/k"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true})){
+                try{if(await SettleWorker(waits,0,null,epoch) || waits.HasExited)throw new Exception("The worker of a failed task is kept, or ended by itself");}
+                finally{Kill(waits);}
+            }
+        }finally{cancelled=wasCancelled;failed=wasFailed;finished=wasFinished;}
     }
 }
