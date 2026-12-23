@@ -127,6 +127,10 @@ RECIPIENT_CHARS = 36  # the least a recipient is shortened to, so that its domai
 DESK_CHARS = 600  # the most a desk's tile shows (pc/features/DeskBrowser.cs ReviewChars)
 UNREAD = "The fields could not be read in time."
 PARTIAL = "There may be more fields than Jump Master could read."
+NO_RECIPIENT = "Jump Master could not read who this goes to. Check that in the app."
+# A step that sends: a control named so, or the send shortcut of a mail or chat app.
+SENDS = re.compile(r'\((?:button|menu ?item|link) "\W*(?:re-?)?(?:send|envoyer|enviar|senden|invia|verzenden|versturen)\b|'
+                   r"\b(?:ctrl|control|cmd|command)\s?\+\s?(?:enter|return)\b|\b(?:alt|option)\s?\+\s?s\b", re.I)
 
 
 def _units(text):
@@ -285,6 +289,15 @@ def destination(elements, summary=""):
     return None
 
 
+def unread_recipient(elements, summary):
+    """What the review says when a step sends and no visible field names who receives it, else "". A mail
+    app can show the recipients beside the field, not in it. A copy (Cc) alone does not name them."""
+    if not SENDS.search(_clean(summary)):
+        return ""
+    named = any(_shown(el) and _rank(el) == 0 and not re.match(r"\W*(?:b?cc|cci)\b", _name(el), re.I) for el in elements)
+    return "" if named else NO_RECIPIENT
+
+
 def _region(frame):
     """The app's screen region for placing the review beside it, or None (then the UI
     shows the review by Jump Master's own window): only frames of display 1 are in
@@ -360,6 +373,8 @@ async def review(ctx, event):
             # sit beside): the UI shows the review by its own window instead.
             # Same token and expiry.
             region = _region(frames.get(seq)) if bound else None
+            if missing != UNREAD:
+                missing = "\n".join(filter(None, (missing, unread_recipient(elements, data["summary"]))))
             # Too long for the window is a decline, on a desk too, where less of it is shown.
             whole = review_text(data["summary"], elements, missing)
             where = destination(elements, data["summary"])
