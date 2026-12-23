@@ -116,8 +116,30 @@ static class Program {
         foreach(var fine in new[]{"Find the price per night for 12 to 15 February 2026. Top amenities too, e.g. a pool.","Under $1,200.50 a night, 4.5 stars, 7 p.m. or later","Find the fare. Compare it, St. Louis to N.Y.","Note: cost/night and Wi-Fi 6 at 2.4 GHz"})
             Expect(safe("hotel in Lisbon",fine,"rating","Hotel St. Regis")=="Hotel St. Regis","a plain plan is refused: "+fine);
     }
+    // ---- what "Read replies aloud" says (AloudRules.cs)
+    static void Aloud(){
+        foreach(var row in new[]{
+            "It costs $4.50.|It costs $4.50.","|"," \n |",
+            "See https://www.booking.com/hotel/pt/a.html?aid=1&x=2, or [the menu](https://a.example/m).|See booking.com, or the menu.",
+            "Read more at http://a.example/b.|Read more at a.example.","(https://a.example/x) is it|(a.example) is it",
+            "# Hotels\n\n- **One**, 8.9\n- Two\n\nPick `One`?|Hotels. One, 8.9. Two. Pick One?","2 * 3 = 6 and a_b|2 * 3 = 6 and a_b","2**10 = 1024 and __init__|2**10 = 1024 and __init__","rm -rf **/*.py|rm -rf **/*.py","__Two words__ and **bold**|Two words and bold","**8.9** of 10|8.9 of 10",
+            "Is it https://a.example/x? Yes.|Is it a.example? Yes.","Open https://paypal.com:x@evil.example/pay.|Open a web address.","http://[2001:db8::1]/x|a web address","https://bank.example\\@evil.example/|a web address","https://a.example:8080/x!|a.example!",
+            "See [a](https://en.wikipedia.org/wiki/Foo_(bar)).|See a.","Done!\nNext.|Done! Next."}){
+            int at=row.LastIndexOf('|');string want=row.Substring(at+1),got=AloudRules.Spoken(row.Substring(0,at));
+            Expect(got==want,"read aloud \""+row.Substring(0,at)+"\": "+got);
+        }
+        Expect(AloudRules.Spoken(null)=="","nothing is read as something");
+        string line="A room costs 104.50 euros. ",many=String.Concat(System.Linq.Enumerable.Repeat(line,60)),cut=AloudRules.Spoken(many);
+        Expect(cut.Length<=AloudRules.Most+AloudRules.Rest.Length && cut.EndsWith("euros."+AloudRules.Rest),"a long answer ends with: "+cut.Substring(cut.Length-60));
+        cut=AloudRules.Spoken(String.Concat(System.Linq.Enumerable.Repeat("\u4e00\u4e8c\u4e09\u3002",300)));
+        Expect(cut.EndsWith("\u4e09\u3002"+AloudRules.Rest),"a long Chinese answer is cut in a sentence");
+        foreach(var s in new[]{new string('a',3000),String.Concat(System.Linq.Enumerable.Repeat("word ",500)),String.Concat(System.Linq.Enumerable.Repeat("\U0001F600",900))}){
+            cut=AloudRules.Spoken(s);
+            Expect(cut.Length<=AloudRules.Most+AloudRules.Rest.Length+1 && cut.EndsWith(AloudRules.Rest) && !Char.IsHighSurrogate(cut[cut.Length-AloudRules.Rest.Length-1]),"a text without sentences: "+cut.Length);
+        }
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();
+        Searches();Tasks();Words();Plans();Aloud();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

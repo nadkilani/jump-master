@@ -12,7 +12,7 @@ partial class Desktop {
         On("completed",e=>{completed=(e.Text+"\n"+completed);completed=completed.Substring(0,Math.Min(750,completed.Length));});
         On("paused",e=>{if(liveOn)return;paused=true;StopWorker();});   // Live goes on; Mute and Stop are its controls
         On("review",e=>ReviewAction(runScope,e.Text,(string)e.Data["id"],(System.Collections.IList)e.Data["region"],ReviewDestination(e.Data)));
-        On("dismiss",e=>{if(challenge==(string)e.Data["id"])DismissReview();});
+        On("dismiss",e=>{if(challenge==(string)e.Data["id"]){DismissReview();Silence();}});
         PauseTask.Click+=delegate{PauseOrResume();};
     }
     // The shared app of the running task, for the review window.
@@ -83,7 +83,7 @@ partial class Desktop {
     }
     void Decide(bool allow){
         string id=challenge;
-        DismissReview();
+        DismissReview();Silence();aloudDeclined=!allow;
         if(id==null || !Busy || cancelled)return;
         // One control line on the worker's own stdin pipe: {"op":"review","id":...,"approve":...}.
         if(!Send("review",new Dictionary<string,object>{{"id",id},{"approve",allow}}))Stop();
@@ -141,5 +141,6 @@ partial class Desktop {
         w.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;Decide(false);}};
         w.Closed+=delegate{if(actionReview==w){actionReview=null;Decide(false);}};
         w.Show();
+        ReadNotice(AloudRules.Waiting);   // features/Aloud.cs
     }
 }
