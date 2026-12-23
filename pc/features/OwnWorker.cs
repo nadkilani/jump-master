@@ -24,8 +24,10 @@ partial class Desktop {
             !String.IsNullOrEmpty(cfg.Keys[vendor]) && Normal(cfg.KeyAddresses[vendor])!=AddressFor(vendor)?"The key was saved for another address. Enter the key for this address in Settings.":
             AddressFor(vendor)==""?"Enter the server address in Settings.":null;
     }
+    Func<Dictionary<string,object>,Action<Dictionary<string,object>>,Task> ownCheck;   // the self-test's worker: no process, no model
     // Runs it to its end. hold: gets the process, then null when it is over; heard: each event. Returns what went wrong, or null.
     async Task<string> OwnWork(Dictionary<string,object> fields,Action<Process> hold,Func<bool> stopped,Action<Dictionary<string,object>> heard){
+        if(testing && ownCheck!=null){await ownCheck(fields,heard);return null;}
         string problem=null,request=json.Serialize(fields);
         workspaceCalls++;UsageMeasure();   // time in use, as a working desk is (features/Usage.cs)
         try{
