@@ -11,6 +11,11 @@ from ..elements import FRONT_NOT_ANSWERING, page_text_block
 from ..platforms import local_platform, resolve_platform
 from ..types import Frame
 
+# The most characters of the task's own notes a turn carries (about 1,000 tokens).
+# The newest NOTES_ALWAYS are always there, whatever their length.
+MAX_NOTES_CHARS = 4000
+NOTES_ALWAYS = 5
+
 # Sequences in a user's note that could pass for prompt structure: code fences,
 # chat-template tokens and role tags, heading or quote markers, separator runs.
 _NOTE_MARKERS = re.compile(
@@ -392,6 +397,22 @@ def _system_prompt_cached(
 _WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
+def notes_line(notes: list[str]) -> str:
+    """What the planner wrote down with `note`, oldest first. The screen it read
+    them from may be long gone, so they all stay while they fit; when some do
+    not, the line says so instead of leaving a gap nobody can see."""
+    kept, chars = len(notes), 0
+    for i, note in enumerate(reversed(notes)):
+        chars += len(note) + 3  # " | "
+        if i >= NOTES_ALWAYS and chars > MAX_NOTES_CHARS:
+            kept = i
+            break
+    line = "Notes: " + " | ".join(notes[len(notes) - kept :])
+    if left_out := len(notes) - kept:
+        line += f" | ({left_out} older notes no longer fit; put what you still need in one note)"
+    return line
+
+
 def build_context(
     *,
     task: str,
@@ -424,7 +445,7 @@ def build_context(
     if tasks_summary and tasks_summary != "none":
         lines.append("Tasks:\n" + tasks_summary)
     if notes:
-        lines.append("Notes: " + " | ".join(notes[-5:]))
+        lines.append(notes_line(notes))
     if app_notes:
         app, app_lines = app_notes
         app_lines = [plain for plain in map(plain_note, app_lines) if plain]

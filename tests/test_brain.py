@@ -10,6 +10,7 @@ from freefall.act.ax import AXElement
 from freefall.act.executor import Executor
 from freefall.act.quartz import DryRunBackend
 from freefall.brain import Brain, BrainConfig, loop, timing_table
+from freefall.brain.prompt import MAX_NOTES_CHARS, notes_line
 from freefall.capture.ring import FrameRing
 from freefall.clock import SessionClock
 from freefall.decide.fake import FakeDecider
@@ -230,6 +231,28 @@ def test_no_commands_feedback_names_the_first_ignored_line():
     # A rejected line is not prose: its rejection is the feedback, not this sentence.
     assert "rejected 'click 10'" in fourth and "listed commands" not in fourth
     assert "no valid command lines" not in fourth
+
+
+def test_every_note_of_a_long_task_reaches_the_later_turns():
+    """Only the last five did, and nothing said so: a job that notes one line per item lost the first ones."""
+    replies = ["".join(f'note "order {n}: qty {n * 7}"\n' for n in batch) for batch in (range(1, 7), range(7, 13))]
+    brain, provider, _, _ = make([*replies, 'done "ok"\n'], max_turns=4)
+    asyncio.run(brain.run("copy the orders"))
+    line = next(x for x in provider.calls[2]["messages"][1].content.splitlines() if x.startswith("Notes: "))
+    assert line == "Notes: " + " | ".join(f"order {n}: qty {n * 7}" for n in range(1, 13))
+
+
+def test_notes_past_the_limit_drop_the_oldest_and_say_so():
+    notes = [f"{n:03d} " + "x" * 96 for n in range(100)]
+    line = notes_line(notes)
+    assert len(line) < MAX_NOTES_CHARS + 200
+    assert notes[-1] in line and notes[0] not in line
+    kept = line.count("x" * 96)
+    assert f"({100 - kept} older notes no longer fit" in line
+    # The newest five are there whatever their length, as before.
+    long = ["y" * 2000] * 7
+    assert notes_line(long).count("y" * 2000) == 5 and "(2 older notes" in notes_line(long)
+    assert notes_line(["a", "b"]) == "Notes: a | b"
 
 
 def test_note_and_task_commands_update_store():
