@@ -217,6 +217,12 @@ return [kind,performance.timeOrigin,d.readyState,length,fields,hit,location.host
     public static string NobodyBack(string site){return site+" asked for a check that you are a person, and nobody handed the desk back in "+WaitSeconds/60+" minutes. Nothing was read there.";}
     public static string TimeUp(string site){return site+" asked for a check that you are a person as this desk's time ran out. Nothing was read there.";}
     public static string Opened(string site){return site+" is open in your own browser. This desk stopped and reports nothing from it.";}
+    // The step that brought the page up, for Own. A step is announced before it runs, and the app may see
+    // the check before the client says that it held the step back. So an address announced on a page that
+    // has not moved since is not where the check came from: that is the last one that did open.
+    public static string Brought(string step,string opened,string from,string address,bool held){
+        return held || ((step??"").StartsWith("open ",StringComparison.Ordinal) && from==address)?opened:step;
+    }
     // The page to open in the person's own browser: the one the desk had just asked for, while the check
     // stands in its place on the same site, else the page as it stands. null when it is not a web address.
     public static string Own(string step,string address){
