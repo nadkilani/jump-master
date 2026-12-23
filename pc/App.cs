@@ -429,7 +429,7 @@ partial class Desktop {
         Secret.Clear(); Prefs.Visibility=Visibility.Collapsed; Home.Visibility=Visibility.Visible;
         Provider.IsEnabled=true;
         ModeMenu.IsEnabled=AppMenu.IsEnabled=!Demo;
-        Apps(); SetMode(Demo?0:cfg.Mode);
+        Apps(); SetMode(Demo?0:walkBack>=0?mode:cfg.Mode);   // a walkthrough stays in Guide
         if(!Busy && !paused && !liveOn)Status.Text=IdleStatus;
         ShowHome();
         UpdateFloat();
@@ -437,6 +437,7 @@ partial class Desktop {
     void SetMode(int n,bool remember=true){
         if(n<0 || n>=Modes.Length)n=0;
         mode=n;
+        if(WalkMode(n))remember=false;   // features/Walk.cs
         if(remember && !replaying && !Demo && cfg.Mode!=n){cfg.Mode=n;SaveProfile();}
         if(n!=1 && guideTargets.Count!=0)ForgetGuideTargets();
         ModeMenu.Content=ModeNames[mode];
@@ -653,7 +654,7 @@ partial class Desktop {
         if(liveOn)CloseLive();   // Live: the microphone closes and what it kept goes at once (features/Live.cs)
         if(paused && consentWindow!=null)consentWindow.Close();
         paused=false;
-        if(!Busy){cancelled=true;Status.Text="Stopped";response="";PauseState();return;}
+        if(!Busy){WalkEnd();cancelled=true;Status.Text="Stopped";response="";PauseState();return;}
         StopWorker();
     }
     // Ask the worker to stop (control op "stop"); kill it if it is still running
@@ -714,6 +715,7 @@ partial class Desktop {
            task.Equals("clear drawings",StringComparison.OrdinalIgnoreCase)){ClearMark();Prompt.Clear();return;}
         if(!liveRun && !reviewPointer && !fromPause && TryUpdateCommand(task,false))return;
         if(!liveRun && !reviewPointer && !resume && TryDueCommand(task))return;
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryWalk(task))return;   // features/Walk.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryWebSearch(task))return;   // features/WebSearch.cs
         int index=Scope.SelectedIndex;
         // A Live key alone starts Live: the model service the request names (features/Live.cs).

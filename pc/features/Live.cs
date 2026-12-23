@@ -272,6 +272,7 @@ partial class Desktop {
         if(LiveRules.Press(liveOn,livePending)==LiveRules.End){EndLiveVoice();return;}
         if(Busy || paused || reviewing || speech!=null || recording)return;
         if(!LiveReady){LiveKeyMissing();return;}
+        WalkEnd();   // features/Walk.cs
         if(live)Disconnect("");   // hands-free gives the microphone to Live
         livePending=true;
         liveStages.Clear();liveStart.Restart();

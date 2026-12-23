@@ -656,6 +656,9 @@ static class Overlay {
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h,uint affinity);
     [DllImport("user32.dll")] public static extern bool GetWindowDisplayAffinity(IntPtr h,out uint affinity);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
 
     public const int ExTransparent=0x20, ExToolWindow=0x80, ExNoActivate=0x08000000;
@@ -713,6 +716,9 @@ static class Overlay {
         foreach(var h in found){var r=Rect(h);if(r!=null)out_.Add(Tuple.Create(h,r));}
         return out_;
     }
+    // Where the pointer is, physical pixels, and whether the button that clicks is down or was pressed since the last look.
+    public static Box Cursor(){return Physical<Box>(delegate{POINT p;return GetCursorPos(out p)?new Box(p.X,p.Y,0,0):null;});}
+    public static bool MouseDown(){return GetAsyncKeyState(GetSystemMetrics(23)!=0?2:1)!=0;}
     // The top-level window that takes a click at this physical point.
     public static IntPtr RootAt(int x,int y){
         return Physical<IntPtr>(delegate{return GetAncestor(WindowFromPoint(new POINT{X=x,Y=y}),2);});

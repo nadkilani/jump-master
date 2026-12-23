@@ -460,7 +460,7 @@ partial class Desktop {
         var menu=new ContextMenu();
         foreach(int i in Enumerable.Range(0,Modes.Length)){
             var item=new MenuItem{Header=ModeNames[i],IsChecked=i==mode};
-            item.Click+=delegate{SetMode(i);UpdateFloat();};menu.Items.Add(item);
+            item.Click+=delegate{if(i==1)WalkKeepGuide();SetMode(i);UpdateFloat();};menu.Items.Add(item);
         }
         menu.PlacementTarget=at;menu.IsOpen=true;
     }
