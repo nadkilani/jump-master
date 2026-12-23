@@ -153,8 +153,7 @@ partial class Desktop {
             e.Handled=true;
             body.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice,e.Timestamp,e.Delta){RoutedEvent=UIElement.MouseWheelEvent});
         };
-        var note=Ui.Text("Check the destination and contents in the app. If you do nothing, this is declined in "+DeskRules.Wait(seconds)+"."+
-            (seconds>ReviewSeconds?" If you were away, look at the app again first. The step is not done when a control or a field in it has changed.":"")+
+        var note=Ui.Text("Check the destination and contents in the app"+(seconds>ReviewSeconds?", again if you were away":"")+". If you do nothing, this is declined in "+DeskRules.Wait(seconds)+"."+
             (lentTo!=null && !takesFocus?" Answer with the mouse: the keyboard stays with the app.":""),Theme.Body,Token.InkSoft);
         note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=Theme.Above;
         stack.Children.Add(note);
