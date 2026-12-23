@@ -1,6 +1,6 @@
 """A table from what is on the screen: "put these hotels in a spreadsheet" (pc/features/ScreenTable.cs).
 
-Request field `screen_table` (true), for a Guide task on one shared app. The model gets what a Guide task sends, the
+Request field `screen_table` (true, or the columns of the table that gets more rows), for a Guide task on one shared app. The model gets what a Guide task sends, the
 picture and the words of the window, with a question of its own and no tool, once. Its answer is only ever shown as
 text. The one line of the task is `done`, so nothing on the screen can make it press or type.
 
@@ -37,16 +37,19 @@ Answer with one JSON object and nothing else, such as
 One row for each thing the person asked about that is on the screen, at most {MOST_ROWS}, in the order it is shown unless
 the person asks for another.
 Use the columns the person named, or else 2 to 6 that fit, at most {MOST_COLUMNS}. The first column names the thing.
+When the message has "columns", use exactly those, in that order.
 Copy each value exactly as it is written, with its sign and unit. Do not calculate, translate, round or guess: write
 "" when the screen does not show a value. When the screen shows nothing that fits, write {{"columns": [], "rows": []}}."""
 
 NOTHING = "Nothing on this screen fits a table. Show what you want in it, then ask again."
 UNCLEAR = "The model's answer could not be read as a table. Ask again, or name the columns you want."
 TOO_MUCH = "The table was too long for one answer. Ask for fewer columns, or show fewer items."
+NO_MORE = "Nothing was added: this screen could not be read under the same columns. Show the list, then add again."
 
 
 def check(value, req):
-    if value is not True or req.get("mode") != "guide" or not req.get("app") or req.get("vendor") in ("fake", "controls") or req.get("live"):
+    names = isinstance(value, list) and 0 < len(value) <= MOST_COLUMNS and all(isinstance(c, str) and 0 < len(c) <= HEADING for c in value)
+    if not (value is True or names) or req.get("mode") != "guide" or not req.get("app") or req.get("vendor") in ("fake", "controls") or req.get("live"):
         raise ValueError("A table from the screen needs one shared app, Guide and a model.")
 
 
@@ -123,7 +126,7 @@ def _checked(columns, rows):
         return [], []
     if len(columns) > MOST_COLUMNS or len(rows) > MOST_ROWS or not all(isinstance(c, str) for c in columns):
         return None
-    columns = [one_line(c)[:HEADING] for c in columns]
+    columns = [one_line(c)[:HEADING].strip() for c in columns]
     if not all(columns) or len({c.casefold() for c in columns}) != len(columns):
         return None
     out = []
@@ -167,7 +170,10 @@ class Reader:
         if not sent and not images:
             return self.show(problem=NOTHING)
         reply, cut = "", False
-        ask = json.dumps({"wanted": self.ctx.request.get("task", ""), "words": sent}, ensure_ascii=False)
+        wanted, more = {"wanted": self.ctx.request.get("task", "")}, self.ctx.request["screen_table"]
+        if more is not True:
+            wanted["columns"] = more
+        ask = json.dumps({**wanted, "words": sent}, ensure_ascii=False)
         try:
             async for delta in model.request([Message("system", ASK), Message("user", ask)], images=images, max_tokens=6000):
                 reply += str(delta)
@@ -176,8 +182,10 @@ class Reader:
         if self.ctx.stopping:
             return ""
         table = table_of(reply)
+        if table and table[1] and more is not True:   # values under another heading are not added
+            table = (more, table[1]) if [c.casefold() for c in table[0]] == [c.casefold() for c in more] else None
         if table is None or not table[1]:
-            return self.show(problem=TOO_MUCH if cut else UNCLEAR if table is None else NOTHING)
+            return self.show(problem=NO_MORE if more is not True else TOO_MUCH if cut else UNCLEAR if table is None else NOTHING)
         columns, rows = table
         have = plain("\n".join(self.all))
         doubt = [[r, c] for r, row in enumerate(rows) for c, cell in enumerate(row) if cell and not shown(cell, have)]
@@ -192,7 +200,7 @@ class Reader:
 
 @hooks.on_start
 def start(ctx):
-    if ctx.request.get("screen_table") is not True:
+    if not ctx.request.get("screen_table"):
         return
     reader = ctx.state["screen_table"] = Reader(ctx)
 

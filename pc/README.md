@@ -148,7 +148,7 @@ Choose the app that shows the list, not the whole screen, and type what you want
 
 - **Copy table** puts it on the clipboard for Excel or Google Sheets. **Open in Excel** saves a new workbook in Documents\Jump Master and opens it. In the workbook plain numbers and prices in $, £ and € are numbers you can add up. Text that begins like a formula stays text.
 - Every value is compared with the words the window gives. One that is not among them is marked **check**, also in what you copy or save: it was read from the picture alone, or made up. A crowded page does not give all its words, so good values can be marked too. A value without the mark stands somewhere in the window, but can still be in the wrong row, so look before you use it.
-- Only what is on the screen is read, at most 60 rows and 8 columns. Scroll and ask again for more.
+- Only what is on the screen is read, at most 60 rows and 8 columns at a time. For more, scroll or open the next page or another site, then choose **Add from the screen**: the new rows come below under the same columns, and a row that is there already is not added twice. Each time is one more request to the model. To read another app, choose it in the app list first.
 - To change a sheet that is open already, share Excel or your browser and ask for the change as a task.
 - The table is held by its window and is gone when you close it. **Local commands** cannot make one.
 

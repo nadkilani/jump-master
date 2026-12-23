@@ -31,9 +31,26 @@ static class TableRules {
         return Array.IndexOf(SheetApps,app.ToLowerInvariant())>=0?TableFit.No:TableFit.Yes;
     }
 
+    public const string Check=" (check)";   // behind a value that is not in the window's words
+    // Puts the rows that are new below the table (header first) and says which. The mark makes no row another one. Two
+    // equal rows on one screen are two: a statement can have them.
+    public static List<int> AddNew(List<string[]> table,List<string[]> rows){
+        Func<string[],string> key=r=>String.Join("\t",Array.ConvertAll(r,c=>c.EndsWith(Check,StringComparison.Ordinal)?c.Substring(0,c.Length-Check.Length):c));
+        var seen=new HashSet<string>(StringComparer.Ordinal);
+        for(int i=1;i<table.Count;i++)seen.Add(key(table[i]));
+        var added=new List<int>();
+        for(int i=0;i<rows.Count;i++)if(!seen.Contains(key(rows[i]))){table.Add(rows[i]);added.Add(i);}
+        return added;
+    }
+    public static string Added(int added,int read){
+        if(added==0)return "Nothing was added: "+(read==1?"the row":"all "+read+" rows")+" on the screen "+(read==1?"is":"are")+" in the table already.";
+        int known=read-added;
+        return "Added "+added+(added==1?" row.":" rows.")+(known==0?"":" "+known+(known==1?" was":" were")+" there already.");
+    }
+
     // What the person must know before using the table.
     public static List<string> Notes(int check,bool aimed){
-        var notes=new List<string>{"Only what was on the screen is here. Scroll and ask again for more."};
+        var notes=new List<string>{"Only what was on the screen is here. For more, scroll or open the next page, then choose \u201cAdd from the screen\u201d."};
         if(check>0)notes.Add((check==1?"1 value is":check+" values are")+" marked \u201ccheck\u201d: not found in the words this window gives, so read from the picture alone.");
         if(aimed)notes.Add("Something on this screen seems to give orders to an assistant. Compare the table with the screen.");
         return notes;

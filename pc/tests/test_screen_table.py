@@ -30,7 +30,8 @@ def test_only_a_guide_task_on_one_app_with_a_model():
     hooks.load_features()
     good = {**BASE, "context": "", "instructions": "", "desktop": True, "identity": "1-1", "approved": True, "base_url": "http://127.0.0.1:1/v1"}
     request.configure(good)
-    for bad in (dict(mode="background"), dict(mode="drive"), dict(app=""), dict(vendor="controls"), dict(screen_table="yes")):
+    for bad in (dict(mode="background"), dict(mode="drive"), dict(app=""), dict(vendor="controls"), dict(screen_table="yes"),
+                dict(screen_table=[]), dict(screen_table=[""]), dict(screen_table=["A", 1]), dict(screen_table=["A"] * 9), dict(screen_table=["x" * 41])):
         with pytest.raises(ValueError):
             request.configure({**good, **bad})
 
@@ -50,6 +51,7 @@ def test_a_value_counts_as_shown_only_as_it_stands(cell, screen, there):
 
 def test_an_answer_is_a_table_or_it_is_not():
     assert table.table_of("Here it is:\n```json\n" + reply(["Hotel", "Price"], [["A", 189], ["B", None], ["", ""]]) + "\n```") == (["Hotel", "Price"], [["A", "189"], ["B", ""]])
+    assert table.table_of(reply(["x" * 39 + " yz"], [["1"]]))[0] == ["x" * 39]   # cut short, and the same when it is read again
     assert table.table_of('{"note": 1} ' + reply([], [])) == ([], [])
     for bad in ("", "No hotels.", '{"columns": ["A"], "rows": [["1"]', reply(["A", "B"], [["1"]]), reply(["A", "a"], [["1", "2"]]), reply(["A"], [[{"x": 1}]]),
                 reply(["A"], [["x" * 301]]), reply(["A"], [["1"]] * 61), reply(list("ABCDEFGHI"), [list("123456789")]), reply(["A", " "], [["1", "2"]]), "{" * 5000):
@@ -76,6 +78,19 @@ def test_the_whole_way_asks_once_and_runs_nothing(bridge, tmp_path, answer, prob
         assert w.commands() == ['done "Made a table with 2 rows."']
     else:
         assert shown["rows"] == [] and w.commands() == ['done "No table was made."']
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in client is a script")
+@pytest.mark.parametrize("columns, problem", [(["hotel", "Price"], ""), (["Price", "Hotel"], table.NO_MORE), (["Hotel", "Area"], table.NO_MORE)])
+def test_more_rows_come_under_the_same_columns_or_not_at_all(bridge, tmp_path, columns, problem):
+    env = {"STANDIN_LOG": str(tmp_path / "log"), "STANDIN_TASK": "1", "STANDIN_ELEMENTS": json.dumps([el(t, i) for i, t in enumerate(HOTELS)])}
+    with MockModel(plan=[reply(columns, [["Casa Azul", "$189"]])]) as m:
+        w = bridge.start(client=script_client(tmp_path, STANDIN.read_text(encoding="utf-8")), env=env, base_url=m.url, identity=f"{os.getpid()}-1",
+                         **{**BASE, "screen_table": ["Hotel", "Price"]})
+        code, bodies = w.finish(), [r["body"] for r in m.requests]
+    assert code == 0 and len(bodies) == 1 and '\\"columns\\": [\\"Hotel\\", \\"Price\\"]' in json.dumps(bodies[0]["messages"][-1])
+    (shown,) = [e for e in w.events if e["kind"] == "screen_table"]
+    assert (shown["problem"], shown["columns"], shown["rows"]) == (problem, *(([], []) if problem else (["Hotel", "Price"], [["Casa Azul", "$189"]])))
 
 
 def test_a_screen_that_gives_orders_is_told():
