@@ -34,6 +34,7 @@ class Calls:
         self.ctx = ctx
         self.guards = []      # fn(calls) -> None, or a reason (str) to refuse the request
         self.observers = []   # fn(record): {"n", "phase": "start"|"end", "images", tokens, "seconds", "complete"}
+        self.wait_out = None  # fn(error) -> seconds to wait before the refused request is planned again, or None
         self.planner = None   # async generator fn(model, messages, kw) -> text, or None
         self.started = 0      # requests sent to the model
         self.refused = None   # the reason of the first refused request
@@ -75,6 +76,10 @@ class Metered:
 
     def __getattr__(self, name):
         return getattr(self._inner, name)
+
+    def wait_out(self, error):
+        """The brain asks this when a model call failed and nothing of its turn ran (brain/loop.py)."""
+        return self._calls.wait_out(error) if self._calls.wait_out is not None else None
 
     async def stream(self, messages, *, images=(), tools=(), max_tokens=800):
         planner = self._calls.planner
