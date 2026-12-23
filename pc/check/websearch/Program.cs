@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -201,8 +202,67 @@ static class Program {
             Expect(TidyRules.Project(root),"a project is not seen");
         }finally{Directory.Delete(root,true);}
     }
+    // ---- "rename the scans in my Downloads by what they are" (NameRules.cs)
+    static void Names(){
+        foreach(var row in new[]{
+            "Rename the PDFs in my Downloads by what they are|Downloads|PDFs","rename the files in downloads|Downloads|","Name the scans on my desktop based on what's in them.|Desktop|","rename my screenshots by what they show|Screenshots|Screenshots",
+            "give my screenshots better names|Screenshots|Screenshots","can you give the files in my Downloads folder proper names?|Downloads|","rename my photos by content|Pictures|Pictures","rename all of the images in my documents folder please|Documents|Pictures","rename my scans by what they are|Downloads|",
+            "rename my pdfs by what is in them|Downloads|PDFs","rename my downloads by what they are|Downloads|","could you please rename the files in my downloads|Downloads|"}){
+            var want=row.Split('|');var got=NameRules.Match(want[0]);
+            Expect(got!=null && got.Place==want[1] && got.Kind==want[2],"\""+want[0]+"\" is "+(got==null?"nothing":got.Place+" "+got.Kind));
+            Expect(TidyRules.Match(want[0])==null,"\""+want[0]+"\" sorts files too");
+        }
+        foreach(var s in new[]{"rename my Downloads folder","rename the file","rename the files","rename my screenshots","rename the photos","rename these photos by content","rename the scans by what they are","give the pictures clear names","rename my downloads","rename the PDFs in my Downloads to Invoice 1, 2 and 3","rename the scans in Downloads and email them","rename this sheet","give my dog a better name","rename column A by content",""})
+            Expect(NameRules.Match(s)==null,"taken as naming files: \""+s+"\"");
+        foreach(var s in new[]{"scan_0001.pdf","IMG_20240512_101500.jpg","Screenshot 2024-05-12 at 10.11.12.png","3f2504e0-4f89-11d3-9a0c-0305e82c3301.pdf","document (3).pdf","PXL_20240229.jpg","Untitled.pdf","20240301093015.pdf","Adobe Scan 3, 2024.pdf"})
+            Expect(NameRules.Vague(s),s+" says something");
+        foreach(var s in new[]{"Lease agreement.pdf","Resume 2024.pdf","invoice_8391.pdf","Rechnung März.pdf","请款单.pdf","CV.pdf","ID.pdf","合同.pdf","W-2 2025.pdf","Cafe.pdf","Dad.jpg"})Expect(!NameRules.Vague(s),s+" says nothing");
+
+        var now=new DateTime(2026,12,23);
+        foreach(var row in new[]{
+            "2026-03-14|PG&E|Electricity bill|scan_0001.PDF|2026-03-14 PG&E Electricity bill.PDF","||Dog on a beach|IMG_20240512_101500.jpg|2024-05-12 Dog on a beach.jpg","2026-03||Statement|a.pdf|2026-03 Statement.pdf",
+            "yesterday|City of X|City of X parking fine|a.pdf|City of X parking fine.pdf","2026-13-41|A|B|a.pdf|A B.pdf","9999-01-01||Letter|a.pdf|Letter.pdf","|Bank|Statement account 1234 5678 9012|a.pdf|Bank Statement account.pdf",
+            "||..\\..\\Windows/evil: name?*|a.pdf|Windows-evil- name.pdf","||con|a.pdf|File con.pdf","||report\u202efdp.exe|a.pdf|report fdp.exe.pdf","||   |a.pdf|","|Bank||a.pdf|","||.hidden|a.pdf|hidden.pdf",
+            "||SSN 123-45-6789 card|a.pdf|SSN card.pdf","||SSN 123\u201345\u20116789 card|a.pdf|SSN card.pdf","||Card 4111_1111_1111_1111|a.pdf|Card.pdf","||Dog \ud83d and \ud83d\udc36 ball|a.pdf|Dog and ball.pdf"}){
+            var p=row.Split('|');
+            string got=NameRules.Name(p[0],p[1],p[2],p[3],now)??"";
+            Expect(got==p[4],"\""+row+"\" is named \""+got+"\"");
+        }
+        Expect(NameRules.Name("",new string('a',500),String.Join(" ",Enumerable.Repeat("word",90)),"a.pdf",now).Length<=110,"a name is too long");
+
+        string root=Path.Combine(Path.GetTempPath(),"jm-names-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try{
+            Func<string,string> at=n=>Path.Combine(root,n);
+            foreach(var n in new[]{"scan1.pdf","scan2.pdf","scan3.pdf","Lease.pdf","IMG_1.heic","IMG_1.aae","pic.png","notes.txt","Bill.pdf"})File.WriteAllText(at(n),"me: "+n);
+            File.WriteAllText(at("empty.pdf"),"");
+            var plan=NameRules.Find(NameRules.Match("rename the files in my downloads"),root);
+            Expect(String.Join(",",plan.Files.Select(f=>f.Name).OrderBy(n=>n,StringComparer.Ordinal))=="Bill.pdf,Lease.pdf,pic.png,scan1.pdf,scan2.pdf,scan3.pdf" && plan.Left==2,"the files to read: "+String.Join(",",plan.Files.Select(f=>f.Name))+" and "+plan.Left);
+            Expect(NameRules.Find(new TidyAsk{Kind="PDFs",Place="Downloads"},root).Files.Count==5,"only the PDFs");
+            var want=new Dictionary<TidyFile,string>();
+            foreach(var f in plan.Files.Where(f=>f.Name.StartsWith("scan")))want[f]="Bill.pdf";
+            NameRules.Give(plan,want);
+            File.AppendAllText(at("scan3.pdf"),"more");
+            TidyRules.Move(plan,new[]{""});
+            string all=String.Join(",",Directory.GetFiles(root).Select(Path.GetFileName).OrderBy(n=>n,StringComparer.Ordinal));
+            Expect(plan.Files.Count(f=>f.Moved!=null)==2 && all.EndsWith("Bill.pdf,IMG_1.aae,IMG_1.heic,Lease.pdf,empty.pdf,notes.txt,pic.png,scan3.pdf") && File.ReadAllText(at("Bill.pdf"))=="me: Bill.pdf","after renaming: "+all);
+            Expect(NameRules.Done(plan,2,false)=="Renamed 2 files. scan3.pdf has changed since.",NameRules.Done(plan,2,false));
+            TidyRules.Undo(plan);
+            Expect(File.ReadAllText(at("scan1.pdf"))=="me: scan1.pdf" && File.ReadAllText(at("scan2.pdf"))=="me: scan2.pdf" && NameRules.Done(plan,2,true)=="2 files have their old names again.","undo of the names: "+NameRules.Done(plan,2,true));
+            // More than one go: what was renamed does not come first again.
+            string many=Path.Combine(root,"many");Directory.CreateDirectory(many);
+            for(int i=0;i<60;i++)File.WriteAllText(Path.Combine(many,"scan_"+i.ToString("00")+".pdf"),"x");
+            var first=NameRules.Find(new TidyAsk{Kind="",Place="Downloads"},many);
+            NameRules.Give(first,first.Files.ToDictionary(f=>f,f=>"Gas bill.pdf"));TidyRules.Move(first,new[]{""});
+            var second=NameRules.Find(new TidyAsk{Kind="",Place="Downloads"},many);
+            Expect(first.More && first.Files.Count==40 && second.Files.Count(f=>f.Name.StartsWith("scan_"))==20 && second.Files.Take(20).All(f=>f.Name.StartsWith("scan_")),"the second go starts with the files that were left");
+            File.WriteAllText(at("paper.tex"),"x");
+            plan=NameRules.Find(NameRules.Match("rename the files in my downloads"),root);
+            Expect(plan.Used=="paper.tex" && !plan.Files.Any(f=>f.Name=="pic.png"),"a picture a paper uses is renamed");
+        }finally{Directory.Delete(root,true);}
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();Tidy();
+        Searches();Tasks();Words();Plans();Tidy();Names();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }
