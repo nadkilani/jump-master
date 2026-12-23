@@ -176,8 +176,8 @@ boxes for you to read and change. No desk starts from a plan by itself.
   a second sheet that says what the task was and when) and opens it. **Open
   presentation**, under **More**, saves it as slides (.pptx: a title, the comparison as tables, then one
   slide for each row with its source). Both files are written by Jump Master itself, so
-  the PC needs no Office to make them. They hold text only: no formulas, links, macros
-  or pictures. Nothing is overwritten: a name that is taken gets a number. **Copy
+  the PC needs no Office to make them. They hold no formulas, macros or pictures. A source
+  that is a plain web address is a link in the spreadsheet. Nothing is overwritten: a name that is taken gets a number. **Copy
   results**, also under **More**, puts the table on the clipboard.
 - Nothing leaves the PC by itself: the files are written to your own documents folder,
   when you press, with every row in view.
@@ -345,7 +345,7 @@ Looked at and left out:
 | No input of a model reaches a check for a person: a page that is one, one that comes up in an open page or in the middle of a drag, a box on a form; an address opened or a step back in the history from one | `clients/windows/tests/desk_browser.rs`, and through the whole chain with a scripted model `pc/tests/test_desk.py` |
 | A session bound to a real browser: read, click, type, keys, dialogs, password fields, new tabs, the page's text (never a field's value or hidden text) | `clients/windows/tests/desk_browser.rs` |
 | The same against a page that fights it: its scripts answer for the browser's and it removes what is added to it; a control scrolled out of a frame; an editor with formatted text; fields that take no text; Shift with digits, and each key coming up under the name it went down under; a page that moves to another site, where the browser starts a new process, read as itself and not as a frame inside it | `clients/windows/tests/desk_browser.rs` |
-| A reported value against a page's text, the address in a source cell, and two addresses of one page | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
+| A reported value against a page's text, the address in a source cell and what its link shows and opens, and two addresses of one page | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
 | A page's text read apart from the page's scripts, against a page whose script answers for the browser; with the text inside a frame of its own site and a shadow root | `pc/check/desk/`, run by `pc/tests/test_desk_link.py` |
 | In the built app on Windows: a finished desk's source page is read by its own browser and the row says its value was found | `--check` (`Check_Desks` in `features/Desks.cs`) |
 | A desk that waited sends the key and the server address its batch started with; the request that uses the last of the usage limit goes through; the start button in the shortest window | `--check` (`Check_Desks` in `features/Desks.cs`) |

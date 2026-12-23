@@ -456,8 +456,25 @@ partial class Desktop {
                 cell(r,1,plain,Theme.Body,quiet);
                 Grid.SetColumnSpan(deskGrid.Children[deskGrid.Children.Count-1],line.Source==""?head.Count-1:deskCols.Length);
             }
-            if(said || line.Source!="")cell(r,head.Count-1,line.Source,Theme.Small,Token.InkSoft);
+            if(said || line.Source!="")DeskSourceLink(cell(r,head.Count-1,line.Source,Theme.Small,Token.InkSoft),line.Source);
         }
+    }
+    // The address in a Source cell opens in the person's own browser, when they press it. Its words are the site
+    // it goes to. Anything else the cell says stays above it as text.
+    void DeskSourceLink(Border cell,string source){
+        string to=DeskProof.Opens(source);
+        if(to==null)return;
+        string shown=DeskProof.Shown(to);
+        var link=Ui.Plain(shown,"Open "+shown+" in your browser",delegate{DeskOpens(to);});
+        var words=Ui.Text(shown,Theme.Small,Token.Ink);
+        words.TextWrapping=TextWrapping.Wrap;words.TextTrimming=TextTrimming.None;words.TextDecorations=TextDecorations.Underline;
+        link.Content=words;link.ToolTip=to;
+        link.Padding=Theme.NoBorder;link.MinHeight=0;link.HorizontalAlignment=HorizontalAlignment.Left;link.HorizontalContentAlignment=HorizontalAlignment.Left;
+        var said=cell.Child;cell.Child=null;
+        var all=new StackPanel();
+        if(source.Trim()!=DeskProof.Link(source))all.Children.Add(said);
+        all.Children.Add(link);
+        cell.Child=all;
     }
     // Run again stands beside the desk's name in the table too: its tile can be below the edge of the window.
     void DeskAgainBeside(Desk d,Border item){
@@ -2004,10 +2021,24 @@ partial class Desktop {
             Func<int,string[],bool> rowIs=(n,want)=>tableCells.Where(b=>Grid.GetRow(b)==n).Select(cellText).SequenceEqual(want) &&
                 tableCells.Where(b=>Grid.GetRow(b)==n).Sum(b=>Grid.GetColumnSpan(b))==4;
             DeskExpect(deskGrid.IsVisible && deskGrid.RowDefinitions.Count==6 && rowIs(0,new[]{"Item","Price","Free plan","Source"}) &&
-                rowIs(1,new[]{"Acme",DeskRules.InRow(DeskRules.Ok)}) && rowIs(3,new[]{"Initech","12 USD a month","yes, for 3 users","https://initech.example/pricing"}) &&
+                rowIs(1,new[]{"Acme",DeskRules.InRow(DeskRules.Ok)}) && rowIs(3,new[]{"Initech","12 USD a month","yes, for 3 users","initech.example/pricing"}) &&
                 rowIs(4,new[]{"Hooli",DeskFailed+". Hooli's browser closed. Run it again."}) && rowIs(5,new[]{"Umbrella",DeskWaiting}) &&
                 rowIs(2,new[]{"Globex",DeskRules.YourTurn("Desk 2")}) && !deskTotal.IsVisible && yours.Facts.Text.StartsWith(DeskRules.YourTurn("Desk 2")) && deskForm.Visibility!=Visibility.Visible && deskDoing.IsVisible,
                 "the window's table is not the desks and what they reported: "+String.Join(" | ",shownCells));
+            // The source is a link the keyboard reaches. It opens the person's own browser, and only when pressed.
+            var sources=FindAll<Button>(deskGrid).Where(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Open initech.example/pricing in your browser").ToList();
+            DeskExpect(sources.Count==1 && sources[0].IsVisible && sources[0].Focusable && sources[0].IsTabStop && (sources[0].ToolTip as string)=="https://initech.example/pricing","the source is not one link with its address: "+sources.Count);
+            var savedOpen=openLink;string opened=null;
+            openLink=delegate(string url){opened=url;};
+            try{
+                sources[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                DeskExpect(opened=="https://initech.example/pricing","the source opened "+opened);
+                var other=new Border{Child=new TextBlock()};
+                DeskSourceLink(other,"the price list, https://bank.example@evil.example/");
+                DeskExpect(other.Child is TextBlock,"an address with a name before an @ is a link");
+                DeskSourceLink(other,"the price list, https://evil.example/");
+                DeskExpect(other.Child is StackPanel && ((StackPanel)other.Child).Children.Count==2,"the words beside an address are gone");
+            }finally{openLink=savedOpen;}
             var turn=(TextBlock)tableCells.First(b=>Grid.GetRow(b)==2 && Grid.GetColumn(b)==1).Child;
             DeskExpect(((SolidColorBrush)turn.Foreground).Color==Theme.Current.Ink.Color,"a desk that waits for the person says so in the quiet colour");
             // A second desk that waits does not take the first from under the person. It is named, the taskbar button
@@ -2095,7 +2126,7 @@ partial class Desktop {
                 DeskExpect(item!=null && item.IsEnabled && System.Windows.Automation.AutomationProperties.GetName(item)==tucked[1],"More lost "+tucked[0]+", or its accessible name");
             }
             DeskExpect(desks.Where(d=>!d.Plan).All(DeskNeedsReview) && !deskReviewOnly.IsVisible,"a table that is all to review offers to hide the rest");
-            var reruns=deskGrid.Children.OfType<Border>().SelectMany(b=>FindAll<Button>(b)).ToList();
+            var reruns=deskGrid.Children.OfType<Border>().SelectMany(b=>FindAll<Button>(b)).Where(b=>b.Content is string).ToList();   // a source's link has a text block
             DeskExpect(reruns.Count==4 && reruns.All(b=>(string)b.Content=="Run again" && b.TranslatePoint(new Point(0,b.ActualHeight),deskList).Y<=deskList.ViewportHeight),
                 "the desks that did not finish cannot be run again from the table in view: "+reruns.Count);
             await LookBoth("desks-done",deskWindow,0,true,null);
