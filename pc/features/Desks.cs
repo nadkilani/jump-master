@@ -1045,14 +1045,14 @@ partial class Desktop {
         string call=DeskWord(data,"call"), phase=DeskWord(data,"phase");
         if(call==null)return;
         call="desk "+d.Number+"."+d.Run+" "+call;
-        bool past=phase=="start" && usage.RequestLimit>0 && usage.RequestsLeft==0;
+        bool past=phase=="start" && ((usage.RequestLimit>0 && usage.RequestsLeft==0) || (usage.UsdLimit>0m && usage.UsdLeft<=0m));
         if(phase=="start")usage.Start(call,(int)Math.Min(1000,UsageInt(data,"images")??0));
-        else if(phase=="end")usage.End(call,UsageInt(data,"input_tokens"),UsageInt(data,"output_tokens"),UsageMeter.Lite(DeskUseOf(d).Vendor,DeskUseOf(d).Model));
+        else if(phase=="end")usage.End(call,UsageInt(data,"input_tokens"),UsageInt(data,"output_tokens"),UsageDecimal(data,"cost_usd"));
         if(data.ContainsKey("checks_uncounted"))usage.ChecksUncounted=true;
         UsageMeasure();
         string reached=usage.Check();
         if(reached==null){UsageShow();return;}
-        if(reached!="requests")DesksStopAll(DeskLimitWords);
+        if(reached=="time")DesksStopAll(DeskLimitWords);
         else{
             foreach(var w in desks.Where(x=>x.State==DeskWaiting).ToArray()){w.State=DeskStopped;w.Problem=DeskLimitWords;DeskShow(w);}
             if(past && d.Active){
