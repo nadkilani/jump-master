@@ -14,7 +14,7 @@ using System.Windows.Interop;
 // view_files.py), which shares nothing on the screen. The new names stand in the list before anything is renamed, and
 // Undo gives the old ones back.
 partial class Desktop {
-    class NameRow {public TidyFile File;public CheckBox Box;public TextBlock Note;public string Given;}
+    class NameRow {public TidyFile File;public CheckBox Box;public TextBlock Note;public string Given;public ReceiptRules.Row Bill;}   // Given: what the row says once it is read
     Window nameWindow;
     TidyPlan namePlan;
     readonly List<NameRow> nameRows=new List<NameRow>();
@@ -30,18 +30,17 @@ partial class Desktop {
     void Init_FileNames(){AppClosing+=delegate{if(nameWindow!=null)nameWindow.Close();};}
 
     // From Run (App.cs): true when the words were taken.
-    bool TryFileNames(string task){
-        if(Floating || live || mcpTaskId>0 || RoutineRules.Match(task,routineList.Select(r=>SavedOf(r.Name,PlanOf(r))))!=null)return false;
-        var ask=NameRules.Match(task);
-        if(ask==null)return false;
+    bool TryFileNames(string task){return TryNames(task,NameRules.Match(task),false);}
+    bool TryNames(string task,TidyAsk ask,bool bills){
+        if(ask==null || Floating || live || mcpTaskId>0 || RoutineRules.Match(task,routineList.Select(r=>SavedOf(r.Name,PlanOf(r))))!=null)return false;
         int v=cfg.Vendor;
-        if(v==0 || v==7){Add("Issue","Naming files by what is in them needs a model. Choose one in Settings, then ask again.");return true;}
+        if(v==0 || v==7){Add("Issue",(bills?"Reading receipts":"Naming files by what is in them")+" needs a model. Choose one in Settings, then ask again.");return true;}
         if(NeedsKey(v) && String.IsNullOrWhiteSpace(RunKey(v))){Restore();Edit();Secret.Focus();return true;}
         Prompt.Clear();
-        var t=NamesOpen(ask);
+        var t=NamesOpen(ask,bills);
         return true;
     }
-    async Task NamesOpen(TidyAsk ask){
+    async Task NamesOpen(TidyAsk ask,bool bills){
         if(nameListing || NamesHeld())return;
         nameListing=true;
         TidyPlan plan=null;string problem=null;
@@ -49,8 +48,8 @@ partial class Desktop {
             plan=await Task.Run(delegate{
                 string root=tidyPlace(ask.Place);
                 if(String.IsNullOrEmpty(root) || !Directory.Exists(root)){problem="There is no "+ask.Place+" folder on this PC.";return null;}
-                if(TidyRules.Project(root)){problem="Your "+ask.Place+" folder holds a project, whose files need their names. Nothing was renamed.";return null;}
-                return NameRules.Find(ask,root);
+                if(!bills && TidyRules.Project(root)){problem="Your "+ask.Place+" folder holds a project, whose files need their names. Nothing was renamed.";return null;}
+                return NameRules.Find(ask,root,bills?(Func<string,bool>)ReceiptRules.Likely:null);
             });
         }catch(UnauthorizedAccessException){problem="Windows does not let Jump Master read your "+ask.Place+" folder.";}
         catch(Exception){problem="Your "+ask.Place+" folder could not be read.";}
@@ -58,6 +57,7 @@ partial class Desktop {
         if(closing || NamesHeld())return;
         if(problem==null && plan.Files.Count==0)problem="No PDF or picture in your "+ask.Place+" folder can be read. Files in folders inside it are left alone.";
         if(problem!=null){Add("Issue",problem);return;}
+        nameBills=bills;
         NamesShow(ask,plan);
     }
 
@@ -74,7 +74,7 @@ partial class Desktop {
     void NamesShow(TidyAsk ask,TidyPlan plan){
         if(nameWindow!=null)nameWindow.Close();
         namePlan=plan;nameRows.Clear();nameVendor=cfg.Vendor;
-        string title="Name the files in your "+ask.Place+" folder";
+        string title=(nameBills?"Receipts":"Name the files")+" in your "+ask.Place+" folder";
         var view=nameWindow=new Window{Title=title,Width=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Width),Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
             MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
         DeskStyle(view);
@@ -87,12 +87,12 @@ partial class Desktop {
         head.Children.Add(Ui.Text(title,Theme.SayLarge,Token.Ink));
         head.Children.Add(DeskGap(Ui.FactLine(TidyRules.Count(plan.Files.Count),"PDFs and pictures",plan.Left>0?TidyRules.Count(plan.Left)+" left out":""),Theme.NoteGap));
         head.Children.Add(Ui.Note("Choose the files to read. The first page of each PDF, or the picture itself, is sent to "+ServiceWords(nameVendor)+
-            ", with everything it shows. You see each new name before a file is renamed."+
-            (plan.More?" There are more than these "+NameRules.Most+": rename them, close this window and ask again for the rest.":"")+
+            ", with everything it shows. "+(nameBills?"You see each amount before the spreadsheet is made, and no file is changed.":"You see each new name before a file is renamed.")+
+            (!plan.More?"":nameBills?" Only "+NameRules.Most+" files fit here: move those you are done with to another folder to reach the rest.":" There are more than these "+NameRules.Most+": rename them, close this window and ask again for the rest.")+
             (plan.Used!=null?" Pictures are left out, because "+plan.Used+" may use them.":"")));
         var foot=new StackPanel{Margin=Theme.Above};DockPanel.SetDock(foot,Dock.Bottom);pane.Children.Add(foot);
         var actions=new WrapPanel();foot.Children.Add(actions);
-        nameGo=Ui.Primary("Read","Read the chosen files",delegate{var t=nameEnd==null?NamesRead():NamesWork(false);});nameGo.Margin=Theme.After;actions.Children.Add(nameGo);
+        nameGo=Ui.Primary("Read","Read the chosen files",delegate{if(nameEnd!=null && nameBills)ReceiptsSave();else{var t=nameEnd==null?NamesRead():NamesWork(false);}});nameGo.Margin=Theme.After;actions.Children.Add(nameGo);
         nameStop=Ui.Secondary("Stop","Stop reading",delegate{NamesStop();});actions.Children.Add(nameStop);
         nameUndo=Ui.Secondary("Undo","Give the files their old names back",delegate{var t=NamesWork(true);});actions.Children.Add(nameUndo);
         nameSaid=Ui.Note("");foot.Children.Add(nameSaid);
@@ -100,14 +100,15 @@ partial class Desktop {
         foreach(var f in plan.Files){
             var row=new NameRow{File=f,Box=Ui.Toggle(""),Note=DueText(Theme.Small)};
             NamesLabel(row,f.Name);
-            row.Box.IsChecked=NameRules.Vague(f.Name);row.Box.Margin=Theme.Above;row.Note.Margin=Theme.NoteGap;DueSay(row.Note,"");
-            row.Box.Click+=delegate{NamesCount();};
+            row.Box.IsChecked=nameBills?ReceiptRules.Likely(f.Name):NameRules.Vague(f.Name);row.Box.Margin=Theme.Above;row.Note.Margin=Theme.NoteGap;DueSay(row.Note,"");
+            row.Box.Click+=delegate{NamesClick();};
             nameRows.Add(row);rows.Children.Add(row.Box);rows.Children.Add(row.Note);
         }
         pane.Children.Add(new ScrollViewer{Content=rows,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         view.Content=pane;
         nameEnd=null;NamesCount();
-        nameSaid.Text=nameRows.All(r=>r.Box.IsChecked!=true)?"These names already seem to say what the files are, so none is chosen.":
+        nameSaid.Text=nameBills?(nameRows.All(r=>r.Box.IsChecked!=true)?"No name says it is a receipt, so none is chosen. Choose the ones to read.":"The files whose name says receipt or bill are chosen."):
+            nameRows.All(r=>r.Box.IsChecked!=true)?"These names already seem to say what the files are, so none is chosen.":
             nameRows.Any(r=>r.Box.IsChecked!=true)?"The files whose name says nothing are chosen.":"";
         view.Show();
     }
@@ -116,10 +117,14 @@ partial class Desktop {
         var words=DueText(Theme.Body);words.Text=name;row.Box.Content=words;
         System.Windows.Automation.AutomationProperties.SetName(row.Box,name);
     }
+    void NamesClick(){
+        NamesCount();
+        if(nameBills && nameEnd!=null)ReceiptsSay(nameEnd);
+    }
     void NamesCount(){
         bool read=nameEnd!=null,renamed=namePlan.Files.Any(f=>f.Moved!=null);
         int count=nameRows.Count(r=>r.Box.IsChecked==true && r.File.Moved==null && (!read || r.Given!=null));
-        nameGo.Content=(read?"Rename ":"Read ")+TidyRules.Count(count);nameGo.IsEnabled=count>0 && !nameBusy;
+        nameGo.Content=(!read?"Read ":nameBills?"Make a spreadsheet of ":"Rename ")+TidyRules.Count(count);nameGo.IsEnabled=count>0 && !nameBusy;
         System.Windows.Automation.AutomationProperties.SetName(nameGo,(string)nameGo.Content);
         nameStop.Visibility=Show(nameWorker!=null);
         nameUndo.Visibility=Show(renamed);nameUndo.IsEnabled=!nameBusy;
@@ -132,7 +137,7 @@ partial class Desktop {
         int v=nameVendor;
         var fields=new Dictionary<string,object>{{"vendor",Vendors[v]},{"model",RunModel(v)},{"key",RunKey(v)},{"task","Name files"},{"context",""},
             {"instructions",""},{"desktop",true},{"mode","dry-run"},{"app",""},{"identity",""},{"approved",true},
-            {"view_files",nameAsked.Select(r=>Path.Combine(namePlan.Root,r.File.Name)).ToArray()}};
+            {"view_for",nameBills?"receipts":"names"},{"view_files",nameAsked.Select(r=>Path.Combine(namePlan.Root,r.File.Name)).ToArray()}};
         // As a desk: the model's address and the usage limit. The rest is about an app or the screen.
         var extra=DeskFeatureFields(new RunPlan{Task="Name files",Scope="",App="",Identity="",Mode=0,Vendor=v});
         foreach(var name in new[]{"base_url","key_for","usage_budget"})if(extra.ContainsKey(name))fields[name]=extra[name];
@@ -149,7 +154,7 @@ partial class Desktop {
         if(address!=null){nameSaid.Text=address;return;}
         var view=nameWindow;
         nameAsked=nameRows.Where(r=>r.Box.IsChecked==true).ToList();
-        foreach(var r in nameAsked){r.Given=null;DueSay(r.Note,"");}
+        foreach(var r in nameAsked){r.Given=null;r.Bill=null;DueSay(r.Note,"");}
         nameBusy=true;nameStopped=nameLimit=false;
         string problem=null,request=json.Serialize(NamesRequest());
         workspaceCalls++;UsageMeasure();   // time in use, as a working desk is (features/Usage.cs)
@@ -190,11 +195,15 @@ partial class Desktop {
             if(!data.TryGetValue("n",out n) || !(n is int) || (int)n<0 || (int)n>=nameAsked.Count)return;
             var row=nameAsked[(int)n];
             string problem=DeskWord(data,"problem");
-            row.Given=problem!=null?null:NameRules.Name(DeskWord(data,"date"),DeskWord(data,"from"),DeskWord(data,"what"),row.File.Name,DateTime.Now);
-            if(String.Equals(row.Given,row.File.Name,StringComparison.OrdinalIgnoreCase)){row.Given=null;problem="has the right name already";}
+            if(nameBills){
+                row.Bill=problem!=null?null:ReceiptRow(data,row.File.Name);
+                row.Given=row.Bill==null?null:ReceiptRules.Line(row.Bill);
+                if(problem==null && row.Bill==null)problem="does not look like a receipt";
+            }else row.Given=problem!=null?null:NameRules.Name(DeskWord(data,"date"),DeskWord(data,"from"),DeskWord(data,"what"),row.File.Name,DateTime.Now);
+            if(!nameBills && String.Equals(row.Given,row.File.Name,StringComparison.OrdinalIgnoreCase)){row.Given=null;problem="has the right name already";}
             row.Box.IsChecked=row.Given!=null;
             NamesLabel(row,row.Given??row.File.Name);
-            DueSay(row.Note,row.Given!=null?"Now "+row.File.Name:"Keeps its name: it "+(problem??"does not show what it is")+".");
+            DueSay(row.Note,row.Given!=null?(nameBills?row.File.Name:"Now "+row.File.Name):(nameBills?"Left out: it ":"Keeps its name: it ")+(problem??"does not show what it is")+".");
             NamesProgress();
         }
     }
@@ -208,10 +217,11 @@ partial class Desktop {
         // Without one name there is nothing to rename, and the files can be read again.
         nameEnd=named>0?why:null;
         // The names as they will be, with a number where two are alike.
-        NameRules.Give(namePlan,nameRows.Where(r=>r.Given!=null).ToDictionary(r=>r.File,r=>r.Given));
-        foreach(var r in nameRows.Where(r=>r.Given!=null)){r.Given=r.File.As;NamesLabel(r,r.Given);}
+        if(!nameBills)NameRules.Give(namePlan,nameRows.Where(r=>r.Given!=null).ToDictionary(r=>r.File,r=>r.Given));
+        if(!nameBills)foreach(var r in nameRows.Where(r=>r.Given!=null)){r.Given=r.File.As;NamesLabel(r,r.Given);}
         if(named>0)foreach(var r in nameRows.Where(r=>r.Given==null))r.Box.IsChecked=false;
         NamesCount();
+        if(nameBills){ReceiptsSay(why);return;}
         nameSaid.Text=(why==""?"":why+" ")+(named>0?"Check the names against the files. Clear the ones that are wrong.":why==""?"No name was found.":"");
     }
 
