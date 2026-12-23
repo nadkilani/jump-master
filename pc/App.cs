@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -613,13 +614,17 @@ partial class Desktop {
     }
     // The shared app in words ("Notepad"): the name the app gives itself, else its process
     // name. Never the process number. The first entry is the list's own words ("Whole desktop").
-    readonly Dictionary<string,string> appTitles=new Dictionary<string,string>();
+    readonly ConcurrentDictionary<string,string> appTitles=new ConcurrentDictionary<string,string>();
     string AppTitle(int index){
         if(index<0 || index>=Scope.Items.Count || index>=identities.Count)return "";
         string item=Scope.Items[index].ToString();
+        return index==0?item:AppTitle(item,identities[index]);
+    }
+    // Any thread (features/FindApp.cs asks for many at once).
+    string AppTitle(string item,string id){
         int cut=item.IndexOf("   ·   ",StringComparison.Ordinal);
-        if(index==0 || cut<0)return item;
-        string id=identities[index], title;
+        if(cut<0)return item;
+        string title;
         if(appTitles.TryGetValue(id,out title))return title;
         title=item.Substring(0,cut);
         int pid;
@@ -715,7 +720,11 @@ partial class Desktop {
            task.Equals("clear drawings",StringComparison.OrdinalIgnoreCase)){ClearMark();Prompt.Clear();return;}
         if(!liveRun && !reviewPointer && !fromPause && TryUpdateCommand(task,false))return;
         if(!liveRun && !reviewPointer && !resume && TryDueCommand(task))return;
+        if(!liveRun && !reviewPointer && (resume || !inSession) && TryScreenTable(task,resume))return;   // features/ScreenTable.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryMailAnswers(task))return;   // features/MailAnswers.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryTidy(task))return;   // features/Tidy.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryFileNames(task))return;   // features/FileNames.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryReceipts(task))return;   // features/Receipts.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryWebSearch(task))return;   // features/WebSearch.cs
         int index=Scope.SelectedIndex;
         // A Live key alone starts Live: the model service the request names (features/Live.cs).
@@ -731,7 +740,7 @@ partial class Desktop {
         if(index<0 || (ScreenAt(index) && vendor==7)){Add("Issue","Choose one app from the list. Open the list again if it’s missing.");return;}
         string scope=(string)Scope.SelectedItem, name=ScreenAt(index)?"":scope.Substring(0,scope.LastIndexOf("   ·   ",StringComparison.Ordinal));
         var plan=new RunPlan{Task=task,Scope=scope,App=name,Identity=identities[index],Mode=mode,Vendor=vendor,Live=liveRun,ReviewPointer=reviewPointer};
-        bool localLookup=cfg.LocalGuide && LocalGuideLookup(plan,resume || inSession);
+        bool localLookup=cfg.LocalGuide && !tableRun && LocalGuideLookup(plan,resume || inSession);
         // Only with the setting on and a model selected; with it off nothing here changes.
         bool routedLocal=cfg.LocalGuide && cfg.Vendor!=7 && (localLookup || (reviewPointer && guideRunLocal));
         if(routedLocal)vendor=plan.Vendor=7;

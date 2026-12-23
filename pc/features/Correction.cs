@@ -28,8 +28,9 @@ partial class Desktop {
         // A closed question leaves the hands-free answer empty; the change takes it back.
         On("question_end",e=>win.Dispatcher.BeginInvoke(new Action(ArmCorrectionVoice),DispatcherPriority.Background));
     }
+    bool taskChanged;   // the running task took a change, so its first words no longer say all of it
     void CorrectionStarting(RunPlan plan){
-        correctionTexts.Clear();ClearState("correction");
+        taskChanged=false;correctionTexts.Clear();ClearState("correction");
         correctionPlan=plan;
         ArmCorrectionVoice();
     }
@@ -97,6 +98,7 @@ partial class Desktop {
                 SetState("correction","Changing the task",StateBusy+40);
                 break;
             case "applied":
+                taskChanged=true;
                 correctionTexts.Remove((string)id);
                 if(correctionTexts.Count==0)ClearState("correction");
                 string kept=Ui.Facts(TaskChange.Record(CorrectionCount(e.Data,"done"),CorrectionCount(e.Data,"uncertain"),CorrectionCount(e.Data,"not_started")));
