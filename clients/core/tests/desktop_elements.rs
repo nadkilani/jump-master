@@ -201,6 +201,13 @@ fn a_website_that_is_never_shared_holds_the_picture_and_the_table_whenever_it_co
         *h.site.borrow_mut() = None;
         assert!(!c.capture_once().unwrap());
         assert_eq!(c.frames_held(), Some(BANK));
+        // Back for one look and gone again: the wait starts anew.
+        c.site_gone_after = Duration::from_millis(80);
+        *h.site.borrow_mut() = Some(BANK.into());
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!c.capture_once().unwrap());
+        *h.site.borrow_mut() = None;
+        assert!(!c.capture_once().unwrap(), "read {at}");
         c.site_gone_after = Duration::ZERO;
         assert!(c.capture_once().unwrap());
         brain.expect("media");
@@ -254,7 +261,7 @@ fn a_website_that_is_never_shared_is_not_read_out_and_takes_no_input() {
     assert!(!brain.rest().iter().any(|(_, text)| text.contains("1234")));
     // So is one on a display that is not shared; the picture goes on.
     *h.site.borrow_mut() = None;
-    *h.site_front.borrow_mut() = true;
+    *h.site_front.borrow_mut() = Some(BANK.into());
     c.site_gone_after = Duration::ZERO;
     for _ in 0..3 {
         c.publish_state().unwrap();
@@ -262,7 +269,7 @@ fn a_website_that_is_never_shared_is_not_read_out_and_takes_no_input() {
     assert!(!brain.rest().iter().any(|(_, text)| text.contains("1234")));
     assert!(c.capture_once().unwrap());
     // Off it, the name goes out: the lines above can fail.
-    *h.site_front.borrow_mut() = false;
+    *h.site_front.borrow_mut() = None;
     c.publish_state().unwrap();
     assert!(brain.rest().iter().any(|(_, text)| text.contains("1234")));
 }
@@ -275,7 +282,7 @@ fn nothing_is_typed_or_clicked_on_a_website_that_is_never_shared() {
         let (mut c, mut brain, h, _) = desktop_session(Some(notepad()));
         assert!(c.capture_once().unwrap());
         *h.site.borrow_mut() = site.map(String::from);
-        *h.site_front.borrow_mut() = front;
+        *h.site_front.borrow_mut() = front.then(|| BANK.into());
         let cmds: Vec<Value> = ["type \"100\"", "press enter", "click 500 300"]
             .iter()
             .enumerate()
@@ -284,7 +291,35 @@ fn nothing_is_typed_or_clicked_on_a_website_that_is_never_shared() {
         brain.say("computer.commands", json!({ "cmds": cmds }));
         c.pump(T).unwrap();
         assert_eq!(!h.posted.borrow().is_empty(), posted, "{site:?} {front} {:?}", c.log);
+        // The person learns why, also when the picture itself is free, and it goes on by itself.
+        assert_eq!(c.frames_held(), (!posted).then_some(BANK));
+        c.site_gone_after = Duration::ZERO;
+        assert_eq!(c.capture_once().unwrap(), posted);
+        (*h.site.borrow_mut(), *h.site_front.borrow_mut()) = (None, None);
+        assert!(c.capture_once().unwrap());
     }
+}
+
+/// It opens after the first of three commands.
+#[test]
+fn a_website_that_opens_in_the_middle_of_a_step_gets_no_more_input() {
+    let (mut c, mut brain, h, _) = desktop_session(Some(notepad()));
+    assert!(c.capture_once().unwrap());
+    let before = h.site_reads.borrow().len();
+    let ask = |brain: &mut Brain| {
+        let cmds: Vec<Value> = ["press a", "press b", "press c"]
+            .iter()
+            .enumerate()
+            .map(|(i, line)| json!({"cmd_id": format!("c{i}"), "line": line, "frame_seq": 1, "mode": "drive"}))
+            .collect();
+        brain.say("computer.commands", json!({ "cmds": cmds }));
+    };
+    h.site_next.borrow_mut().extend([None, Some(BANK.into())]);
+    ask(&mut brain);
+    c.pump(T).unwrap();
+    assert!(h.site_reads.borrow().len() > before + 1);
+    let posted = format!("{:?}", h.posted.borrow());
+    assert!(posted.contains("\"a\"") && !posted.contains("\"b\"") && !posted.contains("\"c\""), "{posted}");
 }
 
 #[test]

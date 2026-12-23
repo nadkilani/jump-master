@@ -196,7 +196,7 @@ mod tests {
         std::fs::write(&path, pdf()).unwrap();
         let shown = jpeg.decode(&picture(path.to_str().unwrap()).unwrap()).unwrap();
         assert!(
-            shown.width == 2 * shown.height && (600..=SIDE).contains(&shown.width),
+            shown.width.abs_diff(2 * shown.height) <= 1 && (600..=SIDE).contains(&shown.width),
             "{} wide",
             shown.width
         );

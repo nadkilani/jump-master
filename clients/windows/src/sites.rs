@@ -47,12 +47,19 @@ pub fn host(address: &str) -> Option<String> {
     let named = authority.rsplit('@').next()?;
     let named = match named.rsplit_once(':') {
         Some((name, port)) if port.bytes().all(|b| b.is_ascii_digit()) => name,
-        Some(_) if scheme.is_none() => return None, // "about:blank"
+        Some(_) if scheme.is_none() && !named.starts_with('[') => return None, // "about:blank"
         _ => named,
     };
     let host = letters(&named.trim_end_matches('.').to_lowercase());
-    let plain = !host.is_empty() && host.chars().all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_'));
-    (plain && (scheme.is_some() || host.contains('.') || host == "localhost")).then_some(host)
+    let numbered = host.starts_with('[') && host.ends_with(']'); // [::1]
+    let plain = !host.is_empty()
+        && host.chars().all(|c| match c {
+            '.' | '-' | '_' => true,
+            '[' | ']' | ':' => numbered,
+            // Marks and emoji can be in a name too.
+            c => !(c.is_ascii_punctuation() || c.is_whitespace() || c.is_control()),
+        });
+    (plain && (scheme.is_some() || numbered || host.contains('.') || host == "localhost")).then_some(host)
 }
 
 const READERS: [&str; 2] = ["about:reader", "read:"];
@@ -155,8 +162,8 @@ pub struct Shown {
 /// A page of the browser's own (`chrome://newtab`, `about:blank`). A side bar
 /// can be one too, so alone it does not say what the window shows.
 fn own_page(address: &str) -> bool {
-    const OWN: [&str; 14] = [
-        "chrome", "edge", "brave", "opera", "vivaldi", "browser", "arc", "comet", "chrome-untrusted", "chrome-search",
+    const OWN: [&str; 15] = [
+        "chrome", "edge", "brave", "opera", "vivaldi", "browser", "arc", "comet", "chrome-untrusted", "chrome-search", "chrome-error",
         "chrome-extension", "extension", "moz-extension", "devtools",
     ];
     let a = address.trim();
@@ -214,7 +221,8 @@ pub fn is_address_bar(class: &str, automation_id: &str) -> bool {
 }
 
 /// The class of a browser's own windows: Chromium's, Firefox's and Internet
-/// Explorer's. Its file dialogs, menus and tips have others.
+/// Explorer's. Its file dialogs have others. Chromium's menus, tips and
+/// drop-downs have this one too: those belong to a window (`win/ax.rs`).
 pub fn is_browser_window(class: &str) -> bool {
     class.starts_with("Chrome_WidgetWin_") || class == FIREFOX_WINDOW || class == "IEFrame"
 }
@@ -268,6 +276,10 @@ mod tests {
             ("https://xn--fiqs8s/", "中国"),
             ("https://www.xn--mnchen-3ya.xn--p1ai", "www.münchen.рф"),
             ("https://xn--0.example/", "xn--0.example"),
+            ("https://xn--j2bd4cyac6f.example/", "हिन्दि.example"),
+            ("https://i❤.ws/", "i❤.ws"),
+            ("http://[::1]:3000/a", "[::1]"),
+            ("[::1]:3000", "[::1]"),
             ("about:reader?url=https%3A%2F%2Fwww.chase.com%2Fa&x=1", "www.chase.com"),
             ("read://https_www.chase.com/?url=https%3A%2F%2Fwww.chase.com%2Fa", "www.chase.com"),
         ] {
@@ -306,6 +318,7 @@ mod tests {
             shown(&["https://a.example/"], Some("chase.com"), true), // typing its name is not showing it
             shown(&["chrome://newtab/"], Some("wea"), true),
             shown(&["chrome://newtab/"], Some(""), false),
+            shown(&["chrome-error://chromewebdata/"], Some("wronk.example"), true),
             shown(&["https://a.example/?q=x"], Some("chase bank hours"), false),
         ] {
             assert_eq!(held(&[menu.clone(), free.clone()], &sites), None, "{free:?}");

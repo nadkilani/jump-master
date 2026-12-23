@@ -886,7 +886,9 @@ class SessionBrain(Brain):
             self._refused_turn = True
             self.interrupt("command rejected")
             if error == "stale_target":
-                if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
+                # While the client says why it holds the screen, the next turn
+                # waits (frames_held_max_s); without a word this is the end.
+                if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5) and s.frames_held is None:
                     self.killswitch.trigger(f"{stop_reason(cmd, timing.extra)} and no fresh frame arrived")
             elif (
                 hint := PERSON_CHECK_HINT

@@ -278,6 +278,24 @@ impl WinAx {
     /// bars of the browser's own window, never into a page. A part that
     /// cannot be read makes the window unknown.
     fn shown(&self, hwnd: isize, class: &str) -> Shown {
+        // SAFETY: GetWindow only reads a window handle; an error means no owner.
+        let owned = unsafe { GetWindow(probe::hwnd(hwnd), GW_OWNER) }.is_ok_and(|o| !o.is_invalid());
+        let mut out = Shown::default();
+        // A page that is being opened, or a button that went away while this
+        // read, is there a moment later: one more look before anything holds.
+        for _ in 0..2 {
+            out = self.look_at(hwnd, class);
+            // The address bar's suggestions, a menu, a tip: a window of the
+            // browser's window, which says itself what is open.
+            out.main &= !owned;
+            if !out.main || !(out.partial || out.pages.is_empty()) {
+                break;
+            }
+        }
+        out
+    }
+
+    fn look_at(&self, hwnd: isize, class: &str) -> Shown {
         let mut out = Shown { main: sites::is_browser_window(class), partial: true, ..Shown::default() };
         // SAFETY: live reads on a window from this thread's UIA client, each
         // within its time limits; a window that hangs is not asked at all.
@@ -882,21 +900,24 @@ impl Accessibility for WinAx {
         sites::held(&shown, &self.sites)
     }
 
-    fn private_front(&mut self) -> bool {
+    fn private_front(&mut self) -> Option<String> {
         if self.sites.is_empty() {
-            return false;
+            return None;
         }
         // SAFETY: no arguments; a null handle when no window is in front.
         let h = unsafe { GetForegroundWindow() };
         if h.is_invalid() {
-            return false;
+            return None;
         }
         // The browser's own window, not a menu or a dialog of it, says what is open.
         // SAFETY: reads who a window belongs to; a stale handle gives a null one.
         let top = unsafe { GetAncestor(h, GA_ROOTOWNER) };
         let h = if top.is_invalid() { h } else { top };
         let class = probe::class_name(h);
-        self.browses(probe::owner_of(h).0, &class) && sites::held(&[self.shown(h.0 as isize, &class)], &self.sites).is_some()
+        if !self.browses(probe::owner_of(h).0, &class) {
+            return None;
+        }
+        sites::held(&[self.shown(h.0 as isize, &class)], &self.sites)
     }
 
     fn secure_fields(&mut self, target: Option<TargetBinding>) -> Result<Vec<[f64; 4]>, String> {

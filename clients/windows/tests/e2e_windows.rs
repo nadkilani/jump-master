@@ -157,6 +157,9 @@ impl Accessibility for RecordingAx {
     fn private_site(&mut self, target: Option<TargetBinding>, region: [f64; 4]) -> Option<String> {
         self.inner.private_site(target, region)
     }
+    fn private_front(&mut self) -> Option<String> {
+        self.inner.private_front()
+    }
 }
 
 /// Owner, width and height of one captured frame.
@@ -1079,6 +1082,24 @@ fn nothing_goes_out_while_a_browser_shows_a_website_that_is_never_shared() {
     assert_eq!(said, None, "a tab behind is not shown");
     let said = says(None, &["localhost"], &|s| s.is_some_and(|w| w.contains("localhost is on")));
     assert!(said.is_some_and(|w| w.contains("localhost is on")));
+    // The address bar's suggestions are a window of their own, with no page.
+    // They belong to the browser's window, so nothing is held for them.
+    use freefall_client_core::plan::PlannedEvent;
+    let mut input = win::backends(None, false).unwrap().input;
+    let typed = [
+        PlannedEvent::KeyDown { key: "ctrl".into() },
+        PlannedEvent::KeyDown { key: "l".into() },
+        PlannedEvent::KeyUp { key: "l".into() },
+        PlannedEvent::KeyUp { key: "ctrl".into() },
+        PlannedEvent::Unicode { text: "loc".into() },
+    ];
+    input.post(&typed, Mode::Drive, None).unwrap();
+    std::thread::sleep(Duration::from_secs(2));
+    for w in win::probe::raw_windows().iter().filter(|w| w.on_screen() && w.class.starts_with("Chrome_WidgetWin_")) {
+        eprintln!("a window of a browser: {} {:?} tool {}", w.class, w.bounds, w.tool);
+    }
+    let said = says(None, &["bank.example"], &free);
+    assert_eq!(said, None, "held with the suggestions open");
     drop((second, first));
     std::thread::sleep(Duration::from_secs(1));
     let _ = std::fs::remove_dir_all(&profile);

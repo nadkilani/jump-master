@@ -292,6 +292,8 @@ pub struct Client<T: Transport> {
     site_gone: Option<Instant>,
     /// When the window in front was last found on one, by a report of its focus.
     focus_private: Option<Instant>,
+    /// The hold is for the window in front, not for what is in the picture.
+    front_held: bool,
     /// See [`SITE_GONE`]; tests shorten it.
     pub site_gone_after: Duration,
     /// See [`HOLD_REPORT_AFTER`]; tests shorten it.
@@ -369,6 +371,7 @@ impl<T: Transport> Client<T> {
             site_held: false,
             site_gone: None,
             focus_private: None,
+            front_held: false,
             site_gone_after: SITE_GONE,
             hold_report_after: HOLD_REPORT_AFTER,
             geometry_from: 0,
@@ -615,7 +618,15 @@ impl<T: Transport> Client<T> {
             Ok(plan) => plan,
             Err(why) => return Planned::Refused(why),
         };
-        if let Some(why) = self.b.ax.private_site(self.binding(), plan.region) {
+        let mut site = self.b.ax.private_site(self.binding(), plan.region);
+        // Input was refused for the window in front on another display: this
+        // holds until that window goes, or the brain would plan it again.
+        if site.is_none() && self.front_held {
+            site = self.b.ax.private_front();
+            self.front_held = site.is_some();
+        }
+        if let Some(why) = site {
+            self.site_gone = None;
             return Planned::HoldSite(why);
         }
         if self.site_held
@@ -709,13 +720,25 @@ impl<T: Transport> Client<T> {
         {
             return Ok(true);
         }
-        Ok(self.binding().is_none() && self.b.ax.private_front())
+        match self.binding() {
+            None => match self.b.ax.private_front() {
+                Some(why) => {
+                    self.front_held = true;
+                    self.site_gone = None;
+                    self.hold_site(why)?;
+                    Ok(true)
+                }
+                None => Ok(false),
+            },
+            Some(_) => Ok(false),
+        }
     }
 
     /// A frame is about to go out: the hold is over.
     fn release_hold(&mut self) -> Result<(), String> {
         self.site_held = false;
         self.site_gone = None;
+        self.front_held = false;
         if self.hold.take().is_none() {
             return Ok(());
         }
@@ -1956,7 +1979,7 @@ impl<T: Transport> Client<T> {
         if state.ax_focus.is_some()
             && match self.binding() {
                 Some(target) => self.b.ax.private_site(Some(target), EVERYWHERE).is_some(),
-                None => self.b.ax.private_front(),
+                None => self.b.ax.private_front().is_some(),
             }
         {
             self.focus_private = Some(Instant::now());

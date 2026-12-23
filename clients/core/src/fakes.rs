@@ -130,8 +130,8 @@ pub struct FakeAccessibility {
     pub site: Rc<RefCell<Option<String>>>,
     pub site_next: Rc<RefCell<VecDeque<Option<String>>>>,
     pub site_reads: Rc<RefCell<Vec<[f64; 4]>>>,
-    /// What `private_front` answers besides `site`.
-    pub site_front: Rc<RefCell<bool>>,
+    /// What `private_front` answers before `site`.
+    pub site_front: Rc<RefCell<Option<String>>>,
     /// The next this many tree reads fail, as a hung app's would.
     pub fail_trees: Rc<RefCell<u32>>,
     /// What `desktop` answers on the whole desktop. None (the default):
@@ -279,8 +279,8 @@ impl Accessibility for FakeAccessibility {
         let next = self.site_next.borrow_mut().pop_front();
         next.unwrap_or_else(|| self.site.borrow().clone())
     }
-    fn private_front(&mut self) -> bool {
-        *self.site_front.borrow() || self.site.borrow().is_some()
+    fn private_front(&mut self) -> Option<String> {
+        self.site_front.borrow().clone().or_else(|| self.site.borrow().clone())
     }
     fn secure_fields(&mut self, target: Option<TargetBinding>) -> Result<Vec<[f64; 4]>, String> {
         self.secure_reads.borrow_mut().push(target);
@@ -410,7 +410,7 @@ pub struct FakeHandles {
     pub site: Rc<RefCell<Option<String>>>,
     pub site_next: Rc<RefCell<VecDeque<Option<String>>>>,
     pub site_reads: Rc<RefCell<Vec<[f64; 4]>>>,
-    pub site_front: Rc<RefCell<bool>>,
+    pub site_front: Rc<RefCell<Option<String>>>,
     pub tree: Rc<RefCell<Vec<AxNode>>>,
     pub acted: Rc<RefCell<Vec<(String, AxAction)>>>,
     pub ax_reads: Rc<RefCell<Vec<TargetBinding>>>,

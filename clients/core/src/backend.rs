@@ -79,8 +79,8 @@ pub trait Accessibility {
     }
     /// [`Accessibility::private_site`] for the window in front alone, on
     /// whichever display it is: where keys go without a bound app.
-    fn private_front(&mut self) -> bool {
-        false
+    fn private_front(&mut self) -> Option<String> {
+        None
     }
     /// The readable text of the page the last [`Accessibility::tree`] read
     /// (`ax.elements` `page_text`), taken: a second call gives None. Only a
