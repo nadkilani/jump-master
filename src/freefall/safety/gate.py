@@ -1785,6 +1785,24 @@ PRESS_NAMES = re.compile(
     r"(?:turn|hand)(?: it| this)? in|un-?submit|"
     r"(?:take|start|begin)(?: (?:the|this|my|your))? (?:quiz|exam|test|midterm|final)(?: now)?|"
     r"(?:drop|leave|un-?enrol?l from)(?: (?:the|this))? course|enrol?l(?: now| in (?:the |this )?course)?|"
+    # Money, a signature, and words or rights other people get, under verbs the risk words do not have.
+    # Plain "Accept", "Agree", "Sign", "Wipe" and "Clear all" are left out: cookie banners, menus, effects and filters have them.
+    r"release (?:the )?(?:funds|payment)|(?:place|submit|raise|increase)(?: (?:a|my|your|the))? (?:bid|trade)|remit|cash out|"
+    r"(?:issue|send)(?: (?:a|the|my))? (?:full |partial )?refund|refund (?:all|order|payment|customer|buyer)|"
+    r"(?:withdraw|transfer) (?:funds|money|cash)|(?:send|submit|accept)(?: (?:an|the|my|this))? (?:offer|order)|"
+    r"sell (?:all|shares?)(?: shares?)?|renew(?: (?:my|your|the))? (?:subscription|membership|plan)|mark as paid|"
+    r"sign (?:(?:the |this |my )?(?:document|contract|agreement|lease|form)|(?:and|&) \S.*)|"
+    r"(?:adopt|accept|agree|click|tap)(?: and| &| to|,) sign(?: \S.*)?|cast(?: (?:my|your))? vote|"
+    r"accept (?:the )?(?:terms|contract|agreement|quote|job)(?: \S.*)?|withdraw (?:my |your |the )?(?:application|submission|offer|request)|"
+    r"go live|start (?:streaming|broadcast(?:ing)?|live ?stream(?:ing)?)|notify (?:all|everyone)|"
+    r"make (?:(?:it|this|the) )?(?:\w+ )?public|deploy to production|"
+    r"(?:start|place)(?: (?:a|the))? (?:video |audio |voice )?call|call now|"
+    r"(?:grant|give) (?:full |edit |admin )?access|make (?:owner|admin(?:istrator)?|(?:co-?)?host|moderator)|"
+    # What cannot be had back, or not easily.
+    r"(?:close|deactivate|terminate)(?: (?:my|your|this|the))?(?: \w+)? (?:account|user|subscription|membership|contract)|deactivate|terminate|"
+    r"end (?:my |your )?(?:subscription|membership)|leave (?:the |this )?(?:group|team|organi[sz]ation|workspace|server|channel|community)|"
+    r"wipe (?:(?:all|the|this|my) )?(?:all|everything|data|device|disk|drive|pc)|(?:purge|shred) (?:all|now|data|files?|messages)|"
+    r"roll ?back|move to (?:the )?(?:recycle )?(?:bin|trash)|"
     # Google Drive opens a file to everyone as soon as "Anyone with the link" is chosen
     # (press_name takes a last word "link" for the kind of control).
     r"anyone with the(?: link)?)[.…!]*",
@@ -1805,6 +1823,14 @@ BUTTON_NAMES = re.compile(
     r"file (?:(?:an?|the|my|this) )?(?:expense|claim|report|return|complaint|tax\w*))\b",
     re.I,
 )
+# Whole names that act on one page and only open a form on another: asked about on a button, not on a link or in a menu.
+BUTTON_WHOLE = re.compile(
+    r"vote|bid|pledge|refund|withdraw|sell|top up|settle(?: up)?|broadcast|deploy|(?:add|deposit) (?:money|funds|cash)|"
+    r"request (?:a |my )?(?:full |partial )?refund|make (?:an |my )?offer|redeem points",
+    re.I,
+)
+# What a page writes behind a name: a shortcut, an arrow, "now".
+_BEHIND = re.compile(r"(?:\s*(?:\((?:ctrl|alt|shift|cmd|win|enter|f\d)[^()]{0,16}\)|[>\u203a\u00bb\u2192]+)|\s+now)+[.\u2026!]*$", re.I)
 # A window on the taskbar or a file, not something to press on a page: "Book budget.xlsx - Excel".
 _TITLE = re.compile(r" [-–—|] |\.[a-z]{3,4}\b", re.I)
 # "control": found only in the picture and named by the model, "the Restart button".
@@ -1821,9 +1847,12 @@ def press_name(el: object) -> bool:
         return False
     full = " ".join(normalize(element_name(el)).split())
     name = _NAMED_AS.sub("", full)
-    if PRESS_NAMES.fullmatch(name):
+    bare = _BEHIND.sub("", name)
+    if PRESS_NAMES.fullmatch(name) or PRESS_NAMES.fullmatch(bare):
         return True
     button = role == "button" or (role == "control" and not re.search(r"\b(?:link|tab)\b", full, re.I))
+    if button and BUTTON_WHOLE.fullmatch(bare):
+        return True
     return button and len(name.split()) <= 12 and not _TITLE.search(name) and bool(BUTTON_NAMES.search(name))
 
 
