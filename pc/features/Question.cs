@@ -190,7 +190,7 @@ partial class Desktop {
         // One control line on the worker's own stdin pipe: {"op":"answer","id":...,"text":...}.
         if(!Send("answer",new Dictionary<string,object>{{"id",id},{"text",text}})){Stop();return true;}
         Add("Answer",text);
-        if(lentTo!=null && !testing){var lent=LendKeyboard(lentTo);}   // features/Live.cs
+        if(lentTo!=null && !testing){var lending=LendKeyboard(lentTo);}   // features/Live.cs
         return true;
     }
     void QuestionNewTask(){

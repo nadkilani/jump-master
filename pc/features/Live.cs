@@ -202,15 +202,16 @@ partial class Desktop {
             if(plan.Live){livePending=false;liveRunActive=true;OpenLive();}
             pillStep="";
             if(plan.Live || plan.Mode==3)SetBarAside(true);
-            lentTo=null;
-            if(NeedsKeyboard(plan) && !testing){var lent=LendKeyboard(plan.Identity);}
+            lentTo=null;lent=false;
+            if(NeedsKeyboard(plan) && !testing){var lending=LendKeyboard(plan.Identity);}
         };
         TaskEnded+=delegate(TaskResult r){
             bool wasLive=liveRunActive || liveOn;
             liveRunActive=false;
             CloseLive();
             HideCursorMark();
-            TakeKeyboardBack();lentTo=null;
+            if(lent && !TakeKeyboardBack() && InFront(lentTo))Add("Keyboard","Word still has it. Click here before you type.");
+            lentTo=null;
             if(wasLive || r.Mode==3)ReleaseStuckKeys();
             if(!livePending)EndPill(r);   // the pill shows the result, then the idle bar (Companion.cs)
         };
@@ -696,6 +697,7 @@ partial class Desktop {
     // otherwise typed text is lost or asked about each time. So a task in Word lends it the keyboard. Only Word:
     // in a chat or a mail page a key that was meant for this app could send something.
     string lentTo;   // the Word this task lends the keyboard to, or null
+    bool lent;       // it has it now: only what was lent is taken back
     static bool NeedsKeyboard(RunPlan plan){return plan.Mode==2 && String.Equals(plan.App,"winword",StringComparison.OrdinalIgnoreCase);}
     // Only from this app: the person may have gone on in another one. Not while they answer, decide or write here,
     // and not before the keys are up: the Enter that started the task belongs to this app.
@@ -707,6 +709,7 @@ partial class Desktop {
         var h=WorkWindow(UInt32.Parse(identity.Split('-')[0]));
         if(h==IntPtr.Zero || !IsWindowEnabled(h))return;   // a dialog of the app is open: it has the keyboard there
         SetForegroundWindow(h);
+        lent=true;
         for(int i=0;i<20 && !InFront(identity);i++)await Task.Delay(50);
         // The home screen, when it is open, stays above that app: Stop, the steps and a question are on it.
         // On and off again: above the others without the focus.
@@ -715,7 +718,8 @@ partial class Desktop {
     // For a question and at the end: what the person types next is for this app. Windows refuses when they
     // work in the other app themselves. True when the keyboard is here.
     bool TakeKeyboardBack(){
-        if(lentTo!=null && InFront(lentTo))(Floating?bubble:win).Activate();
+        if(lent && InFront(lentTo) && (Floating || win.IsVisible))(Floating?bubble:win).Activate();
+        lent=false;
         return OursInFront();
     }
     static bool AnyKeyDown(){

@@ -209,7 +209,13 @@ partial class Desktop {
                         win.Activate();await Settle();
                         await LendKeyboard(first.Id+"-1");   // the number of a process that is gone, taken by another
                         if(InFront(first.Id+"-1"))throw new Exception("An app that is gone got the keyboard.");
-                    }finally{questionId=null;lentTo=null;}
+                        // Nothing was lent: the app the person works in keeps the keyboard, whatever the task shows.
+                        win.Activate();await Settle();
+                        lentTo=first.Id+"-"+first.StartTime.ToFileTimeUtc();lent=false;
+                        SetForegroundWindow(WorkWindow((uint)first.Id));
+                        for(int i=0;i<20 && !InFront(lentTo);i++)await Task.Delay(50);
+                        if(InFront(lentTo) && TakeKeyboardBack())throw new Exception("The keyboard was taken from an app it was not lent to.");
+                    }finally{questionId=null;lentTo=null;lent=false;}
                 }finally{
                     other.CloseMainWindow();
                     if(practiceWindow!=null && !practiceWindow.HasExited)practiceWindow.CloseMainWindow();
