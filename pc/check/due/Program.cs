@@ -66,6 +66,44 @@ static class Program {
         Same(Read(Now,lost,Event("DTSTART:20270113T200000Z","SUMMARY:Essay due")).Line(Now),"At least 1 due this week (some items could not be read). Next: Essay due, tomorrow at 15:00","one due with a gap");
     }
 
+    // With nothing due in the seven days, the first deadline after them is named.
+    static void Next(){
+        string hours=Event("DTSTART:20270115T150000Z","SUMMARY:Office hours"), far=Event("DTSTART:20270302T150000Z","SUMMARY:Essay due"), lecture=Event("DTSTART:20270120T150000Z","SUMMARY:Lecture");
+        string set=Event("DTSTART;VALUE=DATE:20270119","SUMMARY:Problem set 1 [BIO 101]","UID:event-assignment-1");
+        Action<string,string,CalendarFeed> says=(line,listed,f)=>{Same(f.Line(Now),line,"the home line");Same(f.NextDue(Now),listed,"the list");};
+        says("Nothing due this week. Next: Problem set 1, Tuesday, January 19","Next due: Problem set 1, Tuesday, January 19",Read(Now,far,lecture,set));
+        says("Nothing due this week. Next: Essay due, Tuesday, March 02 at 10:00","Next due: Essay due, Tuesday, March 02 at 10:00",Read(Now,lecture,far));
+        says("Nothing marked due this week. Next: Essay due, Tuesday, March 02 at 10:00","Next due: Essay due, Tuesday, March 02 at 10:00",Read(Now,hours,far));
+        says("1 due this week. Next: Quiz due, today at 10:00","",Read(Now,far,Event("DTSTART:20270112T150000Z","SUMMARY:Quiz due")));
+        says("Nothing due this week. Next: Problem set 1, Tuesday, January 19","Next due: Problem set 1, Tuesday, January 19",Read(Now,set,Event("DTSTART:20270112T130000Z","SUMMARY:Quiz due")));
+        says("Nothing due this week","",Read(Now,lecture,Event("DTSTART:20280112T150000Z","SUMMARY:Next year due"),Event("DTSTART:20270302T150000Z","STATUS:CANCELLED","SUMMARY:Off due")));
+        foreach(var pair in new[]{new[]{set,"DTSTART:20270119T150000Z"},new[]{"","DTSTART:20270302T150000Z"}})
+            Expect(Read(Now,pair[0]==""?Event("DTSTART;VALUE=DATE:20270302","SUMMARY:Whole day due"):pair[0],Event(pair[1],"SUMMARY:Morning due")).NextDue(Now).StartsWith("Next due: Morning due, "),"a time comes before the whole day it is in: "+pair[1]);
+        // Six days later, without a new read, it is still a week ahead or this week's.
+        Same(Read(Now,far,set).Line(Now.AddDays(6)),"1 due this week. Next: Problem set 1, tomorrow","it comes into the week");
+        Same(Read(Now,far).Line(Now.AddDays(6)),"Nothing due this week. Next: Essay due, Tuesday, March 02 at 10:00","it stays the next one");
+        // Weeks later, still without a new read: it is due in its week, and gone when it has passed.
+        Same(Read(Now,far).Line(new DateTime(2027,3,1,9,0,0)),"1 due this week. Next: Essay due, tomorrow at 10:00","an old list, the day before");
+        Same(Read(Now,far).NextDue(new DateTime(2027,3,1,9,0,0)),"","an old list, nothing after the week");
+        Same(Read(Now,far).Line(new DateTime(2027,3,3,9,0,0)),"Nothing due this week","an old list, the day after");
+        // The first date of a repeat that is not taken out, and one that is read only to its first date.
+        string weekly=Event("DTSTART:20270201T150000Z","RRULE:FREQ=WEEKLY","EXDATE:20270201T150000Z","SUMMARY:Log due");
+        says("Nothing due this week. Next: Log due, Monday, February 08 at 10:00","Next due: Log due, Monday, February 08 at 10:00",Read(Now,weekly,far));
+        var month=Read(Now,Event("DTSTART:20270601T140000Z","RRULE:FREQ=MONTHLY","SUMMARY:Rent due"));
+        Same(month.Line(Now)+month.Gaps(),"Nothing due this week. Next: Rent due, Tuesday, June 01 at 10:00","a rule that begins later is no gap");
+        // A year of weekly repeats stays quick, and too much of it leaves out only the next deadline.
+        var clock=Stopwatch.StartNew();
+        var many=new StringBuilder();
+        for(int i=0;i<19000;i++)many.Append(Event("DTSTART:20270601T150000Z","RRULE:FREQ=WEEKLY;INTERVAL="+(1+i%4),"SUMMARY:Log "+i+" due")).Append("\r\n");
+        Same(Read(Now,many.ToString()).Line(Now),"Nothing due this week. Next: Log 0 due, Tuesday, June 01 at 11:00","a year of repeats");
+        many.Clear();
+        string off="EXDATE:"+String.Join(",",Enumerable.Range(0,53).Select(w=>new DateTime(2027,2,1).AddDays(7*w).ToString("yyyyMMdd'T'150000'Z'")));
+        for(int i=0;i<2000;i++)many.Append(Event("DTSTART:20270201T150000Z","RRULE:FREQ=WEEKLY",off,"SUMMARY:Log due")).Append("\r\n");
+        many.Append(far);
+        Same(Read(Now,many.ToString()).Line(Now),"Nothing due this week","too much to look through");
+        Expect(clock.Elapsed<TimeSpan.FromSeconds(10),"the next deadline in little time: "+clock.Elapsed);
+    }
+
     static void Others(){
         var f=Read(Now,Zone,
             "BEGIN:VTODO\r\nDUE;VALUE=DATE:20270113\r\nDTSTART:20270101T000000Z\r\nSUMMARY:Pay rent\r\nEND:VTODO",
@@ -288,7 +326,7 @@ static class Program {
 
     static int Main(){
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
-        Canvas();Others();Kinds();Lasting();Repeats();Slowly();Hostile();Link();Words();
+        Canvas();Next();Others();Kinds();Lasting();Repeats();Slowly();Hostile();Link();Words();
         if(failures>0)return 1;
         Console.WriteLine("due: "+checks+" checks passed");
         return 0;
