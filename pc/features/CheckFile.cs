@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 
-// "Check this email against the price list": the person picks a PDF or a picture, and what the chosen app shows is
+// "Check this email against the price list": the person picks a PDF, a Word file or a picture, and what the chosen app shows is
 // compared with its pages by the model, once. The answer is a table in the window of ScreenTable.cs: what does not agree,
 // on the screen and in the file. Nothing is pressed or changed. The words are in CheckRules.cs, the question in
 // freefall_pc/features/screen_table.py (`check_file`).
@@ -51,8 +51,8 @@ partial class Desktop {
             found=new[]{downloads,tidyPlace("Desktop"),tidyPlace("Documents")}.FirstOrDefault(f=>!String.IsNullOrEmpty(f) && File.Exists(Path.Combine(f,n)));
             return found!=null;
         });
-        var picker=new Microsoft.Win32.OpenFileDialog{Title="Choose the file to check against. "+Names[cfg.Vendor]+" gets its first pages",
-            Filter="PDF or picture|*.pdf;*.jpg;*.jpeg;*.png;*.heic;*.webp;*.bmp",FileName=name,InitialDirectory=found??downloads??""};
+        var picker=new Microsoft.Win32.OpenFileDialog{Title="Choose the file to check against. "+Names[cfg.Vendor]+" gets its first pages or its words",
+            Filter="PDF, Word file or picture|*.pdf;*.docx;*.jpg;*.jpeg;*.png;*.heic;*.webp;*.bmp",FileName=name,InitialDirectory=found??downloads??""};
         return picker.ShowDialog(Floating?bubble:win)==true?picker.FileName:null;
     }
 

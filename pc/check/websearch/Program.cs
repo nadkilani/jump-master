@@ -371,7 +371,7 @@ static class Program {
     // ---- "check this email against the price list" (CheckRules.cs)
     static void CheckFiles(){
         foreach(var s in new[]{"check this email against the price list","Check my essay against the rubric.","compare this draft with Prices 2026.pdf","please compare this with the contract in my downloads","does this essay meet the assignment requirements?",
-            "Does my draft follow the instructions","check if this matches my booking confirmation","can you check whether this essay covers the rubric?","check this page against a file","compare my itinerary to the hotel booking","proofread this against the brief, please","what is missing compared to the assignment brief?","what am I missing from the rubric","what\u2019s missing from my essay compared to the rubric","check my essay against the assignment sheet","check this invoice against the purchase order","compare this to \"Prices 2026.pdf\"","compare this email to the price list"}){
+            "Does my draft follow the instructions","check if this matches my booking confirmation","can you check whether this essay covers the rubric?","check this page against a file","compare my itinerary to the hotel booking","proofread this against the brief, please","what is missing compared to the assignment brief?","what am I missing from the rubric","what\u2019s missing from my essay compared to the rubric","check my essay against the assignment sheet","check this invoice against the purchase order","compare this to \"Prices 2026.pdf\"","compare this email to the price list","check my essay against Assignment 2.docx"}){
             Expect(CheckRules.Fit(s,"winword")==TableFit.Yes && CheckRules.Fit(s,"")==TableFit.Share,"\""+s+"\" is no check against a file");
             Expect(TableRules.Fit(s,"chrome")==TableFit.No && MailRules.Fit(s,"olk","")==MailFit.No && TidyRules.Match(s)==null && NameRules.Match(s)==null && ReceiptRules.Match(s)==null,"\""+s+"\" is something else too");
         }
@@ -381,7 +381,8 @@ static class Program {
             Expect(CheckRules.Fit(s,"winword")==TableFit.No,"taken as a check against a file: \""+s+"\"");
         Func<string,string> name=s=>CheckRules.Name(s,n=>n=="Prices 2026.pdf" || n=="brief.PDF");
         Expect(name("compare this draft with Prices 2026.pdf")=="Prices 2026.pdf" && name("check this against brief.PDF, please")=="brief.PDF" && name("check this against other.pdf")=="" && name("check my essay against the rubric")=="","the file that is named");
-        Expect(CheckRules.Notes(0,false,1,false).Count==1 && CheckRules.Notes(1,true,8,true).Count==3 && CheckRules.Notes(1,false,8,true)[0].Contains("the first 8 pages"),"the notes on a check");
+        Expect(CheckRules.Notes(0,false,1,false).Count==1 && CheckRules.Notes(1,true,8,true).Count==3 && CheckRules.Notes(1,false,8,true)[0].Contains("the first 8 pages") && CheckRules.Notes(0,false,0,true)[0].Contains("the words of the first part of the file") &&
+            CheckRules.Shares("Brief.DOCX").StartsWith("The words of ") && CheckRules.Shares("a.pdf").StartsWith("The first pages of "),"the notes on a check");
     }
     static int Main(){
         Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();
