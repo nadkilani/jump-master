@@ -48,6 +48,8 @@ static class DeskRules {
         int most=Math.Max(0,ReviewChars-first.Length);
         return first+(text.Length<=most?text:text.Substring(0,most).TrimEnd()+"\n(cut)");
     }
+    // The line over a review whose screen may not match the request (match_check.py). Never the model's words.
+    public const string Mismatch="The screen may not match what you asked for.";
     public static string TaskFor(string task,string line){
         task=(task??"").Trim();
         return String.IsNullOrEmpty(line)?task:task+"\n\nDo this for: "+line;
