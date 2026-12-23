@@ -106,6 +106,18 @@ def test_of_a_word_file_only_the_first_words_are_sent(bridge, tmp_path):
 
 
 @posix
+def test_receipts_from_word_files_and_pictures_keep_their_places_and_their_amounts(bridge, tmp_path):
+    from test_word_text import docx, p
+    late = "Authorization: 045123  Date 2026-03-14  Total 312.40 EUR"
+    docx(tmp_path / "bill.docx", p("Hotel do Mar") + p("word " * 900) + p(late) + p("Password: tulipraven"))
+    one = '{"date": "2026-03-14", "from": "%s", "what": "hotel", "total": "1", "currency": "EUR"}'
+    w, client = look(bridge, tmp_path, ["a.pdf", "bill.docx", "b.jpg"], [one % "A", one % "Word", one % "B"], view_for="receipts")
+    assert [(e["n"], e["from"]) for e in said(w, "view_file")] == [(0, "A"), (1, "Word"), (2, "B")] and len(client) == 2
+    a, word, b = calls(tmp_path)
+    assert late in json.loads(word["text"][1])["words"] and "tulip" not in json.dumps(word) and word["sizes"] == [] and len(a["sizes"]) == len(b["sizes"]) == 1
+
+
+@posix
 def test_the_usage_limit_ends_it(bridge, tmp_path):
     w, _ = look(bridge, tmp_path, ["a.pdf", "b.pdf", "c.pdf"], [BILL], usage_budget={"requests": 1, "seconds": None})
     assert len(calls(tmp_path)) == 1 and len(said(w, "view_file")) == 1

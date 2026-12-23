@@ -116,7 +116,7 @@ partial class Desktop {
                 if(Prompt.Text.Trim()=="")Prompt.Text=r.Task;     // the draft is kept
                 Status.Text=Ui.Facts("Paused at your usage limit","Nothing shared");
                 response=usage.PauseText();
-                Add("Paused",usage.PauseText()+" Your task is back in the task field.");
+                Add("Paused",usage.PauseText()+(r.Task==formTask?"":" Your task is back in the task field."));
             }
             usageTripped=false;
             UsageShow();

@@ -48,7 +48,7 @@ Answer with one JSON object and nothing else, such as
 "date" is the day of the receipt as YYYY-MM-DD. "" when it shows none, or when day and month cannot be told apart.
 "from" is who was paid, in few words. "" when that is not clear.
 "what" is one of: hotel, flight, train, taxi, car, fuel, parking, meal, groceries, office, software, phone, event, other.
-"" when the picture is not a receipt, bill or invoice.
+"" when it is not a receipt, bill or invoice.
 "total" is the whole amount paid or due, with tax and tip, in digits with a dot before the decimals and nothing else.
 Put "-" in front of a refund. Copy it, never work it out. "" when no total shows.
 "currency" is its three-letter code, such as USD. For a sign more than one country uses, go by the address on the
@@ -108,13 +108,10 @@ async def picture(path, env, page=1):
 
 async def beginning(path, most):
     """The first words of a Word file, or the problem in its place: (words, problem)."""
-    from freefall.redact import redact_provider_text
-
     try:
-        text, _ = await asyncio.wait_for(asyncio.to_thread(word_text.words, path, most), PICTURE_S)
+        text, _ = await asyncio.wait_for(asyncio.to_thread(word_text.to_send, path, most), PICTURE_S)
     except (ValueError, asyncio.TimeoutError):
         return "", NOT_DRAWN
-    text = redact_provider_text(text)
     return text, "" if text.strip() else NO_WORDS
 
 

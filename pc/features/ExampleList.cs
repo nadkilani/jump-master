@@ -48,7 +48,7 @@ partial class Desktop {
                 });
                 ask.HorizontalAlignment=HorizontalAlignment.Left;ask.FontSize=Theme.SizeField;ask.Padding=Theme.TryPad;ask.MinHeight=0;
                 body.Children.Add(ask);
-                body.Children.Add(Ui.Note(line.Says));
+                var says=Ui.Note(line.Says);says.Margin=Theme.LabelGap;body.Children.Add(says);   // with its own request, not the next
             }
         }
         pane.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
@@ -64,7 +64,7 @@ partial class Desktop {
             cfg.Vendor=1;Scope.SelectedIndex=0;ShowHome();await Settle();
             string before=(string)TryFirst.Content;
             if(OfflineStart || !SeeAll.IsVisible || ExampleRules.All.All(a=>Quoted(a.Words)!=before))throw new Exception("The home screen offers "+before);
-            Scope.Items.Add("WINWORD   \u00b7   4312");identities.Add("4312-1");
+            Scope.Items.Add("WINWORD   \u00b7   4323");identities.Add("4323-1");
             Scope.SelectedIndex=Scope.Items.Count-1;await Settle();
             foreach(var b in new[]{TryFirst,TrySecond})
                 if(!ExampleRules.All.Any(a=>a.Sites.Contains(AskSite.Writing) && Quoted(a.Words)==(string)b.Content))throw new Exception("With Word chosen the home screen offers "+b.Content);

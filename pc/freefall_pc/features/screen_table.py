@@ -8,6 +8,8 @@ With `check_file` (the path of a PDF, a Word file or a picture) the same questio
 list" (pc/features/CheckFile.cs). The pages of the file, or the words of a Word file, go with the picture of the window, and the table has what does
 not agree.
 
+With `fill_form` too, it asks what the file answers of the form in the window: `form_fields` (freefall_pc/form.py).
+
 Worker to UI: `screen_table` `columns`, `rows` (lists of text), `check` ([row, column] of each cell whose text is not
 in the words the window gave: read from the picture alone, or made up), `aimed` (the screen seems to give orders to
 an assistant), `problem` (why there is no table, in words); with `check_file` also `pages` (how many were read, 0: the words of a Word file) and
@@ -25,11 +27,11 @@ from io import BytesIO
 from freefall.commands import quote
 from freefall.elements import page_text
 from freefall.providers.cutoff import ReplyCutOff
-from freefall.redact import redact_provider_text
+from freefall.redact import redact_document, redact_provider_text
 from freefall.safety.injection import looks_like_injection
 from freefall.types import Frame, Message
 
-from freefall_pc import dates, hooks, model_calls, word_text
+from freefall_pc import dates, form, hooks, model_calls, word_text
 from freefall_pc.features import view_files
 
 MOST_COLUMNS, MOST_ROWS, HEADING, CELL = 8, 60, 40, 300
@@ -109,6 +111,14 @@ def check_dates(value, req):
 hooks.request_field("screen_table", validate=check)
 hooks.request_field("screen_dates", validate=check_dates)
 hooks.request_field("check_file", validate=check_file)
+
+
+def check_form(value, req):
+    if value is not True or "check_file" not in req:
+        raise ValueError("Filling in a form needs a file.")
+
+
+hooks.request_field("fill_form", validate=check_form)
 
 
 def one_line(text):
@@ -219,10 +229,9 @@ class Reader:
 
         if self.word:
             try:
-                text, more = await asyncio.wait_for(asyncio.to_thread(word_text.words, self.file, WORDS), READING_S)
+                text, more = await asyncio.wait_for(asyncio.to_thread(word_text.to_send, self.file, WORDS), READING_S)
             except (ValueError, asyncio.TimeoutError):
                 return "", False, "That Word file could not be read. If it is open in Word, close it there, then ask again. A file with a password cannot be read."
-            text = redact_provider_text(text)
             self.lines = text.split("\n")
             return text, more, "" if text.strip() else "That Word file has no words to compare. If it is a scan, save it as a PDF."
         out, began = [], time.perf_counter()
@@ -258,7 +267,7 @@ class Reader:
             await asyncio.sleep(0.1)
         if self.ctx.stopping:
             return ""
-        self.line = 'done "Nothing was compared."\n' if self.file else 'done "No date was found."\n' if "screen_dates" in self.ctx.request else 'done "No table was made."\n'   # until there is one
+        self.line = 'done "Nothing was filled in."\n' if "fill_form" in self.ctx.request else 'done "Nothing was compared."\n' if self.file else 'done "No date was found."\n' if "screen_dates" in self.ctx.request else 'done "No table was made."\n'   # until there is one
         words, sent, room = self.words, [], MOST_WORDS
         for text in words:
             room -= len(text)
@@ -302,6 +311,8 @@ class Reader:
             return self.show(problem=problem)
         if not images:   # a window that is minimised or held back
             return self.show(problem="The window could not be seen. Bring it to the front, then ask again.")
+        if "fill_form" in self.ctx.request:
+            return await form.ask(self, model, images, pages, more, sent, shown, plain)
         where, count = ("Part", 0) if self.word else ("Page", len(pages))
         ask = json.dumps({"wanted": self.ctx.request.get("task", ""), "words": sent, **({"file": pages} if self.word else {"pages": count})}, ensure_ascii=False)
         reply, cut = "", False
@@ -369,5 +380,7 @@ async def end(ctx, outcome):
 def elements(ctx, event):
     reader, data = ctx.state.get("screen_table"), event.get("data")
     if reader is not None and isinstance(data, dict) and isinstance(data.get("elements"), list):   # "unchanged" keeps the one before
-        reader.words, reader.all = words_in(data["elements"]), words_in(data["elements"], str)
+        # The labels of a form are not an error message: "Basic salary" keeps its name.
+        clean = redact_document if "fill_form" in ctx.request else redact_provider_text
+        reader.words, reader.all = words_in(data["elements"], clean), words_in(data["elements"], str)
         reader.every = words_in(data["elements"], str, twice=True)   # freefall_pc/dates.py: "pm" stands behind each time
