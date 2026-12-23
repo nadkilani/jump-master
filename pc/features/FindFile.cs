@@ -152,13 +152,13 @@ partial class Desktop {
     async Task Check_FindFile(){
         var place=tidyPlace;var inside=findInside;string palette=Theme.Current.Name;
         string root=Path.Combine(Path.GetTempPath(),"jm-find-"+Guid.NewGuid().ToString("N"));
-        Func<string,string[]> shown=type=>FindAll<Button>(findWindow).Where(b=>b.IsVisible && Equals(b.Content,type)).Select(b=>System.Windows.Automation.AutomationProperties.GetName(b)).ToArray();
+        Func<string,string[]> shown=type=>FindAll<Button>(findWindow).Where(b=>b.IsVisible && Equals(b.Content,type)).Select(b=>System.Windows.Automation.AutomationProperties.GetName(b)).Reverse().ToArray();   // it finds the last first
         try{
             foreach(var folder in new[]{"Downloads","Documents\\Flat"})Directory.CreateDirectory(Path.Combine(root,folder));
             Action<string,int> put=(name,days)=>{string at=Path.Combine(root,name);File.WriteAllText(at,name);File.SetCreationTime(at,DateTime.Now.AddDays(-days));File.SetLastWriteTime(at,DateTime.Now.AddDays(-days));};
             put("Downloads\\boarding pass.pdf",1);put("Downloads\\Course reader.pdf",9);put("Downloads\\setup.exe",1);
-            put("Documents\\Flat\\lease 2026.pdf",40);put("Documents\\Flat\\letter to the landlord.docx",30);
-            tidyPlace=p=>Path.Combine(root,p);findInside=(ask,at)=>new List<string>{Path.Combine(root,"Documents\\Flat\\letter to the landlord.docx"),Path.Combine(root,"Documents\\Flat\\lease 2026.pdf"),Path.Combine(root,"gone.pdf"),Path.Combine(root,"Downloads\\setup.exe")};
+            put("elsewhere.pdf",1);put("Documents\\Flat\\lease 2026.pdf",40);put("Documents\\Flat\\letter to the landlord.docx",30);
+            tidyPlace=p=>Path.Combine(root,p);findInside=(ask,at)=>new List<string>{Path.Combine(root,"Documents\\Flat\\letter to the landlord.docx"),Path.Combine(root,"Documents\\Flat\\lease 2026.pdf"),Path.Combine(root,"Downloads\\gone.pdf"),Path.Combine(root,"elsewhere.pdf")};
             Restore();Back();
             Prompt.Text="Find the PDF I downloaded yesterday";
             await Run();await findWork;await Settle();
@@ -166,7 +166,7 @@ partial class Desktop {
             Prompt.Text="Find my files about the lease";
             await Run();await findWork;await Settle();
             // The name first, then the one that only has the word inside; the index cannot add a file from elsewhere.
-            if(String.Join("|",shown("Open"))!="Open lease 2026.pdf|"+"Open letter to the landlord.docx" || FindAll<TextBlock>(findWindow).Count(t=>t.IsVisible && t.Text.Contains("The words are inside"))!=1)throw new Exception("The lease: "+findSaid.Text+" "+String.Join("|",shown("Open")));
+            if(findSaid.Text!="2 files fit." || String.Join("|",shown("Open"))!="Open lease 2026.pdf|"+"Open letter to the landlord.docx" || FindAll<TextBlock>(findWindow).Count(t=>t.IsVisible && t.Text.Contains("The words are inside"))!=1)throw new Exception("The lease: "+findSaid.Text+" "+String.Join("|",shown("Open")));
             // The words can go to the model after all.
             if(FindAll<Button>(findWindow).Count(b=>b.IsVisible && Equals(b.Content,"Do it on screen instead"))!=(OfflineStart?0:1))throw new Exception("No way back from the search for a file");
             findSkip=true;try{if(TryFindFile("Find my files about the lease"))throw new Exception("The words were searched again");}finally{findSkip=false;}
