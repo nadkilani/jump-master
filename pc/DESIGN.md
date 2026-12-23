@@ -253,6 +253,10 @@ The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
 
+**22 December 2026. What needs an answer.** Picked: one list in the style of Due this week, opened
+by asking. A row is the line of the mail list itself; what could not be read stands above. Rejected:
+the model's own words for a row, which cannot be checked, and an answer button. Not seen on a real mailbox yet.
+
 **22 December 2026. Due this week on the home screen.** Picked: with a calendar link saved, one
 quiet line under the task field, in the place of the second example, so the window keeps its
 height; with no link, nothing. When something on the calendar could not be read, the line says
