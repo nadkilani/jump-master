@@ -127,19 +127,39 @@ def test_the_client_gets_no_limit_of_its_own(bridge, tmp_path):
     assert int(argv[argv.index("--seconds") + 1]) == time_limit.NO_LIMIT_S
 
 
-@pytest.mark.parametrize("limit,turns", [(None, 6), (120, 6), (300, 15), (600, 30), (1800, 90), (7200, 360)])
-def test_the_brain_limits_agree(limit, turns):
-    req = dict(mode="background") if limit is None else dict(mode="background", time_limit=limit)
+@pytest.mark.parametrize("mode", ["background", "drive"])
+@pytest.mark.parametrize("limit,turns", [(None, 40), (120, 40), (300, 100), (600, 200), (1800, 600), (7200, 2400)])
+def test_the_time_ends_a_typed_task_before_the_turn_budget_does(mode, limit, turns):
+    """3 turns a minute ended a two-minute task after ten turns: under half a minute with a quick model."""
+    req = dict(mode=mode) if limit is None else dict(mode=mode, time_limit=limit)
     cfg = Config()
     time_limit.limits(cfg, req)
     assert cfg.max_turns == turns
     assert cfg.max_seconds >= time_limit.NO_LIMIT_S  # the worker is the clock
 
 
-def test_no_limit_keeps_the_brains_turn_budget():
+@pytest.mark.parametrize("extra", [dict(mode="background", desk={"endpoint": "x"}), dict(mode="background", guide_act={}),
+                                   dict(mode="dry-run"), dict(mode="guide")], ids=["desk", "guide step", "dry run", "guide"])
+@pytest.mark.parametrize("limit,turns", [(120, 6), (300, 15), (600, 30), (1800, 90), (7200, 360)])
+def test_the_others_keep_three_turns_a_minute(extra, limit, turns):
     cfg = Config()
-    time_limit.limits(cfg, dict(mode="background", time_limit=0))
-    assert cfg.max_turns == Config().turns_for("background")
+    time_limit.limits(cfg, dict(extra, time_limit=limit))
+    assert cfg.max_turns == turns
+    assert cfg.max_seconds >= time_limit.NO_LIMIT_S
+
+
+def test_no_limit_gives_a_typed_task_as_many_turns_as_the_longest_time():
+    """It gave ten in Drive, fewer than five minutes did, while the review says the task runs until it is done."""
+    no_limit, longest = Config(), Config()
+    time_limit.limits(no_limit, dict(mode="drive", time_limit=0))
+    time_limit.limits(longest, dict(mode="drive", time_limit=1800))
+    assert no_limit.max_turns == longest.max_turns == 600
+
+
+def test_no_limit_keeps_the_brains_turn_budget_where_nothing_acts():
+    cfg = Config()
+    time_limit.limits(cfg, dict(mode="dry-run", time_limit=0))
+    assert cfg.max_turns == Config().turns_for("dry-run")
 
 
 def test_live_has_no_session_limit_and_its_tasks_keep_the_allowance():
