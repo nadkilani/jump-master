@@ -123,7 +123,7 @@ partial class Desktop {
             Process.Start(start).Dispose();
             handedOver=true;
             updateStatus="The installer is open for "+version;ShowUpdate();
-            // Close so the installer can replace this app's files; start it again from the Start menu.
+            // Close so the installer can replace this app's files; Finish on its last page opens the new one (pc/installer.py).
             win.Close();
         }catch(Exception e){updateStatus=e.Message;}
         finally{if(!handedOver){updateWorking=false;ShowUpdate();}}

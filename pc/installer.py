@@ -15,7 +15,7 @@ def identifier(path, prefix):
 wix = Element("Wix", xmlns="http://schemas.microsoft.com/wix/2006/wi")
 version = (root / "pc" / "VERSION").read_text(encoding="ascii").strip()
 product = add(wix,"Product",Id="*",Name="Jump Master",Language="1033",Version=version,
-              Manufacturer="Jump Master local build",UpgradeCode=str(upgrade))
+              Manufacturer="Jump Master",UpgradeCode=str(upgrade))
 add(product,"Package", InstallerVersion="500", Compressed="yes", InstallScope="perUser", InstallPrivileges="limited",Platform="x64")
 add(product,"MajorUpgrade",DowngradeErrorMessage="A newer Jump Master is installed.")
 add(product,"MediaTemplate",EmbedCab="yes",CompressionLevel="medium")
@@ -44,7 +44,13 @@ def directory(node, folder):
         else:
             add(comp,"File",Id=identifier(path,"F"),Name=path.name,Source=str(path))
 directory(install,stage)
-add(product,"UIRef",Id="WixUI_Minimal")
+ui=add(product,"UI")
+add(ui,"UIRef",Id="WixUI_Minimal")
+# The last page says what Finish does, and Finish opens the app: nobody has to look for it in the Start menu first.
+# Not on an uninstall or a repair, and never in a quiet install, which shows no page.
+add(product,"Property",Id="WIXUI_EXITDIALOGOPTIONALTEXT",Value="Finish opens Jump Master. Later you find it in the Start menu.")
+add(product,"CustomAction",Id="OpenApp",FileKey=identifier(stage/"JumpMaster.exe","F"),ExeCommand="",Return="asyncNoWait",Impersonate="yes")
+add(ui,"Publish",Dialog="ExitDialog",Control="Finish",Event="DoAction",Value="OpenApp").text="NOT Installed"
 add(product,"WixVariable",Id="WixUILicenseRtf",Value=str(root/".tools/license.rtf"))
 license_text=(root/"LICENSE").read_text(encoding="utf-8").replace("\n","\\par\n")
 (root/".tools/license.rtf").write_text(r"{\rtf1\ansi\fs20 "+license_text+"}", encoding="ascii",errors="replace")
