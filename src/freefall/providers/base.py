@@ -61,9 +61,6 @@ class ProviderError(RuntimeError):
     configured keys and token shapes (`freefall.redact`) as a backstop;
     adapters should still never put a key in it."""
 
-    limit = ""  # why the service refuses for now: "minute", "day", "credit" (none left) or "unknown"; "" for no limit
-    wait: float | None = None  # seconds the service asks to wait, when it said
-
     def __init__(self, *args: object) -> None:
         from ..redact import redact
 

@@ -276,16 +276,11 @@ partial class Desktop {
     void DeskOpenOwn(Desk d){
         if(!d.Asked || d.Stopping || d.CheckUrl==null)return;
         string site=d.Check, url=d.CheckUrl;
-        if(!DeskOpens(url))return;
+        try{openLink(url);}
+        catch(System.ComponentModel.Win32Exception){DeskSay("Your browser did not open. The address is "+url);return;}
+        catch(InvalidOperationException){DeskSay("Your browser did not open. The address is "+url);return;}
         d.Problem=DeskPerson.Opened(site);
         DeskStop(d);
-    }
-    bool DeskOpens(string url){
-        try{openLink(url);return true;}
-        catch(System.ComponentModel.Win32Exception){}
-        catch(InvalidOperationException){}
-        DeskSay("Your browser did not open. The address is "+url);
-        return false;
     }
     static string DeskCheckWords(Desk d){return d.CheckGone?DeskPerson.Gone(d.Check):d.CheckStays?DeskPerson.Stays(d.Check,d.CheckRefused):DeskPerson.Wants(d.Check,d.CheckRefused);}
     static string DeskTakeWords(Desk d){
