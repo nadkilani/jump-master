@@ -671,6 +671,39 @@ partial class Desktop {
     static void Kill(Process w){
         try{ if(!w.HasExited)w.Kill(); }catch(InvalidOperationException){}
     }
+    // Shows what the worker says until its output ends (-1), or until a worker that is kept for the next task is ready
+    // for it: the exit code of this one. That line counts after a stop too, or a task that Esc twice ended goes on here for ever.
+    async Task<int> HearWorker(TextReader from,bool keepAlive,bool liveRun,int runEpoch){
+        string line;
+        while((line=await from.ReadLineAsync())!=null){
+            // A line that is not one JSON object is skipped: ending this loop would leave the worker running with Stop gone.
+            Dictionary<string,object> data;
+            try{data=json.Deserialize<Dictionary<string,object>>(line);}catch(ArgumentException){continue;}catch(InvalidOperationException){continue;}
+            if(data==null)continue;
+            object value;
+            string kind=data.TryGetValue("kind",out value)?value as string:null;
+            if(keepAlive && kind=="worker_ready")return data.TryGetValue("code",out value) && value is int?(int)value:0;
+            // After a stop nothing more is shown, with one exception: End is how a Live
+            // session finishes, and its report arrives after it (features/TaskReport.cs).
+            if(epoch!=runEpoch || (cancelled && !(liveRun && kind=="task_report")))continue;
+            Dispatch(data);
+        }
+        return -1;
+    }
+    // True: the worker is kept for the next task. One that said it is ready waits for that and does not end by itself,
+    // so nothing here waits for its end; the caller ends it.
+    async Task<bool> SettleWorker(Process w,int ready,Task<string> errors,int runEpoch){
+        if(ready==0 && !cancelled && !failed && finished && epoch==runEpoch){
+            worker=null;
+            return ReturnSpare(w);
+        }
+        if(ready<0){
+            if(errors!=null)await errors;
+            w.WaitForExit();
+        }
+        if((!finished || (ready<0 && w.ExitCode!=0)) && !cancelled && !failed){failed=true;Add("Issue","The task ended early. Check that the runtime folder is intact, then run it again.");}
+        return false;
+    }
     // The worker's event kinds. A feature adds its own with On("kind", handler).
     void CoreEvents(){
         On("step",e=>Add(Acting(mode)?"Action":"Plan",StepRow(e.Text)));
@@ -851,33 +884,8 @@ partial class Desktop {
                 Task<string> errors=taken==null?w.StandardError.ReadToEndAsync():null;
                 var bytes=Encoding.UTF8.GetBytes(request+"\n");
                 w.StandardInput.BaseStream.Write(bytes,0,bytes.Length); w.StandardInput.BaseStream.Flush();
-                string line;
-                int readyCode=-1;
-                while((line=await w.StandardOutput.ReadLineAsync())!=null){
-                    // After a stop nothing more is shown, with one exception: End is how a Live
-                    // session finishes, and its report arrives after it (features/TaskReport.cs).
-                    if(epoch!=runEpoch || (cancelled && !liveRun))continue;
-                    // A line that is not one JSON object is skipped: ending this loop would leave the worker running with Stop gone.
-                    Dictionary<string,object> data;
-                    try{data=json.Deserialize<Dictionary<string,object>>(line);}catch(ArgumentException){continue;}catch(InvalidOperationException){continue;}
-                    if(data==null)continue;
-                    object kindObj;
-                    if(cancelled && !(data.TryGetValue("kind",out kindObj) && (kindObj as string)=="task_report"))continue;
-                    if(keepAlive && data.TryGetValue("kind",out kindObj) && (kindObj as string)=="worker_ready"){
-                        object codeObj;
-                        readyCode=data.TryGetValue("code",out codeObj) && codeObj is int?(int)codeObj:0;
-                        break;
-                    }
-                    Dispatch(data);
-                }
-                if(readyCode==0 && !cancelled && !failed && finished && epoch==runEpoch){
-                    worker=null;
-                    returned=ReturnSpare(w);
-                }else{
-                    if(errors!=null && !keepAlive)await errors;
-                    w.WaitForExit();
-                    if((!finished || w.ExitCode!=0) && !cancelled && !failed){failed=true;Add("Issue","The task ended early. Check that the runtime folder is intact, then run it again.");}
-                }
+                int ready=await HearWorker(w.StandardOutput,keepAlive,liveRun,runEpoch);
+                returned=await SettleWorker(w,ready,keepAlive?null:errors,runEpoch);
             }finally{
                 if(!returned){
                     Kill(w);
