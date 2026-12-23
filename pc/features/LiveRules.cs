@@ -13,6 +13,14 @@ static class LiveRules {
     // The model service (App.cs Vendors) whose saved key a provider can reuse: 3 Gemini, 1 OpenAI.
     public static readonly int[] KeyVendor={3,3,1};
 
+    // A session nobody uses: 0 it goes on, 1 it says that it ends soon, 2 it ends. Time the
+    // PC slept counts: whoever closed the lid is not talking.
+    // A task that watches for something says so now and then (quiet stays short), so it may go on without the person
+    // (alone) for an hour.
+    public static int Rest(TimeSpan quiet,TimeSpan alone){return quiet.TotalMinutes>=10 || alone.TotalMinutes>=60?2:quiet.TotalMinutes>=9 || alone.TotalMinutes>=59?1:0;}
+    public const string RestSoon="Still there? Live ends in a minute.";
+    public const string RestDone="Live ended by itself, because nobody used it. Your screen and microphone are no longer shared.";
+
     public static int ProviderIndex(int saved){return saved>=0 && saved<Providers.Length?saved:0;}
     // The key a Live session sends as `live_key`: its own, else the saved key of
     // the same company. "" when there is none.
