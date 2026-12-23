@@ -1244,7 +1244,8 @@ impl Accessibility for DeskAx {
                  if(!el||el===document.body||el===document.documentElement)return '';\
                  var t=el.tagName,k=(el.type||'').toLowerCase();\
                  if(t==='INPUT'&&k==='password')return JSON.stringify({r:'securefield'});\
-                 var r=t==='A'?'link':t==='BUTTON'||(t==='INPUT'&&/^(button|submit|reset)$/.test(k))?'button':t==='SELECT'?'combobox':\
+                 var o=(el.getAttribute('role')||'').toLowerCase();\
+                 var r=/^(button|link|tab|menuitem)$/.test(o)?o:t==='A'?'link':t==='BUTTON'||t==='SUMMARY'||(t==='INPUT'&&/^(button|submit|reset|image|file)$/.test(k))?'button':t==='SELECT'?'combobox':\
                    t==='INPUT'&&k==='checkbox'?'checkbox':t==='INPUT'&&k==='radio'?'radio':t==='TEXTAREA'||t==='INPUT'||el.isContentEditable?'field':(el.getAttribute('role')||'group');\
                  var name=el.getAttribute('aria-label')||(r==='field'||r==='combobox'?(el.labels&&el.labels.length?el.labels[0].innerText:el.placeholder||''):(el.innerText||el.value||''));\
                  var d=el.closest('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]');\
