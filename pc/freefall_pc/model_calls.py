@@ -111,6 +111,7 @@ class Metered:
             calls.notify({"n": n, "phase": "end", "images": len(images), "complete": complete,
                           "input_tokens": _count(getattr(timing, "input_tokens", None)),
                           "output_tokens": _count(getattr(timing, "output_tokens", None)),
+                          "timing": timing,
                           "seconds": round(time.perf_counter() - start, 3)})
 
 
