@@ -384,8 +384,58 @@ static class Program {
         Expect(CheckRules.Notes(0,false,1,false).Count==1 && CheckRules.Notes(1,true,8,true).Count==3 && CheckRules.Notes(1,false,8,true)[0].Contains("the first 8 pages") && CheckRules.Notes(0,false,0,true)[0].Contains("the words of the first part of the file") &&
             CheckRules.Shares("Brief.DOCX").StartsWith("The words of ") && CheckRules.Shares("a.pdf").StartsWith("The first pages of "),"the notes on a check");
     }
+    // ---- "add this flight to my calendar" (DateRules.cs)
+    static void Dates(){
+        foreach(var s in new[]{"add this to my calendar","Add this flight to my calendar.","put these deadlines in my google calendar","please add all the due dates to my calendar","save the dates from this syllabus to my calendar","create calendar events for these deadlines","make a calendar event from this email",
+            "add my flights to calendar","add it to my calendar, please","create events for these in my calendar","copy the dates on this page into my outlook calendar","can you add this flight to my calendar?","add both flights to my calendar","add these 2 flights to my work calendar","add my flight to my calendar","create calendar entries for these deadlines","create an entry for this in my calendar","add the dates in this email to my calendar","add the deadlines in this syllabus to my calendar","add the deadlines for this class to my calendar","add the flights from this booking to my calendar","add the flight details to my calendar","add the webinar to my calendar","add our flight to my calendar, thanks","add these workshops to my calendar"}){
+            Expect(DateRules.Fit(s,"chrome")==TableFit.Yes && DateRules.Fit(s,"")==TableFit.Share,"\""+s+"\" is no wish for dates");
+            Expect(CheckRules.Fit(s,"chrome")==TableFit.No && TableRules.Fit(s,"chrome")==TableFit.No && MailRules.Fit(s,"olk","")==MailFit.No && TidyRules.Match(s)==null && NameRules.Match(s)==null && ReceiptRules.Match(s)==null,"\""+s+"\" is something else too");
+        }
+        foreach(var s in new[]{null,"","open my calendar","add a meeting tomorrow at 3 to my calendar","add the meeting with Ann to my calendar","add the meeting at noon to my calendar","add my 3pm meeting to my calendar","add my meeting in the morning to my calendar","add the appointment for my mom to my calendar","create an event for my 3pm call","add this meeting march 5 to my calendar","add this 14:30 call to my calendar","what is on my calendar","add this to my cart","add this to my calendar and email Ann","put this file in my documents","add this to the calendar slide","create an event for my birthday next week","move this event to friday","add my dentist appointment friday to my calendar","add my mom's birthday to my calendar","create an event for my team standup","add an entry for this invoice","create an entry for this","save my changes to the calendar","add the new column to the calendar","add this friday to my calendar"})
+            Expect(DateRules.Fit(s,"chrome")==TableFit.No,"taken as a wish for dates: \""+s+"\"");
+
+        var way=System.Globalization.CultureInfo.InvariantCulture;
+        Func<string,TimeZoneInfo> zone=id=>{try{return TimeZoneInfo.FindSystemTimeZoneById(id);}catch(Exception){return null;}};
+        var pc=zone("America/Los_Angeles");
+        var none=new string[0];
+        var flight=DateRules.Item("Flight TP 201; to New York, one way","Lisbon","2026-02-12 10:05","2026-02-12 13:20","Europe/Lisbon","America/New_York",none);
+        string said=DateRules.Say(flight,zone,pc,way);
+        Expect(said=="Thu 12 Feb 2026, 10:05 (Lisbon time) to 13:20 (New York time). On this PC\u2019s clock it starts at 02:05",said);
+        Expect(DateRules.Notes(flight,zone,pc).Count==0,"notes on a flight");
+        string google=DateRules.Google(flight,zone,pc,way);
+        Expect(google.StartsWith("https://calendar.google.com/calendar/render?action=TEMPLATE&text=Flight%20TP%20201%3B%20to%20New%20York%2C%20one%20way&dates=20260212T100500Z/20260212T182000Z&location=Lisbon&details="),google);
+        var night=DateRules.Item("Night train","","2026-06-30 22:00","2026-07-01 07:15","Europe/Paris","Europe/Paris",none);
+        said=DateRules.Say(night,zone,zone("Europe/Paris"),way);
+        Expect(said=="Tue 30 Jun 2026, 22:00 to Wed 1 Jul, 07:15 (Paris time)",said);
+        // Whole days: both formats want the day after the last one.
+        var stay=DateRules.Item("Hotel \u4e00\ud83d\ude00","","2026-02-12","2026-02-15","Europe/Lisbon","Europe/Lisbon",none);
+        Expect(DateRules.Say(stay,zone,pc,way)=="Thu 12 Feb 2026 to Sun 15 Feb 2026, all day" && DateRules.Google(stay,zone,pc,way).Contains("&dates=20260212/20260216&"),"a stay");
+        // No zone, an unknown one, an end before the start, an hour that the clocks skip, no answer.
+        var due=DateRules.Item("Essay","","2026-02-12 23:59","","","",new[]{"Look."});
+        Expect(DateRules.Notes(due,zone,pc).Count==2 && DateRules.Google(due,zone,pc,way).Contains("&dates=20260213T075900Z/20260213T075900Z&"),"a deadline in the time of this PC");
+        var odd=DateRules.Item("Odd","","2026-02-12 10:00","2026-02-12 09:00","Mars/Base","Mars/Base",none);
+        Expect(String.Join("|",DateRules.Notes(odd,zone,pc))=="This PC does not know the time zone Mars/Base, so that time counts as this PC\u2019s time.|It ends before it starts, so the end is left out." && DateRules.Google(odd,zone,pc,way).Contains("&dates=20260212T180000Z/20260212T180000Z&"),"an end before the start");
+        Expect(DateRules.Google(DateRules.Item("Gap","","2026-03-29 01:30","","Europe/Lisbon","",none),zone,pc,way).Contains("20260329T013000Z"),"an hour that does not exist");
+        Expect(DateRules.Notes(DateRules.Item("Gap","","2026-03-29 01:30","","Europe/Lisbon","",none),zone,pc)[0].StartsWith("The clocks go forward") && DateRules.Notes(DateRules.Item("Twice","","2026-10-25 01:30","","Europe/Lisbon","Europe/Lisbon",none),zone,pc)[0].StartsWith("The clocks go back"),"the hour when the clocks change");
+        var half=DateRules.Item("Half","","2026-02-12 10:00","2026-02-12 13:00","Europe/Lisbon","mars/base",none);
+        Expect(DateRules.Notes(half,zone,pc).Count==1 && DateRules.Google(half,zone,pc,way).Contains("&dates=20260212T100000Z/20260212T210000Z&"),"an end in a zone nobody knows");
+        said=DateRules.Say(DateRules.Item("Late","","2026-02-12 23:00","","America/New_York","",none),zone,zone("Europe/Lisbon"),way);
+        Expect(said.EndsWith("(New York time). On this PC\u2019s clock it starts Fri 13 Feb, 04:00"),said);
+        var much=DateRules.Item(new string('\u0416',300)+"\\n","C:\\a;b","2026-02-12","","","",none);
+        Expect(DateRules.Google(much,zone,pc,way).Length<1000 && DateRules.File(new[]{much},zone,pc,way,DateTime.UtcNow,()=>"id-3").Replace("\r\n ","").Contains("\\\\n\r\nLOCATION:C:\\\\a\\;b\r\n"),"a long name, or a backslash");
+        foreach(string bad in new[]{"9999-12-31","1899-12-31","","2026-13-01","12 Feb","2026-02-12T10:05","2026-02-12 25:00"})Expect(DateRules.Item("a","",bad,"","","",none)==null,"a date: "+bad);
+        Expect(DateRules.Item("","","2026-02-12","","","",none)==null,"a date without a name");
+
+        string file=DateRules.File(new[]{flight,stay,due},zone,pc,way,new DateTime(2026,1,2,3,4,5,DateTimeKind.Utc),()=>"id-1");
+        foreach(string line in new[]{"BEGIN:VCALENDAR\r\n","UID:id-1\r\nDTSTAMP:20260102T030405Z\r\nDTSTART:20260212T100500Z\r\nDTEND:20260212T182000Z\r\nSUMMARY:Flight TP 201\\; to New York\\, one way\r\nLOCATION:Lisbon\r\n","DTSTART;VALUE=DATE:20260212\r\nDTEND;VALUE=DATE:20260216\r\n","DTSTART:20260213T075900Z\r\nSUMMARY:Essay\r\n","END:VCALENDAR\r\n"})
+            Expect(file.Contains(line),"the calendar file has no "+line+": "+file);
+        var wide=DateRules.Item(new string('\u4e00',60)+"\r\nEND:VEVENT\ud83d\ude00","","2026-02-12","","","",none);
+        file=DateRules.File(new[]{wide},zone,pc,way,DateTime.UtcNow,()=>"id-2");
+        foreach(string line in file.Split(new[]{"\r\n"},StringSplitOptions.None))Expect(System.Text.Encoding.UTF8.GetByteCount(line)<=75 && !line.Contains("\ufffd"),"a line that is too long: "+line);
+        Expect(file.Replace("\r\n ","").Split(new[]{"\r\nEND:VEVENT"},StringSplitOptions.None).Length==2,"words on the screen end an entry");
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();Dates();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

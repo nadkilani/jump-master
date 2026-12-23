@@ -206,6 +206,16 @@ Show an email, an essay or a booking in its app, choose that app, and type `chec
 - The model can miss a difference or see one that is none. A value of the screen that is not in the words the window gives is marked "check". Values from the file are not marked, so look at the page it names.
 - Older Word files (.doc) and TIFF scans are not read. Save them as a PDF first. Pictures, symbols, hidden text, headers, footnotes, comments and the numbers Word gives to lists and clauses are left out of a Word file.
 
+## Put what is on the screen in your calendar
+
+Show a flight, a hotel booking, an email or a syllabus in its app, choose that app, and type `add this flight to my calendar` or `put these deadlines in my calendar`. Jump Master lists the dates it found, with the time where each thing happens and, when that differs, the time on your PC. **Google Calendar** opens one of them in your browser as a new event, filled in; you save it there. **Open in calendar app** saves the ticked ones as one calendar file in `Documents\Jump Master` and opens it in Outlook or whatever opens such files.
+
+- Jump Master adds nothing to a calendar itself, and it doesn't look for a date that is in your calendar already.
+- It needs a model. The picture and the words of the window go to it, as with any task, in one model request. Google gets a date only when you press its button.
+- Each day and time is looked up in the words of the window. It says "Check" when one isn't there or doesn't match, when 03/04 can be read two ways, when a date without a year is more than half a year away, when the window doesn't say where it is or names another US or Central European time zone, or when the clocks change in that hour. Months are read in English, Spanish, French, German, Italian, Portuguese and Dutch, weekdays in English.
+- An app such as Outlook may open a file with several dates as a calendar of its own. To add them to yours, import the file there.
+- Compare every date with the screen all the same. A model can miss one or get it wrong.
+
 ## Put receipts in a spreadsheet
 
 Type `make a spreadsheet from the receipts in my Downloads`, `make an expense report from my receipts` or `add up the invoices on my desktop`. A window lists the PDFs and pictures in that folder and chooses the ones whose name says receipt, invoice or bill; tick others yourself. Press **Read**, compare each amount with its receipt, clear the ones you don't want, then press **Make a spreadsheet**. It opens in your spreadsheet app and is saved in Documents, in the Jump Master folder.

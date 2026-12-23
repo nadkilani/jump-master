@@ -19,6 +19,7 @@ import os
 import re
 import time
 import unicodedata
+from datetime import date
 from io import BytesIO
 
 from freefall.commands import quote
@@ -28,7 +29,7 @@ from freefall.redact import redact_provider_text
 from freefall.safety.injection import looks_like_injection
 from freefall.types import Frame, Message
 
-from freefall_pc import hooks, model_calls, word_text
+from freefall_pc import dates, hooks, model_calls, word_text
 from freefall_pc.features import view_files
 
 MOST_COLUMNS, MOST_ROWS, HEADING, CELL = 8, 60, 40, 300
@@ -96,7 +97,17 @@ def check_file(value, req):
         raise ValueError("Checking against a file needs one shared app and a PDF, a Word file or a picture.")
 
 
+def check_dates(value, req):
+    try:
+        good = req.get("screen_table") is True and "check_file" not in req and date.fromisoformat(value) is not None
+    except (TypeError, ValueError):
+        good = False
+    if not good:
+        raise ValueError("Finding dates needs one shared app and today's date.")
+
+
 hooks.request_field("screen_table", validate=check)
+hooks.request_field("screen_dates", validate=check_dates)
 hooks.request_field("check_file", validate=check_file)
 
 
@@ -104,12 +115,13 @@ def one_line(text):
     return " ".join((page_text(text) or "").split())
 
 
-def words_in(elements, clean=redact_provider_text):
-    """Every different text the window gives, top to bottom. Keys and passwords that are recognised are taken out."""
+def words_in(elements, clean=redact_provider_text, twice=False):
+    """Every different text the window gives, top to bottom, or with `twice` every text. Keys and passwords that are recognised are taken out."""
     rows = [e for e in elements or [] if isinstance(e, dict)]
     rows.sort(key=lambda e: tuple(e.get(k) if type(e.get(k)) is int else 0 for k in "yx"))
     texts = (one_line(clean(e[k])) for e in rows for k in KEYS if isinstance(e.get(k), str))
-    return list(dict.fromkeys(t for t in texts if t))
+    texts = [t for t in texts if t]
+    return texts if twice else list(dict.fromkeys(texts))
 
 
 _SIGN = "[$£€¥]"
@@ -198,6 +210,7 @@ class Reader:
         self.word = bool(self.file) and self.file.lower().endswith(".docx")
         self.env = self.drawing = None   # its pages
         self.lines = []   # of a Word file: what is written for an assistant is told, as on the screen
+        self.every = []   # all of them, also twice
         self.all = []   # with what is taken out before sending: only compared here, never sent or shown
 
     async def pages(self):
@@ -245,7 +258,7 @@ class Reader:
             await asyncio.sleep(0.1)
         if self.ctx.stopping:
             return ""
-        self.line = 'done "Nothing was compared."\n' if self.file else 'done "No table was made."\n'   # until there is one
+        self.line = 'done "Nothing was compared."\n' if self.file else 'done "No date was found."\n' if "screen_dates" in self.ctx.request else 'done "No table was made."\n'   # until there is one
         words, sent, room = self.words, [], MOST_WORDS
         for text in words:
             room -= len(text)
@@ -254,6 +267,8 @@ class Reader:
             sent.append(text)
         if self.file:
             return await self.compare(model, images, sent)
+        if "screen_dates" in self.ctx.request:   # "add this to my calendar" (dates.py)
+            return await dates.ask(self, model, images, sent, one_line)
         if not sent and not images:
             return self.show(problem=NOTHING)
         reply, cut = "", False
@@ -355,3 +370,4 @@ def elements(ctx, event):
     reader, data = ctx.state.get("screen_table"), event.get("data")
     if reader is not None and isinstance(data, dict) and isinstance(data.get("elements"), list):   # "unchanged" keeps the one before
         reader.words, reader.all = words_in(data["elements"]), words_in(data["elements"], str)
+        reader.every = words_in(data["elements"], str, twice=True)   # freefall_pc/dates.py: "pm" stands behind each time

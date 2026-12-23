@@ -28,8 +28,8 @@ partial class Desktop {
     bool TableAdding{get{return tableMore && tableWindow!=null;}}
 
     void Init_ScreenTable(){
-        AddApprovalLine(delegate(RunPlan plan){return tableRun && plan.Task==tableTask?(tableFile!=null?CheckRules.Shares(Path.GetFileName(tableFile)):"You get a table of what is on the screen. Nothing is pressed or changed."):null;});
-        AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> fields){if(tableRun && plan.Task==tableTask){fields["screen_table"]=TableAdding?(object)tableRows[0]:true;if(tableFile!=null)fields["check_file"]=tableFile;}});
+        AddApprovalLine(delegate(RunPlan plan){return tableRun && plan.Task==tableTask?(tableFile!=null?CheckRules.Shares(Path.GetFileName(tableFile)):tableDates?"You get a list of the dates on the screen. Nothing is pressed, changed or added to your calendar.":"You get a table of what is on the screen. Nothing is pressed or changed."):null;});
+        AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> fields){if(tableRun && plan.Task==tableTask){fields["screen_table"]=TableAdding?(object)tableRows[0]:true;if(tableFile!=null)fields["check_file"]=tableFile;if(tableDates)fields["screen_dates"]=DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);}});
         On("screen_table",e=>TableShow(e.Data));
         AppClosing+=TableClose;ConversationCleared+=TableClose;
         // Before a model is shown a whole screen, as with the other lists.
@@ -56,8 +56,8 @@ partial class Desktop {
         else{var t=TableRun(index,task);}
         return true;
     }
-    async Task TableRun(int index,string task,bool resume=false,bool more=false,string file=null){
-        if(!resume)tableFile=file;   // features/CheckFile.cs
+    async Task TableRun(int index,string task,bool resume=false,bool more=false,string file=null,bool dates=false){
+        if(!resume){tableFile=file;tableDates=dates;}   // features/CheckFile.cs, features/Dates.cs
         int before=mode;
         tableRun=true;tableMore=more;tableFrom=AppTitle(index);tableTask=task;SetMode(1);
         try{await Run(resume);}catch(Exception ex){Add("Issue",ex.Message);}
