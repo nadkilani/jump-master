@@ -32,7 +32,9 @@ partial class Desktop {
                 int at=Array.FindIndex(screens,s=>s.DeviceName==on.DeviceName);
                 if(at>=0)display=DisplayLayout.Numbers(Areas(screens,false),Primary(screens))[at];
             }
-            return DisplayLayout.Tag(p.MainWindowTitle,display,screens.Length);
+            string title=p.MainWindowTitle;
+            appWindows[p.Id.ToString()]=DisplayLayout.Title(title);
+            return DisplayLayout.Tag(title,display,screens.Length);
         });
         EventHandler moved=delegate{
             if(win==null)return;
