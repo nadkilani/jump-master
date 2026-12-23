@@ -115,7 +115,7 @@ partial class Desktop {
         // No screen capture holds the file names either, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Closing+=(s,e)=>{if(tidyBusy && !closing)e.Cancel=true;};
-        view.Closed+=delegate{if(tidyWindow==view){tidyWindow=null;tidyPlan=null;}};
+        view.Closed+=delegate{if(tidyWindow==view){tidyWindow=null;tidyPlan=null;}FilesUndoKeep(plan);};
         var pane=new DockPanel{Margin=Theme.WindowPad};
         var head=new StackPanel();DeskDock(pane,head,Theme.Below);
         head.Children.Add(Ui.Text(title,Theme.SayLarge,Token.Ink));
@@ -175,7 +175,7 @@ partial class Desktop {
         if(tidyWindow==null || tidyPlan!=plan)return;
         TidyCount();
         tidySaid.Text=TidyRules.Done(plan,Math.Abs(plan.Files.Count(f=>f.Moved!=null)-before),undo)+
-            (problem==null?"":" It stopped early: "+problem)+(undo || plan.Files.All(f=>f.Moved==null)?"":" Undo works until you close this window or quit Jump Master.");
+            (problem==null?"":" It stopped early: "+problem)+(undo || plan.Files.All(f=>f.Moved==null)?"":" Undo works until you quit Jump Master.");
     }
 
     // ---- self-test: a folder of its own in the temporary folder
@@ -223,7 +223,7 @@ partial class Desktop {
             FitMore(grows);await Settle();
             double tall=grows.ActualHeight,end=grows.Top+tall;
             grows.Close();
-            if(small>Theme.PageWidth/2 || tall<=small || tall>Theme.PageWidth+1 || end>SystemParameters.WorkArea.Bottom+1)throw new Exception("A list that grows went from "+small+" to "+tall+" high and ends at "+end);
+            if(small>Theme.PracticeHeight+1 || tall<=small || tall>Theme.PageWidth+1 || end>SystemParameters.WorkArea.Bottom+1)throw new Exception("A list that grows went from "+small+" to "+tall+" high and ends at "+end);
             if(all[0].IsVisible || !says("Receipt march.pdf") || !Equals(tidyGo.Content,"Move 13 files"))throw new Exception("Show all does not show the rest: "+tidyGo.Content);
         }finally{
             tidyPlace=place;Theme.Use(palette);if(tidyWindow!=null)tidyWindow.Close();Prompt.Clear();Back();

@@ -464,6 +464,56 @@ static class Program {
         var button=new Box(10,10,40,20);
         Expect(WalkRules.On(button,50,30,24) && !WalkRules.On(button,51,30,24) && WalkRules.On(new Box(10,10,0,0),30,10,24) && !WalkRules.On(new Box(10,10,0,0),35,10,24) && !WalkRules.On(null,0,0,24),"a click on the mark");
     }
+    // ---- "find the PDF I downloaded yesterday" (FindRules.cs)
+    static void Finds(){
+        var now=new DateTime(2026,12,23,15,0,0);   // a Wednesday
+        // sentence | kind | place | first day | the day after the last | made, changed or either | words
+        foreach(var row in new[]{
+            "Find the PDF I downloaded yesterday|PDFs|Downloads|12-22|12-23|made|","find the pdf that I downloaded last week about the lease|PDFs|Downloads|12-14|12-21|made|lease",
+            "where did I save my lease pdf?|PDFs|||||lease","show me the documents I worked on this week|Documents||12-21|12-24|changed|","find my CV|Documents|||||cv",
+            "what did I download today?||Downloads|12-23|12-24|made|","find my photos from last month|Pictures||11-01|12-01||","Find the spreadsheet called Budget 2026 please|Spreadsheets|||||budget 2026",
+            "find my essay on Hume|Documents|||||hume","find the letter I wrote to Anna|Documents||||changed|anna","where is my latest screenshot|Screenshots|||||","find the word doc I edited on Monday|Word and text||12-21|12-22|changed|",
+            "find the slides I made in November|Presentations||11-01|12-01|made|","find all my PDFs in Downloads|PDFs|Downloads||||","find the file I got last Friday|||12-18|12-19|made|","show me the photos I took since Monday|Pictures||12-21|12-24||","find the photos I took on 5 May|Pictures||05-05|05-06||","find my photos from December 3rd|Pictures||12-03|12-04||","find my PDF from 3 days ago|PDFs||12-20|12-21||","find the files I changed in the last week|||12-16|12-24|changed|",
+            "where did I put the budget||||||budget","find my tax documents from 2025|Documents||01-01|01-01||tax","can you find my r\u00e9sum\u00e9|Documents|||||cv","find the videos I took in the last 3 days|Videos||12-20|12-24||","find the receipts PDF I saved yesterday|PDFs||12-22|12-23||receipts","find the invoice I downloaded yesterday||Downloads|12-22|12-23|made|invoice","find the boarding pass in my downloads||Downloads||||boarding","find all of my PDFs|PDFs|||||","find files from yesterday|||12-22|12-23||",
+            "find the PDF document I downloaded today|PDFs|Downloads|12-23|12-24|made|","find my Excel spreadsheet from last night|Spreadsheets||12-22|12-23||","show me the PowerPoint presentation I made this month|Presentations||12-01|12-24|made|","find my essay on the election of 2020|Documents|||||election 2020"}){
+            var want=row.Split('|');
+            var got=FindRules.Match(want[0],now);
+            Expect(got!=null,"not taken as finding a file: \""+want[0]+"\"");
+            if(got==null)continue;
+            string is1=got.Kind+"|"+got.Place+"|"+(got.Since==null?"|":got.Since.Value.ToString("MM-dd")+"|"+got.Until.Value.ToString("MM-dd"))+"|"+(got.Made?"made":got.Changed?"changed":"")+"|"+String.Join(" ",got.Words.Select(g=>g[0]));
+            Expect(is1==String.Join("|",want.Skip(1)),"\""+want[0]+"\" is "+is1);
+        }
+        foreach(var s in new[]{null,"","find a pdf about whales","find hotels in Lisbon","find papers on climate change","find the file menu","find the PDF on this page","find the invoice in my mail","find my files on Google Drive","where is the download button","find the document and send it to Anna",
+            "find the photo in this chat","show me a picture of a cat","find an image of Lisbon","show me the file size","find the cheapest flight","find the settings file icon","where are the slides tabs","find my keys","find the documents in Excel","find the PDF I downloaded yesterday and summarize it","open the PDF I downloaded yesterday","find the video on YouTube","show me how to save a file","find a letter template","find my name in the document","find my typos in the essay","find my total in the spreadsheet","get my resume to one page","get my essay to 500 words","find my videos on YouTube","find my files on OneDrive","get the Zoom download","find the document called Budget and update the total","find my largest files","find duplicate files in Downloads",
+            "find the PDF I opened yesterday","find my invoice","find the budget","find my notes about tea","find the word document in the list","find the total of the report I made","show me how many files I saved today","find the photo I took on 31 February"})
+            Expect(FindRules.Match(s,now)==null,"taken as finding a file: \""+s+"\"");
+        string root=Path.Combine(Path.GetTempPath(),"jm-find-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root,"Flat"));Directory.CreateDirectory(Path.Combine(root,".git"));
+        try{
+            Func<string,string> at=n=>Path.Combine(root,n);
+            foreach(var n in new[]{"Lease.pdf","Notes.pdf","Flat/scan.pdf","Release.pdf","MCV2.pdf","cv final.pdf",".git/lease.pdf","~$lease.docx","lease.exe"}){File.WriteAllText(at(n),n);File.SetLastWriteTime(at(n),now.AddDays(-1));}
+            File.SetLastWriteTime(at("Notes.pdf"),now.AddDays(-20));
+            int left=100;
+            Func<string,string> found=s=>{left=100;return String.Join(",",FindRules.Order(FindRules.Match(s,now),FindRules.Walk(FindRules.Match(s,now),root,ref left,()=>false)).Select(h=>Path.GetFileName(h.Path)).OrderBy(n=>n,StringComparer.Ordinal));};
+            Expect(found("find my flat pdf")=="scan.pdf","a folder's name: "+found("find my flat pdf"));
+            Expect(found("find my cv")=="cv final.pdf","the CV: "+found("find my cv"));
+            Expect(found("find the pdfs I edited yesterday")=="Lease.pdf,MCV2.pdf,Release.pdf,cv final.pdf,scan.pdf","by day: "+found("find the pdfs I edited yesterday"));
+            left=2;FindRules.Walk(FindRules.Match("find my pdfs",now),root,ref left,()=>false);Expect(left<0,"a folder with very many files is not cut off");
+            Expect(FindRules.Read(at("Lease.pdf"),new[]{at("Flat"),root}).Inside && FindRules.Read(at("no.pdf"),new[]{root})==null && FindRules.Read(at("Lease.pdf"),new[]{at("Flat")})==null,"a file the index names");
+        }finally{Directory.Delete(root,true);}
+        var ask=FindRules.Match("find my pdf called o'brien \" OR lease",now);
+        string query=FindRules.Query(ask,new[]{"C:\\Users\\O'Neil","D:\\x"});
+        Expect(query.Contains("SCOPE='file:C:/Users/O''Neil'") && query.Contains("(\"brien*\")") && query.Contains("OR SCOPE='file:D:/x') AND") && query.Count(c=>c=='\'')==8,"the question for the index: "+query);
+        Expect(FindRules.Query(FindRules.Match("find my invoices PDF from March",now),new[]{"C:\\x"}).Contains("\"invoice*\"") && FindRules.Query(FindRules.Match("find my lease pdf from March",now),new[]{"C:\\x"}).Contains("DateModified >= '2026-02-28'"),"the words and the days for the index");
+        Expect(FindRules.PathOf("file:C:/Users/ann/a b.pdf")=="C:\\Users\\ann\\a b.pdf" && FindRules.PathOf("file:///C:/a.pdf")=="C:\\a.pdf" && FindRules.PathOf("mapi:x")==null && FindRules.PathOf(null)==null,"a path from the index");
+        Expect(FindRules.Bare("\ud83dcut")==" cut","a name with half a character: "+FindRules.Bare("\ud83dcut"));
+        Expect(FindRules.Opens("a.pdf") && !FindRules.Opens("a.exe") && !FindRules.Opens("a.zip") && !FindRules.Opens("a.js") && !FindRules.Opens("a"),"what is opened from the list");
+        Expect(String.Join("|",FindRules.Said(FindRules.Match("Find the PDF I downloaded yesterday",now)))=="PDFs|downloaded yesterday|","what was looked for");
+    }
+    static void Backs(){
+        foreach(var s in new[]{"Put my files back","undo the sorting of my files","undo sorting my downloads","give my files their old names back","unsort my downloads","move the files back where they were","undo the file moves","undo renaming the files."})Expect(TidyRules.Back(s),"not an undo of the files: "+s);
+        foreach(var s in new[]{null,"","undo","undo that","undo the sort","undo the last move","undo the rename","put them back","undo the last window move","undo the last change in Word","put the title back","undo my edits"})Expect(!TidyRules.Back(s),"taken as an undo of files: "+s);
+    }
     // ---- "fill in this form from my CV" (FormRules.cs)
     static void Forms(){
         foreach(var s in new[]{"Fill in this form from my CV","fill out this application form with my resume.pdf","complete the form using my r\u00e9sum\u00e9","please fill in this visa application with the details from my passport","can you fill out these fields from the invoice","fill in my profile from my cv, please",
@@ -482,8 +532,8 @@ static class Program {
     // Run (App.cs) asks before it.
     static void Examples(){
         Func<string,string,string> taker=(s,app)=>WalkRules.Goal(s)!=null?"walk":TableRules.Fit(s,app)==TableFit.Yes?"table":MailRules.Fit(s,app,"")==MailFit.Yes?"mail":CheckRules.Fit(s,app)==TableFit.Yes?"check":
-            DateRules.Fit(s,app)==TableFit.Yes?"dates":FormRules.Fit(s,app)==TableFit.Yes?"form":TidyRules.Match(s)!=null?"tidy":NameRules.Match(s)!=null?"names":ReceiptRules.Match(s)!=null?"receipts":WebSearchRules.Match(s,new[]{app})==WebSearchFit.Yes?"web":"task";
-        var want=new Dictionary<string,string>{{"Sort my Downloads into folders","tidy"},{"Make a spreadsheet from the receipts in my Downloads","receipts"},{"Rename the scans in my Downloads by what they are","names"},
+            DateRules.Fit(s,app)==TableFit.Yes?"dates":FormRules.Fit(s,app)==TableFit.Yes?"form":TidyRules.Match(s)!=null?"tidy":NameRules.Match(s)!=null?"names":ReceiptRules.Match(s)!=null?"receipts":FindRules.Match(s,new DateTime(2026,12,23))!=null?"find":WebSearchRules.Match(s,new[]{app})==WebSearchFit.Yes?"web":"task";
+        var want=new Dictionary<string,string>{{"Sort my Downloads into folders","tidy"},{"Find the PDF I downloaded yesterday","find"},{"Make a spreadsheet from the receipts in my Downloads","receipts"},{"Rename the scans in my Downloads by what they are","names"},
             {"Put this list in a spreadsheet","table"},{"Add these dates to my calendar","dates"},{"What needs an answer in my mail?","mail"},{"Check this page against a file","check"},{"Does this essay follow the rubric?","check"},{"Fill in this form from my CV","form"},
             {"Walk me through turning on dark mode","walk"},{"Walk me through adding page numbers","walk"},{"Walk me through making a chart","walk"},{"Where do I change the settings?","task"},
             {"Find hotels in Lisbon under $200 a night","web"},{"What does this window show?","task"},{"Open Notepad and write a shopping list","task"}};
@@ -504,7 +554,7 @@ static class Program {
         foreach(var s in new[]{null,"","help me with this form","what can you do about this error","what can I do here","what does this do","show me examples of recursion"})Expect(!ExampleRules.Asked(s),"taken for the list: "+s);
     }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Examples();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Backs();Names();Finds();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Examples();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

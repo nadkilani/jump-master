@@ -168,11 +168,11 @@ partial class Desktop {
             else if(OfflineStart)OpenKeyPage();   // features/FirstKey.cs
             else StartOrEndLive();
         };
-        SendTask.Click += async delegate { if(!Busy && !paused) await Run(); };
+        SendTask.Click += async delegate { if(!Busy && !paused){Remember(Prompt.Text);await Run();} };
         Prompt.KeyDown += async (s,e)=>{
             if(e.Key!=System.Windows.Input.Key.Enter || System.Windows.Input.Keyboard.Modifiers!=System.Windows.Input.ModifierKeys.None)return;
             e.Handled=true;
-            if(!e.IsRepeat && !Busy && !paused) await Run();
+            if(!e.IsRepeat && !Busy && !paused){Remember(Prompt.Text);await Run();}
         };
         // Before a key is saved the first example is not shown; the demo is in the tray menu.
         TryFirst.Click += delegate { TryRequest(Unquoted(TryFirst)); };
@@ -182,7 +182,7 @@ partial class Desktop {
         };
         win.PreviewKeyDown += async (s,e)=>{
             if(e.Key==System.Windows.Input.Key.Enter && System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control && !Busy && Home.IsVisible){
-                e.Handled=true; await Run();
+                e.Handled=true;Remember(Prompt.Text);await Run();
             }
             if(e.Key==System.Windows.Input.Key.Escape) {
                 var choice=System.Windows.Input.Keyboard.FocusedElement as ComboBox;
@@ -405,7 +405,7 @@ partial class Desktop {
         Hotkey.Text=liveNow?(ConnectionStep!=""?ConnectionStep:LiveFirstSession?"Esc twice stops everything":""):task || keyChecking || demoDone?"":OfflineStart?(keyAsked?KeyOpened:KeyFree):LiveReady?talkKeys:"Needs a Gemini or OpenAI key";
         ShowExamplesTitle();
         ExamplesTitle.Visibility=TryFirst.Visibility=Show(!OfflineStart);
-        NoKeyBlock.Visibility=Show(OfflineStart);
+        NoKeyBlock.Visibility=Show(OfflineStart && (undoCard==null || undoCard.Visibility!=Visibility.Visible));
         Ui.Paint(TrySecond,Control.ForegroundProperty,OfflineStart?Token.InkSoft:Token.Ink);
         TrySecond.FontSize=OfflineStart?Theme.SizeBody:Theme.SizeField;
         TrySecond.ToolTip=OfflineStart?"Choose OpenAI, Anthropic, a local model or another service in Settings":"Put this in the task field";
@@ -454,7 +454,12 @@ partial class Desktop {
     // The examples make way for the line that offers a web search: the window keeps its height, and
     // that line would leave their heading alone at its foot.
     bool homeFresh;
-    void ShowExamples(){TryBlock.Visibility=Show(homeFresh && (webCard==null || webCard.Visibility!=Visibility.Visible));}
+    // A line that offers something else takes their place: the web search, and the undo of files (not without a key,
+    // where "Use another service" stands here).
+    void ShowExamples(){
+        TryBlock.Visibility=Show(homeFresh && (webCard==null || webCard.Visibility!=Visibility.Visible) &&
+            (OfflineStart || undoCard==null || undoCard.Visibility!=Visibility.Visible));
+    }
     // The heading over the two example requests (not shown before a key is saved).
     void ShowExamplesTitle(){
         ExamplesTitle.Text=cfg.Vendor!=7?"Try a task":
@@ -773,8 +778,10 @@ partial class Desktop {
         if(!liveRun && !reviewPointer && !resume && !inSession && TryDates(task))return;   // features/Dates.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryForm(task))return;   // features/Form.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryTidy(task))return;   // features/Tidy.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryFilesBack(task))return;   // features/FilesUndo.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryFileNames(task))return;   // features/FileNames.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryReceipts(task))return;   // features/Receipts.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryFindFile(task))return;   // features/FindFile.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryWebSearch(task))return;   // features/WebSearch.cs
         int index=Scope.SelectedIndex;
         // A Live key alone starts Live: the model service the request names (features/Live.cs).

@@ -35,7 +35,8 @@ partial class Desktop {
             SaveSnapshot("site-dates",dateWindow,2);dateWindow.Close();
             tableTask="Put these hotels in a spreadsheet";tableFile=null;
             Dispatch(json.Deserialize<Dictionary<string,object>>("{\"kind\":\"screen_table\",\"text\":\"\",\"problem\":\"\",\"aimed\":false,\"columns\":[\"Hotel\",\"Price\",\"Rating\"],"+
-                "\"rows\":[[\"Casa Azul\",\"$142\",\"9.1\"],[\"Miradouro\",\"$168\",\"8.8\"],[\"Rua Nova\",\"$119\",\"8.6\"],[\"Tejo House\",\"$187\",\"9.3\"]],\"check\":[]}"));
+                "\"rows\":[[\"Casa Azul\",\"$142\",\"9.1\"],[\"Miradouro\",\"$168\",\"8.8\"],[\"Rua Nova\",\"$119\",\"8.6\"],[\"Tejo House\",\"$187\",\"9.3\"]"+
+                ",[\"Alma Rooms\",\"$131\",\"8.9\"],[\"Largo Inn\",\"$154\",\"9.0\"],[\"Sol Nascente\",\"$176\",\"9.2\"]],\"check\":[]}"));
             await Settle();
             if(tableWindow==null)throw new Exception("Site pictures: no table");
             SaveSnapshot("site-table",tableWindow,2);tableWindow.Close();
