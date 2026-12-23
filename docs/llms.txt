@@ -14,7 +14,7 @@ Jump Master v0.5.19 is a free, MIT-licensed Windows 11 x64 desktop assistant bui
 - [Homepage](https://nadkilani.github.io/jump-master/)
 - [Windows v0.5.19 downloads (unsigned) and SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/tag/v0.5.19)
 - [Jump Master vs OpenAI Skydive](https://nadkilani.github.io/jump-master/openai-skydive-alternative-windows/)
-- [Benchmarks & methodology](https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md)
+- [Benchmarks](https://nadkilani.github.io/jump-master/benchmarks/) and [how they are measured](https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md)
 - [Desks: parallel browsers into one table](https://nadkilani.github.io/jump-master/desks/)
 - [Desks guide](https://github.com/nadkilani/jump-master/blob/main/pc/DESKS.md)
 - [Full user guide](https://github.com/nadkilani/jump-master/blob/main/pc/README.md)
