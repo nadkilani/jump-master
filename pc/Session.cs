@@ -11,7 +11,7 @@ partial class Desktop {
         Ui.Role(PauseTask,Ui.RoleSecondary);
         On("completed",e=>{completed=(e.Text+"\n"+completed);completed=completed.Substring(0,Math.Min(750,completed.Length));});
         On("paused",e=>{if(liveOn)return;paused=true;StopWorker();});   // Live goes on; Mute and Stop are its controls
-        On("review",e=>ReviewAction(runScope,e.Text,(string)e.Data["id"],(System.Collections.IList)e.Data["region"],ReviewDestination(e.Data),DeskWord(e.Data,"mismatch")));
+        On("review",e=>ReviewAction(runScope,e.Text,(string)e.Data["id"],(System.Collections.IList)e.Data["region"],ReviewDestination(e.Data),ReviewMismatch(e.Data)?DeskRules.Mismatch(TypedRequest()):null));
         On("dismiss",e=>{if(challenge==(string)e.Data["id"])DismissReview();});
         PauseTask.Click+=delegate{PauseOrResume();};
     }
@@ -108,14 +108,9 @@ partial class Desktop {
             SetWindowDisplayAffinity(hw,0x11);
             if(!takesFocus)SetWindowLong(hw,-20,GetWindowLong(hw,-20)|0x08000000);
         };
-        // Never taller than the screen: what does not fit scrolls, and the buttons under it stay in view.
-        w.MaxHeight=SystemParameters.WorkArea.Height;
-        var page=new Grid{Margin=Theme.WindowPad};
-        page.RowDefinitions.Add(new RowDefinition());page.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        var stack=new StackPanel();
-        page.Children.Add(new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false});
-        // What the task's model says does not match the request comes first, before the question (match_check.py).
-        if(!String.IsNullOrEmpty(mismatch)){
+        var stack=new StackPanel{Margin=Theme.WindowPad};
+        // The screen may show something else than was asked for (match_check.py): said first, before the question.
+        if(mismatch!=null){
             var wrong=Ui.Text(mismatch,Theme.BodyStrong,Token.Ink);wrong.TextWrapping=TextWrapping.Wrap;wrong.TextTrimming=TextTrimming.None;wrong.Margin=Theme.Below;
             stack.Children.Add(wrong);
         }
@@ -142,7 +137,7 @@ partial class Desktop {
         var no=Ui.Secondary("Decline","Decline",delegate{Decide(false);});no.Margin=Theme.After;no.IsDefault=true;   // Enter declines unless the person moved to Allow once
         var yes=Ui.Primary("Allow once","Allow once",delegate{Decide(true);});
         buttons.Children.Add(stop);buttons.Children.Add(no);buttons.Children.Add(yes);
-        Grid.SetRow(buttons,1);page.Children.Add(buttons);w.Content=page;
+        stack.Children.Add(buttons);w.Content=stack;
         w.Loaded+=delegate{
             if(takesFocus)no.Focus();
             // Beside the app, or beside Jump Master's own window when it cannot be (pc/features/ReviewFallback.cs).

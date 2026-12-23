@@ -50,6 +50,12 @@ static class Program {
         Expect(DeskRules.Review("press #2\n\nVisible fields\nTo: a@b.example","To \u00B7 a@b.example").StartsWith("press #2") && DeskRules.Review("open \"https://a.example\"","Opens \u00B7 https://a.example").StartsWith("open"),"a destination that shows is not said twice");
         Expect(DeskRules.Review("press #2\nTo: a@b.example.evil","To \u00B7 a@b.example")=="To \u00B7 a@b.example\npress #2\nTo: a@b.example.evil" &&
             DeskRules.Review(new string('x',600),"To \u00B7 y").StartsWith("To \u00B7 y\nxxx") && DeskRules.Review(new string('x',600),"To \u00B7 y").Length==600+"\n(cut)".Length,"a destination that does not show comes first");
+        // What may not match the request, in the app's words and the person's own.
+        Expect(DeskRules.Mismatch(" take 5 days off\r\nfrom 9 March ")=="The screen may not match what you asked for: \"take 5 days off from 9 March\"" &&
+            DeskRules.Mismatch(null)=="The screen may not match what you asked for." && DeskRules.Mismatch(" \n")==DeskRules.Mismatch(null),"a mismatch: "+DeskRules.Mismatch("a"));
+        Expect(DeskRules.Mismatch(String.Join(" ",Enumerable.Repeat("nine days",50))).EndsWith(" nine days\u2026\"") &&
+            DeskRules.Mismatch(new string('x',141)).EndsWith(": \""+new string('x',140)+"\u2026\"") && !DeskRules.Mismatch(new string('x',140)).Contains("\u2026") &&
+            DeskRules.Mismatch(new string('x',139)+"\U0001F680y").EndsWith("x\u2026\""),"a long request in a mismatch");
         // The line above Start desks: rounds of desks at once, each up to its minutes.
         Expect(DeskRules.Total(5,3,10)=="5 lines, 3 at a time, up to 10 minutes each. This can take up to 20 minutes.",DeskRules.Total(5,3,10));
         Expect(DeskRules.Total(0,3,10)=="1 desk, up to 10 minutes." && DeskRules.Total(1,5,30)=="1 desk, up to 30 minutes.",DeskRules.Total(0,3,10));

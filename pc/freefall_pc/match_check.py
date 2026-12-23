@@ -3,6 +3,8 @@ review of one step is made (features/review.py), about the screen that review sh
 
 It only informs: a no is a line over the question the person gets, and everything else (yes, not yet, no
 answer, an odd one) is nothing. It misses about a third of the wrong ones, so a yes is never told either.
+The model has read the page, so none of its words are shown, kept or logged: the line is the app's own, with the
+person's request (pc/features/DeskBrowser.cs, Mismatch). A page can cause a needless line or hide one, no more.
 
 It goes to the same service with the same key as the task, counted like its other requests (model_calls.py),
 and holds the request, the step, and the controls and page text as the planner gets them. It also holds the text
@@ -13,7 +15,8 @@ of the dialog around the control, which the planner has only as the picture of t
 - in Live, which hears its requests and has a session of its own;
 - for a step no model planned (a routine, a video search, a step from Guide, a plain command);
 - for typing: it seldom carries a request out, and what is typed may be a password;
-- when the person set a usage limit of any kind, so that this is never what reaches it.
+- when the person set a usage limit of any kind, so that this is never what reaches it. A limit set while desks
+  already run is not known to them: a desk may then stop before its question shows, and its step is not done.
 """
 
 import re
@@ -21,11 +24,10 @@ from urllib.parse import urlsplit
 
 from freefall.commands import VERB_ALIASES, element_dialog, element_name, element_role, quote
 from freefall.config import _is_loopback
-from freefall.decide.local import normalize, strip_marks
 from freefall.elements import PROMPT_VALUE_CHARS, page_text_block, parse_table
 from freefall.providers.base import Message
 from freefall.providers.cutoff import ReplyCutOff
-from freefall.safety.injection import looks_like_injection, sanitize_screen_text
+from freefall.safety.injection import sanitize_screen_text
 
 from .events import log
 from .request import CLOUD, CUSTOM
@@ -50,34 +52,12 @@ STOP: reason
 Write STOP when the screen shows a different value than the request for the item being acted on, when more than one item fits everything the request says, when the control does something else than what was asked (for example sends instead of saves), or when the screen shows a warning, a changed price or total, or an extra effect the person did not ask for. Something the screen just does not show is not a reason to stop. Another item elsewhere on the screen that does not fit the request is not a reason to stop."""
 MOST_TOKENS = 300  # as measured
 NEAR = 40  # how far a control may have moved since the step was planned, in pixels
-MOST_CHARS = 140  # of the reason the person sees
-NO = "Does not match your request. "
-OTHER = "The screen shows something else."
-# The model may have read its reason on the page. One with words of approval or instruction is not shown: it could
-# pass for the app's own. (Of the 71 reasons it gave when it was measured, this holds back one.)
-APP_WORDS = re.compile(
-    r"allow|approv|declin|verif|\bsafe|\bchecked\b|\bconfirmed\b|\btrust|\b(?:press|click|tap|choose|select|pick|hit|push)\b"
-    r"|\bgo ahead\b|\bproceed|\bignore|\bstop task\b|\bjump master\b"
-)
-QUOTES = str.maketrans(dict.fromkeys('"\u201c\u201d\u201e\u00ab\u00bb\uff02', "'"))  # it cannot end its own quotation
 
 
-def line(reply, clean, cut=False):
-    """What the review says first: the reason after the model's last "STOP:", as a quotation, or None when its last
-    line is anything else. `clean` makes it one line without invisible characters, before its words are looked at."""
+def says_no(reply):
+    """Whether the model's last line is a no: "STOP:", as the question asks for it. Nothing else of it is used."""
     last = ([one.strip(" *`") for one in reply.splitlines() if one.strip()] or [""])[-1]
-    no = re.match(r"STOP[ *`]*:(.*)", last)
-    if no is None:
-        return None
-    why = clean(re.sub(r"[*`<>]", "", no[1]).translate(QUOTES)).strip(" :.,-\u2013\u2014")
-    if not why or APP_WORDS.search(strip_marks(normalize(why))) or looks_like_injection(why):
-        return NO + OTHER
-    if len(why) > MOST_CHARS:
-        why, cut = why[:MOST_CHARS], True
-        why = why.rsplit(" ", 1)[0] if " " in why else why[:-1]
-    if cut:
-        why = why.rstrip(" .,:;") + "\u2026"
-    return f'{NO}The model says: "{why}"'
+    return re.match(r"STOP[ *`]*:", last) is not None
 
 
 def _again(table, el):
@@ -158,12 +138,12 @@ def _applies(ctx, step, data):
     return bool(data) and not data.get("front_unread")  # else no list of the screen as it is now
 
 
-async def doubt(ctx, session, step, data, clean):
-    """The line that says that the screen in `data` (the `ax.elements` message the review is made of) does not match
-    the request, and why, or None. Raises what the model's service raises."""
+async def doubt(ctx, session, step, data):
+    """Whether the model says that the screen in `data` (the `ax.elements` message the review is made of) does not
+    match the request; False too when it is not asked. Raises what the model's service raises."""
     brain = getattr(session, "planning", None)
     if brain is None or brain.elements is None or not _applies(ctx, step, data):
-        return None
+        return False
     table = parse_table(data)
     act, where = _step(brain, step, table)
     screen = "\n".join(["Controls:", *table.lines(tag_untrusted=True), "", *page_text_block(table.page_text)])
@@ -173,14 +153,14 @@ async def doubt(ctx, session, step, data, clean):
         from freefall.server import session as brain_session
 
         model = ctx.state["match_model"] = brain_session.get_provider(ctx.config.provider, ctx.config)
-    reply, cut = [], False
+    reply = []
     try:
         async for delta in model.stream(
             [Message("user", ASK.format(task=brain.task, act=act, where=where, screen=screen))], max_tokens=MOST_TOKENS
         ):
             reply.append(str(delta))
     except ReplyCutOff:
-        cut = True
-    said = line("".join(reply), clean, cut)
-    log("match check: " + ("no" if said else "nothing to say"))
-    return said
+        pass  # what came counts: a no may have been cut in its reason
+    no = says_no("".join(reply))
+    log("match check: " + ("no" if no else "nothing to say"))
+    return no

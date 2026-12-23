@@ -12,7 +12,8 @@ display: the UI then shows the review by its own window) and the destination
 when the step or a visible field names one, and waits up to 45 s for the
 answer. Before it is sent, the task's own model is asked whether that screen
 matches the request (match_check.py), for at most CHECK_S: a no is the event's
-`mismatch`, one line the UI shows first. It changes nothing else.
+`mismatch` (true), for which the UI shows a line of its own first. It changes
+nothing else.
 Only the UI's own stdin pipe can answer: a control line `{"op": "review", "id": <challenge>,
 "approve": true|false}`. A challenge is a fresh random token, used once;
 unknown, repeated and late answers are ignored, and no answer is a decline.
@@ -82,14 +83,14 @@ def decline_all():
 
 
 async def ask(ctx, summary, region, where=None, check=None):
-    """`check`: a coroutine that gives the line to show first, or None (_mismatch). It is waited for at most
+    """`check`: a coroutine that says whether the screen may not match the request (_mismatch). It is waited for at most
     CHECK_S, and a stop ends that wait like the one for the answer."""
     token = secrets.token_hex(24)
     future = _pending[token] = asyncio.get_running_loop().create_future()
     checking = asyncio.ensure_future(check) if check is not None else None
     asked = False
     try:
-        mismatch = None
+        mismatch = False
         if checking is not None:
             _unseen.add(token)
             await asyncio.wait({checking, future}, timeout=CHECK_S, return_when=asyncio.FIRST_COMPLETED)
@@ -115,15 +116,15 @@ async def ask(ctx, summary, region, where=None, check=None):
 
 
 async def _mismatch(ctx, session, step, data):
-    """The line over a review whose screen the task's model says does not match the request, or None. Never fails."""
+    """Whether the task's model says that the screen does not match the request. Never fails."""
     try:
         if data is not None:  # no private field's value, also not one the app does not mark secure
             data = dict(data, elements=[{k: v for k, v in el.items() if k != "value"} if _private(el) else el
                                         for el in data["elements"]])
-        return await match_check.doubt(ctx, session, _clean(step), data, _clean)
+        return await match_check.doubt(ctx, session, _clean(step), data)
     except Exception as exc:  # noqa: BLE001 - the review is asked as it is
         events.log("match check failed: " + type(exc).__name__)
-        return None
+        return False
 
 
 def _state(ctx):

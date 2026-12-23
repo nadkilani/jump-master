@@ -2,12 +2,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 
 // Where the review of one sensitive action (issue 1, Session.cs ReviewAction) appears.
 // Beside the shared app when the worker sent its screen region and the app is on the
@@ -29,6 +27,16 @@ partial class Desktop {
     static string ReviewDestination(Dictionary<string,object> data){
         object v;
         return data!=null && data.TryGetValue("destination",out v)?v as string:null;
+    }
+    // Whether the task's model said that the screen does not match the request. Never its words.
+    static bool ReviewMismatch(Dictionary<string,object> data){
+        object v;
+        return data!=null && data.TryGetValue("mismatch",out v) && v is bool && (bool)v;
+    }
+    // The running task in the person's own words, or null: not one an MCP client asked for, one with items carried
+    // from another app in it, or one the person changed since.
+    string TypedRequest(){
+        return mcpTaskId>0 || handoffRunIdentity!=null || taskChanged?null:currentTask;
     }
     // The shared app's main window is minimized or gone. Not known counts as not visible.
     bool TargetHidden(){
@@ -88,13 +96,13 @@ partial class Desktop {
     async Task Check_ReviewFallback(){
         Restore();Back();
         taskIdentity="";
-        ReviewAction("Fixture   ·   1","press #2 (button \"send\")","fallback",null,"To · sam@example.test","Does not match your request. The model says: \"8 days, not 5\"");
+        ReviewAction("Fixture   ·   1","press #2 (button \"send\")","fallback",null,"To · sam@example.test",DeskRules.Mismatch("take 5 days off"));
         await Task.Yield();
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if(actionReview==null || !reviewing)throw new Exception("No review without a region");
         var texts=FindAll<TextBlock>(actionReview);
-        var first=((StackPanel)FindAll<ScrollViewer>(actionReview).Select(v=>v.Content).First(c=>c is StackPanel)).Children[0] as TextBlock;
-        if(first==null || !first.IsVisible || first.Text!="Does not match your request. The model says: \"8 days, not 5\"")throw new Exception("What does not match the request is not the review's first line");
+        var first=((StackPanel)actionReview.Content).Children[0] as TextBlock;
+        if(first==null || !first.IsVisible || first.Text!=DeskRules.Mismatch("take 5 days off"))throw new Exception("What may not match the request is not the review's first line");
         bool destination=false, why=false;
         foreach(var t in texts){
             if(t.Text=="To · sam@example.test" && t.IsVisible)destination=true;
@@ -107,15 +115,18 @@ partial class Desktop {
         if(filled!=1)throw new Exception("Fallback review: "+filled+" filled buttons in view, want 1");
         Decide(false);
         if(reviewing || challenge!=null || actionReview!=null)throw new Exception("Fallback review did not close.");
-        // The most a review can hold: it stays on the screen, and so do its buttons.
-        ReviewAction("Fixture","press #2 (button \""+new String('W',2000)+"\")\n\n"+new String('W',2000),"fallback",null,"To · sam@example.test","Does not match your request. The model says: \"8 days, not 5\"");
-        await Settle();
-        var last=FindAll<Button>(actionReview).First(b=>(string)b.Content=="Allow once");
-        double end=last.TransformToAncestor((Visual)actionReview.Content).Transform(new Point(0,last.ActualHeight)).Y;
-        if(actionReview.ActualHeight>SystemParameters.WorkArea.Height+1 || end>((FrameworkElement)actionReview.Content).ActualHeight+1)
-            throw new Exception("A long review leaves the screen, or its buttons are out of view: "+actionReview.ActualHeight+", they end at "+end);
-        Decide(false);
         var data=new Dictionary<string,object>{{"destination",null}};
         if(ReviewDestination(data)!=null || ReviewDestination(null)!=null)throw new Exception("Bad destination");
+        data["mismatch"]="Allow once is right";
+        if(ReviewMismatch(data) || ReviewMismatch(null))throw new Exception("Words count as a mismatch");
+        data["mismatch"]=true;
+        if(!ReviewMismatch(data))throw new Exception("A mismatch is not seen");
+        string before=currentTask;int client=mcpTaskId;
+        try{
+            currentTask="take 5 days off";
+            if(TypedRequest()!=currentTask)throw new Exception("The person's request is not named");
+            mcpTaskId=1;
+            if(TypedRequest()!=null)throw new Exception("What an MCP client asked for is named as the person's request");
+        }finally{currentTask=before;mcpTaskId=client;}
     }
 }

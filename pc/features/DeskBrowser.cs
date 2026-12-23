@@ -48,6 +48,20 @@ static class DeskRules {
         int most=Math.Max(0,ReviewChars-first.Length);
         return first+(text.Length<=most?text:text.Substring(0,most).TrimEnd()+"\n(cut)");
     }
+    // The line over a review whose screen may not match the request (match_check.py): the app's words and the person's
+    // own, never the model's. `request` is null when the task is not in the person's own words.
+    public const int RequestChars=140;
+    public static string Mismatch(string request){
+        const string may="The screen may not match what you asked for";
+        request=String.Join(" ",(request??"").Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
+        if(request=="")return may+".";
+        if(request.Length>RequestChars){
+            int end=request.LastIndexOf(' ',RequestChars);
+            if(end<=0)end=Char.IsHighSurrogate(request[RequestChars-1])?RequestChars-1:RequestChars;
+            request=request.Substring(0,end)+"\u2026";
+        }
+        return may+": \""+request+"\"";
+    }
     public static string TaskFor(string task,string line){
         task=(task??"").Trim();
         return String.IsNullOrEmpty(line)?task:task+"\n\nDo this for: "+line;
