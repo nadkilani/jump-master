@@ -210,6 +210,17 @@ Show an email, an essay or a booking in its app, choose that app, and type `chec
 - The model can miss a difference or see one that is none. A value of the screen that is not in the words the window gives is marked "check". Values from the file are not marked, so look at the page it names.
 - Older Word files (.doc) and TIFF scans are not read. Save them as a PDF first. Pictures, symbols, hidden text, headers, footnotes, comments and the numbers Word gives to lists and clauses are left out of a Word file.
 
+## Fill in a form from a file
+
+Show the form in its app, choose that app, and type `fill in this form from my CV` or `complete this application with the details from my passport`. Jump Master asks which file you mean: a PDF, a Word file or a picture. The first 8 pages or the words of the file go to your model once, with a picture of the window. You then see each field with the value the file gives. Correct a value or untick it, then press **Fill in**.
+
+- Nothing is typed before you press it. Then an ordinary Background task types exactly the values you left ticked, in the same app and with the same permissions as any other task. It is told not to press a button that sends, saves, pays or goes to the next page. It asks you before boxes to tick and some other fields, one by one. The list stays open, to compare with the form or to try again.
+- Passwords, codes, card and account numbers, signatures and boxes that agree to something are left for you, and named. So are fields the file does not answer.
+- A value that a Word file does not have in these words is marked **Check**. Pages of a PDF or a picture are read as pictures, so there nothing can be compared: look at the values yourself.
+- The values go to the app the form was read from. In a browser, keep the same tab in front.
+- Only the fields on the screen are read. For a long form, scroll and ask again.
+- The values are part of the task, so they stand in your activity like the words of any other task.
+
 ## Put what is on the screen in your calendar
 
 Show a flight, a hotel booking, an email or a syllabus in its app, choose that app, and type `add this flight to my calendar` or `put these deadlines in my calendar`. Jump Master lists the dates it found, with the time where each thing happens and, when that differs, the time on your PC. **Google Calendar** opens one of them in your browser as a new event, filled in; you save it there. **Open in calendar app** saves the ticked ones as one calendar file in `Documents\Jump Master` and opens it in Outlook or whatever opens such files.

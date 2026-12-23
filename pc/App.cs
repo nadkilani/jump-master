@@ -430,7 +430,7 @@ partial class Desktop {
         Secret.Clear(); Prefs.Visibility=Visibility.Collapsed; Home.Visibility=Visibility.Visible;
         Provider.IsEnabled=true;
         ModeMenu.IsEnabled=AppMenu.IsEnabled=!Demo;
-        Apps(); SetMode(Demo?0:walkBack>=0?mode:cfg.Mode);   // a walkthrough stays in Guide
+        Apps(); SetMode(Demo?0:walkBack>=0 || formBack>=0?mode:cfg.Mode);   // a walkthrough stays in Guide, a paused form in Background
         if(!Busy && !paused && !liveOn)Status.Text=IdleStatus;
         ShowHome();
         UpdateFloat();
@@ -438,7 +438,7 @@ partial class Desktop {
     void SetMode(int n,bool remember=true){
         if(n<0 || n>=Modes.Length)n=0;
         mode=n;
-        if(WalkMode(n))remember=false;   // features/Walk.cs
+        if(WalkMode(n) || formBack>=0)remember=false;   // features/Walk.cs, features/Form.cs
         if(remember && !replaying && !Demo && cfg.Mode!=n){cfg.Mode=n;SaveProfile();}
         if(n!=1 && guideTargets.Count!=0)ForgetGuideTargets();
         ModeMenu.Content=ModeNames[mode];
@@ -663,7 +663,7 @@ partial class Desktop {
         if(liveOn)CloseLive();   // Live: the microphone closes and what it kept goes at once (features/Live.cs)
         if(paused && consentWindow!=null)consentWindow.Close();
         paused=false;
-        if(!Busy){WalkEnd();cancelled=true;Status.Text="Stopped";response="";PauseState();return;}
+        if(!Busy){WalkEnd();FormOver("Stopped. What was typed so far is still in the form.");cancelled=true;Status.Text="Stopped";response="";PauseState();return;}
         StopWorker();
     }
     // Ask the worker to stop (control op "stop"); kill it if it is still running
@@ -764,6 +764,7 @@ partial class Desktop {
         if(!liveRun && !reviewPointer && !resume && !inSession && TryMailAnswers(task))return;   // features/MailAnswers.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryCheckFile(task))return;   // features/CheckFile.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryDates(task))return;   // features/Dates.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryForm(task))return;   // features/Form.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryTidy(task))return;   // features/Tidy.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryFileNames(task))return;   // features/FileNames.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryReceipts(task))return;   // features/Receipts.cs

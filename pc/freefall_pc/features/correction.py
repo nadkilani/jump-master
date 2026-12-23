@@ -106,7 +106,7 @@ def follow_up(goal, corrections, done, uncertain, not_started):
     """The changed task: the goal and every correction together, and what already ran, as text for the model."""
     said = corrections[-1] if len(corrections) == 1 else "\n".join(
         f"{n}. {c}" for n, c in enumerate(corrections, 1))
-    parts = [goal[:1500], "",
+    parts = [goal, "",
              ("My change while you were working: " if len(corrections) == 1 else
               "My changes while you were working, in order (the last one counts most):\n") + said,
              "Keep the goal above, changed only as I said. Do only the work that is still needed."]
