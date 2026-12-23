@@ -590,8 +590,9 @@ static class Program {
                 }
             // A source is a link in the workbook, to the site its cell shows. Any other cell stays text.
             var named=new DeskSheet.Table{Columns=new[]{"Price"}};
-            string[] opens={"https://a.example/p?x=1&y=2#z","http://b.example",""};
-            foreach(var source in opens.Concat(new[]{"https://bank.example@evil.example/","https://b\u00fccher.example/","from https://c.example/","file:///c:/x","=HYPERLINK(\"https://d.example\")"}))
+            string[] opens={"https://a.example/p?x=1&y=2#z","HTTP://B.example",""};
+            foreach(var source in opens.Concat(new[]{"https://bank.example@evil.example/","https://b\u00fccher.example/","from https://c.example/","file:///c:/x","=HYPERLINK(\"https://d.example\")",
+                "https://\u0430pple.com/xn--pple-43d.com","https://\u202Eelpmaxe.knab//:sptth","https://a.example/\u202Ecod","https://a.example.","https://"}))
                 named.Rows.Add(new DeskSheet.Row{Item="A",Cells=new[]{"5"},Source=source});
             string sources=Path.Combine(folder,"sources.xlsx");
             DeskFiles.SaveWorkbook(sources,task,named,when);
@@ -600,7 +601,7 @@ static class Program {
                 var goes=part.GetRelationships().Where(r=>r.TargetMode==System.IO.Packaging.TargetMode.External).ToDictionary(r=>r.Id,r=>r.TargetUri.OriginalString);
                 string xml;using(var reader=new StreamReader(part.GetStream()))xml=reader.ReadToEnd();
                 Expect(goes.Count==2 && goes["rId2"]==opens[0] && goes["rId3"]=="http://b.example/" && !xml.Contains("<f>") &&
-                    xml.Contains("<autoFilter ref=\"A1:E9\"/><hyperlinks><hyperlink ref=\"C2\" r:id=\"rId2\"/><hyperlink ref=\"C3\" r:id=\"rId3\"/></hyperlinks></worksheet>"),
+                    xml.Contains("<autoFilter ref=\"A1:E14\"/><hyperlinks><hyperlink ref=\"C2\" r:id=\"rId2\"/><hyperlink ref=\"C3\" r:id=\"rId3\"/></hyperlinks></worksheet>"),
                     "the sources the workbook links: "+String.Join(" ",goes.Values));
             }
             using(var file=System.IO.Packaging.Package.Open(book,FileMode.Open,FileAccess.Read)){

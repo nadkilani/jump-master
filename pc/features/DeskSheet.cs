@@ -320,11 +320,14 @@ static class DeskFiles {
         "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf>"+
         "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf></cellXfs>"+
         "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>";
-    // What a source's cell in the workbook opens, or null. Only a cell that is nothing but the address, with the
-    // real site in it as written, is a link: a file has no place to show where any other one goes.
+    // What a source's cell in the workbook opens, or null. Only a cell that reads as the very address that opens is
+    // a link, apart from capitals in its site and the slash after it: a file has no place to show where any other goes.
     static string CellLink(string source){
-        string to=DeskProof.Opens(source);
-        return to!=null && source.Trim()==DeskProof.Link(source) && source.IndexOf(new Uri(to).Host,StringComparison.OrdinalIgnoreCase)>=0?to:null;
+        string to=DeskProof.Opens(source), text=source.Trim();
+        if(to==null)return null;
+        int path=text.IndexOf('/',text.IndexOf(':')+3);
+        text=path<0?text.ToLowerInvariant()+"/":text.Substring(0,path).ToLowerInvariant()+text.Substring(path);
+        return text==to?to:null;
     }
     // links: the address each row opens, in the column linked.
     static string Grid(IList<string[]> rows,bool table,int linked=-1,IList<string> links=null){
