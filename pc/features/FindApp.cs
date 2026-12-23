@@ -40,9 +40,10 @@ partial class Desktop {
     }
     // What the app menu says for each entry of Scope.
     string[] ScopeLabels(){
-        var labels=Scope.Items.Cast<object>().Select(o=>o.ToString()).ToArray();
-        var apps=Enumerable.Range(0,labels.Length).Where(i=>!ScreenAt(i) && labels[i].Contains("   ·   ")).ToList();
-        var named=NamedApps(apps.Select(i=>Tuple.Create(labels[i],identities[i])).ToList());
+        var entries=Scope.Items.Cast<object>().Select(o=>o.ToString()).ToArray();
+        var labels=entries.Select(e=>e.Replace("   ·   "," · ")).ToArray();   // a display keeps its own words
+        var apps=Enumerable.Range(0,entries.Length).Where(i=>!ScreenAt(i) && entries[i].Contains("   ·   ")).ToList();
+        var named=NamedApps(apps.Select(i=>Tuple.Create(entries[i],identities[i])).ToList());
         for(int n=0;n<apps.Count;n++)labels[apps[n]]=named[n].Label;
         return labels;
     }
@@ -54,11 +55,13 @@ partial class Desktop {
             try{
                 Scope.Items.Add(self.ProcessName+tail);identities.Add(id);
                 Scope.Items.Add("winword   ·   1 · never shared");identities.Add("1-1");   // no such app: the name is refused
+                Scope.Items.Add("Display 2   ·   2560 × 1440");identities.Add(MonitorMap.Prefix+"2");
                 for(int i=0;i<100 && !appTitles.ContainsKey(id);i++){ScopeLabels();await Task.Delay(20);}
                 var labels=ScopeLabels();
                 string own=self.MainModule.FileVersionInfo.FileDescription.Trim();
                 if(own=="" || labels[before]!=own+" · administrator" || labels[before+1]!="winword · never shared")
                     throw new Exception("The app list says \""+labels[before]+"\" and \""+labels[before+1]+"\", not the names people know");
+                if(labels[before+2]!="Display 2 · 2560 × 1440")throw new Exception("The app list says \""+labels[before+2]+"\" for a display");
                 if(Scope.Items[before].ToString()!=self.ProcessName+tail || AppTitle(before)!=own)
                     throw new Exception("The entry behind the list changed: "+Scope.Items[before]);
             }finally{
