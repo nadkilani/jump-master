@@ -548,7 +548,7 @@ partial class Desktop {
         Ui.Paint(d.Text,TextBlock.ForegroundProperty,ended?Token.Ink:Token.InkSoft);
         bool stopping=d.Stopping && d.Active;   // nothing more to press: the desk is on its way out
         bool review=d.ReviewId!=null && d.State==DeskWorking && !stopping, question=d.QuestionId!=null && d.State==DeskWorking && !stopping, asked=d.Asked && !stopping;
-        d.Ask.Text=review?(d.ReviewMismatch?DeskRules.Mismatch(null)+"\n\n":"")+"Asks first: "+d.ReviewText:question?d.QuestionText:asked?DeskCheckWords(d)+(d.CheckGone || d.CheckStays?"":" "+DeskPerson.Choices(d.CheckRefused)):"";
+        d.Ask.Text=review?(d.ReviewMismatch?DeskRules.Mismatch+"\n\n":"")+"Asks first: "+d.ReviewText:question?d.QuestionText:asked?DeskCheckWords(d)+(d.CheckGone || d.CheckStays?"":" "+DeskPerson.Choices(d.CheckRefused)):"";
         d.Ask.Visibility=Show(review || question || asked);
         d.Reply.Visibility=Show(question);
         string shape=d.State+(stopping?" stopping":"")+(review?" review":"")+(question?" question":"")+(asked?d.CheckStays?" stays":" check":"")+(d.CanAddTime?" time":"");

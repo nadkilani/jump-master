@@ -33,11 +33,6 @@ partial class Desktop {
         object v;
         return data!=null && data.TryGetValue("mismatch",out v) && v is bool && (bool)v;
     }
-    // The running task in the person's own words, or null: not one an MCP client asked for, one with items carried
-    // from another app in it, or one the person changed since.
-    string TypedRequest(){
-        return mcpTaskId>0 || handoffRunIdentity!=null || taskChanged?null:currentTask;
-    }
     // The shared app's main window is minimized or gone. Not known counts as not visible.
     bool TargetHidden(){
         if(String.IsNullOrEmpty(taskIdentity) || taskIdentity.StartsWith(MonitorMap.Prefix,StringComparison.Ordinal))return false;
@@ -96,13 +91,13 @@ partial class Desktop {
     async Task Check_ReviewFallback(){
         Restore();Back();
         taskIdentity="";
-        ReviewAction("Fixture   ·   1","press #2 (button \"send\")","fallback",null,"To · sam@example.test",DeskRules.Mismatch("take 5 days off"));
+        ReviewAction("Fixture   ·   1","press #2 (button \"send\")","fallback",null,"To · sam@example.test",DeskRules.Mismatch);
         await Task.Yield();
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if(actionReview==null || !reviewing)throw new Exception("No review without a region");
         var texts=FindAll<TextBlock>(actionReview);
         var first=((StackPanel)actionReview.Content).Children[0] as TextBlock;
-        if(first==null || !first.IsVisible || first.Text!=DeskRules.Mismatch("take 5 days off"))throw new Exception("What may not match the request is not the review's first line");
+        if(first==null || !first.IsVisible || first.Text!=DeskRules.Mismatch)throw new Exception("What may not match the request is not the review's first line");
         bool destination=false, why=false;
         foreach(var t in texts){
             if(t.Text=="To · sam@example.test" && t.IsVisible)destination=true;
@@ -121,12 +116,5 @@ partial class Desktop {
         if(ReviewMismatch(data) || ReviewMismatch(null))throw new Exception("Words count as a mismatch");
         data["mismatch"]=true;
         if(!ReviewMismatch(data))throw new Exception("A mismatch is not seen");
-        string before=currentTask;int client=mcpTaskId;
-        try{
-            currentTask="take 5 days off";
-            if(TypedRequest()!=currentTask)throw new Exception("The person's request is not named");
-            mcpTaskId=1;
-            if(TypedRequest()!=null)throw new Exception("What an MCP client asked for is named as the person's request");
-        }finally{currentTask=before;mcpTaskId=client;}
     }
 }

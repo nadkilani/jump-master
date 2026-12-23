@@ -3,8 +3,8 @@ review of one step is made (features/review.py), about the screen that review sh
 
 It only informs: a no is a line over the question the person gets, and everything else (yes, not yet, no
 answer, an odd one) is nothing. It misses about a third of the wrong ones, so a yes is never told either.
-The model has read the page, so none of its words are shown, kept or logged: the line is the app's own, with the
-person's request (pc/features/DeskBrowser.cs, Mismatch). A page can cause a needless line or hide one, no more.
+The model has read the page, so none of its words are shown, kept or logged: the line is the app's own
+(pc/features/DeskBrowser.cs, Mismatch). A page can cause a needless line or hide one, no more.
 
 It goes to the same service with the same key as the task, counted like its other requests (model_calls.py),
 and holds the request, the step, and the controls and page text as the planner gets them. It also holds the text
