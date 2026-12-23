@@ -19,7 +19,7 @@ Both downloads are unsigned. Windows may warn about an unknown publisher. Verify
 | --- | --- | --- |
 | **Esc twice** (within 1 s) | While a task or Live runs | Stops the task or ends the Live session. It does not work over an administrator window |
 | **Ctrl + Space** | Anywhere while Jump Master runs | Opens the companion. Settings can change the shortcut |
-| **Ctrl + K** | Main window or companion | Jump to an open app by process name or ID without losing your draft |
+| **Ctrl + K** | Main window or companion | Jump to an open app by its name, program name or process ID without losing your draft |
 | **Ctrl + L** | Empty task box, Local commands | Lists the controls of the chosen app |
 | **Ctrl + 1** to **Ctrl + 5** | Empty task box, Local commands results | Points at a numbered control in Guide |
 | **Enter** | Task field | Sends the task. The sharing notice comes first when it is needed |
@@ -61,7 +61,7 @@ Press **Enter** or **Down** to reach the first matching control. **Esc** clears 
 
 ## The floating companion
 
-Press **Ctrl + K** in Jump Master to find an open app by process name or ID. Press Enter on a single match, or use the down arrow and choose a result. Escape cancels the search. Picking an app keeps your draft and starts no task.
+Press **Ctrl + K** in Jump Master to find an open app by its name ("word"), its program name ("winword") or its process ID. Press Enter on a single match, or use the down arrow and choose a result. Escape cancels the search. Picking an app keeps your draft and starts no task.
 
 Press **Ctrl + Space**, or choose **Open companion** in the tray menu, to bring up the companion. The tray menu shows the active shortcut. If another program has claimed Ctrl + Space, Jump Master tries Ctrl + Shift + Space and then Alt + Shift + Space. To pick another one, go to Settings, **Shortcut to open the companion**: choose a preset, record your own, or choose tray and button only. Jump Master refuses a shortcut that uses Esc, Ctrl + Enter, Ctrl + D, the talk shortcut or a common Windows shortcut such as Ctrl + C, and says why. Settings refuses one that another program already owns. If a program takes it later, the home screen says so; the tray menu always works and shows the shortcut. One Esc leaves a draft with text where it is. Esc twice within one second stops a running task.
 
@@ -83,7 +83,7 @@ An app that runs as administrator is marked "administrator" in the app list. Jum
 
 ## Notes for one app
 
-Settings, **Notes for one app**, keeps up to 5 short lines for each of up to 10 apps, such as "Save as plain text" for notepad. Pick the app as the app list names it, or choose **Another app** and type its name. The notes go to the model only with a task shared with that app, matched by its program name, never by a window title, and the review before the task says they are sent. They go to model services only, not to the offline demo or local commands. They guide the model and nothing else: a note cannot approve a step, skip a confirmation or change what is shared. They are saved with your other settings, encrypted for your Windows account. Leave out passwords and keys.
+Settings, **Notes for one app**, keeps up to 5 short lines for each of up to 10 apps, such as "Save as plain text" for notepad. Pick the app by its program name, or choose **Another app** and type its name. The notes go to the model only with a task shared with that app, matched by its program name, never by a window title, and the review before the task says they are sent. They go to model services only, not to the offline demo or local commands. They guide the model and nothing else: a note cannot approve a step, skip a confirmation or change what is shared. They are saved with your other settings, encrypted for your Windows account. Leave out passwords and keys.
 
 ## Task report
 
@@ -167,7 +167,7 @@ When you share one app and move its window to another display, the next image co
 
 To share a whole other display, pick it in the app list: with more than one display the list names each one with its number and resolution ("Display 2 · 2560 × 1440", in pixels as Windows Settings shows them), after Whole desktop. A display is shared like the whole desktop, in every mode; local commands need one app. The review before the task and the status line name the display, and nothing on your other displays is shared. Password fields and the apps on your hidden list are blacked out on it as on the whole desktop. If the displays change between your choice and the start, the task does not start: choose the display again. If the display is unplugged during the task, sharing stops and the task ends; Jump Master never switches to another display.
 
-The app list shows each app's window title and, with more than one display, which display it is on ("notepad · 4312 · Untitled - Notepad · display 2"), so two windows of the same program are easy to tell apart. The title is only shown in the list: the task is still bound to the process you picked, and titles are never sent to the model or written to a log.
+The app list names each app as the app names itself ("Microsoft Word") and, with more than one display, says which display it is on. When two open apps have the same name, the list adds the window's title ("Microsoft Word · Letter - Word · display 2"), and the process number if the titles match too. Point at an app to see its program name and number; notes and hidden apps use the program name. An app that does not give its name is listed by its program name. The title is only shown in the list: the task is still bound to the process you picked, and titles are never sent to the model or written to a log.
 
 Drag the companion to the top-left, top-centre or top-right of any display to dock it there. Until you drag it, it docks on the display of the app you share. If its display is unplugged it moves to the primary display, and it docks again when the layout or scaling changes.
 

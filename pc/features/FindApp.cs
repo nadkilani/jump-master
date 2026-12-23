@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 
-// Search only names and process IDs. The draft and selected scope stay untouched
+// Search only app names, program names and process IDs. The draft and selected scope stay untouched
 // while the dialog is open. A choice always names one exact process instance.
 partial class Desktop {
     void Init_FindApp(){win.PreviewKeyDown+=FindAppKey;}
@@ -21,17 +23,53 @@ partial class Desktop {
         e.Handled=true;FindApp();
     }
 
-    static IEnumerable<Tuple<string,string>> MatchingApps(IEnumerable<Tuple<string,string>> apps,string input){
-        string q=input.Trim();
-        return apps.Where(a=>a.Item1.Split('·')[0].IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0 ||
-                a.Item2.Split('-')[0]==q)
-            .OrderByDescending(a=>a.Item1.StartsWith(q,StringComparison.OrdinalIgnoreCase))
-            .ThenBy(a=>a.Item1,StringComparer.OrdinalIgnoreCase);
+    // The window title of each listed app, by process number (Displays.cs fills it as the list is read).
+    readonly Dictionary<string,string> appWindows=new Dictionary<string,string>();
+    // The open apps with the names people know. An app's own name is read from its file, which can be slow or
+    // refused, so all are asked at once, away from the window and once for each app. The list waits this long
+    // at most, and an app that has not answered by then has its program name until the list opens again.
+    const int AppNamesMs=250;
+    List<AppEntry> NamedApps(List<Tuple<string,string>> apps){
+        var ask=apps.Where(a=>!appTitles.ContainsKey(a.Item2)).ToList();
+        if(ask.Count>0)Task.Run(delegate{Parallel.ForEach(ask,a=>AppTitle(a.Item1,a.Item2));}).Wait(AppNamesMs);
+        string name,title;
+        var named=apps.Select(a=>AppEntry.Of(a.Item1,a.Item2,appTitles.TryGetValue(a.Item2,out name)?name:"",
+            appWindows.TryGetValue(a.Item2.Split('-')[0],out title)?title:"")).ToList();
+        AppEntry.SetLabels(named);
+        return named;
+    }
+    // What the app menu says for each entry of Scope.
+    string[] ScopeLabels(){
+        var labels=Scope.Items.Cast<object>().Select(o=>o.ToString()).ToArray();
+        var apps=Enumerable.Range(0,labels.Length).Where(i=>!ScreenAt(i) && labels[i].Contains("   ·   ")).ToList();
+        var named=NamedApps(apps.Select(i=>Tuple.Create(labels[i],identities[i])).ToList());
+        for(int n=0;n<apps.Count;n++)labels[apps[n]]=named[n].Label;
+        return labels;
+    }
+
+    async Task Check_FindApp(){
+        int before=Scope.Items.Count;
+        using(var self=Process.GetCurrentProcess()){
+            string tail="   ·   "+self.Id+" · administrator", id=self.Id+"-"+self.StartTime.ToFileTimeUtc();
+            try{
+                Scope.Items.Add(self.ProcessName+tail);identities.Add(id);
+                Scope.Items.Add("winword   ·   1 · never shared");identities.Add("1-1");   // no such app: the name is refused
+                for(int i=0;i<100 && !appTitles.ContainsKey(id);i++){ScopeLabels();await Task.Delay(20);}
+                var labels=ScopeLabels();
+                string own=self.MainModule.FileVersionInfo.FileDescription.Trim();
+                if(own=="" || labels[before]!=own+" · administrator" || labels[before+1]!="winword · never shared")
+                    throw new Exception("The app list says \""+labels[before]+"\" and \""+labels[before+1]+"\", not the names people know");
+                if(Scope.Items[before].ToString()!=self.ProcessName+tail || AppTitle(before)!=own)
+                    throw new Exception("The entry behind the list changed: "+Scope.Items[before]);
+            }finally{
+                while(Scope.Items.Count>before){Scope.Items.RemoveAt(before);identities.RemoveAt(before);}
+            }
+        }
     }
 
     void FindApp(){
         if(!CanFindApp())return;
-        var apps=RunningApps();
+        var apps=NamedApps(RunningApps());
         var dialog=new Window{Title="Find an app",Owner=Floating?bubble:win,ShowInTaskbar=false,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=Theme.DialogWidth,
             SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize};
@@ -47,11 +85,12 @@ partial class Desktop {
         string pick=null;
         Action redraw=delegate{
             rows.Children.Clear();
-            foreach(var match in MatchingApps(apps,input.Text)){
-                string id=match.Item2,label=match.Item1.Replace("   ·   "," · ");
+            foreach(var match in AppEntry.Find(apps,input.Text)){
+                string id=match.Id,label=match.Label;
                 var button=Ui.Plain(label,"Choose "+label,delegate{pick=id;dialog.DialogResult=true;});
                 button.HorizontalContentAlignment=HorizontalAlignment.Left;
                 button.Content=Ui.Text(label,Theme.Small,Token.Ink);
+                button.ToolTip=match.Item.Replace("   ·   "," · ");
                 rows.Children.Add(button);
             }
             if(rows.Children.Count==0)rows.Children.Add(Ui.Note("No matching app is open."));
@@ -61,9 +100,9 @@ partial class Desktop {
             if(e.Key==Key.Down){e.Handled=true;rows.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));}
             if(e.Key!=Key.Enter)return;
             e.Handled=true;
-            var choices=MatchingApps(apps,input.Text).Take(2).ToArray();
+            var choices=AppEntry.Find(apps,input.Text).Take(2).ToArray();
             if(!e.IsRepeat && choices.Length==1 && input.Text.Trim()!=""){
-                pick=choices[0].Item2;dialog.DialogResult=true;
+                pick=choices[0].Id;dialog.DialogResult=true;
             }
         };
         dialog.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){e.Handled=true;dialog.DialogResult=false;}};
