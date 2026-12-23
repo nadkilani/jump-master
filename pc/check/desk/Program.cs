@@ -828,10 +828,39 @@ static class Program {
             Expect(!one.Contains("rtl=") && seen["/ppt/slides/slide5.xml"].Contains("<a:pPr algn=\"r\" rtl=\"1\" />") && seen["/ppt/slides/slide5.xml"].Contains("fontScale=\"75000\""),"Hebrew runs from left to right, or a long title is not made small");
         }finally{if(String.IsNullOrEmpty(keep))File.Delete(path);}
     }
+    // A document from a file (features/PaperFile.cs).
+    static void Paper(){
+        Expect(DeskFiles.OnLetter("US") && DeskFiles.OnLetter("ca") && !DeskFiles.OnLetter("DE") && !DeskFiles.OnLetter(null),"the paper of a country");
+        string keep=Environment.GetEnvironmentVariable("DESK_CHECK_FILES"),path=Path.Combine(String.IsNullOrEmpty(keep)?Path.GetTempPath():keep,"paper-"+Guid.NewGuid().ToString("N")+".docx");
+        var parts=new List<SlideItem>{
+            new SlideItem{Title="What bees see",Points="Bees see ultraviolet light, which leads them to the nectar. A <bee> & \"its\" eye\u0001.\n\n- Red looks black to them\n\u2022 Blue is bright"},
+            new SlideItem{Points="A part without a heading."},new SlideItem{Title="\u05d3\u05d1\u05d5\u05e8\u05d9\u05dd",Points="- \u05d3\u05d1\u05e9"}};
+        try{
+            DeskFiles.SavePaper(path,"","",new List<SlideItem>{new SlideItem{Points="Dear Ann"}},false);
+            using(var file=System.IO.Packaging.Package.Open(path,FileMode.Open,FileAccess.Read))Expect(!file.PartExists(new Uri("/word/footer1.xml",UriKind.Relative)) && file.PartExists(new Uri("/word/settings.xml",UriKind.Relative)),"a letter has a page number");
+            File.Delete(path);
+            DeskFiles.SavePaper(path,"How bees find flowers","Study guide",parts,true);
+            var seen=new Dictionary<string,string>();
+            using(var file=System.IO.Packaging.Package.Open(path,FileMode.Open,FileAccess.Read)){
+                foreach(var part in file.GetParts()){
+                    if(part.ContentType.EndsWith("relationships+xml"))continue;
+                    foreach(var link in part.GetRelationships())Expect(link.TargetMode==System.IO.Packaging.TargetMode.Internal && file.PartExists(System.IO.Packaging.PackUriHelper.ResolvePartUri(part.Uri,link.TargetUri)),part.Uri+" leads nowhere, or out");
+                    var doc=new System.Xml.XmlDocument{XmlResolver=null};
+                    using(var stream=part.GetStream())doc.Load(stream);
+                    seen[part.Uri.ToString()]=doc.OuterXml;
+                }
+            }
+            string text=seen["/word/document.xml"];
+            foreach(System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text,"w:pStyle w:val=\"(\\w+)\""))Expect(seen["/word/styles.xml"].Contains("w:styleId=\""+m.Groups[1].Value+"\""),"no style "+m.Groups[1].Value);
+            Expect(System.Text.RegularExpressions.Regex.Matches(text,"\"ListBullet\"").Count==3 && System.Text.RegularExpressions.Regex.Matches(text,"\"Heading1\"").Count==2 && System.Text.RegularExpressions.Regex.Matches(text,"<w:p>").Count==9 && text.Contains(">Red looks black to them<") &&
+                text.Contains("A &lt;bee&gt; &amp; \"its\" eye.") && System.Text.RegularExpressions.Regex.Matches(text,"<w:bidi />").Count==2 && text.Contains("w:w=\"12240\""),"the words of the document: "+text);
+        }finally{if(String.IsNullOrEmpty(keep))File.Delete(path);}
+    }
     static int Main(string[] argv){
         Rules();
         Sheet();
         Outline();
+        Paper();
         Proof();
         Person();
         if(argv.Length>0){

@@ -21,6 +21,7 @@ static class ExampleRules {
         new AskLine(Files,"Find the PDF I downloaded yesterday","By name, day or the words inside. Works without a key.",AskSite.Desktop),
         new AskLine(Files,"Make a spreadsheet from the receipts in my Downloads","Reads the files you tick and adds up the amounts.",AskSite.Desktop),
         new AskLine(Files,"Make slides from a PDF","Or from a Word file, or about any subject. You correct them, then PowerPoint opens.",AskSite.Desktop,AskSite.Writing),
+        new AskLine(Files,"Make a study guide from a PDF","Or a summary, a quiz or a letter from your CV. You correct it, then Word opens.",AskSite.Writing),
         new AskLine(Files,"Add the dates in a PDF to my calendar","The deadlines of a syllabus, or a trip. You save them yourself.",AskSite.Desktop),
         new AskLine(Files,"Rename the scans in my Downloads by what they are","Reads the files you tick and shows each new name first. You can undo it.",AskSite.Desktop),
         new AskLine(Screen,"Put this list in a spreadsheet","Hotels, prices, people: any list the chosen app shows.",AskSite.Page),

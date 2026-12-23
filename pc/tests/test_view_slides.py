@@ -15,7 +15,7 @@ DECK = json.dumps({"title": "Bees", "under": "", "slides": [
     {"title": "", "points": []}, "no slide", {"title": "Red looks black", "points": "none", "page": "3"}]})
 
 
-def ask(bridge, tmp_path, replies, file="", pages=3, **fields):
+def ask(bridge, tmp_path, replies, file="", pages=3, paper=False, **fields):
     """The client stand-in draws `pages` pages; it writes down its arguments and whether it was given the key."""
     log = tmp_path / "client.jsonl"
     client = script_client(tmp_path, f"""
@@ -30,7 +30,7 @@ Image.new("RGB", (90, 120), "white").save(buf, "JPEG")
 sys.stdout.buffer.write(buf.getvalue())
 """)
     req = {"vendor": "openai", "model": "gpt-4.1-mini", "key": KEY, "task": "Make slides",
-           "slides": {"ask": "Make slides from this", "file": str(tmp_path / file) if file else ""}, **fields}
+           "slides": {"ask": "Make slides from this", "file": str(tmp_path / file) if file else "", "paper": paper}, **fields}
     w = bridge.start(client=client, features=[model(tmp_path, replies)], **req)
     w.finish()
     (said,) = [e for e in w.events if e["kind"] == "slides_ready"]
@@ -65,6 +65,25 @@ def test_figures_a_word_file_does_not_have_are_named_and_its_keys_stay_here(brid
     assert said["slides"][0]["check"] == ["42", "1.300"] and said["aimed"] and said["pages"] == 0 and client == []
     (call,) = calls(tmp_path)
     assert "1,200 bees" in json.loads(call["text"][1])["file"] and "tulip" not in json.dumps(call) and call["sizes"] == []
+
+
+@posix
+def test_a_document_keeps_whole_paragraphs_and_lists(bridge, tmp_path):
+    long = "Bees see ultraviolet light. " * 20
+    guide = json.dumps({"title": "", "under": "", "slides": [{"title": "", "points": [long, "- Red looks black", *["x"] * 20], "page": 1}]})
+    said, _, _ = ask(bridge, tmp_path, [guide], "bees.pdf", paper=True)
+    (part,) = said["slides"]
+    assert part["points"][:2] == [long.strip(), "- Red looks black"] and len(part["points"]) == 22 and part["say"] == "" and said["title"] == ""
+    assert "You write a document" in calls(tmp_path)[0]["text"][0] and "%" not in calls(tmp_path)[0]["text"][0]
+
+
+def test_a_long_quiz_keeps_every_question_and_its_answers():
+    quiz = [{"title": f"{n}. What is {n}?", "points": [f"- {c}) x\n- {n}. y" for c in "abcd"]} for n in range(10, 50)] + [{"title": "Answers", "points": ["Anna Smith\n12 High Street"]}]
+    _, _, parts = view_slides.outline(json.dumps({"slides": quiz}), "What is 12?", paper=True)
+    assert len(parts) == 41 and all(len(p["points"]) == 8 for p in parts[:40]) and parts[-1]["points"] == ["Anna Smith", "12 High Street"]
+    assert parts[2]["check"] == [] and parts[3]["check"] == ["13"], "the number of a question is no figure, the one it asks about is"
+    one = [{"title": "", "points": [f"{n}. q" for n in range(500)]}]
+    assert len(view_slides.outline(json.dumps({"slides": one}), None, paper=True)[2][0]["points"]) == 500
 
 
 def test_a_figure_is_compared_however_it_is_written():
@@ -119,11 +138,12 @@ def test_a_file_that_cannot_be_drawn_is_not_sent(bridge, tmp_path):
 
 
 @pytest.mark.parametrize("value,req", [
-    ({"ask": "", "file": ""}, {}), ({"ask": "x"}, {}), ("x", {}), ({"ask": "x", "file": "a.pdf"}, {}), ({"ask": "x", "file": "/etc/passwd"}, {}),
-    ({"ask": "x", "file": ""}, {"vendor": "fake"}), ({"ask": "x", "file": ""}, {"app": "notepad"}), ({"ask": "x", "file": 5}, {})])
+    ({"ask": ""}, {}), ({"ask": "x", "file": None, "more": 1}, {}), ("x", {}), ({"file": "a.pdf"}, {}), ({"file": "/etc/passwd"}, {}),
+    ({}, {"vendor": "fake"}), ({}, {"app": "notepad"}), ({"file": 5}, {}), ({"paper": 1}, {}), ({"paper": True}, {})])
 def test_a_request_that_could_share_more_is_refused(value, req):
     with pytest.raises(ValueError):
-        view_slides.check(value, {"vendor": "openai", **req})
+        view_slides.check({"ask": "x", "file": "", "paper": False, **value} if isinstance(value, dict) else value, {"vendor": "openai", **req})
+    view_slides.check({"ask": "x", "file": "", "paper": False}, {"vendor": "openai"})
 
 
 def test_what_the_model_writes_is_kept_short_and_clean():
