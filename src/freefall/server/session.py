@@ -42,7 +42,7 @@ from ..tasks import TaskStore
 from ..tasks.routines import Recording
 from ..elements import MAX_ITEM_NAMES, ElementStore, ax_answer
 from ..types import Frame
-from .dispatch import DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted
+from .dispatch import DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted, unposted
 from . import routines
 
 HEADER = struct.Struct(">BdI")
@@ -1115,17 +1115,14 @@ class Session:
                 intent is None
                 and (mode or self.mode) != "guide"
                 and self.private_capture
-                and "elements" in self.capabilities
+                and "ax.elements" in self.capabilities
                 and self.elements is not None
                 and self.elements.latest is not None
             ):
-                known = self.elements.latest.elements
-                # Click, then typing into a named field, then the in-app search box.
-                intent = (
-                    instant.match_element(text, known)
-                    or instant.match_type_element(text, known)
-                    or instant.match_search_element(text, known)
-                )
+                # A click only: "type my address in Address" and "search for flights" need the model to
+                # know what to type, and where. Local commands and playbooks (scripted) find controls themselves.
+                if not scripted(self.cfg.provider):
+                    intent = instant.match_element(text, self.elements.latest.elements)
             if intent is not None:
                 return self.start_instant(text, intent, mode, decider, user=user)
         self.require_key(provider or self.cfg.provider)
@@ -1359,8 +1356,10 @@ class Session:
 
     async def run_instant(self, t, intent, decider=None):
         """The matched lines go through the same safety gate, mode checks and
-        client acknowledgements as a model's lines; no model is called."""
-        b = None
+        client acknowledgements as a model's lines; no model is called, but for a
+        named control that could not be used and got nothing: the model does the request."""
+        b = planner = None
+        named = intent.kind == "click_element"
         status = "stopped"
         try:
             async with asyncio.timeout(self.cfg.max_seconds):
@@ -1385,7 +1384,7 @@ class Session:
                     if intent.kind == "click_element":
                         n = instant.resolve_element(intent.text, intent.role_hint, known)
                         if n is None:
-                            raise instant.InstantError(
+                            raise instant.ControlGone(
                                 f"Could not find a single visible control named “{intent.text}”."
                             )
                         lines = [f"press #{n}"]
@@ -1412,7 +1411,12 @@ class Session:
                 await b.raw(lines, table=pinned_table)
             failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
             self.tasks.note("instant: " + "; ".join(b.confirmed), t.id)
-            if failed or len(b.timings) < len(lines):
+            error = failed[0].extra.get("error") if failed else None
+            if named and (error == "stale_target" or unposted(error)):
+                planner = self.instant_planner(decider)
+            if planner is not None:
+                status = "handed_over"
+            elif failed or len(b.timings) < len(lines):
                 self.stopped.add(t.id)
                 why = (
                     failed[0].extra.get("error")
@@ -1420,6 +1424,8 @@ class Session:
                     else (
                         "guide_mode"
                         if failed and b.cfg.guide
+                        else "you did not allow it"
+                        if failed and str(failed[0].extra.get("reason")).endswith("(not confirmed)")
                         else "blocked by the safety gate"
                         if failed
                         else "stopped"
@@ -1434,9 +1440,13 @@ class Session:
             self.tasks.note(str(exc), t.id)
             await self.emit("error", code=acting_code(exc), message=str(exc))
         except instant.InstantError as exc:
-            self.stopped.add(t.id)
-            self.tasks.note(str(exc), t.id)
-            await self.emit("error", code="instant", message=str(exc))
+            planner = self.instant_planner(decider) if named and isinstance(exc, instant.ControlGone) else None
+            if planner is not None:
+                status = "handed_over"
+            else:
+                self.stopped.add(t.id)
+                self.tasks.note(str(exc), t.id)
+                await self.emit("error", code="instant", message=str(exc))
         except TimeoutError:
             status = "timeout"
             message = "Task exceeded its time limit"
@@ -1452,10 +1462,24 @@ class Session:
         finally:
             if self.telemetry:
                 self._log_instant(intent.kind, status, b.timings if b else ())
+        if planner is not None and not self.stopping:
+            await self.plan(planner, t)
+            return
         self.tasks.done(t.id)
         self.current = None
         await self.publish_tasks()
         await self.label("Listening")
+
+    def instant_planner(self, decider):
+        """The model for a click its short cut could not do, or None (no key)."""
+        if self.guard_tripped():
+            return None
+        try:
+            self.require_key(self.cfg.provider)
+            return self.brain(decider=decider, planning=True)
+        except Exception as exc:
+            log(f"instant command not handed to the model: {type(exc).__name__}")
+            return None
 
     def _log_instant(self, kind, status, timings):
         # Omit arguments, client errors and the placeholder model timestamps from raw().

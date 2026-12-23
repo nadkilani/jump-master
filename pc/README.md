@@ -279,6 +279,8 @@ While a task runs in Background or Dry run, type in the companion and press Ente
 
 Settings, **Action pace**, sets how fast Jump Master's own clicks and typing go out in Background. **Normal** is the usual speed. **Slow, to learn by watching** waits about a second before each click, key and typed line, and types one character at a time (a long line goes out a few characters at a time, so no step takes more than about 8 seconds longer). The model, the model service and every check stay the same: Jump Master still checks the app right before each step, and Stop, Esc twice or your own click in the app stops a slow step at once. There is no faster setting: Normal already sends each step without waiting, and the waits that remain are for the app to respond.
 
+A single click that names a control of the app you shared, such as "click Save" or "press the Export button", runs at once without asking the model, so it is quicker and costs nothing. The safety check still asks before a button such as Send, Delete or Pay. If the control cannot be used, the model does the request instead.
+
 ## Opening apps, folders and links
 
 In Background, Jump Master can open an app, a folder or a web link when your request names it, such as "Open Notepad and type hello" or "Open the Downloads folder". The sharing review lists what it may open, and it opens nothing else. Anything else the model tries to open is refused, unless the safety check asked you about that one step and you chose to allow it once.

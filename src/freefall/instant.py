@@ -175,6 +175,10 @@ class InstantError(ValueError):
     """A matched command that cannot run here; the message is for the user."""
 
 
+class ControlGone(InstantError):
+    """The named control is no longer the one it was; nothing was sent."""
+
+
 @dataclass(frozen=True)
 class Intent:
     kind: str  # open | scroll | press | click | click_element | type | type_element | repeat
@@ -416,6 +420,8 @@ _CLICK_POINTER_WORDS = frozenset({"here", "there", "it", "that", "this"})
 
 
 _CLICKABLE_ELEMENT_ROLES = frozenset().union(*_ELEMENT_ROLE_HINTS.values())
+# Not pressed by a short cut, but "click Reports" may mean the row and not the button of that name.
+_ALSO_CLICKED = frozenset({"AXRow", "AXTextField", "AXSearchField", "AXComboBox", "row", "field", "combobox"})
 
 
 def resolve_element(label: str, role_hint: str, elements: dict[int, dict] | None) -> int | None:
@@ -435,7 +441,7 @@ def resolve_element(label: str, role_hint: str, elements: dict[int, dict] | None
         if not isinstance(el, dict) or el.get("enabled") is False:
             continue
         role = el.get("role")
-        if role not in allowed_roles:
+        if role not in allowed_roles and (role_hint or role not in _ALSO_CLICKED):
             continue
         names = {
             " ".join(str(v).split()).lower()
@@ -446,7 +452,7 @@ def resolve_element(label: str, role_hint: str, elements: dict[int, dict] | None
             hits.append(n)
             if len(hits) > 1:
                 return None
-    return hits[0] if len(hits) == 1 else None
+    return hits[0] if len(hits) == 1 and elements[hits[0]].get("role") in allowed_roles else None
 
 
 def match_element(text: str, elements: dict[int, dict] | None) -> Intent | None:
