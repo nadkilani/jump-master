@@ -42,7 +42,7 @@ partial class Desktop {
         SettingsSaved+=WebSearchShow;ScopeChanged+=WebSearchShow;
     }
     WebSearchFit WebSearchFitOf(string text){
-        if(Floating || live || mcpTaskId>0 || walkGoal!=null)return WebSearchFit.No;   // only the home screen's own box
+        if(Floating || live || mcpTaskId>0)return WebSearchFit.No;   // only the home screen's own box
         var apps=Enumerable.Range(0,Math.Min(Scope.Items.Count,identities.Count)).Where(i=>!ScreenAt(i))
             .Select(i=>Scope.Items[i].ToString().Split(new[]{"   ·   "},StringSplitOptions.None)[0]);
         var fit=WebSearchRules.Match(text,apps);

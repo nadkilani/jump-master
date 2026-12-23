@@ -60,9 +60,6 @@ class GeminiLiveBackend:
     # (round 19), so frames stay with the client while the screen list shows
     # the app in front (resolve.LIVE_FRAMES_WITH_LIST, LiveAgent._frames_by_list).
     frames_by_list = True
-    # Everything sent while it listens is billed, silence too, and again with
-    # each later turn: silence stays with the client (quiet.QuietGate).
-    bills_silence = True
 
     def __init__(
         self,
@@ -118,9 +115,6 @@ class GeminiLiveBackend:
     async def send_audio(self, pcm: bytes, rate: int) -> None:
         chunk = resample_pcm16(pcm, rate, self.audio_rate)
         await self.session.send_audio(chunk, sample_rate=self.audio_rate)
-
-    async def audio_pause(self) -> None:
-        await self.session.send_audio_end()
 
     async def send_frame(self, frame: Frame, note: str = "") -> bool:
         ok = await self.session.send_frame(frame, wait=False)

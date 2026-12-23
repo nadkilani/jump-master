@@ -164,14 +164,10 @@ partial class Desktop {
         timer.Stop();recording=false;Status.Text="Finishing dictation";
         try{speech.RecognizeAsyncStop();}catch{DisposeVoice();}
     }
-    void Silence(){aloudStops++;if(speaker!=null)speaker.SpeakAsyncCancelAll();}
-    void ReadAloud(string text,bool notice=false){
-        text=AloudRules.Spoken(text);
-        // An open microphone would take it for the person's words.
-        if(text=="" || recording || speech!=null)return;
-        if(aloudHeard!=null){aloudHeard(text);return;}   // features/Aloud.cs
+    void Silence(){if(speaker!=null)speaker.SpeakAsyncCancelAll();}
+    void ReadAloud(string text){
         try{if(speaker==null)speaker=new SpeechSynthesizer();speaker.SpeakAsync(text);}
-        catch(Exception e){if(!notice)Add("Voice",e.Message);}   // a notice must not take the place of why a task failed
+        catch(Exception e){Add("Voice",e.Message);}
     }
     // Opening the main window keeps a hands-free session going.
     void Restore(){

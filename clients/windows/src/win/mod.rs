@@ -7,7 +7,6 @@ pub mod input;
 pub mod jpeg;
 pub mod monitor;
 pub mod open;
-pub mod picture;
 pub mod probe;
 
 use freefall_client_core::backend::Backends;
@@ -67,24 +66,22 @@ pub fn backends_pinned(
     excluded: &[String],
     pin: bool,
 ) -> Result<Backends, String> {
-    backends_for(target, background, excluded, pin, 0, &[])
+    backends_for(target, background, excluded, pin, 0)
 }
 
 /// [`backends_pinned`] whose element reader, on the whole desktop, never
 /// reads the windows of `ui_pid` (this app's own, `--ui-pid`; 0: none) nor
-/// those of the excluded programs, and which holds everything while a browser
-/// shows one of `sites` (`--exclude-site`, see `crate::sites`).
+/// those of the excluded programs.
 pub fn backends_for(
     target: Option<TargetBinding>,
     background: bool,
     excluded: &[String],
     pin: bool,
     ui_pid: u32,
-    sites: &[String],
 ) -> Result<Backends, String> {
     Ok(Backends {
         capture: Box::new(capture::WinCapture::new(target, excluded.to_vec(), pin)?),
-        ax: Box::new(ax::WinAx::new(background)?.desktop_scope(excluded, ui_pid).never_sharing(sites)),
+        ax: Box::new(ax::WinAx::new(background)?.desktop_scope(excluded, ui_pid)),
         input: Box::new(input::WinInput::default()),
         probe: Box::new(probe::WinProbe),
     })

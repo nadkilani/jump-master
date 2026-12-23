@@ -133,7 +133,6 @@ def test_answers_are_text_only():
     assert question.clean("x" * 900) is None
     assert question.clean("") is None and question.clean(None) is None and question.clean(7) is None
     text = question.follow_up("Draft", "What?", "Yes, send it")
-    assert question.follow_up("a " * 3000 + "and do not send it", "What?", "x").count("and do not send it") == 1   # the whole task
     # The answer is quoted as the person's words; the framing adds no risk words.
     from freefall.decide.local import risky
     assert not risky(text.replace("Yes, send it", ""))

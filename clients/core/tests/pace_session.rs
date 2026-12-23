@@ -195,19 +195,3 @@ fn dry_run_and_guide_take_no_pause() {
         assert!(h.posted.borrow().is_empty());
     }
 }
-
-/// One text goes out in pieces, and the website opens after the first.
-#[test]
-fn a_website_that_is_never_shared_gets_no_more_of_a_text() {
-    let (mut c, mut brain, h) = session(Mode::Background, Pace::Slow);
-    c.pace_pause = Duration::ZERO;
-    let (site, posted) = (h.site.clone(), h.posted.clone());
-    c.set_sleeper(Box::new(move |_| {
-        if !posted.borrow().is_empty() {
-            *site.borrow_mut() = Some("frame held: a website".into());
-        }
-    }));
-    brain.say("computer.commands", json!({"cmds": [cmd("c1", "type \"one two three four five six\"", Mode::Background)]}));
-    c.pump(Duration::from_millis(5)).unwrap();
-    assert_eq!(h.posted.borrow().len(), 1, "{:?}", h.posted.borrow());
-}

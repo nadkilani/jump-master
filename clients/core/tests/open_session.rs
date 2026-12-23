@@ -110,11 +110,6 @@ fn the_rules_hold() {
         let r = open(&mut c, &mut brain, Mode::Background, &target.replace('\\', "\\\\"), None);
         assert!(r["error"].as_str().unwrap().starts_with("open_refused:"), "{target}: {r}");
     }
-    *h.site.borrow_mut() = Some("frame held: a website".into());
-    let r = open(&mut c, &mut brain, Mode::Background, "Notepad", None);
-    assert_eq!(r["error"], json!("stale_target"), "a website that is never shared is open");
-    *h.site.borrow_mut() = None;
-    let (mut c, mut brain, h) = session(Mode::Background, true);
     let r = open(&mut c, &mut brain, Mode::Background, "Missing", None);
     assert_eq!(r["error"], json!("open_not_found"));
     assert!(h.opened.borrow().is_empty());

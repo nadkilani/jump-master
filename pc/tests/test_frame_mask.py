@@ -66,27 +66,6 @@ def test_a_long_list_is_passed_whole(bridge, tmp_path):
     assert [argv[i + 1] for i, a in enumerate(argv) if a == "--exclude-app"] == names
 
 
-@posix
-def test_the_websites_are_passed_with_the_apps_for_the_screen_and_for_one_app(bridge, tmp_path):
-    client, seen = argv_client(tmp_path)
-    for request in (bound("", identity=""), bound("msedge")):
-        w = bridge.start(client=client, exclude_apps=["keepass"], exclude_sites=["bank.example", "bücher.example"], **request)
-        assert w.finish() == 0, w.events
-        argv = json.loads(seen.read_text())
-        assert [argv[i + 1] for i, a in enumerate(argv) if a == "--exclude-site"] == ["bank.example", "bücher.example"]
-
-
-@pytest.mark.parametrize("value", [
-    "bank.example", [1], [""], ["bank"], ["Bank.example"], ["www.bank.example"], ["bank.example/login"],
-    ["https://bank.example"], ["bank..example"], [".example"], ["bank.example."], ["-a.example"], ["a b.example"],
-    ["a_b.example"], ["bank.example\n"], ["bank.example", "bank.example"], ["a" * 250 + ".com"],
-])
-def test_a_malformed_list_of_websites_is_refused(bridge, value):
-    w = bridge.start(exclude_sites=value, **bound("notepad"))
-    assert w.finish() == 1
-    assert w.kinds() == ["error"], value
-
-
 @pytest.mark.parametrize("app", ["KeePass", "keepass.exe", " KEEPASS "])
 def test_a_hidden_app_is_never_the_shared_app(bridge, app):
     w = bridge.start(exclude_apps=["KeePass"], **bound(app))

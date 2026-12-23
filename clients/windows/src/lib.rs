@@ -39,7 +39,6 @@ pub mod keys;
 pub mod mask;
 pub mod open;
 pub mod reuse;
-pub mod sites;
 pub mod staging;
 pub mod uia;
 pub mod winlist;
@@ -93,18 +92,6 @@ pub fn disclosure(a: &Args) -> String {
 /// Windows backends (Windows only).
 pub fn main() -> i32 {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    if let [flag, path, page @ ..] = &args[..]
-        && flag == "--picture"
-    {
-        return match page {
-            [] => picture(path, 0),
-            [n] if n.parse::<u32>().is_ok_and(|n| n > 0) => picture(path, n.parse::<u32>().unwrap_or(1) - 1),
-            _ => {
-                eprintln!("--picture takes a file and a page number");
-                2
-            }
-        };
-    }
     // An empty task goes with a Live session, which needs none.
     if let Ok(task) = std::env::var("FREEFALL_PC_TASK")
         && !task.trim().is_empty()
@@ -130,32 +117,6 @@ pub fn main() -> i32 {
         run_real(&a, print)
     };
     runner::exit_code(result)
-}
-
-/// `--picture PATH [PAGE]`: one file as a JPEG on stdout (`win::picture`), of
-/// a PDF the page with that number, or the first. Exit code 3: it has no such
-/// page. Nothing else starts: no session, no capture, no network.
-#[cfg(windows)]
-fn picture(path: &str, page: u32) -> i32 {
-    use std::io::Write;
-    let made = match win::init().and_then(|()| win::picture::picture(path, page)) {
-        Ok(Some(jpeg)) => Ok(jpeg),
-        Ok(None) => return 3,
-        Err(e) => Err(e),
-    };
-    match made.and_then(|jpeg| std::io::stdout().write_all(&jpeg).map_err(|e| e.to_string())) {
-        Ok(()) => 0,
-        Err(e) => {
-            eprintln!("{e}");
-            1
-        }
-    }
-}
-
-#[cfg(not(windows))]
-fn picture(_path: &str, _page: u32) -> i32 {
-    eprintln!("Pictures of files are made on Windows only.");
-    2
 }
 
 /// A desk run: the session is bound to the browser at `endpoint`, which the
@@ -240,7 +201,6 @@ fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
         &a.exclude_apps,
         a.display.is_some(),
         a.ui_pid.unwrap_or(0),
-        &a.exclude_sites,
     )?;
     let scope = if a.mode == freefall_client_core::protocol::Mode::Background {
         target.ok_or("no_target_app")?.pid
