@@ -262,6 +262,10 @@ holding Allow once back until the text was read, which slows every long review. 
 **22 December 2026. What needs an answer.** Picked: one list in the style of Due this week, opened
 by asking. A row is the line of the mail list itself; what could not be read stands above. Rejected:
 the model's own words for a row, which cannot be checked, and an answer button. Not seen on a real mailbox yet.
+**23 December 2026. Naming files.** Picked: two steps in one window. The person first chooses which files a
+model may see, with only the meaningless names chosen for them, and then sees every new name above the old
+one before anything changes. The model gives a date, a sender and a few words, and the app makes the name.
+Rejected: renaming at once, and sending the whole file. Not seen on a real PC yet.
 
 **23 December 2026. Sorting files.** Picked: the app moves the files itself, after a window that lists each one
 under the folder it would go into, with one Undo. Rejected: letting the model drag them in Explorer, which is slow,
