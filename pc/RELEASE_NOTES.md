@@ -44,7 +44,7 @@ You can name apps and websites it never sees. **What was sent** shows the pictur
 
 ## Longer jobs, quicker clicks
 
-A typed task now runs for the whole time you chose. It used to stop after ten requests to the AI service, often in the first minute. It also keeps all its notes, so it can read a list in one window and type it in another. When it gets nowhere, it stops by itself. A long task can cost more than before, so set a limit in Settings if you pay per use.
+A task now runs for the whole time you chose, typed or asked for in Live. It used to stop after ten requests to the AI service, often in the first minute. It also keeps all its notes, so it can read a list in one window and type it in another. When it gets nowhere, it stops by itself. A long task can cost more than before, so set a limit in Settings if you pay per use.
 
 Ask Live to “click each new button as it appears” and it notices them sooner. In our test on a simulated screen, the time from the change to the click in one app went from 1.0 to 0.3 seconds.
 
