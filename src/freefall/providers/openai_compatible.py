@@ -62,7 +62,6 @@ def build_payload(model: str, messages: list[Message], images: Sequence[Frame], 
 class OpenAICompatibleProvider:
     supports_images = True
     supports_audio_in = False
-    hand_back_limits = False
     vendor = "openai-compatible"
 
     def __init__(
@@ -121,7 +120,6 @@ class OpenAICompatibleProvider:
             payload=self.payload(messages, images, max_tokens),
             timing=self.timing,
             base_url=self.base_url,
-            hand_back_limits=self.hand_back_limits,
         ):
             if "error" in ev:
                 err = ev["error"]

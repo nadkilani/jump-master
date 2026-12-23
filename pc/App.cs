@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -614,17 +613,13 @@ partial class Desktop {
     }
     // The shared app in words ("Notepad"): the name the app gives itself, else its process
     // name. Never the process number. The first entry is the list's own words ("Whole desktop").
-    readonly ConcurrentDictionary<string,string> appTitles=new ConcurrentDictionary<string,string>();
+    readonly Dictionary<string,string> appTitles=new Dictionary<string,string>();
     string AppTitle(int index){
         if(index<0 || index>=Scope.Items.Count || index>=identities.Count)return "";
         string item=Scope.Items[index].ToString();
-        return index==0?item:AppTitle(item,identities[index]);
-    }
-    // Any thread (features/FindApp.cs asks for many at once).
-    string AppTitle(string item,string id){
         int cut=item.IndexOf("   ·   ",StringComparison.Ordinal);
-        if(cut<0)return item;
-        string title;
+        if(index==0 || cut<0)return item;
+        string id=identities[index], title;
         if(appTitles.TryGetValue(id,out title))return title;
         title=item.Substring(0,cut);
         int pid;

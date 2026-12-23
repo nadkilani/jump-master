@@ -475,11 +475,8 @@ partial class Desktop {
         Scope.SelectedIndex=identities.IndexOf(identity);
         UpdateFloat();
         AddWatchChoice(menu,identity);
-        var labels=ScopeLabels();
         foreach(int i in Enumerable.Range(0,identities.Count)){
-            string entry=Scope.Items[i].ToString().Replace("   ·   "," · ");
-            var item=new MenuItem{Header=labels[i],IsChecked=i==Scope.SelectedIndex};
-            if(entry!=labels[i])item.ToolTip=entry;   // the program name and number
+            var item=new MenuItem{Header=Scope.Items[i].ToString().Replace("   ·   "," · "),IsChecked=i==Scope.SelectedIndex};
             item.Click+=delegate{Scope.SelectedIndex=i;UpdateFloat();};menu.Items.Add(item);
         }
         menu.PlacementTarget=at;menu.IsOpen=true;
