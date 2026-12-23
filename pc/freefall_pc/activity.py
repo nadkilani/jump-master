@@ -164,12 +164,12 @@ class Activity:
                 self.stale = max(self.frames, default=0) + 1
         if event.get("type") == "media.frame.meta":
             self.frames[data["seq"]] = data
-            # A 45 s review can outlive the client's normal 64-frame history.
+            # A review of up to 10 minutes can outlive the client's normal 64-frame history.
             # Preserve just geometry (no image, app name or control table).
             if self.ctx.request.get("avoid_toolbar"):
                 self.pointer_maps[data["seq"]] = {k: data.get(k) for k in
                                                    ("width", "height", "region", "display", "scale")}
-                if len(self.pointer_maps) > 2048:
+                if len(self.pointer_maps) > 8192:
                     del self.pointer_maps[next(iter(self.pointer_maps))]
             if len(self.frames) > 16:
                 del self.frames[next(iter(self.frames))]

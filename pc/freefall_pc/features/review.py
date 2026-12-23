@@ -9,8 +9,11 @@ event with the step, up to five visible non-secret fields by name with their
 values, what of them is missing (review_text), and the
 screen region (none when the app is minimized, off screen or on another
 display: the UI then shows the review by its own window) and the destination
-when the step or a visible field names one, and waits up to 45 s for the
-answer. Only the UI's own stdin pipe can answer: a control line `{"op": "review", "id": <challenge>,
+when the step or a visible field names one, and waits for the answer: 10
+minutes when the client can tell that the screen is still the same one (below),
+so that the person can be away for a moment, else 45 s: the whole screen, Live,
+and an app that shows no controls or more than its table holds. The task's time
+limit stands still meanwhile. Only the UI's own stdin pipe can answer: a control line `{"op": "review", "id": <challenge>,
 "approve": true|false}`. A challenge is a fresh random token, used once;
 unknown, repeated and late answers are ignored, and no answer is a decline.
 `dismiss` tells the UI to close the window.
@@ -34,8 +37,10 @@ import secrets
 import unicodedata
 
 from freefall_pc import events, hooks
+from freefall_pc.features import time_limit, usage
 
-ANSWER_S = 45   # the UI says "declined in 45 seconds" (pc/Session.cs ReviewSeconds)
+ANSWER_S = 600        # with a shared app; the UI says how long, from the event's `seconds`
+ANSWER_UNSEEN_S = 45  # when nothing can check the screen again after the answer, and in Live, where the person is there
 FRESH_S = 4     # wait for a table of the screen as it is now
 FRESH_WHOLE_S = 1  # the same on a display or the whole desktop, where a table may never come
 
@@ -58,6 +63,18 @@ def reply(packet):
         future.set_result(packet.get("approve") is True)
 
 
+def answer_s(req, seen=True):
+    """How long a step waits. `seen`: the screen it is reviewed on gave a whole table, which the client compares with
+    the one before the step runs. Without one, nothing would notice that the screen is another one by then."""
+    checked = seen and (req.get("app") or isinstance(req.get("desk"), dict)) and not isinstance(req.get("live"), dict)
+    return ANSWER_S if checked else ANSWER_UNSEEN_S
+
+
+@hooks.on_config
+def patience(cfg, req):
+    cfg.confirm_wait_s = max(cfg.confirm_wait_s, answer_s(req) + 15)   # the brain waits longer than the review
+
+
 @hooks.on_op("review")
 def answer(ctx, msg):
     reply(msg)
@@ -76,12 +93,15 @@ def decline_all():
             future.set_result(False)
 
 
-async def ask(ctx, summary, region, where=None):
+async def ask(ctx, summary, region, where=None, wait=None):
     token = secrets.token_hex(24)
     future = _pending[token] = asyncio.get_running_loop().create_future()
-    ctx.emit("review", summary, id=token, region=region, destination=where)
+    # Never longer than the usage limit in minutes lets the task run: it ends the task, waiting or not.
+    wait = min(wait or ANSWER_UNSEEN_S, max(1, int(min(ANSWER_S, usage.seconds_left(ctx)))))
+    ctx.emit("review", summary, id=token, region=region, destination=where, seconds=wait)
     try:
-        return await asyncio.wait_for(future, ANSWER_S)
+        with time_limit.waiting(ctx):
+            return await asyncio.wait_for(future, wait)
     except asyncio.TimeoutError:
         return False
     finally:
@@ -366,7 +386,7 @@ async def review(ctx, event):
             summary = desk_text(data["summary"], elements, missing, where) \
                 if isinstance(ctx.request.get("desk"), dict) else whole
             if max(len(whole), len(data["summary"])) <= 4000 and data.get("cmd_id"):
-                approved = await ask(ctx, summary, region, where)
+                approved = await ask(ctx, summary, region, where, answer_s(ctx.request, bool(elements) and not s["partial"]))
                 if approved:
                     # None: comes back alone with this id, sent without reviewed_seq.
                     s["reviewed"][data["cmd_id"]] = seq if bound else None

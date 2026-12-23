@@ -11,7 +11,7 @@ partial class Desktop {
         Ui.Role(PauseTask,Ui.RoleSecondary);
         On("completed",e=>{completed=(e.Text+"\n"+completed);completed=completed.Substring(0,Math.Min(750,completed.Length));});
         On("paused",e=>{if(liveOn)return;paused=true;StopWorker();});   // Live goes on; Mute and Stop are its controls
-        On("review",e=>ReviewAction(runScope,e.Text,(string)e.Data["id"],(System.Collections.IList)e.Data["region"],ReviewDestination(e.Data)));
+        On("review",e=>ReviewAction(runScope,e.Text,(string)e.Data["id"],(System.Collections.IList)e.Data["region"],ReviewDestination(e.Data),seconds:(int)(UsageInt(e.Data,"seconds")??ReviewSeconds)));
         On("dismiss",e=>{if(challenge==(string)e.Data["id"])DismissReview();});
         PauseTask.Click+=delegate{PauseOrResume();};
     }
@@ -65,7 +65,7 @@ partial class Desktop {
     }
     Window actionReview;
     string challenge;
-    // The worker declines a review nobody answers after this long (freefall_pc/features/review.py, ANSWER_S).
+    // The worker declines a review nobody answers after the event's `seconds`; this is the shortest (freefall_pc/features/review.py).
     const int ReviewSeconds=45;
     // The review's heading: the step (the first line of what the worker sent) as a question,
     // "Send draft?". What follows that line (the visible fields) stays under the heading.
@@ -88,9 +88,9 @@ partial class Desktop {
         // One control line on the worker's own stdin pipe: {"op":"review","id":...,"approve":...}.
         if(!Send("review",new Dictionary<string,object>{{"id",id},{"approve",allow}}))Stop();
     }
-    void ReviewAction(string scope,string description,string id,System.Collections.IList region,string destination=null){
+    void ReviewAction(string scope,string description,string id,System.Collections.IList region,string destination=null,int seconds=ReviewSeconds){
         if(actionReview!=null){Stop();return;}
-        Silence();ClearMark();reviewing=true;challenge=id;
+        Silence();ClearMark();reviewing=true;challenge=id;timeClock.Start();   // with no time limit too: a closed app ends the wait
         // In Drive and Live the review never takes focus from the app being driven (features/Live.cs):
         // it shows without activating, and a click on it does not activate it, so after the
         // decision the keys still go to that app.
@@ -123,7 +123,7 @@ partial class Desktop {
         var what=Ui.Text(details,Theme.Say,Token.Ink);what.TextWrapping=TextWrapping.Wrap;what.TextTrimming=TextTrimming.None;
         stack.Children.Add(new ScrollViewer{MaxHeight=Theme.ReviewMax,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=what,Margin=Theme.Above,
             Visibility=Show(details.Length>0)});
-        var note=Ui.Text("Check the destination and contents in the app. If you do nothing, this is declined in "+ReviewSeconds+" seconds.",Theme.Body,Token.InkSoft);
+        var note=Ui.Text("Check the destination and contents in the app"+(seconds>ReviewSeconds?", again if you were away":"")+". If you do nothing, this is declined in "+DeskRules.Wait(seconds)+".",Theme.Body,Token.InkSoft);
         note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=Theme.Above;
         stack.Children.Add(note);
         var why=Ui.Note("");why.Visibility=Visibility.Collapsed;stack.Children.Add(why);

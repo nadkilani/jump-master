@@ -238,11 +238,11 @@ class WireGate(SafetyGate):
         approved = await s.request(
             key,
             "confirm.request",
-            60,
+            s.cfg.confirm_wait_s,
             confirm_id=key,
             cmd_id=s.cmd_id,
             summary=what + (" (held: " + ", ".join(sorted(self.held)) + ")" if self.held else ""),
-            countdown_s=60,
+            countdown_s=s.cfg.confirm_wait_s,
         )
         await s.label("Working")
         return approved is True

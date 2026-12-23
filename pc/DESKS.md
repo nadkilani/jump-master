@@ -123,7 +123,7 @@ boxes for you to read and change. No desk starts from a plan by itself.
 - A desk whose browser closes says so by its name and what to do: "Hooli's browser closed.
   Run it again."
 - A step that sends, deletes, pays or types into a password field asks first in the desk's
-  tile and waits 45 seconds. No answer is a no. The row then says what kind of step was not done,
+  tile and waits up to 10 minutes. No answer is a no. The row then says what kind of step was not done,
   never what it would have typed, and whether you allowed one before it that running again may repeat.
   **Allow once** can be pressed a second after the question appears or its button moves, so a second
   press meant for one desk does not allow another's step.
@@ -258,7 +258,7 @@ model is missing. The companion does not offer it.
 - **Answers in the wrong form.** An answer that is not in the form you asked for lands whole
   in the Notes column.
 - **A step that asks you first.** A desk asks before a step the safety review counts as
-  risky, as any task does, and stops when nobody answers within 45 seconds. With a real
+  risky, as any task does, and stops when nobody answers within 10 minutes. With a real
   model this ended desks on harmless controls whose names hold a word the review looks
   for: a pricing page's "Pay monthly" switch, a link named "blog post". Answer on the
   desk's tile, or run the desk again.

@@ -60,6 +60,7 @@ static class Program {
         // A desk that waits for the person says for what, and one that nobody answered says what was not done.
         Expect(DeskRules.InRow(DeskRules.Ok).StartsWith("Waits for your OK. ") && DeskRules.InRow(DeskRules.Answer).StartsWith("Waits for your answer. "),"a row that waits");
         Expect(DeskRules.Calls("Acme",DeskRules.Ok,0)=="Acme waits for your OK." && DeskRules.Calls("Acme",DeskRules.Ok,2)=="Acme and 2 more wait for you.","the line over the table");
+        Expect(DeskRules.Wait(600)=="10 minutes" && DeskRules.Wait(45)=="45 seconds","how long a question waits");
         Expect(DeskRules.NobodyAnswered("pressing Buy",45)=="Nobody answered in 45 seconds, so this step was not done: pressing Buy. Run it again." &&
             DeskRules.NobodyAnswered("",45)=="Nobody answered in 45 seconds, so this step was not done. Run it again.","a step nobody answered for");
         // Every end after a step the person allowed says that running the desk again may repeat it, before it says to.

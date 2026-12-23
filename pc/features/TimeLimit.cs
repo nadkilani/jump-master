@@ -118,9 +118,10 @@ partial class Desktop {
         }
     }
     void TimeTick(){
-        if(!Busy){timeClock.Stop();return;}
+        if(!Busy || (!timeShown && !reviewing)){timeClock.Stop();return;}   // with no time limit it runs only while a step waits for an OK
         // A closed or replaced app ends the task at once, however much time is left.
         if(!TargetStillThere()){Add("Issue","The app closed, so the task stopped.");Stop();return;}
+        if(reviewing)timeEnds+=timeClock.Interval;   // the time stands still while a step waits for an OK; the worker says the exact figure after it
         if(timeCard!=null){timeFigure.Text=TaskClock((timeEnds-DateTime.UtcNow).TotalSeconds);}
         if(timeBarCard!=null){timeBarFigure.Text=timeFigure.Text;}
     }

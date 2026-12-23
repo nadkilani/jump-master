@@ -107,7 +107,7 @@ If a task is missing a detail, such as what an email should say, Jump Master ask
 
 ## Time limit
 
-A task runs for up to 2 minutes unless you choose 5, 10, 15 or 30 in Settings, **Time limit per task**. A longer limit means more screenshots sent to the model, and the review before the task says how long it may run. While a task runs, the home screen and companion show the time left. 30 seconds before the end they offer **Add 2 minutes** (your limit). At the end, the next step waits 20 seconds for it; then the task stops between steps, with no half-typed text or held keys, and lists the steps that ran. No task runs past 30 minutes in all. Stop, Esc twice, locking the PC or closing the shared app still end a task at once.
+A task runs for up to 2 minutes unless you choose 5, 10, 15 or 30 in Settings, **Time limit per task**. A longer limit means more screenshots sent to the model, and the review before the task says how long it may run. While a task runs, the home screen and companion show the time left. 30 seconds before the end they offer **Add 2 minutes** (your limit). At the end, the next step waits 20 seconds for it; then the task stops between steps, with no half-typed text or held keys, and lists the steps that ran. No task runs past 30 minutes in all. Waiting for you to answer a review takes nothing from this time. Stop, Esc twice, locking the PC or closing the shared app still end a task at once.
 
 ## Routines
 
@@ -353,7 +353,7 @@ When you ask a task to take information from one app to another ("take the dates
 | An app is missing from the app list | Windows Terminal and Store apps drawn in a shared frame (Calculator, Settings) cannot be chosen | Use **Whole desktop** with Drive |
 | Ctrl + Space does not open the companion | Another program owns that shortcut | The tray menu shows the shortcut in use. Choose another in Settings, **Shortcut to open the companion** |
 | Offline speech (Parakeet v3) is unavailable | The Microsoft Visual C++ Redistributable (x64) is missing; Settings says so | Install the x64 Visual C++ Redistributable, then open Settings again |
-| A reviewed step fails with `stale_target` | The layout, a form value or the process changed after the review | Run the task again on the current screen. A review also expires after 45 seconds |
+| A reviewed step fails with `stale_target` | The layout, a form value or the process changed after the review | Run the task again on the current screen. A review also expires after 10 minutes, or after 45 seconds where a change could not be noticed |
 | Ollama or LM Studio does not answer | The server is not running or the model is still loading | Run **Check setup** in Settings. Jump Master uses port 11434 for Ollama and 1234 for LM Studio |
 
 ## Developer rebuild
