@@ -72,6 +72,7 @@ Add a row when you add an op or a kind.
 | UI to worker | `marks` | `event` cleared/dismissed, `ids` | The person removed marks; told to the brain as a `draw.event` | marks |
 | worker to UI | `frames_held` | `text` | The client holds frames (a password field it cannot place, the shared app split across displays): a plain sentence; `text` empty once frames flow again | frame_mask (issue 17) |
 | worker to UI | `usage` | `call` (unique per request), `phase` start/end, `images`; at end `input_tokens`, `output_tokens` (null when the service did not report them), `complete`; `checks_uncounted` | One model request of the task, counts only. The UI counts each `call` once | usage (issue 15) |
+| worker to UI | `key_limit` | `text`, `limit` minute/day/credit/unknown, `seconds` | A desk's model service refused for a limit of the key. `seconds`: the desk waits and goes on by itself then (at the next `usage`). `seconds` null: the limit is used up for today or there is no credit, and the desk ends (`error` follows) | desk |
 | worker to UI | `usage_limit` | `text`, `limit` requests/time | The usage limit was reached: the next model request was refused, queued steps are dropped, the task stops (`stopped` follows) | usage (issue 15) |
 | worker to UI | `video_start` | `start` | A video search read the player: where the video was before it moved it | video_search (issue 16) |
 | worker to UI | `video_moment` | `text`, `found`, `at` (seconds or null), `start`, `reason` | The search result: the video is paused at `at`, or back at `start` | video_search (issue 16) |

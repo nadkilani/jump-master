@@ -262,6 +262,21 @@ model is missing. The companion does not offer it.
   model this ended desks on harmless controls whose names hold a word the review looks
   for: a pricing page's "Pay monthly" switch, a link named "blog post". Answer on the
   desk's tile, or run the desk again.
+- **The key's own limit.** Desks share one key, and a free Gemini key allows only a few
+  requests a minute. A desk refused for the minute's limit waits for as long as the service
+  asks, plus a few seconds at random so that the desks do not come back together. Its tile
+  and its row say so: "Google Gemini allows this key only a few requests a minute. Goes on in
+  31 s." When the service names no time the desk waits about 2, 30, 35, 60 and 60 seconds.
+  When it names a short one that does not help, the waits grow (at least 2, 4, 8, 16 and 32
+  seconds). A desk refused six times in a row ends, so a limit that stays costs six requests.
+  A request that is larger than the key allows ends the desk at once. A wait uses the desk's
+  time, not its turns, and a desk that would run out of time in one ends. After a wait the
+  desk looks at its page again before it asks. A limit for the day, or no credit, is not
+  waited for: the desk ends and says which, and desks still waiting to start on that key do
+  not start. Measured on Linux against a stand-in that allows 10 requests a minute: 5 desks
+  of 6 requests each all finished in 2 minutes 9 seconds, with 8 requests refused. Before,
+  all 5 ended within 6 seconds. Fewer desks at once wait less. A refused request counts
+  toward the usage limit, as every request does.
 - **Usage limit.** With a usage limit and several desks, each desk can send one request past
   the limit before it is stopped. The request is cut off as it starts.
 
