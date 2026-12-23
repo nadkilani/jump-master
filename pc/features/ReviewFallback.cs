@@ -15,7 +15,7 @@ using System.Windows.Media;
 // primary screen and not minimized. Otherwise (no region, minimized, off screen,
 // another display) beside Jump Master's own window: the companion when it is open, else
 // the main window, else the middle of the primary screen, with one line saying why.
-// The window, its single-use token, its 45 s expiry and the recheck before the step
+// The window, its single-use token, its expiry and the recheck before the step
 // runs are the same either way. It is always on top, so an app covering the shared
 // one never hides it. The destination (recipient, address or path) is its own line
 // when the worker could tell it; secret field values never reach the UI.

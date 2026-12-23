@@ -616,7 +616,7 @@ partial class Desktop {
             "It does not receive your screen or anything from your other apps."+
             "\n\nA desk is a browser of its own on this PC, in your Windows account, signed out. It forgets everything when it closes. "+
             "It is not a separate computer: the pages a desk opens run on this PC."+
-            "\n\nA desk clicks and types on its pages without asking. A step that sends, deletes, pays or types into a password field asks first in the desk's row and waits 45 seconds for you. "+
+            "\n\nA desk clicks and types on its pages without asking. A step that sends, deletes, pays or types into a password field asks first in the desk's row and waits up to 10 minutes for you. "+
             "A desk cannot download files or open your apps or folders."+
             "\n\nUse may cost money"+(count>1?": "+count+" desks make about "+count+" times the model requests of 1.":".");
         string spec=CheckerSpec(cfg);
@@ -1017,7 +1017,7 @@ partial class Desktop {
                 if(DeskRules.StepFault(text)){if(d.StepFault=="")d.StepFault=text;break;}
                 // A step that was not done after its question: nobody answered, or the person declined it.
                 // What the task says after that is only its end.
-                if(d.Missed!=null){if(text==DeskRules.NotRun)d.Problem=DeskRules.NobodyAnswered(d.Missed,ReviewSeconds);if(d.Problem!="")break;}
+                if(d.Missed!=null){if(text==DeskRules.NotRun)d.Problem=DeskRules.NobodyAnswered(d.Missed,d.ReviewWait);if(d.Problem!="")break;}
                 d.Problem=DeskRules.Plain(text);break;
             case "done": d.Finished=true;break;
             case "task_report":
@@ -1027,7 +1027,7 @@ partial class Desktop {
                 break;
             case "stopped": d.Halted=true;break;
             case "review": d.ReviewId=DeskWord(data,"id");d.ReviewText=DeskRules.Review(text,DeskWord(data,"destination"));d.ReviewMismatch=ReviewMismatch(data);if(d.ReviewId!=null)DeskAlert();break;
-            case "dismiss": if(DeskWord(data,"id")==d.ReviewId)d.ReviewId=null;break;
+            case "dismiss": if(d.ReviewId!=null && DeskWord(data,"id")==d.ReviewId)DeskReviewed(d);break;
             case "question":
                 if(DeskPerson.Said(text)){DeskCall(d,false,false);break;}
                 d.QuestionId=DeskWord(data,"id");d.QuestionText=DeskShort(text,600);if(d.QuestionId!=null)DeskAlert();break;
@@ -1051,7 +1051,7 @@ partial class Desktop {
             case "usage_limit": d.Problem="Stopped at your usage limit.";break;
             default: return;
         }
-        if(kind=="review")DeskAsks(d,text);else if(kind=="question")d.Called=false;
+        if(kind=="review")DeskAsks(d,text,(int)(UsageInt(data,"seconds")??ReviewSeconds));else if(kind=="question")d.Called=false;
         DeskShow(d);
         // Its row and the line over the table say that it waits, and that it no longer does.
         if(kind=="review" || kind=="dismiss" || kind=="question" || kind=="question_end" || kind=="key_limit")DesksShow();
@@ -1091,7 +1091,7 @@ partial class Desktop {
     void DeskDecide(Desk d,bool allow){
         string id=d.ReviewId;
         if(allow && !DeskMayAllow(d))return;
-        d.ReviewId=null;
+        if(id!=null)DeskReviewed(d);
         if(id!=null && DeskSend(d,"review",new Dictionary<string,object>{{"id",id},{"approve",allow}}) && allow)d.Allowed++;
         DeskShow(d);DesksShow();
     }
@@ -2059,15 +2059,15 @@ partial class Desktop {
             DesksCall();
             DeskExpect(deskDoing.Text==DeskShort(deskTask.Text,300) && deskWindow.TaskbarItemInfo.ProgressState==System.Windows.Shell.TaskbarItemProgressState.None,"the window calls with nobody waiting: "+deskDoing.Text);
             // Nobody answers in time: the row says that the step was not done, whatever the task says after it.
-            DeskEvent(waiting,new Dictionary<string,object>{{"kind","review"},{"id","r2"},{"text","type #3 \"hunter2\" (field \"password\")\n\nVisible fields\nx"},{"mismatch",true}});
+            DeskEvent(waiting,new Dictionary<string,object>{{"kind","review"},{"id","r2"},{"seconds",600},{"text","type #3 \"hunter2\" (field \"password\")\n\nVisible fields\nx"},{"mismatch",true}});
             DeskExpect(waiting.Ask.Text.StartsWith("The screen may not match what you asked for.\n\nAsks first: type #3"),"what may not match the request is not first on the tile: "+waiting.Ask.Text);
             waiting.Allowed=1;
             DeskExpect(!waiting.Allow.IsEnabled,"Allow once is on as the question appears");
-            waiting.ReviewSince=DateTime.UtcNow.AddSeconds(-ReviewSeconds);
+            waiting.ReviewSince=DateTime.UtcNow.AddSeconds(-600);
             DeskEvent(waiting,new Dictionary<string,object>{{"kind","dismiss"},{"id","r2"}});
             DeskEvent(waiting,new Dictionary<string,object>{{"kind","error"},{"text",DeskRules.NotRun}});
             DeskEvent(waiting,new Dictionary<string,object>{{"kind","error"},{"text","click was not confirmed (timed out or declined)"}});
-            DeskExpect(waiting.Problem=="Nobody answered in 45 seconds, so this step was not done: typing into password. Run it again.","a step nobody answered for ended as: "+waiting.Problem);
+            DeskExpect(waiting.Problem=="Nobody answered in 10 minutes, so this step was not done: typing into password. Run it again.","a step nobody answered for ended as: "+waiting.Problem);
             DeskEnd(waiting,DeskFailed,null);
             DeskExpect(waiting.Problem.EndsWith("typing into password. You allowed 1 step before that. Running it again may repeat it."),"an end does not say what running the desk again may repeat: "+waiting.Problem);
             DeskExpect(!DeskRules.Tabbed(DeskTable()).Contains("hunter2") && DeskRules.Tabbed(DeskTable()).Contains("typing into password"),"the table holds what a step would have typed");
