@@ -254,11 +254,12 @@ partial class Desktop {
             }finally{Theme.Use(palette);}
 
             // With nothing left due in the seven days, the next deadline after them is named under the list.
+            var later=new DateTime(2027,3,2);
             if(list.Contains("Next due"))throw new Exception("The list names a later deadline while something is due: "+list);
             dueFetch=delegate{return Task.FromResult("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:event-assignment-9\nDTSTART;VALUE=DATE:20270302\nSUMMARY:Essay [ENG 210]\nEND:VEVENT\nEND:VCALENDAR\n");};
             press(dueAgain);await readEnds();
             list=onList();
-            if(!list.Contains("Nothing on the calendar for these 7 days.") || !list.Contains("Next due: Essay, Tuesday, "+new DateTime(2027,3,2).ToString("M")))throw new Exception("The list does not name the next deadline: "+list);
+            if(!list.Contains("Nothing on the calendar for these 7 days.") || !list.Contains("Next due: Essay, "+later.ToString("dddd",CultureInfo.InvariantCulture)+", "+later.ToString("M")))throw new Exception("The list does not name the next deadline: "+list);
             dueFetch=delegate(string from){asked.Add(from);return Task.FromResult(feed);};
             press(dueAgain);await readEnds();
             // A read that fails keeps the list and says how old it is.
