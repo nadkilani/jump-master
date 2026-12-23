@@ -1044,7 +1044,7 @@ partial class Desktop {
                 break;
             case "stopped": d.Halted=true;break;
             case "review": d.ReviewId=DeskWord(data,"id");d.ReviewText=DeskRules.Review(text,DeskWord(data,"destination"));d.ReviewMismatch=ReviewMismatch(data);if(d.ReviewId!=null)DeskAlert();break;
-            case "dismiss": if(DeskWord(data,"id")==d.ReviewId)d.ReviewId=null;break;
+            case "dismiss": if(d.ReviewId!=null && DeskWord(data,"id")==d.ReviewId)DeskReviewed(d);break;
             case "question":
                 if(DeskPerson.Said(text)){DeskCall(d,false,false);break;}
                 d.QuestionId=DeskWord(data,"id");d.QuestionText=DeskShort(text,600);if(d.QuestionId!=null)DeskAlert();break;
@@ -1108,7 +1108,7 @@ partial class Desktop {
     void DeskDecide(Desk d,bool allow){
         string id=d.ReviewId;
         if(allow && !DeskMayAllow(d))return;
-        d.ReviewId=null;
+        if(id!=null)DeskReviewed(d);
         if(id!=null && DeskSend(d,"review",new Dictionary<string,object>{{"id",id},{"approve",allow}}) && allow)d.Allowed++;
         DeskShow(d);DesksShow();
     }

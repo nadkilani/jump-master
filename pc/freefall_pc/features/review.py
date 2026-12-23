@@ -10,9 +10,10 @@ values, what of them is missing (review_text), and the
 screen region (none when the app is minimized, off screen or on another
 display: the UI then shows the review by its own window) and the destination
 when the step or a visible field names one, and waits for the answer: 10
-minutes when the client reads the screen again before the step (below), so that
-the person can be away for a moment, else 45 s. The task's time limit stands
-still meanwhile. Before it is sent, the task's own model is asked whether that screen
+minutes when the client can tell that the screen is still the same one (below),
+so that the person can be away for a moment, else 45 s: the whole screen, Live,
+and an app that shows no controls or more than its table holds. The task's time
+limit stands still meanwhile. Before it is sent, the task's own model is asked whether that screen
 matches the request (match_check.py), for at most CHECK_S: a no is the event's
 `mismatch` (true), for which the UI shows a line of its own first. It changes
 nothing else.
@@ -40,7 +41,7 @@ import secrets
 import unicodedata
 
 from freefall_pc import events, hooks, match_check
-from freefall_pc.features import time_limit
+from freefall_pc.features import time_limit, usage
 
 ANSWER_S = 600        # with a shared app; the UI says how long, from the event's `seconds`
 ANSWER_UNSEEN_S = 45  # when nothing can check the screen again after the answer, and in Live, where the person is there
@@ -68,9 +69,11 @@ def reply(packet):
         future.set_result(packet.get("approve") is True)
 
 
-def answer_s(req):
-    checked = req.get("app") or isinstance(req.get("desk"), dict)
-    return ANSWER_S if checked and not isinstance(req.get("live"), dict) else ANSWER_UNSEEN_S
+def answer_s(req, seen=True):
+    """How long a step waits. `seen`: the screen it is reviewed on gave a whole table, which the client compares with
+    the one before the step runs. Without one, nothing would notice that the screen is another one by then."""
+    checked = seen and (req.get("app") or isinstance(req.get("desk"), dict)) and not isinstance(req.get("live"), dict)
+    return ANSWER_S if checked else ANSWER_UNSEEN_S
 
 
 @hooks.on_config
@@ -96,7 +99,7 @@ def decline_all():
             future.set_result(False)
 
 
-async def ask(ctx, summary, region, where=None, check=None):
+async def ask(ctx, summary, region, where=None, wait=None, check=None):
     """`check`: a coroutine that says whether the screen may not match the request (_mismatch). It is waited for at most
     CHECK_S, and a stop ends that wait like the one for the answer."""
     token = secrets.token_hex(24)
@@ -116,7 +119,8 @@ async def ask(ctx, summary, region, where=None, check=None):
                 events.log("match check: no answer in time")
         asked = True
         _unseen.discard(token)
-        wait = answer_s(ctx.request)
+        # Never longer than the usage limit in minutes lets the task run: it ends the task, waiting or not.
+        wait = min(wait or ANSWER_UNSEEN_S, max(1, int(min(ANSWER_S, usage.seconds_left(ctx)))))
         ctx.emit("review", summary, id=token, region=region, destination=where, mismatch=mismatch, seconds=wait)
         with time_limit.waiting(ctx):
             return await asyncio.wait_for(future, wait)
@@ -435,7 +439,8 @@ async def review(ctx, event):
             summary = desk_text(data["summary"], elements, missing, where) \
                 if isinstance(ctx.request.get("desk"), dict) else whole
             if max(len(whole), len(data["summary"])) <= 4000 and data.get("cmd_id"):
-                approved = await ask(ctx, summary, region, where, _mismatch(ctx, session, data["summary"], seen))
+                approved = await ask(ctx, summary, region, where, answer_s(ctx.request, bool(elements) and not s["partial"]),
+                                     _mismatch(ctx, session, data["summary"], seen))
                 if approved:
                     # None: comes back alone with this id, sent without reviewed_seq.
                     s["reviewed"][data["cmd_id"]] = seq if bound else None

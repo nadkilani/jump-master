@@ -92,7 +92,7 @@ partial class Desktop {
     }
     void ReviewAction(string scope,string description,string id,System.Collections.IList region,string destination=null,string mismatch=null,int seconds=ReviewSeconds){
         if(actionReview!=null){Stop();return;}
-        Silence();ClearMark();reviewing=true;challenge=id;
+        Silence();ClearMark();reviewing=true;challenge=id;timeClock.Start();   // with no time limit too: a closed app ends the wait
         // In Drive and Live the review never takes focus from the app being driven (features/Live.cs):
         // it shows without activating, and a click on it does not activate it, so after the
         // decision the keys still go to that app.
@@ -154,6 +154,7 @@ partial class Desktop {
             body.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice,e.Timestamp,e.Delta){RoutedEvent=UIElement.MouseWheelEvent});
         };
         var note=Ui.Text("Check the destination and contents in the app. If you do nothing, this is declined in "+DeskRules.Wait(seconds)+"."+
+            (seconds>ReviewSeconds?" If you were away, look at the app again first. The step is not done when a control or a field in it has changed.":"")+
             (lentTo!=null && !takesFocus?" Answer with the mouse: the keyboard stays with the app.":""),Theme.Body,Token.InkSoft);
         note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=Theme.Above;
         stack.Children.Add(note);

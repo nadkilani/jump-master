@@ -174,8 +174,8 @@ def test_waiting_for_the_persons_ok_takes_nothing_from_the_time(monkeypatch):
     clock = [100.0]
     monkeypatch.setattr(time_limit, "now", lambda: clock[0])
     ctx = TaskContext({"time_limit": 60}, None)
-    said, stopped = [], []
-    monkeypatch.setattr(ctx, "emit", lambda kind, text="", **data: said.append((data["state"], data["seconds"])))
+    said, words, stopped = [], [], []
+    monkeypatch.setattr(ctx, "emit", lambda kind, text="", **data: (said.append((data["state"], data["seconds"])), words.append(text)))
     monkeypatch.setattr(ctx, "stop", lambda: stopped.append(True))
 
     async def go():
@@ -186,10 +186,12 @@ def test_waiting_for_the_persons_ok_takes_nothing_from_the_time(monkeypatch):
             clock[0] += 500   # the person was away
             await asyncio.sleep(0.25)
             assert said == [("running", 60)] and not stopped
-        assert said[-1] == ("running", 40)
+            await time_limit.extend(ctx, {})   # "Add 1 minute" while it waits
+            assert said[-1] == ("running", 100)
+        assert said[-1] == ("running", 100)
         # From here the time counts again.
-        clock[0] += 70
+        clock[0] += 130
         await asyncio.sleep(1.2)
-        assert stopped
+        assert stopped and words[-1].startswith("Time limit reached after 2 minutes")
         ctx.state["time_limit"]["watch"].cancel()
     asyncio.run(go())

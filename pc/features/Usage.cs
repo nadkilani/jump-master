@@ -293,7 +293,7 @@ partial class Desktop {
         // Back clears it.
         Back();
         if(usageViews.Any(v=>v.Card.Visibility==Visibility.Visible) || usage.Requests!=0)throw new Exception("Usage outlived the cleared activity");
-        }finally{cfg.UsageRequests=usageSaved;cfg.Vendor=vendorSaved;UsageReset();}
+        }finally{cfg.UsageRequests=usageSaved;cfg.Vendor=vendorSaved;Back();UsageReset();}
         // A limit of 1 request: the demo's request uses it up, the next task is refused and keeps its draft.
         int saved=cfg.UsageRequests;
         try{

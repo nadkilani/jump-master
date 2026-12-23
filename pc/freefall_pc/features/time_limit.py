@@ -98,12 +98,13 @@ def waiting(ctx):
     if s.get("watch") is None:
         yield
         return
-    began, s["waiting"] = now(), True
+    began = s["waiting"] = now()
     try:
         yield
     finally:
-        s["waiting"] = False
+        s["waiting"] = None
         s["deadline"] += now() - began
+        s["waited"] += now() - began
         if not ctx.stopping and not s["ended"]:
             _report(ctx, "holding" if s["holding"] else "warning" if s["warned"] else "running")
 
@@ -111,7 +112,7 @@ def waiting(ctx):
 def _report(ctx, state, **extra):
     s = _state(ctx)
     # While holding, the seconds left are those of the grace for Continue.
-    left = max(0, round(s["deadline"] - now() + (GRACE_S if state == "holding" else 0)))
+    left = max(0, round(s["deadline"] - (s["waiting"] or now()) + (GRACE_S if state == "holding" else 0)))
     ctx.emit("time_left", extra.pop("text", ""), seconds=left, state=state, can_continue=can_continue(s),
              limit=s["allowance"], **extra)
 
@@ -122,7 +123,7 @@ def start(ctx):
         return  # features/live.py: no session limit
     s = _state(ctx)
     s.update(allowance=allowance(ctx.request), warned=False, holding=False, held=[],
-             actions={}, ran=[], ended=False, watch=None)
+             actions={}, ran=[], ended=False, watch=None, waiting=None, waited=0.0)
     ctx.client_seconds = NO_LIMIT_S
     ctx.worker_seconds = None  # this feature's clock stops the task
     ctx.on_stop(lambda: s["watch"] is not None and s["watch"].cancel())
@@ -143,7 +144,7 @@ def connected(ctx, event):
 async def _watch(ctx):
     s = _state(ctx)
     while not ctx.stopping:
-        if s.get("waiting"):
+        if s["waiting"]:
             await asyncio.sleep(0.1)
             continue
         left = s["deadline"] - now()
@@ -167,7 +168,7 @@ def _time_up(ctx):
     dropped = len(s["held"])
     s["held"].clear()
     ran = s["ran"]
-    minutes = round((now() - s["start"]) / 60)
+    minutes = round((now() - s["start"] - s["waited"]) / 60)
     text = "Time limit reached after " + str(minutes) + (" minute" if minutes == 1 else " minutes") + ". "
     if ran:
         text += (str(len(ran)) + (" step ran" if len(ran) == 1 else " steps ran") + ": " + "; ".join(ran[-MAX_STEPS:]) +

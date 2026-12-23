@@ -113,6 +113,8 @@ partial class Desktop {
         d.ReviewWait=seconds;d.ReviewSince=DateTime.UtcNow;d.AskedAt=DeskNow();d.Called=false;
         DeskHold();
     }
+    // Answered or taken back: the wait took nothing from the desk's time, as in the worker.
+    void DeskReviewed(Desk d){d.ReviewId=null;d.WorkFrom+=DateTime.UtcNow-d.ReviewSince;}
     // The worker takes its question back. After its whole time with no answer, nobody came.
     void DeskUnanswered(Desk d,string id){
         if(d.ReviewId==null || id!=d.ReviewId || d.Stopping || d.Taken)return;
@@ -227,6 +229,7 @@ partial class Desktop {
         if(d.State!=DeskWorking || d.Stopping || d.Taken || d.Link==null || !d.Link.Open)return;
         d.Check=DeskPerson.Site(d.Link.Address);d.CheckUrl=DeskPerson.Own(held?d.Opened:d.Step,d.Link.Address);
         d.CheckSeen=seen;d.CheckRefused=refused;d.CheckGone=d.CheckStays=false;d.CheckSince=DateTime.UtcNow;d.Sights=0;d.Called=false;
+        if(d.ReviewId!=null)DeskReviewed(d);
         d.Left-=(int)Math.Ceiling((d.Clock.Elapsed-d.WorkFrom).TotalSeconds);
         d.ReviewId=d.QuestionId=null;d.CanAddTime=false;
         if(d.Left<DeskLeastSeconds){

@@ -51,6 +51,12 @@ def _state(ctx):
                                           "tripped": None, "timer": None, "usd": 0.0, "live_usd": 0.0})
 
 
+def seconds_left(ctx):
+    """What is left of the usage limit in minutes; no limit is infinite."""
+    seconds = (ctx.request.get("usage_budget") or {}).get("seconds")
+    return float("inf") if seconds is None else seconds - (time.perf_counter() - _state(ctx)["started"])
+
+
 def trip(ctx, reason):
     """The limit is reached: no more model requests, no more steps, stop the task."""
     s = _state(ctx)
