@@ -40,6 +40,7 @@ partial class Desktop {
     // From Run (App.cs): true when the words were taken.
     bool TryScreenTable(string task,bool resume=false){
         if(tableRun || Demo || (live && !resume) || mcpTaskId>0 || (handoffRunIdentity!=null && task==(handoffRunTask??"").Trim()))return false;
+        if(!resume && TryFileTable(task))return true;   // features/FileTable.cs
         int index=Scope.SelectedIndex;
         // Continued after a pause or the usage limit it is a table still, never a task that may click.
         if(resume){
@@ -142,41 +143,46 @@ partial class Desktop {
         foreach(string line in tableNotes)head.Children.Add(Ui.Note(line));
         var foot=new StackPanel{Margin=Theme.Above};DockPanel.SetDock(foot,Dock.Bottom);pane.Children.Add(foot);
         var actions=new WrapPanel();foot.Children.Add(actions);
-        var copy=Ui.Primary("Copy table","Copy the table to paste into a spreadsheet",TableCopy);copy.Margin=Theme.After;actions.Children.Add(copy);
+        var copy=Ui.Primary("Copy table","Copy the table to paste into a spreadsheet",delegate{TableCopy(DeskRules.Tabbed(tableRows,true),tableSaid);});copy.Margin=Theme.After;actions.Children.Add(copy);
         var open=Ui.Secondary("Open in Excel","Save the table as a new workbook and open it",delegate{TableOpen(task,tableSource);});open.Margin=Theme.After;actions.Children.Add(open);
         tableAdd=Ui.Secondary("Add from the screen","Read what the app shows now and add the new rows",delegate{var t=TableMore(task);});actions.Children.Add(tableAdd);
         tableAdd.Visibility=Show(tableChecked==null);
         tableSaid=Ui.Note("");foot.Children.Add(tableSaid);
+        pane.Children.Add(TableGrid(tableRows));
+        view.Content=pane;
+    }
+    // Also for the table in a file (FileTable.cs), as the two below.
+    static ScrollViewer TableGrid(List<string[]> rows){
         var grid=new Grid();
-        foreach(string c in tableRows[0])grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=Theme.RowLabelWidth});
-        for(int r=0;r<tableRows.Count;r++){
+        foreach(string c in rows[0])grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=Theme.RowLabelWidth});
+        for(int r=0;r<rows.Count;r++){
             grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            for(int c=0;c<tableRows[0].Length;c++){
-                var text=DueText(r==0?Theme.Small:Theme.Body);text.Text=tableRows[r][c];text.Margin=Theme.After;
+            for(int c=0;c<rows[0].Length;c++){
+                var text=DueText(r==0?Theme.Small:Theme.Body);text.Text=rows[r][c];text.Margin=Theme.After;
                 var ruled=Ui.Card(text);Grid.SetRow(ruled,r);Grid.SetColumn(ruled,c);grid.Children.Add(ruled);
             }
         }
-        pane.Children.Add(new ScrollViewer{Content=grid,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto});
-        view.Content=pane;
+        return new ScrollViewer{Content=grid,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto};
     }
-    void TableCopy(){
-        try{Clipboard.SetText(DeskRules.Tabbed(tableRows,true));tableSaid.Text="Copied. Click a cell in a spreadsheet and press Ctrl+V.";}
-        catch(System.Runtime.InteropServices.ExternalException){tableSaid.Text="The clipboard is in use by another app. Copy again.";}
+    static bool TableCopy(string text,TextBlock said){
+        try{Clipboard.SetText(text);said.Text="Copied. Click a cell in a spreadsheet and press Ctrl+V.";return true;}
+        catch(System.Runtime.InteropServices.ExternalException){said.Text="The clipboard is in use by another app. Copy again.";return false;}
     }
     // The new file's path, or null when it was not saved.
-    string TableOpen(string task,string from,string folder=null){
+    string TableOpen(string task,string from,string folder=null){return TableSave(task,from,tableRows,tableNotes,tableSaid,folder);}
+    string TableSave(string task,string from,List<string[]> rows,List<string> notes,TextBlock said,string folder,List<string[]> values=null){
         string path;
         try{
             folder=folder??JumpMasterDocuments();Directory.CreateDirectory(folder);
             var when=DateTime.Now;
             path=DeskFiles.NewPath(folder,DeskFiles.FileName(task,when,".xlsx"));
-            DeskFiles.SaveTable(path,task,from,tableRows,tableNotes,when);
-        }catch(IOException e){tableSaid.Text="The table was not saved. "+e.Message;return null;}
-        catch(UnauthorizedAccessException e){tableSaid.Text="The table was not saved. "+e.Message;return null;}
-        tableSaid.Text="Saved: "+path;
+            DeskFiles.SaveTable(path,task,from,rows,notes,when,null,values);
+        }catch(IOException e){said.Text="The table was not saved. "+e.Message;return null;}
+        catch(UnauthorizedAccessException e){said.Text="The table was not saved. "+e.Message;return null;}
+        said.Text="Saved: "+path;
         if(testing)return path;   // the self-test opens no app
         try{using(var shown=Process.Start(new ProcessStartInfo(path){UseShellExecute=true})){}}
-        catch(System.ComponentModel.Win32Exception){tableSaid.Text+="\nNo app on this PC opened it.";}
+        catch(System.ComponentModel.Win32Exception){said.Text+="\nNo app on this PC opened it.";}
         return path;
     }
 

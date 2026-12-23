@@ -263,6 +263,24 @@ static class DeskRules {
         string sign;
         return String.Join("\r\n",rows.Select(r=>String.Join("\t",r.Select(c=>Regex.Replace(numbers && DeskFiles.Value(c,out sign)!=null?c.Trim():Guarded(c),"[\\t\\n]+"," ")))));
     }
+    // A heading with the currency of its numbers, unless it names it.
+    public static string Named(string heading,string unit){
+        return unit=="" || Regex.IsMatch(heading,"(?<!\\w)"+Regex.Escape(unit)+"(?!\\w)",RegexOptions.IgnoreCase)?heading:heading+" ("+unit+")";
+    }
+    // The same with the numbers read already (values, as in DeskFiles.SaveTable), written as this PC writes them: where
+    // the decimals stand behind a comma, 3.50 pastes as a date.
+    public static string Pasted(IList<string[]> rows,IList<string[]> values,string mark){
+        return String.Join("\r\n",rows.Select((r,n)=>String.Join("\t",r.Select((c,i)=>{
+            if(n==0 && mark!="."){
+                // Its signs are left out below, so the heading has them.
+                var signs=values.Select(v=>Regex.Match(v[i],"[$\u00a3\u20ac]").Value).Where(s=>s!="").Distinct().ToArray();
+                if(signs.Length==1)c=Named(c,signs[0]);
+            }
+            string plain=n==0?"":values[n-1][i];
+            if(plain!="")return mark=="."?plain:Regex.Replace(plain,"[$\u00a3\u20ac]","").Replace(".",mark);
+            return Regex.Replace(Guarded(c),"[\\t\\n]+"," ");
+        }))));
+    }
 }
 
 // One headless browser with a profile of its own. Windows closes it, and every process
