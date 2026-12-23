@@ -44,6 +44,10 @@ The demo needs no key. While no key is saved, right-click the Jump Master icon i
 
 Choose Local commands and an app. Try **List controls** or **Find controls save**. Selecting an example fills the task field. Press **Ctrl + Z** before sending to restore your previous draft.
 
+## What you can ask
+
+The home screen suggests two requests that fit the app you chose: other ones for your mail than for Word. **See all**, or typing `what can you do`, lists everything with its own words. Choose one and it goes into the task field, where you can change it. Nothing is sent until you press Enter.
+
 ## Find a setting
 
 Open Settings, press **Ctrl + F** and try “mic”, “pointer marks” or “budget”. Jump Master searches section names, field labels and related words on this PC. The search skips text you entered, including keys, instructions and notes.

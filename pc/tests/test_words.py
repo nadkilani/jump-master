@@ -43,8 +43,8 @@ PROPER = {
     # The Local commands model choice (Names in App.cs), and the practice window's Add star
     # button, which the practice launcher's first task names (features/PracticeLauncher.cs)
     "Local", "Add",
-    # The app the home screen's first example request names (App.cs TryOne)
-    "Notepad",
+    # The app and the Windows folder that requests on the home screen name (features/ExampleRules.cs)
+    "Notepad", "Downloads",
     # The course site whose calendar link Due this week reads, and the menu and the button on it
     "Canvas", "Calendar", "Feed",
     # The browsers a desk can run in (features/Desks.cs)

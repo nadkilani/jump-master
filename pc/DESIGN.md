@@ -177,7 +177,7 @@ These are rules, not style.
 ## 6. Surfaces
 
 - **Home.** The heading "What do you want done?", Start Live (the one filled button) with
-  the talk shortcut beside it, a one-line task field, two example requests under Try, and a
+  the talk shortcut beside it, a one-line task field, two example requests under Try that fit the chosen app ("See all" lists the rest), and a
   footer with the Live or model service, the mode and the scope as words, and what is shared.
   During Live the heading is the state beside a level meter, then what was heard and said,
   the steps, Stop (signal) and Mute. During Live everything starts at the heading's left edge:
@@ -262,6 +262,11 @@ holding Allow once back until the text was read, which slows every long review. 
 **22 December 2026. What needs an answer.** Picked: one list in the style of Due this week, opened
 by asking. A row is the line of the mail list itself; what could not be read stands above. Rejected:
 the model's own words for a row, which cannot be checked, and an answer button. Not seen on a real mailbox yet.
+**23 December 2026. What you can ask.** The app had learned a dozen things that no screen named. Picked: the two
+examples fit the chosen app and change each day, and a small "See all" beside their heading opens one list. A test
+checks that every sentence offered is still taken by its feature. Rejected: a tour, tiles, and more text on the home
+screen. Not seen on a real PC yet.
+
 **23 December 2026. Naming files.** Picked: two steps in one window. The person first chooses which files a
 model may see, with only the meaningless names chosen for them, and then sees every new name above the old
 one before anything changes. The model gives a date, a sender and a few words, and the app makes the name.

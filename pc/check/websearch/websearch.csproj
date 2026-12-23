@@ -25,6 +25,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../features/CheckRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/DateRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/WalkRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/ExampleRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/MarkGeometry.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />
   </ItemGroup>
