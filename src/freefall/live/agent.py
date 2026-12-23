@@ -37,6 +37,7 @@ from ..elements import NOT_ANSWERING_REASON
 from ..types import Frame, ToolSpec
 from .base import PER_MINUTE, LiveBackend, LiveEvent, Usage
 from .changes import ChangeMemory, pending_metadata, view
+from .quiet import QuietGate
 from . import resolve
 from .resolve import (
     AX_POLL_S,
@@ -1111,6 +1112,7 @@ class LiveAgent:
         self.repeated_calls = 0
         self.loops: list[asyncio.Task] = []
         self.audio_q: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=500)
+        self.quiet: QuietGate | None = None  # set by _audio
         self.act_lock = asyncio.Lock()
         # Bumped when an act or draw line is denied. A call queued behind the
         # denied one (waiting on act_lock) sees it change and does not run.
@@ -1280,6 +1282,16 @@ class LiveAgent:
         except asyncio.QueueFull:
             pass
 
+    def mic_muted(self) -> None:
+        """The person pressed Mute: what waits here from before stays here."""
+        end = False
+        while not self.audio_q.empty():
+            end = self.audio_q.get_nowait() is None or end
+        if end:
+            self.audio_q.put_nowait(None)
+        if self.quiet is not None:
+            self.quiet.forget()
+
     # ------------------------------------------------------------------- pumps
     def _sent(self, stream: str) -> None:
         self._failing_since.pop(stream, None)
@@ -1302,23 +1314,38 @@ class LiveAgent:
             await self.s.live_stop(disconnected=True)
 
     async def _audio(self) -> None:
+        gate = self.quiet = QuietGate() if getattr(self.backend, "bills_silence", False) is True else None
         while True:
             pcm = await self.audio_q.get()
             if pcm is None:
                 return
-            self.metrics.audio_s += len(pcm) / 2 / 24000
             if voiced(pcm):
                 now = self.s.clock.now()
                 if now - self.last_voice_t > VOICE_GAP_S:
                     self._voice_before_t, self._voice_run_t = self.last_voice_t, now
                 self.last_voice_t = now
+            out = [pcm]
             try:
-                await self.backend.send_audio(pcm, 24000)
+                if gate is None:
+                    pass
+                else:
+                    was_open, out = gate.open, gate.hear(pcm)
+                    if not out and self.backend.idle_s > self.keepalive_s:
+                        out = [bytes(len(pcm))]  # made here, not heard: keeps the 120 s idle timer away
+                went = bool(out)
+                while out:
+                    chunk = out.pop(0)
+                    await self.backend.send_audio(chunk, 24000)
+                    self.metrics.audio_s += len(chunk) / 2 / 24000
+                if gate is not None and not gate.open and (was_open or went):
+                    await self.backend.audio_pause()
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 # One failed chunk (the socket being replaced) is dropped, not
                 # the whole microphone for the rest of the session.
+                if gate is not None:
+                    gate.put_back(out)  # nor the rest of a first word
                 if self._send_failed("audio", exc):
                     await self._end_failed("audio")
                     return

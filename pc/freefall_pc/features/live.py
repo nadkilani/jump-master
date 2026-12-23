@@ -382,6 +382,8 @@ def live_mute(ctx, msg):
     if s["muted"]:
         s["mic_generation"] = s.get("mic_generation", 0) + 1
         s["early"] = EarlyAudio()
+        if s.get("agent") is not None:
+            s["agent"].mic_muted()
 
 
 @hooks.on_op("audio")
