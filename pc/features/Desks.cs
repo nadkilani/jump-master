@@ -2033,11 +2033,11 @@ partial class Desktop {
             try{
                 sources[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 DeskExpect(opened=="https://initech.example/pricing","the source opened "+opened);
-                var other=new Border{Child=new TextBlock()};
-                DeskSourceLink(other,"the price list, https://bank.example@evil.example/");
-                DeskExpect(other.Child is TextBlock,"an address with a name before an @ is a link");
-                DeskSourceLink(other,"the price list, https://evil.example/");
-                DeskExpect(other.Child is StackPanel && ((StackPanel)other.Child).Children.Count==2,"the words beside an address are gone");
+                var cellOf=new Border{Child=new TextBlock()};
+                DeskSourceLink(cellOf,"the price list, https://bank.example@evil.example/");
+                DeskExpect(cellOf.Child is TextBlock,"an address with a name before an @ is a link");
+                DeskSourceLink(cellOf,"the price list, https://evil.example/");
+                DeskExpect(cellOf.Child is StackPanel && ((StackPanel)cellOf.Child).Children.Count==2,"the words beside an address are gone");
             }finally{openLink=savedOpen;}
             var turn=(TextBlock)tableCells.First(b=>Grid.GetRow(b)==2 && Grid.GetColumn(b)==1).Child;
             DeskExpect(((SolidColorBrush)turn.Foreground).Color==Theme.Current.Ink.Color,"a desk that waits for the person says so in the quiet colour");
