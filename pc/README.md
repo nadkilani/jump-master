@@ -181,6 +181,16 @@ Type `sort my Downloads into folders`, `clean up my desktop` or `sort my photos 
 - Nothing is deleted or replaced. A file whose name is taken there gets a number, and one that is open or has changed since stays, with the reason.
 - A folder that holds a code project is left alone, and so are the pictures beside a LaTeX, video or design file that may use them. A program that remembers where a file was, such as a list of recent documents, will not find it at the old place.
 
+## Name files by what is in them
+
+Type `rename the scans in my Downloads by what they are` or `give my screenshots better names` on the home screen. A window lists the PDFs and pictures in that folder, with the ones whose name says nothing first and already chosen, such as scan_0001.pdf. Press **Read**, check the new names, such as `2026-03-14 PG&E Electricity bill.pdf`, then press **Rename**. **Undo** gives the old names back until you close that window or quit Jump Master.
+
+- It needs a model. The first page of each PDF you choose, or the picture itself, goes to the model service named in the window, with everything it shows: amounts, addresses and numbers too. File names are not sent. Choose a model on your PC to keep the files here.
+- Each file is one model request, at most 40 files at a time. They count toward your usage limit.
+- The model can be wrong, so check the names. It is asked to leave out account, card and tax numbers, and Jump Master takes long numbers out of the name.
+- Nothing is renamed before you press **Rename**, no file is replaced, and the contents and the ending of a file never change.
+- Word files, files that are only in the cloud, files over 100 MB and a photo with its edits saved beside it are left out.
+
 ## Marks and pinned answers
 
 - In Guide, with pointers on in Settings, a vision model can circle a control, draw a box around an area or number the steps on the app you shared. Marks sit over that app only, follow it when it moves or its display scaling changes, hide while another app is in front and go when it changes size or closes. They never take a click: the app underneath works as usual. Jump Master hides them over a password field.
