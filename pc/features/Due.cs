@@ -95,9 +95,9 @@ partial class Desktop {
     }
     Window DueWindow(){
         if(dueWindow!=null)dueWindow.Close();
-        var view=dueWindow=new Window{Title="Due this week",Width=Theme.PageWidth,Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
-            MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);
+        var view=dueWindow=new Window{Title="Due this week",Width=Theme.PageWidth,
+            MinWidth=Theme.PracticeWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
+        DeskStyle(view);FitPage(view);
         // No screen capture holds the list either, as with the companion.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Content=DueView();
@@ -175,14 +175,18 @@ partial class Desktop {
         dueAgain.IsEnabled=!dueReading;
         var week=list==null?new List<DueItem>():list.Week(now);
         // The rows are built again only when they say something else, so a press or a scroll is not lost.
-        string shown=list==null?"":String.Join("\n",week.Select(i=>i.When(now)+i.Course+i.Title+i.Link))+"\n"+list.Gaps();
+        string shown=list==null?"":String.Join("\n",week.Select(i=>i.When(now)+i.Course+i.Title+i.Link))+"\n"+list.NextDue(now)+"\n"+list.Gaps();
         if(shown==dueShown)return;
         dueShown=shown;
         dueRows.Children.Clear();
         if(list==null)return;
         foreach(var item in week)dueRows.Children.Add(DueRow(item,now));
         if(week.Count==0)dueRows.Children.Add(Ui.Text(list.Gaps()==""?"Nothing on the calendar for these 7 days.":"Nothing that could be read is in these 7 days.",Theme.Say,Token.Ink));
+        if(list.NextDue(now)!=""){
+            var next=DueText(Theme.Body);next.Text=list.NextDue(now);next.Margin=Theme.NoteGap;dueRows.Children.Add(next);
+        }
         if(list.Gaps()!="")dueRows.Children.Add(Ui.Note(list.Gaps()));
+        FitMore(dueWindow);
     }
     FrameworkElement DueRow(DueItem item,DateTime now){
         var row=new DockPanel();
@@ -250,6 +254,15 @@ partial class Desktop {
                 foreach(string p in new[]{"dark","light"}){Theme.Use(p);await Settle();Snapshot(Theme.Look+"-"+p+"-due-list",dueWindow);}
             }finally{Theme.Use(palette);}
 
+            // With nothing left due in the seven days, the next deadline after them is named under the list.
+            var later=new DateTime(2027,3,2);
+            if(list.Contains("Next due"))throw new Exception("The list names a later deadline while something is due: "+list);
+            dueFetch=delegate{return Task.FromResult("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:event-assignment-9\nDTSTART;VALUE=DATE:20270302\nSUMMARY:Essay [ENG 210]\nEND:VEVENT\nEND:VCALENDAR\n");};
+            press(dueAgain);await readEnds();
+            list=onList();
+            if(!list.Contains("Nothing on the calendar for these 7 days.") || !list.Contains("Next due: Essay, "+later.ToString("dddd",CultureInfo.InvariantCulture)+", "+later.ToString("M")))throw new Exception("The list does not name the next deadline: "+list);
+            dueFetch=delegate(string from){asked.Add(from);return Task.FromResult(feed);};
+            press(dueAgain);await readEnds();
             // A read that fails keeps the list and says how old it is.
             now=now.AddDays(1);
             dueFetch=delegate{throw new FeedException("The site could not be reached.");};

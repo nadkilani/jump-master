@@ -256,6 +256,25 @@ static class DeskProof {
         }
         return "";
     }
+    // The address a Source cell opens, or null when there is none to open. A model wrote the cell after reading
+    // strange pages: a site in look-alike letters is written as xn--..., and an address with a name before an @,
+    // which makes one site look like another, opens nothing.
+    public static string Opens(string source){
+        Uri u;
+        if(!Uri.TryCreate(Link(source),UriKind.Absolute,out u) || u.Host=="" || u.UserInfo!="")return null;
+        try{
+            string at=u.Scheme+"://"+(u.HostNameType==UriHostNameType.Dns?u.IdnHost:u.Host)+(u.IsDefaultPort?"":":"+u.Port)+
+                u.GetComponents(UriComponents.PathAndQuery|UriComponents.Fragment,UriFormat.UriEscaped);
+            return at.Length<=2000 && at.All(c=>c>' ' && c<='~')?at:null;
+        }catch(UriFormatException){return null;}
+    }
+    // That address in the words of a link: the whole site first, however long it is, and only the rest is cut.
+    public static string Shown(string address){
+        string at=address.Substring(address.IndexOf("://",StringComparison.Ordinal)+3);
+        int site=at.IndexOf('/');
+        if(at.Length==site+1)return at.Substring(0,site);
+        return at.Length-site<=120?at:at.Substring(0,site+119)+"\u2026";
+    }
     // An address as two are compared: the same page whether written with http or https, with
     // or without www, a closing slash or a place on the page. "" when it is not a web address.
     public static string Address(string url){

@@ -86,6 +86,7 @@ partial class Desktop {
         }
     }
     void ToggleLive(){
+        WalkEnd();   // features/Walk.cs
         if(live){Disconnect("");return;}
         if(Busy || paused || reviewing || speech!=null || Demo)return;
         if(Scope.SelectedIndex<0){Add("Voice","Choose what to share before starting hands-free.");return;}

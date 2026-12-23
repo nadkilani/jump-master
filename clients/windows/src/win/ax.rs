@@ -52,9 +52,11 @@ use windows::Win32::UI::Accessibility::{
     UIA_IsDialogPropertyId, UIA_IsItemContainerPatternAvailablePropertyId, UIA_ItemContainerPatternId,
     UIA_VirtualizedItemPatternId, TreeScope_Element, UIA_E_TIMEOUT,
 };
+use windows::Win32::Graphics::Gdi::GetWindowRgnBox;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GW_OWNER, GWL_STYLE, GetForegroundWindow, GetWindow, GetWindowLongW, IsHungAppWindow, IsWindow, SMTO_ABORTIFHUNG,
-    SendMessageTimeoutW, WM_GETTEXTLENGTH,
+    GA_ROOTOWNER, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetForegroundWindow, GetWindow, GetWindowDisplayAffinity, GetWindowLongW, IsHungAppWindow, IsWindow, SMTO_ABORTIFHUNG,
+    SendMessageTimeoutW, WM_GETTEXTLENGTH, WS_CAPTION, WS_EX_LAYERED,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TRANSPARENT,
 };
 use windows::core::{BSTR, Interface};
 
@@ -62,6 +64,7 @@ use super::probe;
 use crate::background::{self, Msg};
 use crate::desktop;
 use crate::mask::{self, FocusedRead, ScanKey};
+use crate::sites::{self, Shown};
 use crate::uia::{self, FocusNode, Patterns, UiaAct, UiaElement, property};
 use crate::winlist;
 
@@ -180,7 +183,27 @@ pub struct WinAx {
     /// The whole desktop: programs never read (`--exclude-app`), and this
     /// app's own process (`--ui-pid`, 0: none).
     excluded: Vec<String>,
+    /// Websites that are never shared (`--exclude-site`).
+    sites: Vec<String>,
     ui_pid: u32,
+}
+
+/// Does a picture of the screen show this window and nothing of what is
+/// behind it? Not one that lets things through, has a shape of its own, or is
+/// left out of pictures, as this app's own windows can be.
+fn covers(hwnd: isize) -> bool {
+    let h = probe::hwnd(hwnd);
+    let mut affinity = 0u32;
+    let mut shape = windows::Win32::Foundation::RECT::default();
+    // SAFETY: reads of one window into locals; a stale handle fails or reads 0.
+    unsafe {
+        let (style, ex) = (GetWindowLongW(h, GWL_STYLE) as u32, GetWindowLongW(h, GWL_EXSTYLE) as u32);
+        style & WS_CAPTION.0 == WS_CAPTION.0
+            && ex & (WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0 | WS_EX_NOREDIRECTIONBITMAP.0) == 0
+            && GetWindowDisplayAffinity(h, &mut affinity).is_ok()
+            && affinity == 0
+            && GetWindowRgnBox(h, &mut shape).0 == 0
+    }
 }
 
 impl WinAx {
@@ -230,6 +253,7 @@ impl WinAx {
                 last: Vec::new(),
                 secure_scan: None,
                 excluded: Vec::new(),
+                sites: Vec::new(),
                 ui_pid: 0,
             })
         }
@@ -241,6 +265,104 @@ impl WinAx {
         self.excluded = excluded.to_vec();
         self.ui_pid = ui_pid;
         self
+    }
+
+    /// Hold everything while a browser shows one of `sites` (`crate::sites`).
+    pub fn never_sharing(mut self, sites: &[String]) -> WinAx {
+        self.sites = sites.to_vec();
+        self
+    }
+
+    /// What one browser window says about its page: the address bar and the
+    /// address of each page, read live. It goes down through the panes and
+    /// bars of the browser's own window, never into a page. A part that
+    /// cannot be read makes the window unknown.
+    fn shown(&self, hwnd: isize, class: &str) -> Shown {
+        // SAFETY: GetWindow only reads a window handle; an error means no owner.
+        let owned = unsafe { GetWindow(probe::hwnd(hwnd), GW_OWNER) }.is_ok_and(|o| !o.is_invalid());
+        let mut out = Shown::default();
+        // A page that is being opened, or a button that went away while this
+        // read, is there a moment later: one more look before anything holds.
+        for _ in 0..2 {
+            out = self.look_at(hwnd, class);
+            // The address bar's suggestions, a menu, a tip: a window of the
+            // browser's window, which says itself what is open.
+            out.main &= !owned;
+            if !out.main || !(out.partial || out.pages.is_empty()) {
+                break;
+            }
+        }
+        out
+    }
+
+    fn look_at(&self, hwnd: isize, class: &str) -> Shown {
+        let mut out = Shown { main: sites::is_browser_window(class), partial: true, ..Shown::default() };
+        // SAFETY: live reads on a window from this thread's UIA client, each
+        // within its time limits; a window that hangs is not asked at all.
+        unsafe {
+            if IsHungAppWindow(probe::hwnd(hwnd)).as_bool() {
+                return out;
+            }
+            let (Ok(root), Ok(walker)) = (self.uia.ElementFromHandle(probe::hwnd(hwnd)), self.uia.ControlViewWalker()) else {
+                return out;
+            };
+            let value = |e: &IUIAutomationElement| {
+                e.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+                    .and_then(|p| p.CurrentValue())
+                    .ok()
+                    .map(|v| v.to_string())
+            };
+            // The end of a row is an empty answer; anything else is a part not read.
+            let one = |next: windows::core::Result<IUIAutomationElement>, all: &mut bool| {
+                *all &= next.as_ref().err().is_none_or(|e| e.code().is_ok());
+                next.ok()
+            };
+            let mut all = true;
+            let mut waiting = std::collections::VecDeque::from([(root, 0)]);
+            let mut looked = 0;
+            while let Some((parent, depth)) = waiting.pop_front() {
+                let mut next = one(walker.GetFirstChildElement(&parent), &mut all);
+                while let Some(e) = next {
+                    looked += 1;
+                    if looked > sites::MOST_PARTS {
+                        return out;
+                    }
+                    let kind = e.CurrentControlType().map(|c| c.0).unwrap_or(0);
+                    if kind == uia::control::DOCUMENT {
+                        // Firefox keeps the pages of tabs behind, off the screen.
+                        let behind = class == sites::FIREFOX_WINDOW && e.CurrentIsOffscreen().is_ok_and(|b| b.as_bool());
+                        if !behind {
+                            out.pages.push(value(&e).unwrap_or_default());
+                        }
+                    } else if kind == uia::control::EDIT
+                        && sites::is_address_bar(
+                            &e.CurrentClassName().map(|s| s.to_string()).unwrap_or_default(),
+                            &e.CurrentAutomationId().map(|s| s.to_string()).unwrap_or_default(),
+                        )
+                    {
+                        out.typing |= e.CurrentHasKeyboardFocus().map(|b| b.as_bool()).unwrap_or(true);
+                        out.bar = value(&e).or(out.bar);
+                    } else if sites::may_hold_a_page(kind) {
+                        if depth >= sites::MOST_DEPTH {
+                            return out;
+                        }
+                        waiting.push_back((e.clone(), depth + 1));
+                    }
+                    next = one(walker.GetNextSiblingElement(&e), &mut all);
+                }
+            }
+            out.partial = !all;
+        }
+        out
+    }
+
+    /// A program that browses, whose windows are not blacked out anyway. One
+    /// whose path cannot be read counts when its window looks like one.
+    fn browses(&self, pid: u32, class: &str) -> bool {
+        match probe::image_path(pid) {
+            Some(p) => sites::is_browser(&p) && !mask::is_excluded(&p, &self.excluded),
+            None => sites::is_browser_window(class),
+        }
     }
 
     /// Read top-level windows of process `pid`, given bottom first as
@@ -750,6 +872,54 @@ impl Accessibility for WinAx {
         .map_err(err("act"))?;
         Ok(act.via())
     }
+    fn private_site(&mut self, target: Option<TargetBinding>, region: [f64; 4]) -> Option<String> {
+        if self.sites.is_empty() {
+            return None;
+        }
+        let raws = probe::raw_windows();
+        if raws.is_empty() {
+            return Some(sites::HOLD_UNKNOWN_SITE.into()); // Windows did not list them
+        }
+        let mut above: Vec<[f64; 4]> = Vec::new();
+        let mut shown = Vec::new();
+        for w in raws.iter().filter(|w| w.on_screen()) {
+            let (pid, root) = winlist::owner(w);
+            let ours = match target {
+                Some(t) => pid == t.pid,
+                None => freefall_client_core::geometry::intersect(w.rect(), region).is_some(),
+            };
+            // In one app's frames other windows never cover it: they are
+            // not in the picture.
+            if ours && !(target.is_none() && sites::covered(w.rect(), &above)) && self.browses(pid, &w.class) {
+                shown.push(self.shown(root, &w.class));
+            }
+            if target.is_none() && covers(w.hwnd) {
+                above.push(w.rect());
+            }
+        }
+        sites::held(&shown, &self.sites)
+    }
+
+    fn private_front(&mut self) -> Option<String> {
+        if self.sites.is_empty() {
+            return None;
+        }
+        // SAFETY: no arguments; a null handle when no window is in front.
+        let h = unsafe { GetForegroundWindow() };
+        if h.is_invalid() {
+            return None;
+        }
+        // The browser's own window, not a menu or a dialog of it, says what is open.
+        // SAFETY: reads who a window belongs to; a stale handle gives a null one.
+        let top = unsafe { GetAncestor(h, GA_ROOTOWNER) };
+        let h = if top.is_invalid() { h } else { top };
+        let class = probe::class_name(h);
+        if !self.browses(probe::owner_of(h).0, &class) {
+            return None;
+        }
+        sites::held(&[self.shown(h.0 as isize, &class)], &self.sites)
+    }
+
     fn secure_fields(&mut self, target: Option<TargetBinding>) -> Result<Vec<[f64; 4]>, String> {
         self.secure(target)
     }

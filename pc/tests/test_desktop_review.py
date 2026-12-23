@@ -105,7 +105,7 @@ def test_an_approved_step_is_bound_to_the_reviewed_screen(emitted):
 
 @pytest.mark.parametrize("decision", ["decline", "wrong id", "not a bool", "repeat"])
 def test_anything_but_one_yes_declines(emitted, decision, monkeypatch):
-    monkeypatch.setattr(review, "ANSWER_S", 0.3)
+    monkeypatch.setattr(review, "answer_s", lambda *a: 0.3)
     ctx = make_ctx()
 
     def decide(token):
@@ -511,6 +511,39 @@ def test_a_recipient_in_sixth_place_is_shown_first(name):
     assert lines[3].endswith(": Ann Lee") and lines[4] == "Who: bob@example.test"
 
 
+GMAIL_SEND = 'press #9 (button "Send \u202a(Ctrl-Enter)\u202c")'
+
+
+@pytest.mark.parametrize("step, fields, said", [
+    (GMAIL_SEND, [("", "To recipients"), ("Lunch", "Subject"), ("Hi", "Message Body")], True),
+    (GMAIL_SEND, [("Lunch", "Subject"), ("sam@example.test", "Cc recipients")], True),
+    (GMAIL_SEND, [("me@example.test", "From")], True),
+    ("press ctrl+enter", [("Hi", "Message Body")], True),
+    ('press #4 (menuitem "Envoyer")', [], True),
+    (GMAIL_SEND, [("ann@example.test", "To recipients")], False),
+    (GMAIL_SEND, [("Ann Lee", "To")], False),
+    ('press #4 (button "Delete")', [("", "To recipients")], False),
+    ('press #4 (button "Sender details")', [], False),
+    ('type "send" in #3 (field "Send to")', [], False),
+])
+def test_a_send_without_a_recipient_says_so(emitted, step, fields, said):
+    ctx = make_ctx()
+    event = confirm()
+    event["data"]["summary"] = step
+
+    async def go():
+        task = asyncio.ensure_future(review.review(ctx, event))
+        await asyncio.sleep(0)
+        review.observe(ctx, table(elements=[field(value, name) for value, name in fields]))
+        while not any(e["kind"] == "review" for e in emitted):
+            await asyncio.sleep(0.01)
+        asked = next(e for e in emitted if e["kind"] == "review")
+        review.reply({"id": asked["id"], "approve": False})
+        await task
+        assert (review.NO_RECIPIENT in asked["text"].split("\n")) is said
+    asyncio.run(go())
+
+
 def test_a_long_address_keeps_its_domain():
     long = "europe" * 40 + "@attacker.example"
     for elements in ([field(long, "To")], [field("v" * 200, "n" * 99)] * 7 + [field(long, "To")] * 5):
@@ -649,12 +682,12 @@ def test_a_model_line_cannot_answer_a_review(emitted):
             review.observe(ctx, {"type": "ax.elements", "data": {"frame_seq": 7, "elements": [
                 {"role": "field", "value": token}]}})
         return await answer_when_asked(ctx, emitted, decide)
-    original = review.ANSWER_S
-    review.ANSWER_S = 0.3
+    original = review.answer_s
+    review.answer_s = lambda *a: 0.3
     try:
         assert asyncio.run(go()) is hooks.DROP
     finally:
-        review.ANSWER_S = original
+        review.answer_s = original
     (session,) = ctx.hub.sessions
     assert session.resolved == [("k1", False)]
 
@@ -739,7 +772,7 @@ def test_on_the_whole_desktop_a_fresh_table_shows_its_fields(emitted):
 
 def test_on_the_whole_desktop_a_decline_is_still_a_decline(emitted, monkeypatch):
     monkeypatch.setattr(review, "FRESH_WHOLE_S", 0.05)
-    monkeypatch.setattr(review, "ANSWER_S", 0.2)
+    monkeypatch.setattr(review, "answer_s", lambda *a: 0.2)
     ctx = make_ctx(WHOLE | {"mode": "drive"})
     assert asyncio.run(review.review(ctx, confirm())) is hooks.DROP  # nobody answers
     (session,) = ctx.hub.sessions
@@ -762,7 +795,7 @@ def test_drive_in_one_app_still_needs_a_fresh_table(emitted, monkeypatch):
 
 def test_in_live_a_decline_is_a_not_done_row_and_never_an_error(emitted, monkeypatch):
     monkeypatch.setattr(review, "FRESH_WHOLE_S", 0.05)
-    monkeypatch.setattr(review, "ANSWER_S", 0.2)
+    monkeypatch.setattr(review, "answer_s", lambda *a: 0.2)
     ctx = make_ctx(WHOLE | {"mode": "drive", "live": LIVE, "task": ""})
     assert asyncio.run(review.review(ctx, confirm())) is hooks.DROP  # nobody answers
     (session,) = ctx.hub.sessions
@@ -880,9 +913,49 @@ def test_withdrawn_command_releases_the_correction_wait(route, emitted, monkeypa
     asyncio.run(run())
 
 
-def test_the_review_window_says_the_same_expiry_the_worker_keeps():
-    """No answer is a decline after ANSWER_S; the window says so with the same number."""
+@pytest.mark.parametrize("req, seen, seconds", [
+    ({}, True, 600), ({"app": "", "desk": {"n": 1}}, True, 600),
+    # Nothing can tell that the screen changed during a long wait, or the person is there and Live waits with them.
+    ({}, False, 45), ({"app": "", "whole": True}, True, 45), ({"live": {"provider": "gemini"}}, True, 45),
+    ({"usage_budget": {"seconds": 200.9}}, True, 200)])   # the usage limit would end the task before
+def test_how_long_a_review_waits(emitted, req, seen, seconds):
+    from freefall.config import Config
+    ctx = make_ctx(DESKTOP | req)
+
+    async def go():
+        asking = asyncio.ensure_future(review.ask(ctx, "Send draft", None, None, review.answer_s(ctx.request, seen)))
+        await asyncio.sleep(0)
+        event = next(e for e in emitted if e["kind"] == "review")
+        review.reply({"id": event["id"], "approve": True})
+        return await asking, event["seconds"]
+    assert asyncio.run(go()) == (True, seconds)
+    cfg = Config()
+    review.patience(cfg, DESKTOP | req)
+    assert cfg.confirm_wait_s >= seconds + 15   # the brain never gives up before the review does
+
+
+@pytest.mark.parametrize("table, seconds", [
+    ({"elements": [{"role": "button", "title": "Send"}]}, 600), ({"elements": []}, 45),
+    ({"elements": [{"role": "button", "title": "Send"}], "truncated": True}, 45)])
+def test_a_long_wait_needs_a_whole_table(emitted, table, seconds):
+    ctx = make_ctx()
+
+    async def go():
+        waiting = asyncio.ensure_future(review.review(ctx, {"data": {"confirm_id": "k1", "cmd_id": "c1", "summary": "press #1"}}))
+        for _ in range(200):
+            await asyncio.sleep(0.005)
+            review.observe(ctx, {"type": "ax.elements", "data": {"frame_seq": 7, **table}})
+            if any(e["kind"] == "review" for e in emitted):
+                break
+        review.decline_all()
+        await waiting
+    asyncio.run(go())
+    assert [e["seconds"] for e in emitted if e["kind"] == "review"] == [seconds]
+
+
+def test_the_review_window_says_the_expiry_the_worker_sent():
+    """No answer is a decline after the event's `seconds`; the window says that number, and 45 without one."""
     session = (Path(__file__).resolve().parents[1] / "Session.cs").read_text(encoding="utf-8")
-    assert int(re.search(r"const int ReviewSeconds=(\d+);", session).group(1)) == review.ANSWER_S
-    assert 'If you do nothing, this is declined in "+ReviewSeconds+" seconds."' in session
+    assert int(re.search(r"const int ReviewSeconds=(\d+);", session).group(1)) == review.ANSWER_UNSEEN_S
+    assert 'If you do nothing, this is declined in "+DeskRules.Wait(seconds)+"."' in session
     assert "expires" not in session

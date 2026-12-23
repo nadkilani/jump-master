@@ -82,7 +82,7 @@ partial class Desktop {
         readonly ScrollViewer noteBrowser;
         readonly TextBlock noteCount=Ui.FieldLabel("Saved notes");
         readonly TextBlock pageTitle=Ui.Text("Untitled",Theme.SayLarge,Token.Ink);
-        readonly WrapPanel actions=new WrapPanel();
+        readonly WrapPanel actions=new WrapPanel(), moreActions=new WrapPanel();
         readonly TextBlock status=Ui.Note("");
         readonly TextBlock unsaved=Ui.FactLine("Unsaved edits");
         Notebook.Note active;
@@ -117,23 +117,27 @@ partial class Desktop {
             daily=Ui.Plain("Today","Review tasks from saved notes",Daily);
             commands.Children.Add(Navigation("\uE787",daily));
             commands.Children.Add(Navigation("\uECA5",Ui.Plain("Boards","Create a view of saved notes",Boards)));
-            commands.Children.Add(Navigation("\uE9D2",Ui.Plain("Visit chart","Explore a sample week of visits",OpenVisitChart)));
             commands.Children.Add(Navigation("\uE8E5",Ui.Plain("Files","Import, update or restore a file",OpenFiles)));
-            commands.Children.Add(Navigation("\uE81C",Ui.Plain("Project history","Open project history and tools",ProjectHistory)));
-            commands.Children.Add(Navigation("\uE721",Ui.Plain("Project recall","Search selected files",Recall)));
             var rows=new StackPanel();rows.Children.Add(commands);
             var saved=new StackPanel();saved.Children.Add(noteCount);saved.Children.Add(results);
             saved.Margin=Theme.Below;rows.Children.Add(saved);
-            rows.Children.Add(Link(Ui.Plain("Try a sample brief","Try a sample brief",SampleBrief)));
-            rows.Children.Add(Link(Ui.Plain("Rehearse arrivals","Try a fictional museum queue",RehearseArrivals)));
-            rows.Children.Add(Link(Ui.Plain("Clear notes","Delete all notes",delegate{Delete(true);})));
+            // Notes come first. The rest stays one press away, so the page opens with what most people need.
+            var rest=new StackPanel();
+            rest.Children.Add(Navigation("\uE81C",Ui.Plain("Project history","Open project history and tools",ProjectHistory)));
+            rest.Children.Add(Navigation("\uE721",Ui.Plain("Project recall","Search selected files",Recall)));
+            rest.Children.Add(Navigation("\uE9D2",Ui.Plain("Visit chart","Explore a sample week of visits",OpenVisitChart)));
+            rest.Children.Add(Link(Ui.Plain("Try a sample brief","Try a sample brief",SampleBrief)));
+            rest.Children.Add(Link(Ui.Plain("Rehearse arrivals","Try a fictional museum queue",RehearseArrivals)));
+            rest.Children.Add(Link(Ui.Plain("Clear notes","Delete all notes",delegate{Delete(true);})));
+            rows.Children.Add(Link(MoreButton(rest)));rows.Children.Add(rest);
             browser.Children.Add(rows);
             noteBrowser=ScrollArea(browser);
             sidebar.Children.Add(noteBrowser);
             var main=new DockPanel{Margin=Theme.Before};root.Children.Add(main);
             pageTitle.MinHeight=Theme.ControlHeight;
             DockTop(main,pageTitle);
-            var toolArea=ScrollArea(actions);DockTop(main,toolArea);
+            var tools=new StackPanel();tools.Children.Add(actions);tools.Children.Add(moreActions);
+            var toolArea=ScrollArea(tools);DockTop(main,toolArea);
             SizeChanged+=delegate{
                 sidebar.Width=ActualWidth<Theme.PageWidth+Theme.S8?Theme.CardWidth-Theme.S8*3:Theme.CardWidth-Theme.S8*2;
                 toolArea.MaxHeight=ActualHeight<Theme.PageWidth?Theme.ControlHeight*2:Theme.MenuMax;
@@ -175,8 +179,10 @@ partial class Desktop {
             };
             Closing+=(s,e)=>{if(!CanLeaveDraft())e.Cancel=true;};
             ActionButton("Ask selection",AskSelection);
-            ActionButton("What if",ExploreBudget);
-            InitHistory();InitTeaching();InitCoach();InitTeam();
+            InitHistory();
+            var more=MoreButton(moreActions);more.Padding=Theme.FieldPad;actions.Children.Add(more);
+            ActionButton("What if",ExploreBudget,moreActions);
+            InitTeaching();InitTeam();InitCoach();
             RefreshNotes();Tell(preview?"Offline preview. Start with a sample brief.":"Start a note or bring in the last answer.");
         }
         partial void InitHistory();
@@ -204,8 +210,21 @@ partial class Desktop {
             if(button==daily)dailyLabel=label;
             line.Children.Add(label);button.Content=line;return Link(button);
         }
-        void ActionButton(string label,Action action){
-            var b=Ui.Plain(label,label,action);b.Padding=Theme.FieldPad;b.Margin=Theme.After;actions.Children.Add(b);
+        void ActionButton(string label,Action action,Panel row=null){
+            var b=Ui.Plain(label,label,action);b.Padding=Theme.FieldPad;b.Margin=Theme.After;(row??actions).Children.Add(b);
+        }
+        // "More" shows what is in the panel, "Less" puts it away again.
+        static Button MoreButton(Panel rest){
+            Button more=null;
+            rest.Visibility=Visibility.Collapsed;
+            more=Ui.Plain("More","Show more commands",delegate{
+                bool open=rest.Visibility!=Visibility.Visible;
+                rest.Visibility=Desktop.Show(open);
+                more.Content=open?"Less":"More";
+                string says=open?"Show fewer commands":"Show more commands";
+                more.ToolTip=says;System.Windows.Automation.AutomationProperties.SetName(more,says);
+            });
+            return more;
         }
         void Tell(string text){status.Text=text;}
         // A text-only button in the sidebar: its words start on the column's edge, like the fields above.
@@ -356,7 +375,17 @@ partial class Desktop {
                 var room=new Workspace(this,book);
                 var previous=voiceBegin;
                 try{
-                    room.Show();await Task.Delay(180);Snapshot("workspace",room);
+                    room.Show();await Task.Delay(180);
+                    var buttons=FindAll<Button>(room).ToList();
+                    int seen=buttons.Count(b=>b.IsVisible);
+                    var folds=buttons.Where(b=>Equals(b.Content,"More")).ToList();
+                    if(folds.Count!=2 || seen>12)throw new Exception("The workspace opens with "+seen+" buttons and "+folds.Count+" folds");
+                    Snapshot("workspace",room);
+                    foreach(var b in folds)b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Task.Delay(60);
+                    if(FindAll<Button>(room).Count(b=>b.IsVisible)<seen+9 || folds.Any(b=>!Equals(b.Content,"Less")))throw new Exception("More does not show the other commands");
+                    Snapshot("workspace-more",room);
+                    foreach(var b in folds)b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     workspaceOpen=true;
                     bool started=false;
                     voiceBegin=delegate{started=true;return true;};
