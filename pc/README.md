@@ -1,8 +1,8 @@
-# Jump Master 0.5.19 for Windows 11 x64
+# Jump Master 0.5.36 for Windows 11 x64
 
 Ask [Gemini Live](#live-voice) about a chart as it changes. Use [Desks](#desks) to check several websites at once and review the answers that need attention.
 
-[Download the installer](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Setup-x64.msi) · [Portable ZIP](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Portable-x64.zip) · [SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/SHA256SUMS.txt)
+[Download the installer](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Setup-x64.msi) · [Portable ZIP](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Portable-x64.zip) · [SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/SHA256SUMS.txt)
 
 Both downloads are unsigned. Windows may warn about an unknown publisher. Verify the checksum before opening the file.
 
