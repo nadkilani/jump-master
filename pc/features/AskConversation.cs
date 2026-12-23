@@ -78,7 +78,7 @@ partial class Desktop {
             if(limit<=0){state.Text="The session time is up.";return;}
             int vendor=targets[choice.SelectedIndex];
             int port=QuestionWords.Port(vendor,AddressFor(vendor));
-            var call=Guid.NewGuid().ToString("N");
+            var call="ask "+Guid.NewGuid().ToString("N");
             var worker=pending=new TextWorker();
             send.Visibility=Visibility.Collapsed;stop.Visibility=Visibility.Visible;
             input.IsEnabled=choice.IsEnabled=false;

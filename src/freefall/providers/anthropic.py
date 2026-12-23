@@ -128,6 +128,7 @@ class AnthropicProvider:
                     self.timing.input_tokens = base_in + (cache_create if isinstance(cache_create, int) else 0) + (
                         cache_read if isinstance(cache_read, int) else 0
                     )
+                    self.timing.cached_tokens, self.timing.cache_write_tokens = cache_read, cache_create
                 else:
                     self.timing.input_tokens = base_in
             elif kind == "message_delta":
