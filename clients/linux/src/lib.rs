@@ -112,12 +112,17 @@ pub fn with_cause(why: String, cause: Option<String>) -> String {
 
 pub const NO_DESK: &str = "--desk needs the Windows client: this one has no desk";
 
+pub const NO_SITES: &str = "--exclude-site needs the Windows client: this one cannot tell which website a browser shows";
+
 /// Run against the brain with the real Linux backends.
 pub fn run_real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
     // A desk is a browser the Windows client drives. Here `--desk` would be
     // taken for an app named "desk" on the person's own screen.
     if a.desk.is_some() {
         return Err(NO_DESK.into());
+    }
+    if !a.exclude_sites.is_empty() {
+        return Err(NO_SITES.into());
     }
     let real = real_backends(a.mode, a.private.as_deref())?;
     let monitor = require_monitor(a.mode, real.monitor).map_err(|why| with_cause(why, real.monitor_error))?;
@@ -343,6 +348,8 @@ mod tests {
             "what the real backends would take for an app's name"
         );
         assert_eq!(run_real(&a, |_| {}).unwrap_err(), NO_DESK);
+        let sites = ["--exclude-site", "bank.example"].map(String::from);
+        assert_eq!(run_real(&runner::parse_args(&sites).unwrap(), |_| {}).unwrap_err(), NO_SITES);
     }
 
     #[test]

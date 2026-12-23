@@ -55,7 +55,7 @@ OUTCOMES = ("done", "stopped", "error")
 # person approved instead of display 1 (request.check_display, issue 23).
 # `--desk ENDPOINT` binds the session to a browser of its own instead of an
 # app on the person's screen (features/desk.py): it shares nothing of theirs.
-OPTION_FLAGS = frozenset({"--exclude-app", "--display", "--display-bounds", "--desk"})
+OPTION_FLAGS = frozenset({"--exclude-app", "--exclude-site", "--display", "--display-bounds", "--desk"})
 
 
 class Registry:

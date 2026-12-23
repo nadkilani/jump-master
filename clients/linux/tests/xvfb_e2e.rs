@@ -225,6 +225,7 @@ fn xvfb_end_to_end() {
             seconds: 20,
             marks: false,
             exclude_apps: Vec::new(),
+            exclude_sites: Vec::new(),
             pace: Default::default(),
             open: false,
             routines: false,

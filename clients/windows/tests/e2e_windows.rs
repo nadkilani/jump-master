@@ -154,6 +154,12 @@ impl Accessibility for RecordingAx {
     fn secure_fields_fresh(&mut self, target: Option<TargetBinding>) -> Result<Vec<[f64; 4]>, String> {
         self.inner.secure_fields_fresh(target)
     }
+    fn private_site(&mut self, target: Option<TargetBinding>, region: [f64; 4]) -> Option<String> {
+        self.inner.private_site(target, region)
+    }
+    fn private_front(&mut self) -> Option<String> {
+        self.inner.private_front()
+    }
 }
 
 /// Owner, width and height of one captured frame.
@@ -957,17 +963,146 @@ fn the_whole_desktop_lists_the_window_in_front() {
         "the centre ({sx}, {sy}) is the button's {at:?}"
     );
     // This app's own window, and an excluded app: nothing of the fixture.
-    let (_, own, log) = first(win::backends_for(None, false, &[], false, fx.pid).unwrap());
+    let (_, own, log) = first(win::backends_for(None, false, &[], false, fx.pid, &[]).unwrap());
     assert!(
         pressable(&own).is_empty(),
         "the app's own window is never read: {own:?} {log:?}"
     );
     let excluded = ["freefall-fixture".to_string()];
-    let (_, hidden, log) = first(win::backends_for(None, false, &excluded, false, 0).unwrap());
+    let (_, hidden, log) = first(win::backends_for(None, false, &excluded, false, 0, &[]).unwrap());
     assert!(
         pressable(&hidden).is_empty(),
         "an excluded app is never read: {hidden:?} {log:?}"
     );
+}
+
+/// Websites that are never shared (`--exclude-site`), with a real Edge
+/// window on a page this test serves. While the listed one is open no frame
+/// goes out, for the whole desktop and for Edge alone; another site, or a
+/// listed one in a tab behind, lets them flow.
+#[test]
+fn nothing_goes_out_while_a_browser_shows_a_website_that_is_never_shared() {
+    if !enabled() {
+        return;
+    }
+    use std::io::Write;
+    win::init().unwrap();
+    let edge = ["ProgramFiles(x86)", "ProgramFiles"]
+        .iter()
+        .filter_map(|root| std::env::var(root).ok())
+        .map(|dir| PathBuf::from(dir).join(r"Microsoft\Edge\Application\msedge.exe"))
+        .find(|p| p.exists())
+        .expect("Edge");
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            std::thread::spawn(move || {
+                let _ = BufReader::new(stream.try_clone().unwrap()).read_line(&mut String::new());
+                let body = "<!doctype html><title>Balance</title><h1>1,234.56</h1><input autofocus aria-label=Account>";
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            });
+        }
+    });
+    let profile = std::env::temp_dir().join(format!("jm-sites-test-{}", std::process::id()));
+    let open = |url: String| {
+        let mut cmd = Command::new(&edge);
+        cmd.arg(format!("--user-data-dir={}", profile.display()));
+        cmd.args(["--no-first-run", "--no-default-browser-check", "--disable-sync", "--do-not-de-elevate", "--disable-features=msImplicitSignin,msEdgeWelcomePage", "--window-position=60,60", "--window-size=900,600"]);
+        Proc(cmd.arg(url).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap())
+    };
+    let first = open(format!("http://127.0.0.1:{port}/"));
+    let browser = TargetBinding {
+        pid: first.0.id(),
+        start_time: win::probe::start_time(first.0.id()).unwrap(),
+    };
+    let list = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    let mut screen = win::backends(None, false).unwrap().capture;
+    screen.refresh();
+    let region = screen.display_bounds(1).unwrap();
+    // What one reader of a list says, once it says `want` or 60 seconds went by.
+    let says = |target: Option<TargetBinding>, names: &[&str], want: &dyn Fn(Option<&str>) -> bool| {
+        let mut ax = win::backends_for(target, false, &[], false, 0, &list(names)).unwrap().ax;
+        let until = Instant::now() + Duration::from_secs(60);
+        loop {
+            let at = Instant::now();
+            let said = ax.private_site(target, region);
+            if want(said.as_deref()) || Instant::now() > until {
+                eprintln!("{names:?} of {target:?}: {said:?} in {:?}", at.elapsed());
+                return said;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    };
+    let listed = |said: Option<&str>| said.is_some_and(|w| w.contains("127.0.0.1 is on your list"));
+    let free = |said: Option<&str>| said.is_none();
+    for target in [None, Some(browser)] {
+        let said = says(target, &["127.0.0.1"], &listed);
+        assert!(listed(said.as_deref()), "{said:?}");
+        let said = says(target, &["bank.example"], &free);
+        assert_eq!(said, None);
+    }
+    // A whole session: the same page is held with the list and goes out without.
+    for (names, sent) in [(&["127.0.0.1"][..], false), (&[][..], true)] {
+        let (client_end, mut brain) = mem_pair();
+        brain
+            .send_text(
+                r#"{"type":"session.created","id":"evt_b","session":"s_1","ts":1.0,"data":{"session":"s_1","brain":"freefall/0.2"}}"#
+                    .into(),
+            )
+            .unwrap();
+        let mut cfg = ClientConfig::new(CLIENT_NAME);
+        cfg.mode = Mode::Guide;
+        cfg.platform = Some("windows".into());
+        let backends = win::backends_for(None, false, &[], false, 0, &list(names)).unwrap();
+        let mut c = Client::new(cfg, client_end, backends);
+        c.start(Duration::from_secs(5)).unwrap();
+        // A new browser can hold a picture for a moment for other reasons.
+        let until = Instant::now() + Duration::from_secs(if sent { 20 } else { 0 });
+        let mut out = c.capture_once().unwrap();
+        while !out && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(200));
+            out = c.capture_once().unwrap();
+        }
+        assert_eq!(out, sent, "{:?}", c.log);
+        assert_eq!(c.frames_held().is_some(), !sent, "{:?}", c.log);
+        let mut pictures = 0;
+        while let Ok(Some(event)) = brain.recv(Duration::from_millis(200)) {
+            match event {
+                Incoming::Binary(_) => pictures += 1,
+                Incoming::Text(t) => assert!(sent || !t.contains("Balance"), "{t}"),
+                _ => {}
+            }
+        }
+        assert_eq!(pictures > 0, sent);
+    }
+    // Another tab in front of it.
+    let second = open(format!("http://localhost:{port}/"));
+    let said = says(None, &["127.0.0.1"], &free);
+    assert_eq!(said, None, "a tab behind is not shown");
+    let said = says(None, &["localhost"], &|s| s.is_some_and(|w| w.contains("localhost is on")));
+    assert!(said.is_some_and(|w| w.contains("localhost is on")));
+    // The address bar's suggestions are a window of their own, with no page.
+    // They belong to the browser's window, so nothing is held for them.
+    use freefall_client_core::plan::PlannedEvent;
+    let mut input = win::backends(None, false).unwrap().input;
+    let typed = [
+        PlannedEvent::KeyDown { key: "ctrl".into() },
+        PlannedEvent::KeyDown { key: "l".into() },
+        PlannedEvent::KeyUp { key: "l".into() },
+        PlannedEvent::KeyUp { key: "ctrl".into() },
+        PlannedEvent::Unicode { text: "loc".into() },
+    ];
+    input.post(&typed, Mode::Drive, None).unwrap();
+    std::thread::sleep(Duration::from_secs(2));
+    for w in win::probe::raw_windows().iter().filter(|w| w.on_screen() && w.class.starts_with("Chrome_WidgetWin_")) {
+        eprintln!("a window of a browser: {} {:?} tool {}", w.class, w.bounds, w.tool);
+    }
+    let said = says(None, &["bank.example"], &free);
+    assert_eq!(said, None, "held with the suggestions open");
+    drop((second, first));
+    std::thread::sleep(Duration::from_secs(1));
+    let _ = std::fs::remove_dir_all(&profile);
 }
 
 /// A session in Drive mode over the full screen, with real backends and

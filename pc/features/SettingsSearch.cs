@@ -28,7 +28,7 @@ partial class Desktop {
             case "Shortcut to open the companion":return "Keyboard hotkey floating bar tray";
             case "Full access":return "Permissions administrator admin microphone awake prompts";
             case "Full access, one at a time":return "Permissions administrator admin elevated uac prompts sleep startup sign in tray";
-            case "Apps Jump Master never shares":return "Privacy hidden apps exclude block screen sharing";
+            case "Apps and websites Jump Master never shares":return "Privacy hidden apps websites sites bank browser exclude block screen sharing";
             case "Request privacy":return "Private sensitive secrets redact";
             case "Usage limit":return "Cost budget spend tokens money";
             case "Time limit per task":return "Timeout duration seconds";
