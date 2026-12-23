@@ -162,6 +162,15 @@ def test_no_limit_keeps_the_brains_turn_budget_where_nothing_acts():
     assert cfg.max_turns == Config().turns_for("dry-run")
 
 
+@pytest.mark.parametrize("limit,turns", [(None, 40), (300, 100), (0, 600)])
+def test_a_task_live_hands_on_has_the_turns_of_a_typed_one(limit, turns):
+    req = dict(mode="background", live={"provider": "fake"})
+    cfg = Config()
+    time_limit.limits(cfg, req if limit is None else dict(req, time_limit=limit))
+    assert cfg.max_turns == turns
+    assert cfg.max_seconds == (time_limit.DEFAULT_S if limit is None else limit or time_limit.NO_LIMIT_S)
+
+
 def test_live_has_no_session_limit_and_its_tasks_keep_the_allowance():
     cfg = Config()
     time_limit.limits(cfg, dict(mode="dry-run", live={"provider": "fake"}))
