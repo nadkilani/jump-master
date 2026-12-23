@@ -19,6 +19,7 @@ partial class Desktop {
         public bool CheckGone;                // code no longer sees it, and the desk waits to be handed back
         public bool CheckStays, Handing;      // it was handed back and still looks like a check; that look is on its way
         public string Opened;                 // the last address its task did open, as the step was written
+        public string StepFrom;               // where its page was when the step in Step was announced
         public string Passed;                 // the site the desk went on with after a check
         public string Doc;                    // the page as last looked at
         public readonly HashSet<string> Alone=new HashSet<string>();   // sites it went on at with nobody there, in this run
@@ -225,7 +226,7 @@ partial class Desktop {
     // `held`: its step did not run, so the page is the one it had opened before.
     void DeskCall(Desk d,bool seen,bool refused,bool held=false){
         if(d.State!=DeskWorking || d.Stopping || d.Taken || d.Link==null || !d.Link.Open)return;
-        d.Check=DeskPerson.Site(d.Link.Address);d.CheckUrl=DeskPerson.Own(held?d.Opened:d.Step,d.Link.Address);
+        d.Check=DeskPerson.Site(d.Link.Address);d.CheckUrl=DeskPerson.Own(DeskPerson.Brought(d.Step,d.Opened,d.StepFrom,d.Link.Address,held),d.Link.Address);
         d.CheckSeen=seen;d.CheckRefused=refused;d.CheckGone=d.CheckStays=false;d.CheckSince=DateTime.UtcNow;d.Sights=0;d.Called=false;
         d.Left-=(int)Math.Ceiling((d.Clock.Elapsed-d.WorkFrom).TotalSeconds);
         d.ReviewId=d.QuestionId=null;d.CanAddTime=false;

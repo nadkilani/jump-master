@@ -123,7 +123,8 @@ partial class Desktop {
         var what=Ui.Text(details,Theme.Say,Token.Ink);what.TextWrapping=TextWrapping.Wrap;what.TextTrimming=TextTrimming.None;
         stack.Children.Add(new ScrollViewer{MaxHeight=Theme.ReviewMax,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=what,Margin=Theme.Above,
             Visibility=Show(details.Length>0)});
-        var note=Ui.Text("Check the destination and contents in the app. If you do nothing, this is declined in "+ReviewSeconds+" seconds.",Theme.Body,Token.InkSoft);
+        var note=Ui.Text("Check the destination and contents in the app. If you do nothing, this is declined in "+ReviewSeconds+" seconds."+
+            (lentTo!=null && !takesFocus?" Answer with the mouse: the keyboard stays with the app.":""),Theme.Body,Token.InkSoft);
         note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=Theme.Above;
         stack.Children.Add(note);
         var why=Ui.Note("");why.Visibility=Visibility.Collapsed;stack.Children.Add(why);

@@ -1003,7 +1003,7 @@ partial class Desktop {
         if(d.Check!=null && kind!="completed" && kind!="usage")return;   // what a task says as it is stopped at a check for a person
         if(kind=="dismiss")DeskUnanswered(d,DeskWord(data,"id"));
         switch(kind){
-            case "step": d.Steps++;d.Step=text;break;
+            case "step": d.Steps++;d.Step=text;d.StepFrom=d.Link==null?null:d.Link.Address;break;
             case "completed": if(d.Done.Count<DeskDoneMost)d.Done.Add(text);if(text.StartsWith("open "))d.Opened=text;break;
             case "summary": d.Result=text;break;
             case "reply": d.Said=text;break;
@@ -1734,6 +1734,11 @@ partial class Desktop {
         DesksBegin("Find the rate",new string[0],new[]{"rate"},1,300);
         var past=desks[desks.Count-1];
         DeskExpect(await DeskUntil(()=>past.State==DeskYours || past.Ended,180000) && past.State==DeskYours && past.CheckUrl==server.Url+"/gate" && server.Hits("/pass")==passes,"a model left a check for another page: "+past.State+" "+past.CheckUrl+" "+past.Problem);
+        // The same where the app sees the check before the client says that it held the step back.
+        past.State=DeskWorking;past.Taken=false;past.Check=null;
+        DeskEvent(past,new Dictionary<string,object>{{"kind","step"},{"text","open \""+server.Url+"/pass\""}});
+        DeskCall(past,true,false);past.State=DeskYours;
+        DeskExpect(past.CheckUrl==server.Url+"/gate","an address held back at a check became the person's page: "+past.CheckUrl);
         DeskStop(past);
         DeskExpect(past.State==DeskStopped && past.Problem==DeskPerson.Left("127.0.0.1") && past.Outcome=="","a desk closed at a check does not say what was not read: "+past.State+" "+past.Problem);
         // Nobody comes: the desk ends and says so, with nothing in its place.
