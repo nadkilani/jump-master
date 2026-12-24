@@ -234,10 +234,13 @@ Show the form in its app, choose that app, and type `fill in this form from my C
 
 ## Put what is on the screen in your calendar
 
-Show a flight, a hotel booking, an email or a syllabus in its app, choose that app, and type `add this flight to my calendar` or `put these deadlines in my calendar`. Jump Master lists the dates it found, with the time where each thing happens and, when that differs, the time on your PC. **Google Calendar** opens one of them in your browser as a new event, filled in; you save it there. **Open in calendar app** saves the ticked ones as one calendar file in `Documents\Jump Master` and opens it in Outlook or whatever opens such files.
+Show a flight, a hotel booking, an email or a syllabus in its app, choose that app, and type `add this flight to my calendar` or `put these deadlines in my calendar`. Jump Master lists the dates it found, with the time where each thing happens and, when that differs, the time on your PC. **Google Calendar** opens one of them in your browser as a new event, filled in; you save it there. **Open in calendar app** saves the ticked ones as one calendar file in `Documents\Jump Master` and opens it in Outlook or whatever opens such files. **Import into Google Calendar** saves the same file and opens the page where Google Calendar imports it: choose the file there.
+
+For dates in a file, type `add the deadlines in this PDF to my calendar` or `add the dates from syllabus.pdf to my calendar` and choose the file: a PDF, a picture or a Word file. No app has to be open. Dates in the past come unticked, and at most 60 fit at a time.
 
 - Jump Master adds nothing to a calendar itself, and it doesn't look for a date that is in your calendar already.
 - It needs a model. The picture and the words of the window go to it, as with any task, in one model request. Google gets a date only when you press its button.
+- Of a file, the first 20 pages go to your model as pictures, or the words of a Word file without the keys and passwords that are recognised. A PDF gives no words to look dates up in: there "Check" means that the weekday, the day or the time the model copied doesn't fit its date.
 - Each day and time is looked up in the words of the window. It says "Check" when one isn't there or doesn't match, when 03/04 can be read two ways, when a date without a year is more than half a year away, when the window doesn't say where it is or names another US or Central European time zone, or when the clocks change in that hour. Months are read in English, Spanish, French, German, Italian, Portuguese and Dutch, weekdays in English.
 - An app such as Outlook may open a file with several dates as a calendar of its own. To add them to yours, import the file there.
 - Compare every date with the screen all the same. A model can miss one or get it wrong.

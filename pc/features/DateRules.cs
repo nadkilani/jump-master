@@ -30,6 +30,23 @@ static class DateRules {
         new Regex(Polite+@"(?:add|put|save|get|copy|enter|import) "+These+@"(?: (?:on|from|in|for) (?:this|the|my) (?:page|screen|site|list|e-?mail|mail|message|syllabus|booking|confirmation|itinerary|class|course|table|document|chat|invitation|ticket))? (?:to|in|into|on|onto) "+Mine+@"(?:,? (?:please|thanks|thank you))?[.!?]*\z",Plain),
         new Regex(Polite+@"(?:make|create|add) (?:an? |the )?(?:events?|calendar (?:events?|entry|entries)|(?:entry|entries)(?=.* calendar\b)) (?:for|from|of|out of) "+These+@"(?: (?:in|to|on) "+Mine+@")?(?:,? (?:please|thanks|thank you))?[.!?]*\z",Plain)};
 
+    // "Add the deadlines in my syllabus.pdf to my calendar": a file the person picks (FileDates.cs), not what the screen shows.
+    // No words that make it something to write: "a reminder to sign lease.pdf", "my call about report.pdf".
+    const string Write=@"(?!(?:about|with|for|to|from|at|on|by|this|that|the|an?|tomorrow|today|meetings?|reminders?|calls?|notes?|events?|appointments?|tasks?|time)\b )";
+    const string AFile=@"(?:(?:an?|the|my|this|that|our|these|those) (?:"+Write+@"[\w'&()-]+ ){0,4}?(?:pdfs?|files?|word (?:file|document|doc)s?|docx|scan|photo|picture|screenshot|image)|(?:(?:the|my|this|that) (?:file )?)?"+Write+@"[\w'&(),.-]+(?: "+Write+@"[\w'&(),.-]+){0,6}?\.(?:pdf|docx|jpe?g|png|heic|webp|bmp))(?: (?:in|on|from) my (?:downloads|desktop|documents)(?: folder)?)?";
+    const string Kinds=@"(?:everything|"+Things+@"|tests?|quiz|finals?|midterms?|projects?|papers?|essays?|readings?)";
+    const string Which=@"(?:all )?(?:(?:of )?(?:the|my|our|every|each|any) )?(?:(?!an?\b )"+Not+@"[a-z0-9'-]+ ){0,3}?"+Kinds+@"(?:(?:,|,? and) (?:the )?(?:[a-z]+ )?"+Kinds+@"){0,3}";
+    const string Done=@"(?:,? (?:please|thanks|thank you))?[.!?]*\z";
+    static readonly Regex[] FileWords={
+        new Regex(Polite+@"(?:add|put|save|get|copy|enter|import|find) "+Which+@" (?:from|in|of|on|out of) "+AFile+@" (?:to|in|into|on|onto) "+Mine+Done,Plain),
+        new Regex(Polite+@"(?:add|put|save|get|copy|enter|import) "+Which+@" (?:to|in|into|on|onto) "+Mine+@" (?:from|out of) "+AFile+Done,Plain),
+        new Regex(Polite+@"(?:add|put|import) "+AFile+@" (?:to|in|into|on|onto) "+Mine+@"(?:,? (?:please|thanks|thank you))?[.!?]*\z",Plain),
+        new Regex(Polite+@"(?:make|create|add) (?:an? |the )?(?:events?|calendar (?:events?|entry|entries)|(?:entry|entries)(?=.* calendar\b)) (?:for|from|of|out of) (?:(?:all )?(?:the )?"+Things+@" (?:from|in|of|on) )?"+AFile+@"(?: (?:in|to|on) "+Mine+@")?(?:,? (?:please|thanks|thank you))?[.!?]*\z",Plain)};
+    public static bool FromFile(string text){
+        string clean=String.Join(" ",(text??"").Replace('\u2019','\'').Replace("\"","").Replace("\u201c","").Replace("\u201d","").Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
+        return clean.Length<=250 && Array.Exists(FileWords,w=>w.IsMatch(clean));
+    }
+
     // app: the process name of the chosen app; null with none chosen, "" for a whole screen.
     public static TableFit Fit(string text,string app){
         string clean=String.Join(" ",(text??"").Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
@@ -78,13 +95,16 @@ static class DateRules {
     }
     static string In(string name,Func<string,TimeZoneInfo> zone){return name!="" && zone(name)!=null?" ("+City(name)+" time)":"";}
 
-    // What to look at before saving it.
-    public static List<string> Notes(DateItem item,Func<string,TimeZoneInfo> zone,TimeZoneInfo pc){
+    // A time whose place nobody names. In a file that is most of them, so there it is said once (Placeless).
+    public static bool NoPlace(DateItem item){return !item.AllDay && item.Zone=="" && item.EndZone=="";}
+    public const string Placeless="The file does not say where every time is, so those count as this PC\u2019s time.";
+    // What to look at before saving it. file: it is from a file, not from a window.
+    public static List<string> Notes(DateItem item,Func<string,TimeZoneInfo> zone,TimeZoneInfo pc,bool file=false){
         var notes=new List<string>(item.Check);
         if(!item.AllDay){
-            if(item.Zone=="" && item.EndZone=="")notes.Add("The window does not say where this is, so the time counts as this PC\u2019s time.");
+            if(NoPlace(item)){if(!file)notes.Add("The window does not say where this is, so the time counts as this PC\u2019s time.");}
             else foreach(string name in new[]{item.Zone,item.End==null?item.Zone:item.EndZone}.Distinct())if(name=="" || zone(name)==null)
-                notes.Add((name==""?"The window does not say where it starts":"This PC does not know the time zone "+name)+", so that time counts as this PC\u2019s time.");
+                notes.Add((name==""?"The "+(file?"file":"window")+" does not say where it starts":"This PC does not know the time zone "+name)+", so that time counts as this PC\u2019s time.");
             Clocks(notes,"start",item.Start,item.Zone,zone,pc);
             if(item.End!=null)Clocks(notes,"end",item.End.Value,item.EndZone,zone,pc);
         }
@@ -110,6 +130,11 @@ static class DateRules {
         end=(to<=from?from:to).ToString(shape,CultureInfo.InvariantCulture);
     }
 
+    // Over for good on that day: a syllabus keeps the weeks that have passed.
+    public static bool Over(DateItem item,DateTime today){return item.Start.Date<today.Date && (item.End==null || item.End.Value.Date<today.Date);}
+
+    // The page where Google Calendar takes a whole file. The person chooses the file and the calendar there.
+    public const string Import="https://calendar.google.com/calendar/r/settings/export";
     // The form for a new event in Google Calendar, filled in. The person saves it there.
     public static string Google(DateItem item,Func<string,TimeZoneInfo> zone,TimeZoneInfo pc,CultureInfo way){
         string start,end;
