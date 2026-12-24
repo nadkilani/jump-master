@@ -41,6 +41,7 @@ partial class Desktop {
             if(d.Check!=null && d.State==DeskYours && d.Takeover==null && (DateTime.UtcNow-d.CheckSince).TotalSeconds>=DeskPerson.WaitSeconds)
                 DeskEnd(d,DeskFailed,d.CheckGone?DeskPerson.NobodyBack(d.Check):d.CheckStays?DeskPerson.Left(d.Check):DeskPerson.NobodyCame(d.Check,d.CheckRefused));
             else if((d.State==DeskWorking && d.Worker!=null) || (d.State==DeskYours && d.Check!=null))DeskLater(DeskLook(d));
+            else if(d.State==DeskYours && d.Link!=null)d.Link.Again();   // a person works on it: they need its picture
         }
         DesksCall();
     }
@@ -169,7 +170,8 @@ partial class Desktop {
     }
     async Task DeskLook(Desk d){
         var link=d.Link;
-        if(d.Looking || link==null || !link.HasPage)return;
+        if(d.Looking || link==null)return;
+        if(!link.HasPage){link.Again();return;}
         int run=d.Run;
         d.Looking=true;
         try{
