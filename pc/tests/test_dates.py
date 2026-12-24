@@ -128,6 +128,14 @@ def test_the_end_is_checked_too():
     assert look("Feb 12-15, 2027", "2027-02-12", "Feb 12-15, 2027", end="2027-02-15", end_day="Feb 12-15, 2027") == []
 
 
+def test_a_range_that_says_its_month_once_is_no_doubt():
+    trip = "Spring break March 8-12, 2027"
+    assert look(trip, "2027-03-08", "March 8", end="2027-03-12", end_day="12") == []
+    assert look(trip, "2027-03-08", "March 8", end="2027-03-13", end_day="12") == ["The day of the end is written as 12." + NO_CHECK]
+    assert look("8. - 12. M\u00e4rz 2027", "2027-03-08", "8.", end="2027-03-12", end_day="12. M\u00e4rz 2027") == []
+    assert look("8 or 12", "2027-03-08", "8") == ["The day of the start is written as 8." + NO_CHECK]
+
+
 def test_one_odd_entry_is_left_out_and_counted():
     good = dict(what="A", start="2027-2-12 9:05", start_day="x")
     odd = [dict(good, start="tomorrow"), dict(good, start=""), dict(good, what=" "), "x", dict(good, start="2027-02-30"), dict(good, start="9999-12-31")]
@@ -135,7 +143,8 @@ def test_one_odd_entry_is_left_out_and_counted():
     assert read[1] == 6 and [i["start"] for i in read[0]] == ["2027-02-12 09:05"]
     assert dates.items_of(json.dumps({"events": odd}), [], TODAY, table.one_line) is None
     assert dates.items_of('{"events": []}', [], TODAY, table.one_line) == ([], 0)
-    assert dates.items_of(json.dumps({"events": [good] * 61}), [], TODAY, table.one_line) is None
+    items, left = dates.items_of(json.dumps({"events": [good] * 63}), [], TODAY, table.one_line)
+    assert len(items) == 60 and left == 3
     assert dates.items_of("No dates.", [], TODAY, table.one_line) is None and dates.items_of("{" * 5000, [], TODAY, table.one_line) is None
 
 
