@@ -65,7 +65,7 @@ def _search_field(el: dict) -> bool:
 def _windows_search_box(el: dict) -> bool:
     """The gate's Windows search box (UI Automation has no search role), narrowed: its name says
     search, because a step keeps only role and name. No address bar, nothing in a dialog, and no text
-    in it: `type #N` adds to what a box holds."""
+    in it: `type #N` adds to what a box holds, unless the client knows that it is one line."""
     if not windows_search_field(el) or search_or_address_field(el) or element_dialog(el):
         return False
     if not WINDOWS_SEARCH_NAME.match(element_name(el)) or str(el.get("value") or "").strip():

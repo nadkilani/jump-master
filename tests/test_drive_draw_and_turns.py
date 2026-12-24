@@ -39,7 +39,15 @@ def test_the_prompt_types_a_new_line_with_press_return(platform):
     assert "\\n is a new line" not in prompt
     assert "for a new line, press return" in prompt
     assert 'type "text"               (types into the focused field; \\\\ types a backslash' in prompt
-    assert 'type #N "text"            (focus field #N and type into it; \\\\ types a backslash)' in prompt
+    # Only the Windows client types over a one-line field and picks from a list.
+    typed = "focus field #N and type into it"
+    if platform == "windows":
+        typed = (
+            "type into field #N: replaces what a one-line field holds, adds to the end of longer text, "
+            "picks the option with exactly that text on a combobox; some fields are added to instead, so check the "
+            "value in the next list"
+        )
+    assert f'type #N "text"            ({typed}; \\\\ types a backslash)' in prompt
 
 
 @pytest.mark.parametrize("platform", ["macos", "windows", "linux"])

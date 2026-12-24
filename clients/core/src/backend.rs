@@ -38,8 +38,20 @@ pub trait Capture {
 pub enum AxAction {
     Press,
     Focus,
+    /// `type #N "text"`: the text takes the place of what a field known to
+    /// hold one line has, goes after what any other field has, and picks the
+    /// option of a list box that reads exactly so. An element that takes no
+    /// text answers `takes_no_text`, a list without that option `no_option`.
+    /// (Linux: the text goes in at the caret, and no option is picked.)
     Insert(String),
 }
+
+/// Focusing an element, or pressing a text field, in Background mode (#747).
+pub const BACKGROUND_FOCUS: &str =
+    "background_focus: focusing would steal the foreground in Background mode; use coordinates or Drive mode";
+/// The same for a list box on Windows and at a desk, where [`AxAction::Insert`] chooses.
+pub const BACKGROUND_FOCUS_LIST: &str = "background_focus: focusing would steal the foreground in Background mode; \
+     to choose from a list write type #N \"the option's text\"";
 
 pub trait Accessibility {
     /// The bound target's accessibility tree, rects in pixels of the frame
