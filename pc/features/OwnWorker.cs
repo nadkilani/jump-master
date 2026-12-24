@@ -15,8 +15,10 @@ partial class Desktop {
         foreach(var name in new[]{"base_url","key_for","usage_budget"})if(extra.ContainsKey(name))fields[name]=extra[name];
         return fields;
     }
-    // Why no worker can start now, or null. vendor: the service the window names, which alone gets the files.
-    string OwnProblem(int vendor){
+    // Why no worker can start now, or null. vendor: the service the window names, which alone gets the files. task: the words that asked.
+    string OwnProblem(int vendor,string task){
+        string held=PrivateTask(new RunPlan{Task=task,Scope="",App="",Identity="",Mode=0,Vendor=vendor});   // Request privacy holds here too
+        if(held!=null)return held;
         UsageMeasure();
         if(usage.Check()!=null){UsagePause(false);return usage.PauseText();}
         return vendor!=cfg.Vendor?"You chose another model service since. Close this window and ask again.":

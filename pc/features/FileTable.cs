@@ -42,7 +42,7 @@ partial class Desktop {
             fileTableSaid.Text="This table is not saved. Open it in Excel, copy it or close this window, then ask again.";fileTable.Activate();
             return true;
         }
-        string not=OwnProblem(v);
+        string not=OwnProblem(v,task);
         if(not!=null){Add("Issue",not);return true;}
         string file=ChosenFile(index,task,"Choose the file with the table","no table was made");
         if(file==null)return true;

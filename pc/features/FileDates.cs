@@ -25,7 +25,7 @@ partial class Desktop {
         if(v==0 || v==7){Add("Issue","Finding dates needs a model. Choose one in Settings, then ask again.");return true;}
         if(NeedsKey(v) && String.IsNullOrWhiteSpace(RunKey(v))){Restore();Edit();Secret.Focus();return true;}
         if(FileDatesHeld())return true;
-        string not=OwnProblem(v);
+        string not=OwnProblem(v,task);
         if(not!=null){Add("Issue",not);return true;}
         string file=ChosenFile(index,task,"Choose the file with the dates","nothing was read");
         if(file==null)return true;

@@ -36,6 +36,8 @@ partial class Desktop {
         int v=cfg.Vendor;
         if(v==0 || v==7){Add("Issue",(bills?"Reading receipts":"Naming files by what is in them")+" needs a model. Choose one in Settings, then ask again.");return true;}
         if(NeedsKey(v) && String.IsNullOrWhiteSpace(RunKey(v))){Restore();Edit();Secret.Focus();return true;}
+        string held=OwnProblem(v,task);
+        if(held!=null){Add("Issue",held);return true;}
         Prompt.Clear();
         var t=NamesOpen(ask,bills);
         return true;
@@ -141,7 +143,7 @@ partial class Desktop {
     }
     async Task NamesRead(){
         if(nameBusy || nameWindow==null)return;
-        string not=OwnProblem(nameVendor);
+        string not=OwnProblem(nameVendor,"");
         if(not!=null){nameSaid.Text=not;return;}
         var view=nameWindow;
         nameAsked=nameRows.Where(r=>r.Box.IsChecked==true).ToList();
