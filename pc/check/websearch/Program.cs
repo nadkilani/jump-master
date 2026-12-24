@@ -571,6 +571,17 @@ static class Program {
             NameRules.Match(task)==null && ReceiptRules.Match(task)==null && WebSearchRules.Match(task,new[]{"chrome"})!=WebSearchFit.Yes && !ExampleRules.Asked(task),"the task that fills it in is taken for something else");
         Expect(FormRules.Notes(2,true,true,new[]{"Phone"}).Count==3 && FormRules.Notes(0,false,false,new string[0]).Count==1,"the notes on a form");
     }
+    // What a dropped file can become: every sentence is taken by its feature, so a click never starts a task that clicks.
+    static void Drops(){
+        Func<string,string,bool> taken=(s,app)=>{var m=SlideRules.Match(s,app);return m==SlideAsk.File || m==SlideAsk.Paper || FileTableRules.Match(s,app!=null) || DateRules.FromFile(s) || CheckRules.Fit(s,app)==TableFit.Yes || FormRules.Fit(s,app)==TableFit.Yes;};
+        foreach(string name in new[]{"syllabus.pdf","My_CV_2026.docx","bank-statement.pdf","bees.png"})
+            foreach(string app in new[]{null,"chrome","WINWORD","EXCEL","POWERPNT"})foreach(var o in DropRules.Offers(name,"",app!=null))
+                Expect(taken(o.Words,app) && WalkRules.Goal(o.Words)==null && MailRules.Fit(o.Words,app,"")==MailFit.No && TableRules.Fit(o.Words,app)==TableFit.No,"no feature takes the offer \""+o.Words+"\" in "+app);
+        Expect(DropRules.Offers("My_CV_2026.docx","",false)[0].Label=="Write a cover letter" && DropRules.Offers("bank-statement.pdf","",false)[0].Label.Contains("Excel") && DropRules.Offers("syllabus.pdf","",false)[0].Label.Contains("calendar") &&
+            DropRules.Offers("recipe cvetok.pdf","",false)[0].Label=="Make slides" && DropRules.Offers("a.pdf","make a quiz from this PDF",false)[0].Words=="make a quiz from this PDF","the likely offer first");
+        Expect(DropRules.Offers("statement.pdf","",true).Count==7 && DropRules.Offers("statement.pdf","",false).Count==5,"each offer once");
+        Expect(DropRules.Problem(new[]{"C:\\a.PDF"})==null && DropRules.Problem(new[]{"C:\\a.xlsx"})!=null && DropRules.Problem(new string[0])!=null && DropRules.Problem(new[]{"a.pdf","b.pdf"}).Contains("one file"),"which files can be dropped");
+    }
     static void FileTables(){
         var now=new DateTime(2026,12,23);
         foreach(var s in new[]{"Put the table in this PDF into Excel","turn this PDF into a spreadsheet","convert this pdf to excel","make a spreadsheet from bank-statement.pdf","put the prices from price list.pdf into a spreadsheet","extract the tables from this PDF","get the transactions from statement.pdf into Excel",
@@ -613,7 +624,7 @@ static class Program {
         foreach(var s in new[]{null,"","help me with this form","what can you do about this error","what can I do here","what does this do","show me examples of recursion"})Expect(!ExampleRules.Asked(s),"taken for the list: "+s);
     }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Backs();Names();Finds();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Slides();Examples();FileTables();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Backs();Names();Finds();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Slides();Examples();FileTables();Drops();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

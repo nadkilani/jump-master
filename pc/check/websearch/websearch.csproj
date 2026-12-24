@@ -29,6 +29,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../features/WalkRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/FormRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/SlideRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/DropRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/ExampleRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/MarkGeometry.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Program.cs" />

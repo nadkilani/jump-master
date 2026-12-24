@@ -361,7 +361,7 @@ partial class Desktop {
             doneHeading!=null && !keyChecking?doneHeading:
             keyChecking?"Checking your key":OfflineStart?"Add your Gemini key":keyReady && LiveReady && !activity?KeyReady:"What do you want done?";
         Headline.ToolTip=doneHeading!=null && Headline.Text==doneHeading?doneHeading:null;
-        Hint.Text=Demo?"Typed tasks use a fixed example":cfg.Vendor==7?"Ctrl + L to list controls":"Or type it here";
+        Hint.Text=Demo?"Typed tasks use a fixed example":cfg.Vendor==7?"Ctrl + L to list controls":"Or type it here, or drop a file";
         // During Live: the last thing heard. The reply too only when it is not spoken aloud.
         bool heard=SaidYou.Text.Length>0, replied=!cfg.LiveSpeak && SaidReply.Text.Length>0;
         SaidYou.Visibility=Show(heard);
@@ -782,6 +782,8 @@ partial class Desktop {
         if(!liveRun && !reviewPointer && !resume && !inSession && TryFileNames(task))return;   // features/FileNames.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryReceipts(task))return;   // features/Receipts.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TrySlides(task))return;   // features/Slides.cs
+        // A dropped file is only for the features above: its words must never become a task that clicks and types.
+        if(givenFile!=null){givenFile=null;Add("Issue","The chosen app changed meanwhile. Drop the file again.");return;}
         if(!liveRun && !reviewPointer && !resume && !inSession && TryFindFile(task))return;   // features/FindFile.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryWebSearch(task))return;   // features/WebSearch.cs
         int index=Scope.SelectedIndex;
