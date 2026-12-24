@@ -781,6 +781,7 @@ partial class Desktop {
         if(!liveRun && !reviewPointer && !resume && !inSession && TryFilesBack(task))return;   // features/FilesUndo.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryFileNames(task))return;   // features/FileNames.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryReceipts(task))return;   // features/Receipts.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TrySlides(task))return;   // features/Slides.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryFindFile(task))return;   // features/FindFile.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryWebSearch(task))return;   // features/WebSearch.cs
         int index=Scope.SelectedIndex;

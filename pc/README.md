@@ -251,6 +251,15 @@ Type `make a spreadsheet from the receipts in my Downloads`, `make an expense re
 - The model can misread an amount. One it cannot read is left empty, and the window says how many are not in the total. It also says when two receipts have the same day and amount.
 - Only the first page of a PDF is read. A total on a later page is missed, so check long invoices.
 
+## Make slides from a file
+
+Type `make slides from this PDF`, `turn my essay into an 8 slide presentation` or `make slides about photosynthesis for 6th grade`. For the first two, choose the file: a PDF, a picture or a Word file. A window lists the slides. Correct them, untick the ones you don't want, then press **Make**. A new PowerPoint file is saved in `Documents\Jump Master` and opens. What the speaker can say is in the notes under each slide.
+
+- The first 20 pages of a PDF, or the first 60,000 characters of a Word file, go to your AI service. Nothing on the screen does.
+- A model can leave out what matters or get it wrong, so compare the slides with the file. For a Word file, figures the file does not have are marked "Check".
+- Slides about a subject come from what the model knows, without a source.
+- There are no pictures on the slides. Google Slides can open the file from Drive.
+
 ## Be walked through something, one step at a time
 
 Choose the app, or the whole screen when it takes more than one, and type `walk me through turning on dark mode` or `show me step by step how to merge cells`. Jump Master says one thing to do and marks where. You do it. When you click the marked control, it looks at the app again and shows the next step, until the screen shows that you are there.
