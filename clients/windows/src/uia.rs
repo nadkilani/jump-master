@@ -1020,6 +1020,13 @@ pub fn pick_option(options: &[String], want: &str) -> Result<usize, String> {
     })
 }
 
+/// Whether a list box that holds `now` took the text `want`: as an option
+/// would be picked by it. Another value than before is no proof: the app may
+/// have put one of its own there.
+pub fn shows(now: &str, want: &str) -> bool {
+    pick_option(&[now.to_string()], want).is_ok()
+}
+
 /// The refusal of a list box that was written to before and did not show it.
 /// The text may still land, so none that says that nothing happened.
 pub fn after_writing(refusal: String) -> String {
@@ -2047,6 +2054,11 @@ mod tests {
             "{said}"
         );
         assert!(said.ends_with(" and 280 more"), "{said}");
+        // A box that was written to took the text, spaces and capitals aside, or it did not.
+        assert!(shows("Castle Street", "castle  street ") && shows("", ""));
+        for other in ["Castle", "Castle Street East", "Abbey", ""] {
+            assert!(!shows(other, "Castle Street"), "{other:?}");
+        }
         // Once the text was written, no refusal says that nothing happened.
         assert_eq!(
             after_writing(pick_option(&list(&["Abbey"]), "x").unwrap_err()),

@@ -779,7 +779,7 @@ fn timed_out(e: &windows::core::Error) -> bool {
 /// Sets the value of a box that is also a list and says whether it shows
 /// (None: the box refused it). A browser says a list box can be written, and
 /// then drops what is written; another app may show it later.
-fn set_value_shows(e: &IUIAutomationElement, before: Option<&str>, value: &str) -> Result<Option<bool>, String> {
+fn set_value_shows(e: &IUIAutomationElement, value: &str) -> Result<Option<bool>, String> {
     // SAFETY: ValuePattern on a live, writable element of the target.
     unsafe {
         let p = e
@@ -791,7 +791,7 @@ fn set_value_shows(e: &IUIAutomationElement, before: Option<&str>, value: &str) 
             Ok(()) => {}
         }
         within(LIST_WAIT, || match p.CurrentValue().map(|v| v.to_string()) {
-            Ok(now) => (now == value || Some(now.as_str()) != before).then_some(Ok(Some(true))),
+            Ok(now) => uia::shows(&now, value).then_some(Ok(Some(true))),
             Err(e) => timed_out(&e).then(|| Err(err("value")(e))),
         })
         .unwrap_or(Ok(Some(false)))
@@ -1045,7 +1045,7 @@ impl Accessibility for WinAx {
             let in_front = || probe::window_owner_pid(unsafe { GetForegroundWindow() }) == target.pid;
             let was_in_front = in_front();
             let shows = match &act {
-                UiaAct::SetValue(v) => set_value_shows(&live, current.as_deref(), v),
+                UiaAct::SetValue(v) => set_value_shows(&live, v),
                 _ => Ok(None),
             };
             let done = shows.and_then(|shows| match shows {
