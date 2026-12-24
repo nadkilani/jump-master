@@ -36,7 +36,7 @@ partial class Desktop {
         var pane=new DockPanel{Margin=Theme.WindowPad};
         var head=new StackPanel();DeskDock(pane,head,Theme.Below);
         head.Children.Add(Ui.Text("What you can ask",Theme.SayLarge,Token.Ink));
-        head.Children.Add(DeskGap(Ui.Note("Choose one to put it in the task field. Change the words as you like."),Theme.NoteGap));
+        head.Children.Add(DeskGap(Ui.Note("Choose one to put it in the task field. Change the words as you like. Or drop a file on the window."),Theme.NoteGap));
         var body=new StackPanel();
         foreach(var group in ExampleRules.All.GroupBy(a=>a.Group)){
             body.Children.Add(DeskGap(Ui.Text(group.Key,Theme.Body,Token.InkSoft),body.Children.Count==0?Theme.NoBorder:Theme.Above));
