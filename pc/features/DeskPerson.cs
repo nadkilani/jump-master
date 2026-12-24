@@ -194,6 +194,8 @@ return [kind,performance.timeOrigin,d.readyState,length,fields,hit,location.host
     }
     // A look that can be relied on: taken again while the page changes under it, is loading or may still
     // become a check. null when nothing could be read, or the desk is no longer this one (`mine`).
+    // `settle`: how long an unsure page is looked at again. `each`: how long one look may take, and how
+    // long a page that cannot be read is tried. -1: as long as the browser's own limit, and `settle`.
     public static async Task<Page> Sure(Func<Task<string>> look,Func<bool> mine,int settle,int each){
         for(var clock=Stopwatch.StartNew();;await Task.Delay(100)){
             Page page=null;
@@ -205,7 +207,7 @@ return [kind,performance.timeOrigin,d.readyState,length,fields,hit,location.host
             catch(TimeoutException){}
             if(!mine())return null;
             if(page!=null && page.Doc=="")page=null;
-            if((page!=null && !page.Maybe) || clock.ElapsedMilliseconds>=settle)return page;
+            if((page!=null && !page.Maybe) || clock.ElapsedMilliseconds>=(page==null?Math.Max(settle,each):settle))return page;
         }
     }
     static int Number(string text){int n;return Int32.TryParse(text,NumberStyles.None,CultureInfo.InvariantCulture,out n)?n:0;}
@@ -215,6 +217,7 @@ return [kind,performance.timeOrigin,d.readyState,length,fields,hit,location.host
     public static bool Said(string text){return Regex.IsMatch(text??"",@"\basks for a check that you are a person\b",Plain);}
 
     // ---- the words
+    public const string Unread="The desk could not read its page at the end, so its answer was not taken. Run this desk again.";
     public static string Site(string address){
         Uri u;
         if(!Uri.TryCreate(address,UriKind.Absolute,out u) || (u.Scheme!="http" && u.Scheme!="https"))return "This page";

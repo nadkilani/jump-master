@@ -31,6 +31,7 @@ partial class Desktop {
     }
     const int DeskSightsNeeded=2;     // some of these pages go away by themselves within a second
     const int DeskQuietSeconds=3;     // the person's last press or key before a desk goes on by itself
+    const int DeskUnreadMs=10000;     // how long a desk's page is tried at the end before its answer is dropped
     const int DeskMaybeMs=2500;       // how long a page that may still become a check is waited for, as in the desk's client
     const int DeskLeastSeconds=5;     // less than this is no time to work in
 
@@ -214,12 +215,18 @@ partial class Desktop {
     // The desk's task has ended with the page as it is. An answer given at a check is no answer.
     async Task DeskEndsAtCheck(Desk d){
         var link=d.Link;
-        if(d.Stopping || d.Taken || d.Halted || closing || link==null || !link.HasPage)return;
+        if(d.Stopping || d.Taken || d.Halted || closing || link==null || !link.Open)return;
         link.AnswersDialogs=true;
-        var page=await DeskPerson.Sure(()=>link.ReadApart(DeskPerson.Look),()=>d.Link==link && link.Open && !d.Stopping && !d.Taken && !closing,DeskMaybeMs,3000);
-        if(page==null)return;
+        Func<bool> mine=()=>d.Link==link && link.Open && !d.Stopping && !d.Taken && !closing;
+        var page=await DeskPerson.Sure(()=>link.ReadApart(DeskPerson.Look),mine,DeskMaybeMs,DeskUnreadMs);
+        if(page==null){if(mine())DeskUnread(d);return;}
         d.Doc=page.Doc;
         if(DeskStands(d,page))DeskCall(d,true,page.Kind==DeskPerson.Kind.Refused);
+    }
+    // Nobody can say whether the answer comes from a check, so it is not the desk's result.
+    static void DeskUnread(Desk d){
+        d.Result=d.Said="";
+        if(d.Finished && d.Problem=="")d.Problem=DeskPerson.Unread;
     }
     // Stop the desk's task, keep its page and call the person. The time it waits is not the desk's.
     // `held`: its step did not run, so the page is the one it had opened before.
@@ -250,7 +257,7 @@ partial class Desktop {
         d.Handing=true;
         try{
             Func<bool> mine=()=>d.Link==link && d.Run==run && d.State==DeskYours && d.Check!=null && !d.Stopping && !closing;
-            var page=await DeskPerson.Sure(()=>link.ReadApart(DeskPerson.Look),mine,DeskMaybeMs,3000);
+            var page=await DeskPerson.Sure(()=>link.ReadApart(DeskPerson.Look),mine,DeskMaybeMs,-1);
             if(!mine())return;
             if(page!=null && page.Kind==DeskPerson.Kind.None){DeskGoOn(d);return;}
             d.CheckStays=true;d.CheckGone=false;d.Sights=0;d.CheckSince=DateTime.UtcNow;
