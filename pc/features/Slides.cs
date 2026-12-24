@@ -11,7 +11,8 @@ using System.Windows.Interop;
 
 // "Make slides from this PDF": the person picks the file, a worker of its own (OwnWorker.cs, freefall_pc/features/
 // view_slides.py) asks the model once, and a window lists the slides to correct or untick. "Make" writes a new PowerPoint
-// file (SlideFile.cs) and opens it. Or about a subject, without a file. The words are in SlideRules.cs.
+// file (SlideFile.cs) and opens it. Or about a subject, without a file. "Make a study guide from this PDF" is the same with
+// parts in place of slides and a Word file (PaperFile.cs). The words are in SlideRules.cs.
 partial class Desktop {
     Window slideWindow;
     StackPanel slideHead,slideList;
@@ -21,7 +22,7 @@ partial class Desktop {
     TextBlock slideSaid;
     Process slideWorker;
     TextBlock slideFacts;
-    bool slideStopped,slideLimit,slideSaved;
+    bool slideStopped,slideLimit,slideSaved,slidePaper;
     string slideFile,slideProblem;   // "" for a subject; what the worker said went wrong
 
     void Init_Slides(){AppClosing+=delegate{if(slideWindow!=null)slideWindow.Close();};}
@@ -33,19 +34,19 @@ partial class Desktop {
         var ask=SlideRules.Match(task,index<0?null:ScreenAt(index)?"":VideoApp());
         if(ask==SlideAsk.No || RoutineRules.Match(task,routineList.Select(r=>SavedOf(r.Name,PlanOf(r))))!=null)return false;
         int v=cfg.Vendor;
-        if(v==0 || v==7){Add("Issue","Making slides needs a model. Choose one in Settings, then ask again.");return true;}
+        if(v==0 || v==7){Add("Issue","Making "+(ask==SlideAsk.Paper?"a document":"slides")+" needs a model. Choose one in Settings, then ask again.");return true;}
         if(NeedsKey(v) && String.IsNullOrWhiteSpace(RunKey(v))){Restore();Edit();Secret.Focus();return true;}
         if(SlidesHeld())return true;
         string not=OwnProblem(v);
         if(not!=null){Add("Issue",not);return true;}
         string file="";
-        if(ask==SlideAsk.File){
+        if(ask!=SlideAsk.Subject){
             if(index>=identities.Count)return false;
-            file=ChosenFile(index,task,"Choose the file for the slides","no slides were made");
+            file=ChosenFile(index,task,ask==SlideAsk.Paper?"Choose the file it is made from":"Choose the file for the slides",ask==SlideAsk.Paper?"nothing was made":"no slides were made");
             if(file==null)return true;
         }
         Prompt.Clear();
-        SlidesShow(file);
+        SlidesShow(file,ask==SlideAsk.Paper);
         var t=SlidesWrite(task);
         return true;
     }
@@ -53,20 +54,21 @@ partial class Desktop {
     // The window that is open still has work or corrections to lose.
     bool SlidesHeld(){
         if(slideWindow==null){
-            if(slideWorker!=null)Add("Issue","The last slides are ending. Ask again in a moment.");
+            if(slideWorker!=null)Add("Issue",(slidePaper?"The last document is":"The last slides are")+" ending. Ask again in a moment.");
             return slideWorker!=null;
         }
         if(slideWorker==null && (slideItems.Count==0 || slideSaved))return false;
-        slideSaid.Text=slideWorker!=null?"These slides are not ready yet. Stop them first, or ask again afterwards.":"These slides are not saved. Make them or close this window, then ask again.";
+        slideSaid.Text=slideWorker!=null?(slidePaper?"This document is":"These slides are")+" not ready yet. Press Stop first, or ask again afterwards.":
+            slidePaper?"This document is not saved. Make it or close this window, then ask again.":"These slides are not saved. Make them or close this window, then ask again.";
         slideWindow.Activate();
         return true;
     }
 
     // ---- the window
-    void SlidesShow(string file){
+    void SlidesShow(string file,bool paper=false){
         if(slideWindow!=null)slideWindow.Close();
-        slideFile=file;slideItems=new List<SlideItem>();slideSaved=false;
-        string title=file==""?"Slides":"Slides from "+Path.GetFileName(file);
+        slideFile=file;slidePaper=paper;slideItems=new List<SlideItem>();slideSaved=false;
+        string title=file==""?"Slides":(paper?"Document from ":"Slides from ")+Path.GetFileName(file);
         var view=slideWindow=new Window{Title=title,Width=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Width),
             MinWidth=Theme.PracticeWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
         DeskStyle(view);FitPage(view);
@@ -78,9 +80,9 @@ partial class Desktop {
         slideHead.Children.Add(Ui.Text(title,Theme.SayLarge,Token.Ink));
         var foot=new StackPanel{Margin=Theme.Above};DockPanel.SetDock(foot,Dock.Bottom);pane.Children.Add(foot);
         var actions=new WrapPanel();foot.Children.Add(actions);
-        slideGo=Ui.Primary("Make","Make a PowerPoint file of the ticked slides",delegate{SlidesSave();});slideGo.Margin=Theme.After;actions.Children.Add(slideGo);
-        slideStop=Ui.Secondary("Stop","Stop writing the slides",delegate{SlidesStop();});actions.Children.Add(slideStop);
-        slideSaid=Ui.Note(file==""?"Writing the slides. This can take a minute.":"Reading the file and writing the slides. This can take a minute.");foot.Children.Add(slideSaid);
+        slideGo=Ui.Primary("Make","Make a "+(paper?"Word file of the ticked parts":"PowerPoint file of the ticked slides"),delegate{SlidesSave();});slideGo.Margin=Theme.After;actions.Children.Add(slideGo);
+        slideStop=Ui.Secondary("Stop","Stop writing",delegate{SlidesStop();});actions.Children.Add(slideStop);
+        slideSaid=Ui.Note(file==""?"Writing the slides. This can take a minute.":"Reading the file and writing"+(paper?"":" the slides")+". This can take a minute.");foot.Children.Add(slideSaid);
         slideList=new StackPanel();
         pane.Children.Add(new ScrollViewer{Content=slideList,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
         view.Content=pane;SlidesCount();
@@ -89,14 +91,14 @@ partial class Desktop {
     void SlidesCount(){
         if(slideWindow==null)return;
         int n=slideItems.Count(s=>s.Take);
-        slideGo.Content="Make "+SlideRules.Total(n);slideGo.IsEnabled=n>0;slideGo.Visibility=Show(slideItems.Count>0);
+        slideGo.Content=slidePaper?"Make Word file":"Make "+SlideRules.Total(n);slideGo.IsEnabled=n>0;slideGo.Visibility=Show(slideItems.Count>0);
         slideStop.Visibility=Show(slideWorker!=null);
     }
     void SlidesStop(){slideStopped=true;if(slideWorker!=null)Kill(slideWorker);}
 
     Dictionary<string,object> SlidesRequest(string task){
-        var fields=OwnRequest(cfg.Vendor,"Make slides");
-        fields["slides"]=new Dictionary<string,object>{{"ask",task},{"file",slideFile}};
+        var fields=OwnRequest(cfg.Vendor,slidePaper?"Make a document":"Make slides");
+        fields["slides"]=new Dictionary<string,object>{{"ask",task},{"file",slideFile},{"paper",slidePaper}};
         return fields;
     }
     async Task SlidesWrite(string task){
@@ -106,7 +108,7 @@ partial class Desktop {
         slideStopped=slideLimit=false;slideProblem=null;
         string problem=await OwnWork(SlidesRequest(task),w=>{slideWorker=w;SlidesCount();},()=>slideStopped,data=>{if(slideWindow==view)SlidesEvent(data);});
         if(slideWindow!=view || closing || slideItems.Count>0)return;
-        slideSaid.Text=slideStopped?"You stopped it. No slides were made.":slideProblem??(slideLimit?"It stopped at your usage limit.":problem??"It ended early. Ask again.");
+        slideSaid.Text=slideStopped?"You stopped it. Nothing was made.":slideProblem??(slideLimit?"It stopped at your usage limit.":problem??"It ended early. Ask again.");
     }
     void SlidesEvent(Dictionary<string,object> data){
         // One request was allowed, and so is its answer: the worker ends by itself.
@@ -124,24 +126,24 @@ partial class Desktop {
         SlidesFill(Field(data,"title")??"",Field(data,"under")??"",(int)(UsageInt(data,"pages")??0),Flag(data,"more"),Flag(data,"aimed"));
     }
     void SlidesFill(string title,string under,int pages,bool more,bool aimed){
-        slideFacts=Ui.FactLine(SlideRules.Total(slideItems.Count),"Nothing is saved yet");slideHead.Children.Add(DeskGap(slideFacts,Theme.NoteGap));
-        foreach(string note in SlideRules.Notes(slideFile!="",pages,more,aimed))slideHead.Children.Add(Ui.Note(note));
-        slideTitle=Ui.TextField("Title of the presentation",200);slideTitle.Text=title;
+        slideFacts=Ui.FactLine(SlideRules.Total(slideItems.Count,slidePaper),"Nothing is saved yet");slideHead.Children.Add(DeskGap(slideFacts,Theme.NoteGap));
+        foreach(string note in SlideRules.Notes(slideFile!="",pages,more,aimed,slidePaper))slideHead.Children.Add(Ui.Note(note));
+        slideTitle=Ui.TextField(slidePaper?"Title of the document":"Title of the presentation",200);slideTitle.Text=title;
         slideUnder=Ui.TextField("Line under the title",200);slideUnder.Text=under;slideUnder.Margin=Theme.NoteGap;
         var first=new StackPanel{Margin=Theme.After};
-        first.Children.Add(Ui.Text("Title slide",Theme.BodyStrong,Token.Ink));
+        first.Children.Add(Ui.Text(slidePaper?"Title":"Title slide",Theme.BodyStrong,Token.Ink));
         slideTitle.Margin=Theme.NoteGap;first.Children.Add(slideTitle);first.Children.Add(slideUnder);
         slideList.Children.Add(Ui.Card(first));
         for(int n=0;n<slideItems.Count;n++){
-            var s=slideItems[n];string name="Slide "+(n+1);
+            var s=slideItems[n];string name=(slidePaper?"Part ":"Slide ")+(n+1);
             var row=new StackPanel{Margin=Theme.After};
             var box=Ui.Toggle(name);box.IsChecked=true;
             RoutedEventHandler changed=delegate{s.Take=box.IsChecked==true;slideSaved=false;SlidesCount();};
             box.Checked+=changed;box.Unchecked+=changed;
             row.Children.Add(box);
-            var head=Ui.TextField("Title of "+name.ToLowerInvariant(),200);head.Text=s.Title;head.FontWeight=Theme.BodyStrong.Weight;head.Margin=Theme.NoteGap;
+            var head=Ui.TextField((slidePaper?"Heading of ":"Title of ")+name.ToLowerInvariant(),slidePaper?400:200);head.Text=s.Title;head.FontWeight=Theme.BodyStrong.Weight;head.Margin=Theme.NoteGap;
             head.TextChanged+=delegate{s.Title=head.Text;slideSaved=false;};row.Children.Add(head);
-            var lines=Ui.TextArea("Lines of "+name.ToLowerInvariant(),2400);lines.Height=Double.NaN;lines.MinHeight=Theme.AreaHeight;lines.Text=s.Points;lines.Margin=Theme.NoteGap;
+            var lines=Ui.TextArea("Lines of "+name.ToLowerInvariant(),slidePaper?20000:2400);lines.Height=Double.NaN;lines.MinHeight=Theme.AreaHeight;lines.Text=s.Points;lines.Margin=Theme.NoteGap;
             lines.TextChanged+=delegate{s.Points=lines.Text;slideSaved=false;};row.Children.Add(lines);
             if(s.Say!="")row.Children.Add(Ui.Note("To say: "+s.Say));
             if(s.Page>0 && s.Page<=pages && pages>1)row.Children.Add(Ui.Note("From page "+s.Page));
@@ -157,11 +159,12 @@ partial class Desktop {
         string path;
         try{
             folder=folder??JumpMasterDocuments();Directory.CreateDirectory(folder);
-            path=DeskFiles.NewPath(folder,SlideRules.FileName(slideTitle.Text,DateTime.Now));
-            DeskFiles.SaveOutline(path,slideTitle.Text.Trim(),slideUnder.Text.Trim(),slideItems.Where(s=>s.Take));
-        }catch(IOException e){slideSaid.Text="The slides were not saved. "+e.Message;return null;}
-        catch(UnauthorizedAccessException e){slideSaid.Text="The slides were not saved. "+e.Message;return null;}
-        slideSaved=true;slideFacts.Text=SlideRules.Total(slideItems.Count);slideSaid.Text="Saved: "+path;
+            path=DeskFiles.NewPath(folder,SlideRules.FileName(slideTitle.Text,DateTime.Now,slidePaper));
+            if(slidePaper)DeskFiles.SavePaper(path,slideTitle.Text.Trim(),slideUnder.Text.Trim(),slideItems.Where(s=>s.Take),DeskFiles.OnLetter(System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName));
+            else DeskFiles.SaveOutline(path,slideTitle.Text.Trim(),slideUnder.Text.Trim(),slideItems.Where(s=>s.Take));
+        }catch(IOException e){slideSaid.Text="It was not saved. "+e.Message;return null;}
+        catch(UnauthorizedAccessException e){slideSaid.Text="It was not saved. "+e.Message;return null;}
+        slideSaved=true;slideFacts.Text=SlideRules.Total(slideItems.Count,slidePaper);slideSaid.Text="Saved: "+path;
         if(testing)return path;   // the self-test opens no app
         try{using(var shown=Process.Start(new ProcessStartInfo(path){UseShellExecute=true})){}}
         catch(System.ComponentModel.Win32Exception){slideSaid.Text+="\nNo app on this PC opened it.";}
@@ -182,7 +185,7 @@ partial class Desktop {
             if(!TrySlides("Make slides from this PDF") || picked!=1 || slideWindow!=null)throw new Exception("With no file chosen something began");
             SlidesShow(@"C:\x\bees.pdf");await Settle();
             var asked=SlidesRequest("Make slides from this PDF");var asks=(Dictionary<string,object>)asked["slides"];
-            if((string)asks["ask"]!="Make slides from this PDF" || (string)asks["file"]!=@"C:\x\bees.pdf" || asks.Count!=2 || (string)asked["app"]!="" || (string)asked["identity"]!="")throw new Exception("What the worker is asked");
+            if((string)asks["ask"]!="Make slides from this PDF" || (string)asks["file"]!=@"C:\x\bees.pdf" || asks.Count!=3 || (bool)asks["paper"] || (string)asked["app"]!="" || (string)asked["identity"]!="")throw new Exception("What the worker is asked");
             if(slideGo.IsVisible || !slideSaid.Text.StartsWith("Reading the file"))throw new Exception("Before the slides: "+slideSaid.Text);
             SlidesEvent(json.Deserialize<Dictionary<string,object>>("{\"kind\":\"slides_ready\",\"title\":\"How bees find flowers\",\"under\":\"Biology, week 3\",\"pages\":20,\"more\":true,\"aimed\":false,\"slides\":["+
                 "{\"title\":\"Bees see colours we cannot\",\"points\":[\"Ultraviolet marks lead to the nectar\",\"Red looks black to a bee\"],\"say\":\"Start with the photo of the poppy.\",\"page\":2,\"check\":[]},"+
@@ -200,6 +203,16 @@ partial class Desktop {
             if(!TrySlides("Make slides about bees") || slideItems.Count!=2 || !slideSaid.Text.StartsWith("These slides are not saved") || picked!=1)throw new Exception("Corrected slides are thrown away: "+slideSaid.Text);
             string made=SlidesSave(root),again=SlidesSave(root);
             if(made==null || again==null || made==again || !Path.GetFileName(made).StartsWith("Bees flowers ") || new FileInfo(made).Length<2000 || !slideSaid.Text.Contains(again) || slideFacts.Text.Contains("Nothing is saved") || SlidesHeld())throw new Exception("The slides were not saved: "+slideSaid.Text);
+            // A document is the same with parts, and a Word file.
+            if(!TrySlides("Make a study guide from this PDF") || picked!=2)throw new Exception("A document does not ask for its file");
+            SlidesShow(@"C:\x\bees.pdf",true);
+            SlidesEvent(json.Deserialize<Dictionary<string,object>>("{\"kind\":\"slides_ready\",\"title\":\"Bees\",\"under\":\"Study guide\",\"pages\":3,\"more\":false,\"aimed\":false,\"slides\":["+
+                "{\"title\":\"What bees see\",\"points\":[\"Bees see ultraviolet light, which leads them to the nectar.\",\"- Red looks black to them\"],\"say\":\"\",\"page\":2,\"check\":[]}]}"));
+            await Settle();Snapshot(Theme.Look+"-light-document",slideWindow);
+            all=String.Join(" | ",FindAll<TextBlock>(slideWindow).Where(t=>t.IsVisible).Select(t=>t.Text));
+            foreach(string part in new[]{"Document from bees.pdf","1 part \u00b7 Nothing is saved yet","Compare the document with the file","Make Word file"})if(!all.Contains(part))throw new Exception("The document does not say \""+part+"\": "+all);
+            made=SlidesSave(root);
+            if(made==null || !Path.GetFileName(made).StartsWith("Bees ") || !made.EndsWith(".docx") || new FileInfo(made).Length<2000)throw new Exception("The document was not saved: "+slideSaid.Text);
             // What went wrong is said, and nothing can be made of it.
             SlidesShow("");SlidesEvent(new Dictionary<string,object>{{"kind","slides_ready"},{"text",""},{"problem","The model made no slides of this."}});
             if(slideGo.IsVisible || slideItems.Count>0 || slideProblem!="The model made no slides of this.")throw new Exception("A fault is not kept: "+slideProblem);
@@ -212,7 +225,15 @@ partial class Desktop {
             Prompt.Text="Make slides about bees";
             if(!TrySlides(Prompt.Text))throw new Exception("The words are not taken");
             await Settle();await Settle();
-            if(sent==null || (string)((Dictionary<string,object>)sent["slides"])["file"]!="" || Prompt.Text!="" || slideItems.Count!=1 || !slideGo.IsVisible)throw new Exception("From the words to the slides: "+lastError+" "+slideSaid.Text);
+            var wish=sent==null?null:(Dictionary<string,object>)sent["slides"];
+            if(wish==null || (string)wish["file"]!="" || (bool)wish["paper"] || Prompt.Text!="" || slideItems.Count!=1 || !slideGo.IsVisible)throw new Exception("From the words to the slides: "+lastError+" "+slideSaid.Text);
+            slideWindow.Close();sent=null;
+            string own=Path.Combine(root,"bees.pdf");File.WriteAllText(own,"%PDF-1.4");checkPick=delegate{return own;};
+            Prompt.Text="Make a quiz from this PDF";
+            if(!TrySlides(Prompt.Text))throw new Exception("The words for a document are not taken");
+            await Settle();await Settle();
+            wish=sent==null?null:(Dictionary<string,object>)sent["slides"];
+            if(wish==null || (string)wish["file"]!=own || !(bool)wish["paper"] || slideItems.Count!=1 || !Equals(slideGo.Content,"Make Word file"))throw new Exception("From the words to the document: "+lastError+" "+slideSaid.Text);
         }finally{
             checkPick=null;ownCheck=null;cfg.Vendor=vendor;cfg.Keys[1]=key;Theme.Use(palette);if(slideWindow!=null)slideWindow.Close();Scope.SelectedIndex=scope;Prompt.Clear();Back();
             if(Directory.Exists(root))Directory.Delete(root,true);

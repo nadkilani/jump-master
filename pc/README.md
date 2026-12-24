@@ -261,6 +261,7 @@ Type `make slides from this PDF`, `turn my essay into an 8 slide presentation` o
 - The first 20 pages of a PDF, or the first 60,000 characters of a Word file, go to your AI service. Nothing on the screen does.
 - A model can leave out what matters or get it wrong, so compare the slides with the file. For a Word file, figures the file does not have are marked "Check".
 - Slides about a subject come from what the model knows, without a source.
+- For a Word document, type `make a study guide from this PDF`, `make a quiz from Chapter 3.pdf` or `write a cover letter from my CV`. The window lists its parts, and **Make Word file** saves it with Word's own headings and lists. What the file does not say is left in square brackets, such as [name of the company]. With Word or a notes app chosen, `from my notes` is a task for that app, so name the file instead. `In Google Forms` and other apps' names also make it a task.
 - There are no pictures on the slides. Google Slides can open the file from Drive.
 
 ## Be walked through something, one step at a time
