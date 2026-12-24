@@ -114,6 +114,8 @@ const FIELDS: &str = r#"<!doctype html><meta charset=utf-8><title>Fields</title>
 <select id=go aria-label="Go"><option>Here</option><option>Second</option></select>
 <select id=several aria-label="Several" multiple size=2><option>One</option><option>Two</option></select></p>
 <p><input id=box type=checkbox aria-label="Box"></p>
+<p><textarea role=combobox aria-label="Search"></textarea> <input role=combobox aria-label="To"> <input role=combobox readonly aria-label="Class" value="Any">
+<select aria-label="Search actions"><option></option><option>Delete</option></select></p>
 <script>
 var said=[];
 ['input','change'].forEach(function(k){document.addEventListener(k,function(e){
@@ -866,6 +868,16 @@ fn a_desk_types_over_one_line_adds_to_a_longer_text_and_chooses_from_a_list() {
         let (done, said) = put(role, name, "One");
         assert!(done.unwrap_err().starts_with("takes_no_text: "), "{name}");
         assert_eq!(said, "");
+    }
+    // A box that suggests entries is a text field, one to choose from alone is a list: the safety gate
+    // judges what is put in a list as a choice.
+    for (name, role) in [
+        ("Search", "field"),
+        ("To", "field"),
+        ("Class", "combobox"),
+        ("Search actions", "combobox"),
+    ] {
+        d.find(role, name);
     }
     // A list that goes to another page, with a message on the way, took the choice.
     let go = d.find("combobox", "Go");

@@ -592,6 +592,8 @@ function labelled(el,n){
 }
 function role(el){
   var t=el.tagName,r=(el.getAttribute('role')||'').toLowerCase();
+  // A box that suggests entries while it is typed in is a text field, not a list to choose from.
+  if(r==='combobox'&&(t==='INPUT'||t==='TEXTAREA'||el.isContentEditable)&&!el.readOnly)r='';
   if(r==='button'||r==='link'||r==='tab'||r==='menuitem'||r==='checkbox'||r==='radio'||r==='combobox'||r==='slider')return r;
   if(r==='textbox'||r==='searchbox')return 'field';
   if(r==='switch')return 'checkbox';

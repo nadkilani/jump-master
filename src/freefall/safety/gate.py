@@ -1933,15 +1933,14 @@ def tells_what(el: object, verb: str = "click") -> bool:
 
 OPTION_WORDS = 12  # longer text is no entry of a list
 _LIST_ROLES = frozenset({"combobox", "popupbutton"})
-# A box that takes any words, and is often reported as a list too. What is typed there acts on nothing yet.
-_FREE_TEXT = re.compile(r"\b(?:search|find|look up|filter|address|url|web|suche\w*|recherche\w*|buscar|cerca|zoek\w*)\b", re.I)
 
 
 def picks_entry(cmd: Command, el: object) -> str:
-    """What `type #N` picks in a list, or "" when it types into a box for any words."""
+    """What `type #N` picks in a list, or "" when it types into a box for any words: one with a
+    hint in it, which no list has, or a browser's address bar. Any other name proves nothing."""
     if cmd.verb != "el_type" or not isinstance(el, dict) or element_role(el) not in _LIST_ROLES:
         return ""
-    if el.get("placeholder") or any(_FREE_TEXT.search(n) for n in element_names(el)):
+    if el.get("placeholder") or search_or_address_field(el):
         return ""
     text = " ".join(cmd.args["text"].split())
     return text if len(text.split()) <= OPTION_WORDS else ""
