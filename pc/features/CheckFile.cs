@@ -63,7 +63,7 @@ partial class Desktop {
         checkPick=delegate{if(!reviewing)throw new Exception("A task can start behind the choice of the file");picked++;return null;};
         try{
             Restore();Back();
-            Scope.Items.Add("winword   \u00b7   4312");identities.Add("4312-1");
+            Scope.Items.Add("winword   \u00b7   4322");identities.Add("4322-1");
             Scope.SelectedIndex=Scope.Items.Count-1;
             cfg.Vendor=7;
             if(!TryCheckFile("Check this essay against the rubric") || picked>0)throw new Exception("A file is asked for without a model");
