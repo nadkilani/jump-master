@@ -6,6 +6,8 @@ JSON messages, plain-text bodies, query strings and auth headers.
 
 import asyncio
 import json
+import re
+import time
 
 import httpx
 import pytest
@@ -575,3 +577,35 @@ def test_a_document_keeps_its_dates_amounts_and_titles(text):
 ])
 def test_a_document_keeps_no_key_or_labelled_password(text):
     assert "S3ntinel" not in redact_document(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Authorization: Basic YWxpY2U6",
+    "Authorization: Basic alice:tulip-raven",
+    "Proxy-Authorization: Token tulip-raven-77",
+    "Authorization | Basic YWxpY2U6dHVsaXA= | note",
+    "Cookie: session=tulipraven; theme=dark",
+    "Cookie: theme=dark; sid=tulip raven",
+    "Set-Cookie: sid=tulipraven; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly",
+    "Cookie | sid=tulipraven | note",
+])
+def test_a_document_keeps_no_header_that_signs_in(text):
+    after = redact_document(text)
+    assert MARK in after and not re.search("tulip|raven|YWxp", after) and after.endswith("| note") is text.endswith("| note")
+
+
+@pytest.mark.parametrize("text", [
+    "Authorization: Basic medical care of a child, 14 March 2026",
+    "Authorization: Token payment, 312.40 EUR",
+    "Cookie: 200 g sugar; bake 12 min | 24 pieces",
+    "Cookies\nsession=2 hours",
+])
+def test_words_that_only_look_like_a_header_stay(text):
+    assert redact_document(text) == text
+
+
+def test_a_long_header_in_a_document_takes_no_time():
+    began = time.perf_counter()
+    for text in ("Cookie: a=b" + "; c" * 20_000, "Cookie: a=b;" + " " * 60_000, "Authorization:" + " " * 60_000, "Cookie: a=" + "=;" * 30_000):
+        redact_document(text)
+    assert time.perf_counter() - began < 5

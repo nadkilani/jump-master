@@ -443,6 +443,17 @@ _LABELLED = re.compile(
 )
 
 
+# Headers copied into a document, on one line or in two cells. A title or a recipe has the same first words, so a login
+# must not be one plain word, and a cookie must be name=value.
+_HEADER = r"[ \t\u00a0]*(?:[:=][ \t\u00a0]*(?:\|[ \t\u00a0]*)?|\|[ \t\u00a0]*)"
+_LOGIN_LINE = re.compile(
+    r"((?i:\b" + _AUTH_KEY + _HEADER + _ALL_AUTH_SCHEMES + r")[ \t\u00a0]+)(?![A-Za-z]?[a-z]+[.,;:]?(?:\s|\Z))[^\s|]{6,}"
+)
+_COOKIE_LINE = re.compile(
+    r"(\b(?:set-)?cookie" + _HEADER + r")[^\s;=|]+=[^\s;]*(?:;[ \t]*[^\s;=|]+(?:=(?:(?![ \t]\|)[^;\r\n])*)?)*", re.I
+)
+
+
 def redact_document(text: str) -> str:
     """Keys and labelled passwords taken out of what a person wrote. Unlike an error
     message it is made of prose, dates and amounts, so "Authorization: 045123 Total
@@ -450,6 +461,7 @@ def redact_document(text: str) -> str:
     if not text:
         return text
     text = _LABELLED.sub(r"\1" + MARK, redact(text, headers=False))
+    text = _COOKIE_LINE.sub(r"\1" + MARK, _LOGIN_LINE.sub(r"\1" + MARK, text))
     return _KEYISH_RUN.sub(lambda m: MARK if any(_looks_random(p) for p in re.split(r"[-_*+/=]", m.group(0))) or _looks_base64(m.group(0)) else m.group(0), text)
 
 
