@@ -28,7 +28,8 @@ MAX_MESSAGE, MAX_SHOWN = 700, 240   # characters of one message that are sent, a
 WAIT_S = 8.0          # a browser builds its table only once something asks for it
 SETTLE_S = 0.8        # and fills it while it is read
 # Anything else in a request (a second model, notes on the app, Live) would send the screen elsewhere or do more than read.
-FIELDS = hooks.CORE_FIELDS | {"mail_answers", "base_url", "key_for", "model_speed", "time_limit", "usage_budget", "exclude_apps"}
+FIELDS = hooks.CORE_FIELDS | {"mail_answers", "base_url", "key_for", "model_speed", "time_limit", "usage_budget", "exclude_apps",
+                             "exclude_sites"}
 
 # Mail programs, by process name. In any other app the page itself must say that it is mail.
 MAIL_APPS = {"outlook", "olk", "thunderbird", "hxoutlook"}

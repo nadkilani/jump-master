@@ -15,12 +15,18 @@ partial class Desktop {
         foreach(var name in new[]{"base_url","key_for","usage_budget"})if(extra.ContainsKey(name))fields[name]=extra[name];
         return fields;
     }
-    // Why no worker can start now, or null. vendor: the service the window names, which alone gets the files.
-    string OwnProblem(int vendor){
+    // The files go to the service the window names, at the address it had then, or nowhere: why not, or null.
+    string OwnMoved(int vendor,string address){
+        return vendor!=cfg.Vendor || address!=AddressFor(vendor)?"You chose another model service since. Close this window and ask again.":null;
+    }
+    // Why no worker can start now, or null. vendor: the service the window names, which alone gets the files. sent: the words of the person
+    // that go with the files. Custom instructions and earlier activity never do, so they are not judged.
+    string OwnProblem(int vendor,string sent){
+        string held=PrivateWords(vendor,sent);   // Request privacy holds here too
+        if(held!=null)return held;
         UsageMeasure();
         if(usage.Check()!=null){UsagePause(false);return usage.PauseText();}
-        return vendor!=cfg.Vendor?"You chose another model service since. Close this window and ask again.":
-            vendor!=VendorCustom?null:
+        return vendor!=VendorCustom?null:
             !String.IsNullOrEmpty(cfg.Keys[vendor]) && Normal(cfg.KeyAddresses[vendor])!=AddressFor(vendor)?"The key was saved for another address. Enter the key for this address in Settings.":
             AddressFor(vendor)==""?"Enter the server address in Settings.":null;
     }

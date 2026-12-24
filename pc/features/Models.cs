@@ -78,10 +78,9 @@ partial class Desktop {
         AddSettingsSection(null,110,delegate{
             address=Ui.TextField("Server address",300);
             address.TextChanged+=delegate{
-                // A key belongs to the address it was saved for: a new address starts with no key.
+                // A key belongs to the address it was typed or saved for: another address starts with no key.
                 int v=Vendor.SelectedIndex;
-                if(!loadingAddress && unsaved!=null)unsaved.Addresses[v]=address.Text;
-                if(!loadingAddress && v==VendorCustom && Normal(address.Text)!=Normal(cfg.KeyAddresses[v]))Secret.Clear();
+                if(!loadingAddress && unsaved!=null && unsaved.Readdressed(v,address.Text,Normal) && v==VendorCustom)Secret.Clear();
             };
             addressRow=Ui.Field("Server address",address);
             pick=Ui.Secondary("Choose a model","Choose a model from a list",delegate{ChooseModel();});
@@ -243,6 +242,9 @@ partial class Desktop {
         Secret.Password="sk-old";
         address.Text="https://new.example.com/v1";
         if(Secret.Password!="")throw new Exception("Old key kept for a new address");
+        Secret.Password="made-up";
+        address.Text="https://old.example.com/v1";
+        if(Secret.Password!="")throw new Exception("A key typed for one address kept for the saved one");
         Vendor.SelectedIndex=2;
         if(addressRow.Visibility==Visibility.Visible || pickRow.Visibility!=Visibility.Visible)throw new Exception("Anthropic rows failed");
         Vendor.SelectedIndex=cfg.Vendor;

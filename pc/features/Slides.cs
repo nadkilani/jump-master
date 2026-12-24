@@ -37,7 +37,7 @@ partial class Desktop {
         if(v==0 || v==7){Add("Issue","Making "+(ask==SlideAsk.Paper?"a document":"slides")+" needs a model. Choose one in Settings, then ask again.");return true;}
         if(NeedsKey(v) && String.IsNullOrWhiteSpace(RunKey(v))){Restore();Edit();Secret.Focus();return true;}
         if(SlidesHeld())return true;
-        string not=OwnProblem(v);
+        string not=OwnProblem(v,task);
         if(not!=null){Add("Issue",not);return true;}
         string file="";
         if(ask!=SlideAsk.Subject){
@@ -102,7 +102,7 @@ partial class Desktop {
         return fields;
     }
     async Task SlidesWrite(string task){
-        string not=OwnProblem(cfg.Vendor);
+        string not=OwnProblem(cfg.Vendor,task);
         if(not!=null){slideSaid.Text=not;return;}
         var view=slideWindow;
         slideStopped=slideLimit=false;slideProblem=null;
@@ -183,6 +183,16 @@ partial class Desktop {
             if(TrySlides("Make me a sandwich") || !TrySlides("Make slides from this PDF") || picked>0)throw new Exception("Other words are taken, or a file is asked for without a model");
             cfg.Vendor=1;cfg.Keys[1]="sk-test";
             if(!TrySlides("Make slides from this PDF") || picked!=1 || slideWindow!=null)throw new Exception("With no file chosen something began");
+            bool check=cfg.DraftCheck,local=cfg.LocalTasksOnly;string before=previous,notes=cfg.Instructions;
+            try{
+                cfg.DraftCheck=true;cfg.LocalTasksOnly=true;
+                if(!TrySlides("Make slides from this PDF") || picked!=1 || !lastError.Contains("Only the offline demo"))throw new Exception("Slides pass the limit to local tasks: "+lastError);
+                cfg.LocalTasksOnly=false;
+                if(!TrySlides("Make slides from this PDF, password: tulip-raven") || picked!=1 || !lastError.Contains("Possible key or password"))throw new Exception("Slides pass the password check: "+lastError);
+                // Earlier activity and instructions do not go with a file.
+                previous=cfg.Instructions="password: tulip-raven";
+                if(OwnProblem(1,"Make slides from this PDF")!=null)throw new Exception("Words that are not sent stop slides");
+            }finally{cfg.DraftCheck=check;cfg.LocalTasksOnly=local;previous=before;cfg.Instructions=notes;}
             SlidesShow(@"C:\x\bees.pdf");await Settle();
             var asked=SlidesRequest("Make slides from this PDF");var asks=(Dictionary<string,object>)asked["slides"];
             if((string)asks["ask"]!="Make slides from this PDF" || (string)asks["file"]!=@"C:\x\bees.pdf" || asks.Count!=3 || (bool)asks["paper"] || (string)asked["app"]!="" || (string)asked["identity"]!="")throw new Exception("What the worker is asked");

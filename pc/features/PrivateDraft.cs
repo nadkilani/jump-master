@@ -35,12 +35,19 @@ partial class Desktop {
     }
     bool SensitiveText(string value){return !String.IsNullOrEmpty(value) && value!=MaskDraft(value);}
 
+    // Why these words may not go to this service, or null. For a job that sends nothing else the person wrote.
+    string PrivateWords(int vendor,params string[] sent){
+        if(!cfg.DraftCheck || vendor==0 || vendor==7)return null;
+        if(cfg.LocalTasksOnly)return "Only the offline demo and Local commands are allowed for desktop tasks. Check Settings.";
+        return sent.Any(SensitiveText)?"Possible key or password in the request. Nothing sent."+PrivateHint:null;
+    }
+    const string PrivateHint=" Press Ctrl + Shift + H to review a hidden copy.";   // for words in the task field
     string PrivateTask(RunPlan plan){
         // Never stops a Live session from starting: only a typed draft in it can be held.
         if(!cfg.DraftCheck || plan.Live)return null;
         if(plan.Vendor==0 || plan.Vendor==7)return null;
-        if(cfg.LocalTasksOnly)return "Only the offline demo and Local commands are allowed for desktop tasks. Check Settings.";
-        if(SensitiveText(plan.Task))return "Possible key or password in the request. Nothing sent. Press Ctrl + Shift + H to review a hidden copy.";
+        string held=PrivateWords(plan.Vendor,plan.Task);
+        if(held!=null)return held;
         var notes=NotesToSend(plan);
         if(SensitiveText(cfg.Instructions) || (notes!=null && notes.Value.Value.Any(SensitiveText)))
             return "Possible key or password in the instructions or app notes. Remove it in Settings.";
