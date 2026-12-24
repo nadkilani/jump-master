@@ -64,3 +64,14 @@ def test_files_to_name_go_only_to_the_address_their_window_named():
     assert "return vendor!=cfg.Vendor || address!=AddressFor(vendor)?" in own
     assert "nameVendor=cfg.Vendor;nameAddress=AddressFor(nameVendor);" in files.partition("void NamesShow(")[2].partition("view.Show();")[0]
     assert "string not=OwnMoved(nameVendor,nameAddress)??" in files.partition("async Task NamesRead(){")[2].partition("await OwnWork(")[0]
+
+
+def test_every_start_of_a_desk_judges_the_words_it_sends():
+    desks = SOURCES["Desks.cs"]
+    ready = desks.partition("string DeskReady(params string[] typed){")[2]
+    assert ready.lstrip().startswith("string held=DeskPrivate(typed);")
+    calls = re.findall(r"DeskReady\(([^()\"]*)\)", desks + SOURCES["WebSearch.cs"])
+    assert sorted(calls) == sorted(["params string[] typed", "task,deskLines.Text,deskColumns.Text", "goal", "d.Task", "", "",
+                                    "sentence", "task,deskLines.Text,deskColumns.Text"])   # the two empty ones are the self-test's
+    answer = desks.partition("void DeskAnswer(Desk d){")[2]
+    assert answer.index("DeskPrivate(text)") < answer.index("DeskSend(")

@@ -611,8 +611,16 @@ partial class Desktop {
     }
 
     // ---- starting
-    // Why desks cannot start now, or null.
-    string DeskReady(){
+    // Why these words may not go to a desk, or null. The custom instructions go with them, earlier activity does not.
+    string DeskPrivate(params string[] typed){
+        string held=PrivateWords(cfg.Vendor,typed);
+        return held!=null?held.Replace(PrivateHint,""):   // that key is the task field's
+            PrivateWords(cfg.Vendor,cfg.Instructions)!=null?"Possible key or password in the instructions. Remove it in Settings.":null;
+    }
+    // Why desks cannot start now, or null. typed: every word they would send.
+    string DeskReady(params string[] typed){
+        string held=DeskPrivate(typed);   // Request privacy holds here too
+        if(held!=null)return held;
         int v=cfg.Vendor;
         if(v==0 || v==7)return "Desks need a model. Choose one in Settings.";
         if(NeedsKey(v) && String.IsNullOrWhiteSpace(RunKey(v)))return "Add a key for "+Names[v]+" in Settings.";
@@ -650,7 +658,7 @@ partial class Desktop {
         string task=deskTask.Text.Trim();
         var lines=DeskRules.Lines(deskLines.Text);
         var columns=DeskSheet.Columns(deskColumns.Text);
-        string problem=DeskRules.Problem(task,lines)??DeskSheet.Problem(columns)??DeskReady();
+        string problem=DeskRules.Problem(task,lines)??DeskSheet.Problem(columns)??DeskReady(task,deskLines.Text,deskColumns.Text);
         DeskSay(problem);
         if(problem!=null)return;
         int v=cfg.Vendor, count=Math.Max(1,lines.Length), minutes=DeskRules.Minutes[Math.Max(0,deskMinutes.SelectedIndex)];
@@ -670,7 +678,7 @@ partial class Desktop {
     void DesksPlan(){
         if(desks.Any(d=>d.Active || d.State==DeskWaiting))return;
         string goal=deskTask.Text.Trim();
-        string problem=DeskRules.Problem(goal,new string[0])??DeskReady();
+        string problem=DeskRules.Problem(goal,new string[0])??DeskReady(goal);
         if(problem==null && goal.Length<12)problem="Write what you want compared or found, in a sentence, then plan it.";
         DeskSay(problem);
         if(problem!=null)return;
@@ -1115,6 +1123,8 @@ partial class Desktop {
     void DeskAnswer(Desk d){
         string id=d.QuestionId, text=d.Reply==null?"":d.Reply.Text.Trim();
         if(id==null || text=="")return;
+        string held=DeskPrivate(text);
+        if(held!=null){DeskSay(held);return;}   // the answer stays in its box
         if(DeskSend(d,"answer",new Dictionary<string,object>{{"id",id},{"text",text}})){d.QuestionId=null;d.Reply.Clear();}
         DeskShow(d);DesksShow();
     }
@@ -1192,7 +1202,7 @@ partial class Desktop {
     }
     void DeskAgain(Desk d){
         if(d.State!=DeskStopped && d.State!=DeskFailed)return;
-        string problem=DeskReady()??DeskAgainProblem(d);
+        string problem=DeskReady(d.Task)??DeskAgainProblem(d);
         DeskSay(problem);
         if(problem!=null)return;
         // Run again is checked against Settings as they are now, so it runs with them: an address or
@@ -1560,6 +1570,13 @@ partial class Desktop {
             try{
                 cfg.Vendor=VendorCustom;cfg.Addresses[VendorCustom]=server.Url+"/v1";cfg.Models[VendorCustom]="m";cfg.Keys[VendorCustom]="";
                 DeskExpect(DeskReady()==null,"desks are not ready with a model server and a browser: "+DeskReady());
+                bool check=cfg.DraftCheck,local=cfg.LocalTasksOnly;
+                try{
+                    cfg.DraftCheck=cfg.LocalTasksOnly=true;
+                    DeskExpect((DeskReady("Find a hotel")??"").StartsWith("Only the offline demo"),"desks pass the limit to local tasks");
+                    cfg.LocalTasksOnly=false;
+                    DeskExpect((DeskReady("Find a hotel","password: tulip-raven")??"").StartsWith("Possible key or password") && DeskReady("Find a hotel")==null,"desks pass the password check, or are stopped without a password");
+                }finally{cfg.DraftCheck=check;cfg.LocalTasksOnly=local;}
                 // A planning desk: its answer becomes the task, the list and the facts in the boxes, and starts nothing.
                 server.Plan("done \"task: count the presses of the button on this page; columns: presses; items: the first page; the second page\"");
                 DesksPlanBegin("Count the presses on two pages",300);
