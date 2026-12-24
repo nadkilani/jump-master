@@ -36,6 +36,7 @@ from ..commands import (
     LineParser,
     Rejected,
     VERB_ALIASES,
+    command_element,
     coordinate_space,
     element_name,
     element_describe,
@@ -67,6 +68,7 @@ from ..safety.gate import (
     windows_app,
 )
 from ..safety.acting import acting
+from ..safety.injection import looks_like_injection, sanitize_screen_text
 from ..safety.killswitch import KillSwitch
 from ..tasks import TaskStore
 from ..telemetry import Telemetry
@@ -595,6 +597,10 @@ class Brain:
         self.ax_chain = ax_chain
         self.user_idle = user_idle
         self.confirmed: list[str] = []
+        # What the element of a confirmed line was, by its place in `confirmed`: #1 is another control next turn.
+        self.confirmed_on: dict[int, str] = {}
+        # The controls of the steps that the user approved and that ran, in order.
+        self.approved: list[str] = []
         self.feedback: list[str] = []
         self.transcript: list[str] = []
         self.hints: list[str] = []
@@ -1732,6 +1738,7 @@ class Brain:
             assessment = asyncio.ensure_future(self.gate.assess(cmd, frame, context, **plan))
         mouse = cmd.verb in ("hold", "release") and cmd.args.get("key") == "mouse"
         hold_at = self._hold_points.pop(id(cmd), None) if mouse and cmd.verb == "hold" else None
+        answered = self.gate.answered  # another count below: the user was asked about this line and said yes
         held = set(self.gate.held)  # restored if a stop skips this line after finalize
         typed = (self.gate.typed_line, self.gate.typed_overflow)  # likewise
         if mouse and cmd.verb == "hold" and hold_at is None:
@@ -1868,6 +1875,15 @@ class Brain:
             status = "ok, simulated"
         if verdict.action == "confirm":
             status += ", would ask user" if self.cfg.dry_run else ""
+        el = command_element(cmd)
+        if el is None and cmd.verb in ("click", "double") and plan and plan["targets"]:
+            el = plan["targets"][0]
+        what = sanitize_screen_text(element_describe(el)) if el else ""
+        if what and not looks_like_injection(what):
+            self.confirmed_on[len(self.confirmed)] = what
+            pressed = cmd.verb in ("el_press", "click", "double") and el.get("role") not in ("field", "combobox")
+            if self.gate.answered != answered and pressed and res.error is None and not self.cfg.dry_run:
+                self.approved.append(what[:60])
         self.confirmed.append(f"{cmd.as_written} ({status})")
         self._report(cmd, res.events, verdict, timing)
         if cmd.verb == "note" and res.error is None:
@@ -2213,6 +2229,8 @@ class Brain:
             max_turns=self.cfg.max_turns,
             held=self.executor.held.describe(),
             confirmed=self.confirmed,
+            confirmed_on=self.confirmed_on,
+            approved=self.approved,
             feedback=self.feedback,
             tasks_summary=self.tasks.summary(),
             # All of them (-1): build_context keeps what fits. notes(None) includes every task.
