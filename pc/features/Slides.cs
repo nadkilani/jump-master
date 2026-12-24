@@ -188,7 +188,7 @@ partial class Desktop {
                 cfg.DraftCheck=true;cfg.LocalTasksOnly=true;
                 if(!TrySlides("Make slides from this PDF") || picked!=1 || !lastError.Contains("Only the offline demo"))throw new Exception("Slides pass the limit to local tasks: "+lastError);
                 cfg.LocalTasksOnly=false;
-                if(!TrySlides("Make slides from this PDF, password: tulip-raven") || picked!=1 || !lastError.Contains("Possible key or password"))throw new Exception("Slides pass the password check: "+lastError);
+                if(!TrySlides("Make slides about the login page, password: tulip-raven") || picked!=1 || !lastError.Contains("Possible key or password"))throw new Exception("Slides pass the password check: "+lastError);
                 // Earlier activity and instructions do not go with a file.
                 previous=cfg.Instructions="password: tulip-raven";
                 if(OwnProblem(1,"Make slides from this PDF")!=null)throw new Exception("Words that are not sent stop slides");
