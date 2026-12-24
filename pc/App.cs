@@ -363,7 +363,7 @@ partial class Desktop {
         Headline.ToolTip=doneHeading!=null && Headline.Text==doneHeading?doneHeading:null;
         Hint.Text=Demo?"Typed tasks use a fixed example":cfg.Vendor==7?"Ctrl + L to list controls":"Or type it here, or drop a file";
         // During Live: the last thing heard. The reply too only when it is not spoken aloud.
-        bool heard=SaidYou.Text.Length>0, replied=!cfg.LiveSpeak && SaidReply.Text.Length>0;
+        bool heard=SaidYou.Text.Length>0, replied=(liveRestTold || !cfg.LiveSpeak) && SaidReply.Text.Length>0;
         SaidYou.Visibility=Show(heard);
         SaidReply.Visibility=Show(replied);
         Said.Visibility=Show(liveNow && (heard || replied));
