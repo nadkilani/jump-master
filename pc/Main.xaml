@@ -304,7 +304,10 @@
    <!-- Before anything happened: two example requests. After: the activity.
         On the first screen with no key saved: only the quiet "Use another service". -->
    <StackPanel Grid.Row="5" Name="TryBlock" Margin="{DynamicResource TryGap}">
-    <TextBlock Name="ExamplesTitle" Text="Try a task" FontSize="{DynamicResource SizeSmall}" FontWeight="Medium" Foreground="{DynamicResource InkSoft}" Margin="{DynamicResource TryLabelGap}"/>
+    <DockPanel LastChildFill="False" Margin="{DynamicResource TryLabelGap}">
+     <TextBlock Name="ExamplesTitle" Text="Try a task" FontSize="{DynamicResource SizeSmall}" FontWeight="Medium" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center"/>
+     <Button Name="SeeAll" DockPanel.Dock="Right" Content="See all" VerticalAlignment="Center"/>
+    </DockPanel>
     <StackPanel Name="TryRow">
      <Button Name="TryFirst" HorizontalAlignment="Left"/>
      <Button Name="TrySecond" HorizontalAlignment="Left"/>

@@ -464,8 +464,33 @@ static class Program {
         var button=new Box(10,10,40,20);
         Expect(WalkRules.On(button,50,30,24) && !WalkRules.On(button,51,30,24) && WalkRules.On(new Box(10,10,0,0),30,10,24) && !WalkRules.On(new Box(10,10,0,0),35,10,24) && !WalkRules.On(null,0,0,24),"a click on the mark");
     }
+    // What the home screen offers (ExampleRules.cs): each sentence is taken by the feature it belongs to, and by none that
+    // Run (App.cs) asks before it.
+    static void Examples(){
+        Func<string,string,string> taker=(s,app)=>WalkRules.Goal(s)!=null?"walk":TableRules.Fit(s,app)==TableFit.Yes?"table":MailRules.Fit(s,app,"")==MailFit.Yes?"mail":CheckRules.Fit(s,app)==TableFit.Yes?"check":
+            DateRules.Fit(s,app)==TableFit.Yes?"dates":TidyRules.Match(s)!=null?"tidy":NameRules.Match(s)!=null?"names":ReceiptRules.Match(s)!=null?"receipts":WebSearchRules.Match(s,new[]{app})==WebSearchFit.Yes?"web":"task";
+        var want=new Dictionary<string,string>{{"Sort my Downloads into folders","tidy"},{"Make a spreadsheet from the receipts in my Downloads","receipts"},{"Rename the scans in my Downloads by what they are","names"},
+            {"Put this list in a spreadsheet","table"},{"Add these dates to my calendar","dates"},{"What needs an answer in my mail?","mail"},{"Check this page against a file","check"},{"Does this essay follow the rubric?","check"},
+            {"Walk me through turning on dark mode","walk"},{"Walk me through adding page numbers","walk"},{"Walk me through making a chart","walk"},{"Where do I change the settings?","task"},
+            {"Find hotels in Lisbon under $200 a night","web"},{"What does this window show?","task"},{"Open Notepad and write a shopping list","task"}};
+        Expect(want.Count==ExampleRules.All.Length,"an example without a check, or the other way round");
+        foreach(var a in ExampleRules.All)foreach(string app in new[]{"olk","chrome","WINWORD"}){
+            string by=want.ContainsKey(a.Words)?want[a.Words]:"unknown";
+            if(by=="mail" && app=="WINWORD")continue;   // it asks for the inbox there
+            Expect(taker(a.Words,app)==by,"\""+a.Words+"\" in "+app+" goes to "+taker(a.Words,app)+", not "+by);
+        }
+        Expect(ExampleRules.Site(null,"",false)==AskSite.Desktop && ExampleRules.Site("winword","a.docx",false)==AskSite.Writing && ExampleRules.Site("EXCEL","",false)==AskSite.Sheet && ExampleRules.Site("notepad","",false)==AskSite.Other &&
+            ExampleRules.Site("chrome","Essay - Google Docs - Google Chrome",false)==AskSite.Writing && ExampleRules.Site("msedge","Budget - Google Sheets - Microsoft Edge",false)==AskSite.Sheet &&
+            ExampleRules.Site("chrome","Hotels",false)==AskSite.Page && ExampleRules.Site("chrome","Inbox - Gmail",true)==AskSite.Mail,"where a request belongs");
+        foreach(AskSite site in Enum.GetValues(typeof(AskSite)))for(int day=0;day<30;day++)foreach(bool acts in new[]{false,true}){
+            var two=ExampleRules.Two(site,acts,new DateTime(2026,12,23).AddDays(day));
+            Expect(two[0]!=two[1] && two.All(w=>want.ContainsKey(w)) && ExampleRules.All.Any(a=>a.Words==two[0] && a.Sites.Contains(site)) && (acts || two.All(w=>!w.StartsWith("Open Notepad"))),site+" offers "+String.Join(", ",two));
+        }
+        foreach(var s in new[]{"help","What can you do?","what can you do for me","What can I ask you?","what can i do with this app","show me what you can do","what do you do","show me some examples"})Expect(ExampleRules.Asked(s),"no wish for the list: "+s);
+        foreach(var s in new[]{null,"","help me with this form","what can you do about this error","what can I do here","what does this do","show me examples of recursion"})Expect(!ExampleRules.Asked(s),"taken for the list: "+s);
+    }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();Dates();Walks();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();Dates();Walks();Examples();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }
