@@ -12,7 +12,7 @@ partial class Desktop {
     static string SearchTerms(SettingsSection s){
         if(s.Title==null){
             switch(s.Order){
-                case 400:return "Read replies aloud speak output sound windows speech";
+                case 400:return "Read replies aloud speak output sound windows speech voice answer approval listen";
                 case 410:return "Show where Jump Master points pointer marks cursor guide primary screen";
                 case 420:return "Start tray sign in startup login launch";
                 // Provider-specific rows are shown together with the service selector.
