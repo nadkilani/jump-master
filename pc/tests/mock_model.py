@@ -19,7 +19,7 @@ class MockModel:
         self.refusals = {}  # turn -> [(status, body), ...]: answers before that turn's line, each once
         self.requests = []
         self.turn = 0
-        self.again = False
+        self.again = set()  # the refusals after which a line was given once more
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -85,11 +85,14 @@ class MockModel:
                     row["choice"] = q["options"][0]
                 rows.append(row)
             return json.dumps({"answers": rows})
-        # As a model that reads its feedback: a page that did not open is opened once more.
+        # As a model that reads its feedback: a page that did not open is opened once more, and a click that was not
+        # sent, because the browser had not drawn the page it was meant for, is made once more on the next picture.
         last = json.dumps((payload.get("messages") or [{}])[-1])
-        if self.turn and "page_not_opened" in last and self.plan[self.turn - 1].startswith('open "') and not self.again:
-            self.again = True
-            return self.plan[self.turn - 1] + "\n"
+        before = self.plan[self.turn - 1] if self.turn else ""
+        for why, line in (("page_not_opened", 'open "'), ("stale_target", "click ")):
+            if why in last and before.startswith(line) and why not in self.again:
+                self.again.add(why)
+                return before + "\n"
         line = self.plan[min(self.turn, len(self.plan) - 1)]
         self.turn += 1
         return line + "\n"
