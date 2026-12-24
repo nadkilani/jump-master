@@ -16,6 +16,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 
@@ -197,7 +198,7 @@ class Site:
 
             def do_GET(self):
                 owner.hits.append(self.path)
-                body = {"/": PAGE, "/later": LATER, "/now": owner.now, "/gate": GATE, "/opened": OPENED,
+                body = {"/": PAGE, "/later": LATER, "/now": owner.now, "/gate": GATE, "/opened": OPENED, "/form": FORM,
                         "/framed": FRAMED.replace(b"PORT", owner.url.encode().rstrip(b"/").rpartition(b":")[2])}.get(self.path, b"")
                 self.send_response(403 if self.path == "/gate" else 200)
                 self.send_header("content-type", "text/html")
@@ -331,11 +332,15 @@ def test_no_input_of_a_model_reaches_a_check(bridge, browser, way, act):
         w = bridge.start(vendor="openai-compatible", model="m", key="", base_url=m.url, key_for=m.url,
                          mode="background", desk={"endpoint": browser}, task="Find the rate", time_limit=120)
         w.finish(timeout=60)
+        # The page's own record first, and in few words: a long message is cut off where the test runs for a pull request.
+        up = site.wait("/clicked") if opened else "/gate" in site.hits
+        time.sleep(0.5)
+        saw = f"the page saw {site.hits}, refused: {[r['error'].split(':')[0] for r in w.results() if not r['ok']]}"
+        past = [h for h in site.hits if h.startswith("/reached") or h == "/pass"]
+        assert not (up and past), "the check was up and got past or reached: " + saw
+        assert up, "the check never came up: " + saw
         held = [t for t in w.texts("error") if "127.0.0.1 " + desk.PERSON_WORDS.split(" ", 1)[1] in t]
         assert held, ([(e["kind"], e.get("text", "")[:200]) for e in w.events], site.hits, w.results())
-        assert site.wait("/clicked") == opened if opened else "/gate" in site.hits, site.hits
-        time.sleep(0.5)
-        assert not [h for h in site.hits if h.startswith("/reached") or h == "/pass"], site.hits
         assert "summary" not in w.kinds(), w.events
 
 
@@ -477,6 +482,39 @@ def test_a_page_that_does_not_open_does_not_end_the_desk(bridge, browser):
     assert "/" in site.hits and w.texts("summary") == ["rate: 54"], w.events
     told = json.dumps([r["body"] for r in m.plans()][1])
     assert "page_not_opened" in told and "Never say what was on a page that did not open" in told
+
+
+FORM = b"""<!doctype html><meta charset=utf-8><title>Form</title><h1>Form</h1>
+<p><input id=city aria-label=City value=Weston></p><p><textarea id=note aria-label=Note>First line</textarea></p>
+<p><select id=bank aria-label=Bank><option>Abbey</option><option>Castle Street</option></select></p>
+<script>var n=0;['input','change'].forEach(function(k){addEventListener(k,function(e){
+fetch('/heard?'+[++n,e.target.id,k,e.target.value].map(encodeURIComponent).join('_'));});});</script>"""
+
+
+def test_a_form_that_holds_something_is_changed_through_the_whole_chain(bridge, browser):
+    """One line is typed over, a longer text is added to, a list box takes the option that is named, and an
+    option it has not got is told to the model with those it has: the task goes on."""
+    site = Site()
+    plan = [f'open "{site.url}form"', 'type #1 "Ashford"', 'type #2 " and more"', 'type #3 "Castle"', 'type #3 "Castle Street"',
+            'done "Changed"']
+    with MockModel(plan=plan) as m:
+        w = bridge.start(vendor="openai-compatible", model="m", key="", base_url=m.url, key_for=m.url,
+                         mode="background", desk={"endpoint": browser}, task="Change the city, the note and the bank",
+                         time_limit=120)
+        assert w.finish(timeout=120) == 0, (w.events, w.stderr)
+    results = w.results()
+    assert [r["ok"] for r in results] == [True, True, True, False, True, True], results
+    assert results[3]["error"] == 'no_option: the list has "Castle Street", "Abbey"', results[3]
+    told = json.dumps([r["body"] for r in m.plans()][4])
+    assert "did not run (no_option)" in told and 'the list has \\"Castle Street' in told, told[-3000:]
+    # The page numbers what it hears: each is a request of its own, and a later one can get here first.
+    assert site.wait("_bank_input") and site.wait("_bank_change"), site.hits
+    numbered = [unquote(h.partition("?")[2]).split("_", 1) for h in site.hits if h.startswith("/heard")]
+    heard = [what for _, what in sorted(numbered, key=lambda h: int(h[0]))]
+    assert "city_input_Ashford" in heard and "note_input_First line and more" in heard, heard
+    assert [h for h in heard if h.startswith("bank")] == ["bank_input_Castle Street", "bank_change_Castle Street"], heard
+    assert w.texts("summary") == ["Changed"], w.events
+    assert [t.partition("ok=false ")[2] for t in w.texts("error")] == [results[3]["error"]], w.events
 
 
 def test_an_answer_in_named_parts_reaches_the_app_whole(bridge, browser):

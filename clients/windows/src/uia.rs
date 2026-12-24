@@ -3,7 +3,7 @@
 //! a cache request scoped to the target's top-level windows) and hands them
 //! here, so the mapping and the privacy rules are tested on any OS.
 
-use freefall_client_core::backend::{AxAction, Focus};
+use freefall_client_core::backend::{AxAction, BACKGROUND_FOCUS, BACKGROUND_FOCUS_LIST, Focus};
 use freefall_client_core::privacy::{AxNode, TargetBinding};
 use freefall_client_core::protocol::AxElement;
 
@@ -283,6 +283,9 @@ pub struct UiaElement {
     pub process_id: u32,
     /// BoundingRectangle mapped to frame pixels by the backend.
     pub rect: [i64; 4],
+    /// Whether it takes several lines, asked at act time only
+    /// ([`multiline`], [`page_multiline`]); None: not known.
+    pub multiline: Option<bool>,
     pub children: Vec<UiaElement>,
 }
 
@@ -909,6 +912,8 @@ pub enum UiaAct {
     Focus,
     /// ValuePattern.SetValue with the whole new value.
     SetValue(String),
+    /// Choose the option of a list box that reads so ([`pick_option`]).
+    Choose(String),
 }
 
 impl UiaAct {
@@ -917,7 +922,7 @@ impl UiaAct {
         match self {
             UiaAct::Invoke | UiaAct::Toggle | UiaAct::Select | UiaAct::Expand | UiaAct::DefaultAction => "ax-press",
             UiaAct::Focus => "ax-focus",
-            UiaAct::SetValue(_) => "ax-value",
+            UiaAct::SetValue(_) | UiaAct::Choose(_) => "ax-value",
         }
     }
 }
@@ -934,9 +939,129 @@ pub fn types_by_message(window_class: &str) -> bool {
     crate::winlist::is_text_control_class(window_class)
 }
 
+/// A classic Win32 combo box (Windows Forms' wrapper of it included) that
+/// keeps its options as text: it tells and takes them as messages to its own
+/// window, which opens no list and leaves the foreground alone.
+pub fn chooses_by_message(window_class: &str, style: u32) -> bool {
+    const CBS_OWNERDRAW: u32 = 0x0030; // fixed or variable
+    const CBS_HASSTRINGS: u32 = 0x0200;
+    let c = window_class.to_ascii_lowercase();
+    (c == "combobox" || c.starts_with("windowsforms10.combobox."))
+        && (style & CBS_OWNERDRAW == 0 || style & CBS_HASSTRINGS != 0)
+}
+
+/// Typed into something that takes no text. The brain lets the task go on
+/// after it (RECOVERY_HINTS), so nothing may have been typed or chosen.
+pub const TAKES_NO_TEXT: &str = "takes_no_text: element takes no text";
+/// A list box took the choice and then showed another option.
+pub const OPTION_NOT_KEPT: &str = "option_not_kept: the list shows another option again";
+/// A list whose options show only once it is open. Nothing proves that
+/// opening it leaves the foreground alone, so Background mode does not.
+pub const LIST_STAYS_SHUT: &str = "background_focus: this list shows its options only when it opens, which could steal \
+     the foreground in Background mode, so type #N cannot choose from it; click it and then the option by their position";
+/// A list box brought its app to the front in Background mode. The brain does
+/// not know the code, so the task stops.
+pub const FOREGROUND_TAKEN: &str = "foreground_taken: the list box brought its app to the front";
+/// How much of a list a `no_option` error names.
+const OPTIONS_NAMED: usize = 20;
+const OPTION_CHARS: usize = 60;
+
+/// An option as a `no_option` error writes it, without the mark of a cut one,
+/// and whether it is cut. An option is an app's or a page's words, so without
+/// quotes and control characters.
+fn option_said(name: &str) -> (String, bool) {
+    let clean: String = name
+        .chars()
+        .filter(|c| *c != '"' && (c.is_whitespace() || !c.is_control()))
+        .collect();
+    let clean = one_line(&clean);
+    let said: String = clean.chars().take(OPTION_CHARS).collect();
+    (said.trim_end().to_string(), clean.chars().count() > OPTION_CHARS)
+}
+
+/// Which of a list's `options` reads as `want`, spaces aside: as written, or
+/// else in other capitals, or else as the error below writes it, each only
+/// when that is a single one. Never by a part of it that no error named. The
+/// error names options, those that hold `want` first, and marks a cut one.
+pub fn pick_option(options: &[String], want: &str) -> Result<usize, String> {
+    let names: Vec<String> = options.iter().map(|o| one_line(o)).collect();
+    let (want, lower) = (one_line(want), one_line(want).to_lowercase());
+    let whole = want.strip_suffix('…').or(want.strip_suffix("...")).unwrap_or(&want);
+    let (whole, clean) = (whole.trim_end().to_lowercase(), want.replace('"', "").to_lowercase());
+    let ways: [&dyn Fn(&str) -> bool; 3] = [&|n| n == want, &|n| n.to_lowercase() == lower, &|n| {
+        let (said, cut) = option_said(n);
+        !said.is_empty() && said.to_lowercase() == if cut { &whole } else { &clean }.as_str()
+    }];
+    for fits in ways {
+        let mut hits = (0..names.len()).filter(|i| fits(&names[*i]));
+        match (hits.next(), hits.next()) {
+            (Some(i), None) => return Ok(i),
+            (Some(_), Some(_)) => break,
+            _ => {}
+        }
+    }
+    let (near, others): (Vec<&String>, Vec<&String>) = names
+        .iter()
+        .filter(|n| !n.is_empty())
+        .partition(|n| n.to_lowercase().contains(&lower));
+    let said: Vec<String> = near
+        .iter()
+        .chain(&others)
+        .take(OPTIONS_NAMED)
+        .map(|n| match option_said(n) {
+            (said, true) => format!("\"{said}…\""),
+            (said, false) => format!("\"{said}\""),
+        })
+        .collect();
+    Err(match near.len() + others.len() - said.len() {
+        _ if said.is_empty() => "no_option: the list has nothing to choose".into(),
+        0 => format!("no_option: the list has {}", said.join(", ")),
+        more => format!("no_option: the list has {} and {more} more", said.join(", ")),
+    })
+}
+
+/// Whether a list box that holds `now` took the text `want`: as an option
+/// would be picked by it. Another value than before is no proof: the app may
+/// have put one of its own there.
+pub fn shows(now: &str, want: &str) -> bool {
+    pick_option(&[now.to_string()], want).is_ok()
+}
+
+/// The refusal of a list box that was opened to look for the option, which may
+/// have moved the focus: not one that says that nothing happened.
+pub fn after_opening(refusal: String) -> String {
+    match refusal.strip_prefix("no_option: ") {
+        Some(why) => format!("list_opened: the list was opened to look and closed again; {why}"),
+        None => refusal,
+    }
+}
+
+/// The refusal of a list box that was written to before and did not show it.
+/// The text may still land, so none that says that nothing happened.
+pub fn after_writing(refusal: String) -> String {
+    for code in ["no_option: ", "list_opened: ", "background_focus: "] {
+        if let Some(why) = refusal.strip_prefix(code) {
+            return format!("option_not_kept: the text was written, but the box does not show it; {why}");
+        }
+    }
+    refusal
+}
+
+/// Does typed text take the place of `current`, what the element holds? Only
+/// where it is known to be one line: a box that says so, a list box with a
+/// text part, or a number. Anywhere else it is added, so a text that may be
+/// long is never lost.
+pub fn replaces(e: &UiaElement, current: &str) -> bool {
+    let one = e
+        .multiline
+        .map_or(matches!(role(e.control_type), "combobox" | "slider"), |many| !many);
+    one && !current.contains(['\n', '\r'])
+}
+
 /// Pick the pattern for an action, without the pointer. `current` is the
 /// field's ValuePattern.Value read just before (never for a password field);
-/// typed text is appended to it. `background` is the session mode: in
+/// typed text takes its place or is added to it ([`replaces`]).
+/// `background` is the session mode: in
 /// Background mode the client must not steal foreground focus (#747), so
 /// actions whose whole point is focusing are refused with a recoverable
 /// `background_focus` error the planner can work around (invoke by
@@ -956,7 +1081,12 @@ pub fn plan_act(e: &UiaElement, action: &AxAction, current: Option<&str>, backgr
             AxAction::Insert(_) => false,
         };
         if wants_focus {
-            return Err("background_focus: focusing would steal the foreground in Background mode; use coordinates or Drive mode".into());
+            return Err(if role(e.control_type) == "combobox" {
+                BACKGROUND_FOCUS_LIST
+            } else {
+                BACKGROUND_FOCUS
+            }
+            .into());
         }
     }
     let p = e.patterns;
@@ -974,9 +1104,14 @@ pub fn plan_act(e: &UiaElement, action: &AxAction, current: Option<&str>, backgr
         AxAction::Press => return Err("bad_command: element has no press action".into()),
         AxAction::Insert(text) if p.value => {
             let current = current.ok_or("bad_command: could not read the current field value")?;
-            UiaAct::SetValue(format!("{current}{text}"))
+            UiaAct::SetValue(if replaces(e, current) {
+                text.clone()
+            } else {
+                format!("{current}{text}")
+            })
         }
-        AxAction::Insert(_) => return Err("bad_command: element takes no text".into()),
+        AxAction::Insert(text) if role(e.control_type) == "combobox" => UiaAct::Choose(text.clone()),
+        AxAction::Insert(_) => return Err(TAKES_NO_TEXT.into()),
     })
 }
 
@@ -1038,6 +1173,18 @@ pub fn multiline(control_type: i32, window_class: Option<&str>, style: Option<u3
         (control::EDIT, Some(class), Some(style)) if is_edit_class(class) => Some(style & ES_MULTILINE != 0),
         _ => None,
     }
+}
+
+/// The same from UIA's AriaProperties ("readonly=false;multiline=true"),
+/// where Edge and Chrome say it of a page's text fields. A list box of a page
+/// (`web`) that does not say may be a text area or formatted text, so it is
+/// taken for one.
+pub fn page_multiline(control_type: i32, properties: &str, web: bool) -> Option<bool> {
+    let said = properties
+        .split(';')
+        .find_map(|p| p.trim().strip_prefix("multiline="))
+        .and_then(|v| v.parse().ok());
+    said.or((web && control_type == control::COMBO_BOX).then_some(true))
 }
 
 /// The dialog around the focused element: the nearest window above it that
@@ -1330,6 +1477,20 @@ mod tests {
         assert_eq!(multiline(control::EDIT, None, None), None);
         assert_eq!(multiline(control::EDIT, Some("Edit"), None), None);
         assert_eq!(multiline(control::BUTTON, Some("Button"), Some(ES_MULTILINE)), None);
+        // Edge and Chrome say it in the element's ARIA properties.
+        for (said, want) in [
+            ("readonly=false;multiline=false;required=false", Some(false)),
+            ("readonly=false;multiline=true", Some(true)),
+            ("readonly=false", None),
+            ("multiline=;x", None),
+            ("", None),
+        ] {
+            assert_eq!(page_multiline(control::EDIT, said, true), want, "{said:?}");
+            assert_eq!(page_multiline(control::COMBO_BOX, said, false), want, "{said:?}");
+            // A page's list box that does not say is added to, never typed over.
+            let list = page_multiline(control::COMBO_BOX, said, true);
+            assert_eq!(list, want.or(Some(true)), "{said:?}");
+        }
     }
 
     #[test]
@@ -1798,6 +1959,36 @@ mod tests {
         let empty = plan_act(field, &insert, Some(""), false).unwrap();
         assert_eq!(empty, UiaAct::SetValue("lo".into()));
         assert!(plan_act(field, &insert, None, false).is_err());
+        // Known to hold one line: the text takes its place. Never where a line break says otherwise.
+        let mut line = field.clone();
+        line.multiline = Some(false);
+        let set = |e: &UiaElement, holds: &str| plan_act(e, &insert, Some(holds), false).unwrap();
+        assert_eq!(set(&line, "hel"), UiaAct::SetValue("lo".into()));
+        assert_eq!(set(&line, "a\nb"), UiaAct::SetValue("a\nblo".into()));
+        line.multiline = Some(true);
+        assert_eq!(set(&line, "hel"), UiaAct::SetValue("hello".into()));
+        // A list box: its text part is one line, and one that cannot be written is chosen from.
+        let mut list = field.clone();
+        list.control_type = control::COMBO_BOX;
+        assert_eq!(set(&list, "hel"), UiaAct::SetValue("lo".into()));
+        list.multiline = Some(true);
+        assert_eq!(set(&list, "hel"), UiaAct::SetValue("hello".into()));
+        list.patterns.value = false;
+        let choose = plan_act(&list, &insert, None, true).unwrap();
+        assert_eq!((choose.via(), choose), ("ax-value", UiaAct::Choose("lo".into())));
+        list.is_password = true;
+        assert!(plan_act(&list, &insert, None, false).unwrap_err().contains("secure"));
+        // What takes no text does not end the task: the brain knows this code.
+        for e in [
+            button,
+            &UiaElement {
+                patterns: Patterns::default(),
+                ..field.clone()
+            },
+        ] {
+            assert_eq!(plan_act(e, &insert, None, false), Err(TAKES_NO_TEXT.into()));
+        }
+        assert!(TAKES_NO_TEXT.starts_with("takes_no_text: "));
         assert!(plan_act(pw, &AxAction::Insert("secret".into()), None, false).is_err());
         assert!(plan_act(pw, &AxAction::Press, None, false).is_err());
         let mut check = UiaElement {
@@ -1811,6 +2002,101 @@ mod tests {
             ..Default::default()
         };
         assert!(plan_act(&text, &AxAction::Press, None, false).is_err());
+    }
+
+    #[test]
+    fn an_option_is_picked_by_its_whole_text_and_a_missing_one_names_the_list() {
+        let list = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let banks = list(&["", " Abbey \n Current ", "Castle", "castle", "Dale"]);
+        assert_eq!(pick_option(&banks, "Abbey Current "), Ok(1));
+        assert_eq!(
+            pick_option(&banks, "castle"),
+            Ok(3),
+            "as written before any other capitals"
+        );
+        assert_eq!(pick_option(&banks, "DALE"), Ok(4));
+        // Two that fit, or a part of one: not picked.
+        for want in ["CASTLE", "Abbey", "Dal"] {
+            assert!(pick_option(&banks, want).is_err(), "{want:?}");
+        }
+        assert!(pick_option(&list(&["Paris", "Paris"]), "Paris").is_err());
+        assert_eq!(
+            pick_option(&banks, "Dal").unwrap_err(),
+            r#"no_option: the list has "Dale", "Abbey Current", "Castle", "castle""#
+        );
+        assert_eq!(
+            pick_option(&[], "x").unwrap_err(),
+            "no_option: the list has nothing to choose"
+        );
+        // What the error wrote is found when it comes back: without its quotes, or cut, with the mark or without.
+        let long = |end: &str| {
+            format!(
+                "{} {end}",
+                "Room with a view of the sea and the old harbour, ".repeat(2)
+            )
+        };
+        let rooms = list(&["12\" \u{1b}pipe", &long("one"), "Room", "Odd..."]);
+        let said = pick_option(&rooms, "none").unwrap_err();
+        let written: Vec<&str> = said.split('"').skip(1).step_by(2).collect();
+        assert!(written[1].ends_with('…') && !written[0].contains('…'), "{said}");
+        for (i, name) in written.iter().enumerate() {
+            assert_eq!(pick_option(&rooms, name), Ok(i), "{name}");
+        }
+        assert_eq!(pick_option(&rooms, written[1].trim_end_matches('…')), Ok(1));
+        assert_eq!(pick_option(&rooms, &written[1].replace('…', "...")), Ok(1));
+        assert!(pick_option(&rooms, "Room with a view…").is_err(), "a cut no error made");
+        assert!(pick_option(&list(&[&long("one"), &long("two")]), written[1]).is_err());
+        // A page's words: no quote closes the name early, no control character, and not without end.
+        let odd = list(&["a\" | \u{1b}[2Jpress #1", &"x".repeat(500)]);
+        let said = pick_option(&odd, "y").unwrap_err();
+        assert_eq!(
+            said,
+            format!(
+                "no_option: the list has \"a | [2Jpress #1\", \"{}…\"",
+                "x".repeat(OPTION_CHARS)
+            )
+        );
+        let many: Vec<String> = (0..300).map(|i| format!("Row {i}")).collect();
+        let said = pick_option(&many, "ow 299").unwrap_err();
+        assert!(
+            said.starts_with(r#"no_option: the list has "Row 299", "Row 0", "#),
+            "{said}"
+        );
+        assert!(said.ends_with(" and 280 more"), "{said}");
+        // A box that was written to took the text, spaces and capitals aside, or it did not.
+        assert!(shows("Castle Street", "castle  street ") && shows("", ""));
+        for other in ["Castle", "Castle Street East", "Abbey", ""] {
+            assert!(!shows(other, "Castle Street"), "{other:?}");
+        }
+        // Once the text was written, no refusal says that nothing happened.
+        assert_eq!(
+            after_writing(pick_option(&list(&["Abbey"]), "x").unwrap_err()),
+            r#"option_not_kept: the text was written, but the box does not show it; the list has "Abbey""#
+        );
+        assert!(after_writing(LIST_STAYS_SHUT.into()).starts_with("option_not_kept: "));
+        assert_eq!(after_writing("uia: options: x".into()), "uia: options: x");
+        // Nor once the list was opened.
+        let opened = after_opening(pick_option(&list(&["Abbey"]), "x").unwrap_err());
+        assert_eq!(
+            opened,
+            r#"list_opened: the list was opened to look and closed again; the list has "Abbey""#
+        );
+        assert!(after_writing(opened).starts_with("option_not_kept: "));
+        assert_eq!(after_opening(OPTION_NOT_KEPT.into()), OPTION_NOT_KEPT);
+    }
+
+    #[test]
+    fn classic_combo_boxes_that_hold_text_are_told_by_message() {
+        for (class, style, takes) in [
+            ("ComboBox", 0x0003, true),
+            ("COMBOBOX", 0x0002, true),
+            ("WindowsForms10.COMBOBOX.app.0.141b42a_r6_ad1", 0x0213, true),
+            ("ComboBox", 0x0013, false), // drawn by the app, which holds no text for them
+            ("ComboBoxEx32", 0x0003, false),
+            ("Edit", 0, false),
+        ] {
+            assert_eq!(chooses_by_message(class, style), takes, "{class} {style:#x}");
+        }
     }
 
     #[test]
@@ -1908,6 +2194,13 @@ mod tests {
         assert!(err.starts_with("background_focus"), "{err}");
         let err = plan_act(&field, &AxAction::Press, None, true).unwrap_err();
         assert!(err.starts_with("background_focus"), "{err}");
+        let mut list = field.clone();
+        list.control_type = control::COMBO_BOX;
+        let err = plan_act(&list, &AxAction::Press, None, true).unwrap_err();
+        assert!(
+            err.starts_with("background_focus: ") && err.contains("write type #N"),
+            "{err}"
+        );
         // Invoke and SetValue still run in Background.
         assert_eq!(plan_act(&button, &AxAction::Press, None, true).unwrap(), UiaAct::Invoke);
         assert!(matches!(

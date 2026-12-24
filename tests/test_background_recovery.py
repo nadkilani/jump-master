@@ -20,7 +20,7 @@ import pytest
 from freefall.brain.prompt import BACKGROUND_HINT, system_prompt
 from freefall.decide.fake import FakeDecider
 from freefall.providers.fake import FakeProvider
-from freefall.server.dispatch import CLIPBOARD_NOTICE, MAX_RECOVERIES, RECOVERY_HINTS, recoverable
+from freefall.server.dispatch import CLIPBOARD_NOTICE, MAX_RECOVERIES, RECOVERY_HINTS, recoverable, unposted
 from freefall.server.session import HISTORY_END, HISTORY_START, HISTORY_TTL_S, history_hint
 from brain_host import as_brain_host
 from test_server import ack, client, send, until
@@ -111,6 +111,67 @@ def test_background_focus_refusal_reaches_the_planner_with_its_reason(monkeypatc
     feedback = seen[1][1]
     assert "click 10 10 did not run (background_focus)" in feedback
     assert RECOVERY_HINTS["background_focus"] in feedback and "Drive mode" in feedback
+
+
+@pytest.mark.parametrize("mode", ["background", "drive"])
+def test_a_missing_option_reaches_the_planner_with_the_options(monkeypatch, mode):
+    # `type #N "text"` on a list box whose options are others (clients/windows/src/uia.rs):
+    # the planner reads their names and the task goes on, in Drive mode too, where nothing was posted either.
+    as_brain_host(monkeypatch, "windows")
+    seen = []
+    planner(monkeypatch, [["click 10 10"], ['done "chosen"']], seen)
+
+    async def run():
+        async with client(mode, platform="windows", drive_consent=True) as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            await send(ws, "input.text.append", text="pay from Castle")
+            first = (await until(ws, "computer.commands"))["cmds"][0]
+            await refuse(ws, first, 'no_option: the list has "Abbey", "Castle Street"')
+            last = (await until(ws, "computer.commands"))["cmds"][0]
+            assert last["line"] == 'done "chosen"'
+            await ack(ws, last)
+            await until(ws, "task.updated", state="done")
+            assert not s.stopped
+
+    asyncio.run(run())
+    feedback = seen[1][1]
+    assert 'no_option: the list has "Abbey", "Castle Street"' in feedback
+    assert "did not run (no_option)" in feedback and RECOVERY_HINTS["no_option"] in feedback
+
+
+def test_missing_options_in_drive_stop_the_task_after_the_same_number(monkeypatch):
+    as_brain_host(monkeypatch, "windows")
+    seen = []
+    planner(monkeypatch, [["click 10 10"], ["click 20 20"], ["click 30 30"], ['done "x"']], seen)
+
+    async def run():
+        async with client("drive", platform="windows", drive_consent=True) as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            await send(ws, "input.text.append", text="pay from Castle")
+            for _ in range(MAX_RECOVERIES + 1):
+                c = (await until(ws, "computer.commands"))["cmds"][0]
+                await refuse(ws, c, 'no_option: the list has "Abbey"')
+            await until(ws, "task.updated", state="stopped")
+
+    asyncio.run(run())
+    assert len(seen) == MAX_RECOVERIES + 1
+
+
+def test_a_choice_the_list_did_not_keep_may_have_been_taken():
+    kept = "option_not_kept: the list shows another option again"
+    assert recoverable(kept, "background") and not unposted(kept)
+    assert recoverable(kept, "drive") is None
+    for error in ("no_option: the list has nothing to choose", "takes_no_text: element takes no text"):
+        assert recoverable(error, "background") and recoverable(error, "drive") and unposted(error)
+        assert recoverable(error, "guide") is None
+
+
+def test_a_list_that_was_opened_to_look_is_not_said_to_be_untouched():
+    # Opening it may have moved the focus, yet nothing was chosen: the task goes on, in Drive mode too.
+    opened = 'list_opened: the list was opened to look and closed again; the list has "Abbey"'
+    assert not unposted(opened)
+    assert recoverable(opened, "background") and recoverable(opened, "drive")
+    assert recoverable(opened, "guide") is None
 
 
 @pytest.mark.parametrize(

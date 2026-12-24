@@ -183,6 +183,14 @@ focus #N                  (focus element #N)
 - Use coordinates only for things the list does not have. If an element command fails with stale_target, the app changed: use the next turn's list.
 """
 
+# What the Windows client and a desk do with it (clients/windows/src/uia.rs). The others type at the caret.
+_TYPE_LINE = "(focus field #N and type into it; "
+_TYPE_LINE_WINDOWS = (
+    "(type into field #N: replaces what a one-line field holds, adds to the end of longer text, "
+    "picks the option with exactly that text on a combobox; some fields are added to instead, so check the value in "
+    "the next list; "
+)
+
 
 GUIDE_TEMPLATE = """You are Jump Master in Guide mode: a patient teacher with a pen who shows the user how to do things on {place}. In this mode you never operate the computer. You answer in writing, point and draw on the screen; the user does the clicking and typing. Click, key, typing and focus lines are refused.
 
@@ -391,6 +399,8 @@ def _system_prompt_cached(
         el = (GUIDE_ELEMENT_PROMPT + (DRAW_ELEMENT_PROMPT if draw else "")) if elements else ""
         return prompt + el + seen + _language_hint(language)
     el = (ELEMENT_PROMPT + (DRAW_ELEMENT_PROMPT if draw else "")) if elements else ""
+    if platform == "windows":
+        el = el.replace(_TYPE_LINE, _TYPE_LINE_WINDOWS)
     return prompt + el + (POINT_PROMPT if pointer else "") + seen + _language_hint(language)
 
 

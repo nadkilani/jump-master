@@ -315,10 +315,20 @@ def test_an_entry_picked_in_a_list_is_judged_by_its_name():
         assert "picks" in SafetyGate.floor(cmd), text
     mac = {3: dict(box, role="AXPopUpButton")}
     assert "picks" in SafetyGate.floor(parse_line('type #3 "Delete the selected items permanently"', elements=mac))
-    # A search box or an address bar is often reported as a list as well.
-    for name in ("Search with Google or enter address", "Address and search bar", "Find a flight"):
+    # A list may be named like a search box, and may show nothing yet: only a hint in the box, which no list
+    # has, or a browser's own address bar says that it takes any words.
+    for name in ("Search", "Search actions", "Find a booking", "Filter by address"):
+        for shows in ({}, {"value": "All"}):
+            for text in ("Delete", "Send"):
+                cmd = parse_line(f'type #3 "{text}"', elements={3: dict(box, title=name, **shows)})
+                assert "picks" in SafetyGate.floor(cmd), (name, text)
+    for typed in (
+        {"title": "Search with Google or enter address", "id": "urlbar-input"},
+        {"title": "Address and search bar"},
+        {"title": "Find a flight", "placeholder": "Where to?"},
+    ):
         for text in ("buy shoes", "post office near me", "paypal login", "how to delete old photos"):
-            assert not SafetyGate.floor(parse_line(f'type #3 "{text}"', elements={3: dict(box, title=name)})), text
+            assert not SafetyGate.floor(parse_line(f'type #3 "{text}"', elements={3: dict(box, **typed)})), text
     for text in ("Everyday account", "Can view", "Taxi", "18:00"):
         assert not SafetyGate.floor(parse_line(f'type #3 "{text}"', elements=table)), text
     # The same words typed into a text field are only text.

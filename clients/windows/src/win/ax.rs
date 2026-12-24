@@ -50,10 +50,13 @@ use windows::Win32::UI::Accessibility::{
     UIA_NativeWindowHandlePropertyId, UIA_PROPERTY_ID, UIA_ProcessIdPropertyId, UIA_SelectionItemPatternId,
     UIA_TogglePatternId, UIA_ValuePatternId, UIA_WindowIsModalPropertyId, UIA_ClassNamePropertyId,
     UIA_IsDialogPropertyId, UIA_IsItemContainerPatternAvailablePropertyId, UIA_ItemContainerPatternId,
-    UIA_VirtualizedItemPatternId, TreeScope_Element, UIA_E_TIMEOUT,
+    UIA_VirtualizedItemPatternId, TreeScope_Element, UIA_E_TIMEOUT, UIA_AriaPropertiesPropertyId,
+    ExpandCollapseState_Collapsed,
 };
 use windows::Win32::Graphics::Gdi::GetWindowRgnBox;
 use windows::Win32::UI::WindowsAndMessaging::{
+    CB_GETCOUNT, CB_GETCURSEL, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_SETCURSEL, CBN_SELCHANGE, CBN_SELENDOK,
+    GW_CHILD, GetDlgCtrlID, GetParent, WM_COMMAND,
     GA_ROOTOWNER, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetForegroundWindow, GetWindow, GetWindowDisplayAffinity, GetWindowLongW, IsHungAppWindow, IsWindow, SMTO_ABORTIFHUNG,
     SendMessageTimeoutW, WM_GETTEXTLENGTH, WS_CAPTION, WS_EX_LAYERED,
     WS_EX_NOREDIRECTIONBITMAP, WS_EX_TRANSPARENT,
@@ -85,6 +88,9 @@ const _: () = {
     assert!(UIA_IsDialogPropertyId.0 == uia::IS_DIALOG);
     assert!(UIA_IsScrollPatternAvailablePropertyId.0 == property::IS_SCROLL_PATTERN_AVAILABLE);
 };
+
+/// How long a list box is given to show its options, or that it took one.
+const LIST_WAIT: Duration = Duration::from_secs(1);
 
 fn err(what: &'static str) -> impl Fn(windows::core::Error) -> String {
     move |e| format!("uia: {what}: {e}")
@@ -410,7 +416,7 @@ impl WinAx {
                     // SAFETY: a plain query on a window handle.
                     if missed.is_none() && unsafe { IsWindow(Some(probe::hwnd(*root))) }.as_bool() {
                         // Out of time: said as not responding (desktop::front_unread).
-                        let busy = if e.code().0 as u32 == UIA_E_TIMEOUT {
+                        let busy = if timed_out(&e) {
                             format!("{}: ", desktop::NOT_RESPONDING)
                         } else {
                             String::new()
@@ -608,10 +614,7 @@ impl WinAx {
             // window is the focused element's own, so of the same process.
             if !me.is_password {
                 me.automation_id = focused.CurrentAutomationId().map(|s| s.to_string()).unwrap_or_default();
-                let window = focused.CurrentNativeWindowHandle().ok().filter(|h| !h.is_invalid());
-                let class = window.map(probe::class_name);
-                let style = window.map(|h| GetWindowLongW(h, GWL_STYLE) as u32);
-                me.multiline = uia::multiline(me.control_type, class.as_deref(), style);
+                me.multiline = window_multiline(&focused, me.control_type);
             }
             let walker = self.uia.ControlViewWalker().ok()?;
             let mut above: Vec<IUIAutomationElement> = Vec::new();
@@ -648,14 +651,29 @@ impl WinAx {
     }
 }
 
-/// The element's own window, when it is a classic edit control of the target.
-fn edit_window(e: &IUIAutomationElement, target: TargetBinding) -> Option<HWND> {
-    // SAFETY: a property read on a live element; 0 means no window of its own.
-    let h = unsafe { e.CurrentNativeWindowHandle() }.ok()?;
+/// [`uia::multiline`] of a live element, from its own window's class and style.
+fn window_multiline(e: &IUIAutomationElement, control_type: i32) -> Option<bool> {
+    // SAFETY: plain reads on a live element and its window; no handle: no window of its own.
+    unsafe {
+        let window = e.CurrentNativeWindowHandle().ok().filter(|h| !h.is_invalid());
+        let class = window.map(probe::class_name);
+        let style = window.map(|h| GetWindowLongW(h, GWL_STYLE) as u32);
+        uia::multiline(control_type, class.as_deref(), style)
+    }
+}
+
+/// The element's own window, when it is one of the target that `takes`
+/// messages, by its class and style.
+fn own_window(e: &IUIAutomationElement, target: TargetBinding, takes: impl Fn(&str, u32) -> bool) -> Option<HWND> {
+    // SAFETY: reads on a live element and its window; 0 means no window of its own.
+    let (h, style) = unsafe {
+        let h = e.CurrentNativeWindowHandle().ok()?;
+        (h, GetWindowLongW(h, GWL_STYLE) as u32)
+    };
     (!h.0.is_null()
         && probe::pid_of(h) == target.pid
         && probe::start_time(target.pid) == Some(target.start_time)
-        && uia::types_by_message(&probe::class_name(h)))
+        && takes(&probe::class_name(h), style))
     .then_some(h)
 }
 
@@ -663,8 +681,8 @@ fn edit_window(e: &IUIAutomationElement, target: TargetBinding) -> Option<HWND> 
 /// command runs), with a bound in case the app hangs.
 fn send(h: HWND, msg: u32, wparam: usize, lparam: isize) -> Result<usize, String> {
     let mut out = 0usize;
-    // SAFETY: plain values to a window of the target, checked by the caller;
-    // no pointers are passed.
+    // SAFETY: to a window of the target, checked by the caller; plain values,
+    // or a buffer of the caller's that is alive and large enough.
     let r = unsafe {
         SendMessageTimeoutW(
             h,
@@ -677,17 +695,18 @@ fn send(h: HWND, msg: u32, wparam: usize, lparam: isize) -> Result<usize, String
         )
     };
     if r.0 == 0 {
-        return Err("uia: the text field did not answer".into());
+        return Err("uia: the control did not answer".into());
     }
     Ok(out)
 }
 
-/// Appends `text`, as SetValue would: caret to the end, then each
-/// character (Return and Tab as key messages, as in background typing).
-fn type_into(h: HWND, text: &str) -> Result<(), String> {
+/// Types `text` as SetValue would set it: over all of the text, or with the
+/// caret at its end, then each character (Return and Tab as key messages, as
+/// in background typing).
+fn type_into(h: HWND, text: &str, replace: bool) -> Result<(), String> {
     const EM_SETSEL: u32 = 0x00B1;
     let end = send(h, WM_GETTEXTLENGTH, 0, 0)?;
-    send(h, EM_SETSEL, end, end as isize)?;
+    send(h, EM_SETSEL, if replace { 0 } else { end }, end as isize)?;
     for m in background::messages(&[PlannedEvent::Unicode { text: text.into() }])? {
         match m {
             Msg::Char { unit } => send(h, background::WM_CHAR, unit as usize, 1)?,
@@ -698,11 +717,180 @@ fn type_into(h: HWND, text: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Chooses the option that reads as `want` in a classic combo box
+/// ([`uia::chooses_by_message`]) and tells its parent as the box itself does.
+/// Its list stays closed. Text that is no option goes into its text box, when
+/// it has one.
+fn choose_by_message(h: HWND, want: &str) -> Result<(), String> {
+    let count = send(h, CB_GETCOUNT, 0, 0)? as i32;
+    let mut options = Vec::new();
+    for i in 0..count.clamp(0, 5_000) as usize {
+        let len = send(h, CB_GETLBTEXTLEN, i, 0)? as i32;
+        // Room to spare: the option may change between the two messages.
+        let mut text = vec![0u16; len.max(0) as usize + 1_024];
+        let n = send(h, CB_GETLBTEXT, i, text.as_mut_ptr() as isize)? as i32;
+        options.push(String::from_utf16_lossy(&text[..(n.max(0) as usize).min(text.len())]));
+    }
+    let i = match uia::pick_option(&options, want) {
+        Ok(i) => i,
+        Err(no_option) => {
+            // SAFETY: reads the box's own child window; an error means none.
+            let edit = unsafe { GetWindow(h, GW_CHILD) }.ok();
+            let edit = edit.filter(|e| uia::types_by_message(&probe::class_name(*e)));
+            return type_into(edit.ok_or(no_option)?, want, true);
+        }
+    };
+    if send(h, CB_GETCURSEL, 0, 0)? == i {
+        return Ok(());
+    }
+    send(h, CB_SETCURSEL, i, 0)?;
+    // SAFETY: reads who the box belongs to and its id there.
+    let (parent, id) = unsafe { (GetParent(h), GetDlgCtrlID(h)) };
+    if let Ok(parent) = parent {
+        for told in [CBN_SELENDOK, CBN_SELCHANGE] {
+            // An app that asks something about the choice answers late: the box says below what it holds.
+            let _ = send(
+                parent,
+                WM_COMMAND,
+                ((told as usize) << 16) | (id as usize & 0xFFFF),
+                h.0 as isize,
+            );
+        }
+    }
+    if send(h, CB_GETCURSEL, 0, 0)? != i {
+        return Err(uia::OPTION_NOT_KEPT.into());
+    }
+    Ok(())
+}
+
 fn map_rects(e: &mut UiaElement, region: [f64; 4], frame: [u32; 2]) {
     let r = e.rect;
     e.rect = uia::frame_rect([r[0] as f64, r[1] as f64, r[2] as f64, r[3] as f64], region, frame);
     for c in &mut e.children {
         map_rects(c, region, frame);
+    }
+}
+
+/// The app did not answer within TRANSACTION_TIMEOUT_MS: asking on costs as much again.
+fn timed_out(e: &windows::core::Error) -> bool {
+    e.code().0 as u32 == UIA_E_TIMEOUT
+}
+
+/// Sets the value of a box that is also a list and says whether it shows
+/// (None: the box refused it). A browser says a list box can be written, and
+/// then drops what is written; another app may show it later.
+fn set_value_shows(e: &IUIAutomationElement, value: &str) -> Result<Option<bool>, String> {
+    // SAFETY: ValuePattern on a live, writable element of the target.
+    unsafe {
+        let p = e
+            .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+            .map_err(err("value"))?;
+        match p.SetValue(&BSTR::from(value)) {
+            Err(e) if timed_out(&e) => return Err(err("set value")(e)),
+            Err(_) => return Ok(None),
+            Ok(()) => {}
+        }
+        within(LIST_WAIT, || match p.CurrentValue().map(|v| v.to_string()) {
+            Ok(now) => uia::shows(&now, value).then_some(Ok(Some(true))),
+            Err(e) => timed_out(&e).then(|| Err(err("value")(e))),
+        })
+        .unwrap_or(Ok(Some(false)))
+    }
+}
+
+/// What `look` finds, asked again until it does or the time is up.
+fn within<T>(wait: Duration, mut look: impl FnMut() -> Option<T>) -> Option<T> {
+    let until = Instant::now() + wait;
+    loop {
+        match look() {
+            None if Instant::now() < until => std::thread::sleep(Duration::from_millis(50)),
+            found => return found,
+        }
+    }
+}
+
+impl WinAx {
+    /// Chooses the option that reads as `want` in a list box, through its
+    /// patterns alone. The list is opened only when the option does not show
+    /// without, never in Background mode, and is closed again whatever came of
+    /// it. After a call that ran out of time nothing but that closing is tried.
+    fn choose(&self, list: &IUIAutomationElement, want: &str) -> Result<(), String> {
+        // SAFETY: finds, reads and patterns on a live element of the target
+        // and on the options in it.
+        unsafe {
+            let is_option = self
+                .uia
+                .CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(uia::control::LIST_ITEM))
+                .map_err(err("options"))?;
+            // Names and states come with the options, in one call to the app.
+            let read = self.cache.Clone().map_err(err("cache request"))?;
+            read.SetTreeScope(TreeScope_Element).map_err(err("tree scope"))?;
+            let find = || -> Result<IUIAutomationElement, String> {
+                let found = list
+                    .FindAllBuildCache(TreeScope_Descendants, &is_option, &read)
+                    .map_err(err("options"))?;
+                let mut options: Vec<IUIAutomationElement> = (0..found.Length().unwrap_or(0))
+                    .filter_map(|i| found.GetElement(i).ok())
+                    .collect();
+                options.retain(|o| o.CachedIsEnabled().is_ok_and(|b| b.as_bool()));
+                if options.is_empty() && self.background {
+                    return Err(uia::LIST_STAYS_SHUT.into());
+                }
+                let names: Vec<String> = options
+                    .iter()
+                    .map(|o| o.CachedName().map(|n| n.to_string()).unwrap_or_default())
+                    .collect();
+                Ok(options.swap_remove(uia::pick_option(&names, want)?))
+            };
+            let mut option = find();
+            if let Err(e) = &option
+                && (self.background || !e.starts_with("no_option: "))
+            {
+                return Err(e.clone());
+            }
+            let opens = list
+                .GetCurrentPatternAs::<IUIAutomationExpandCollapsePattern>(UIA_ExpandCollapsePatternId)
+                .ok();
+            let asked_to_open = option.is_err() && opens.is_some();
+            if asked_to_open && opens.as_ref().is_some_and(|p| p.Expand().is_ok()) {
+                within(LIST_WAIT, || {
+                    option = find();
+                    (!matches!(&option, Err(e) if e.starts_with("no_option: "))).then_some(())
+                });
+            }
+            let chosen = option.and_then(|o| {
+                let Ok(p) = o.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)
+                else {
+                    return o
+                        .GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)
+                        .and_then(|p| p.Invoke())
+                        .map_err(err("choose"));
+                };
+                match p.CurrentIsSelected() {
+                    Ok(b) if b.as_bool() => return Ok(()),
+                    Err(e) if timed_out(&e) => return Err(err("choose")(e)),
+                    _ => p.Select().map_err(err("choose"))?,
+                }
+                // An option that is gone with its list cannot say; one that says no was not kept.
+                within(LIST_WAIT, || match p.CurrentIsSelected() {
+                    Ok(b) => b.as_bool().then_some(Ok(())),
+                    Err(e) if timed_out(&e) => Some(Err(err("choose")(e))),
+                    Err(_) => Some(Ok(())),
+                })
+                .unwrap_or_else(|| Err(uia::OPTION_NOT_KEPT.into()))
+            });
+            if let Some(p) = opens
+                && p.CurrentExpandCollapseState()
+                    .is_ok_and(|s| s != ExpandCollapseState_Collapsed)
+            {
+                let _ = p.Collapse();
+            }
+            if asked_to_open {
+                chosen.map_err(uia::after_opening)
+            } else {
+                chosen
+            }
+        }
     }
 }
 
@@ -811,19 +999,25 @@ impl Accessibility for WinAx {
         // SAFETY: a property read on a live element of the target.
         let live_password = || unsafe { live.CurrentIsPassword() }.ok().map(|b| b.as_bool());
         e.is_password = uia::password_now(e.is_password, live_password());
-        // The current text, to append to (never read for a password field:
+        // The current text, to add to (never read for a password field:
         // plan_act refuses those before anything is read or written).
         let current = if matches!(action, AxAction::Insert(_)) && !e.is_password {
-            // SAFETY: ValuePattern on a live, non-password element of the target.
+            // SAFETY: reads on a live, non-password element of the target.
             unsafe {
+                e.multiline = window_multiline(&live, e.control_type).or_else(|| {
+                    let said = live.GetCurrentPropertyValue(UIA_AriaPropertiesPropertyId).ok();
+                    let said = said.and_then(|v| BSTR::try_from(&v).ok()).unwrap_or_default();
+                    let web = live
+                        .CurrentFrameworkId()
+                        .map_or(true, |f| uia::web_framework(&f.to_string()));
+                    uia::page_multiline(e.control_type, &said.to_string(), web)
+                });
                 let p = live
                     .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
                     .ok();
-                if let Some(p) = &p
-                    && p.CurrentIsReadOnly().map(|b| b.as_bool()).unwrap_or(true)
-                {
-                    return Err("bad_command: the field is read-only".into());
-                }
+                // A value that is only read is never written: a list box is chosen from.
+                let p = p.filter(|p| !p.CurrentIsReadOnly().map(|b| b.as_bool()).unwrap_or(true));
+                e.patterns.value = p.is_some();
                 p.and_then(|p| p.CurrentValue().ok()).map(|v| v.to_string())
             }
         } else {
@@ -832,7 +1026,7 @@ impl Accessibility for WinAx {
         let act = uia::plan_act(&e, action, current.as_deref(), self.background)?;
         // Once more just before text goes in: it may have become a password
         // field while its value was read.
-        if matches!(act, UiaAct::SetValue(_)) && uia::password_now(false, live_password()) {
+        if matches!(act, UiaAct::SetValue(_) | UiaAct::Choose(_)) && uia::password_now(false, live_password()) {
             return Err("bad_command: secure text fields are never read or typed by element".into());
         }
         // Background: text for a classic edit control goes to the control's
@@ -840,10 +1034,34 @@ impl Accessibility for WinAx {
         // would bring the app to the front.
         if self.background
             && let (UiaAct::SetValue(_), AxAction::Insert(text)) = (&act, action)
-            && let Some(h) = edit_window(&live, target)
+            && let Some(h) = own_window(&live, target, |class, _| uia::types_by_message(class))
         {
-            type_into(h, text)?;
+            type_into(h, text, uia::replaces(&e, current.as_deref().unwrap_or("")))?;
             return Ok("ax-insert");
+        }
+        if let AxAction::Insert(text) = action
+            && uia::role(e.control_type) == "combobox"
+        {
+            if let Some(h) = own_window(&live, target, uia::chooses_by_message) {
+                choose_by_message(h, text)?;
+                return Ok("ax-value");
+            }
+            // SAFETY: no arguments; a null handle, no window in front, has no owner.
+            let in_front = || probe::window_owner_pid(unsafe { GetForegroundWindow() }) == target.pid;
+            let was_in_front = in_front();
+            let shows = match &act {
+                UiaAct::SetValue(v) => set_value_shows(&live, v),
+                _ => Ok(None),
+            };
+            let done = shows.and_then(|shows| match shows {
+                Some(true) => Ok(()),
+                Some(false) => self.choose(&live, text).map_err(uia::after_writing),
+                None => self.choose(&live, text),
+            });
+            if self.background && !was_in_front && in_front() {
+                return Err(uia::FOREGROUND_TAKEN.into());
+            }
+            return done.map(|()| "ax-value");
         }
         // SAFETY: pattern calls on a live element of the bound target.
         unsafe {
@@ -867,6 +1085,8 @@ impl Accessibility for WinAx {
                 UiaAct::SetValue(v) => live
                     .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
                     .and_then(|p| p.SetValue(&BSTR::from(v.as_str()))),
+                // Only a list box is chosen from, and that returned above.
+                UiaAct::Choose(_) => return Err(uia::TAKES_NO_TEXT.into()),
             }
         }
         .map_err(err("act"))?;

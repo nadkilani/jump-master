@@ -256,7 +256,8 @@ def _at(brain, routine: Routine, what: str) -> str:
 
 
 def or_holds_text(step) -> str:
-    """The other reason a typed step finds no match: `type #N` adds to what a Windows box holds."""
+    """The other reason a typed step finds no match: `type #N` adds to what
+    a box holds, unless the client knows that it is one line, which its table does not say."""
     return ", or it already holds text" if step.action == "type" and windows_single_line({"role": step.role}) else ""
 
 

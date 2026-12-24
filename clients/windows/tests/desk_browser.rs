@@ -101,6 +101,30 @@ said.push((kind==='keydown'?'d':'u')+e.key);document.documentElement.dataset.key
 </script>
 "#;
 
+/// Fields that hold something already, and list boxes. The page writes down each `input` and `change` it hears.
+const FIELDS: &str = r#"<!doctype html><meta charset=utf-8><title>Fields</title>
+<body style="font:16px sans-serif;margin:20px">
+<h1>Fields</h1>
+<p><input id=city aria-label="City" value="Weston"> <input id=score type=number aria-label="Score" value="64"> <input id=mail type=email aria-label="Mail" value="a@b.example"></p>
+<p><textarea id=note aria-label="Note">First line</textarea></p>
+<p><select id=bank aria-label="Bank"><option value="" disabled selected hidden>Choose</option><option value=a>Abbey</option>
+<option value=c>  Castle
+  Street </option><optgroup label="Closed" disabled><option value=d>Dale</option></optgroup><optgroup label="Gone" style="display:none"><option value=f>Fernhill</option></optgroup><option value=e disabled>Eastern</option></select>
+<select id=back aria-label="Back"><option>One</option><option>Two</option></select>
+<select id=go aria-label="Go"><option>Here</option><option>Second</option></select>
+<select id=several aria-label="Several" multiple size=2><option>One</option><option>Two</option></select></p>
+<p><input id=box type=checkbox aria-label="Box"></p>
+<p><textarea role=combobox aria-label="Search"></textarea> <input role=combobox aria-label="To"> <input role=combobox readonly aria-label="Class" value="Any">
+<select aria-label="Search actions"><option></option><option>Delete</option></select></p>
+<script>
+var said=[];
+['input','change'].forEach(function(k){document.addEventListener(k,function(e){
+said.push(e.target.id+' '+k+' '+e.target.value);document.documentElement.dataset.said=said.join(', ');});});
+back.onchange=function(){setTimeout(function(){back.selectedIndex=0;},20);};
+go.onchange=function(){alert('Going');location='/second';};
+</script>
+"#;
+
 /// Many frames, so that the browser has many script contexts in this page.
 const MANY: &str = r#"<!doctype html><meta charset=utf-8><title>Many</title>
 <body><h1>Many</h1>
@@ -173,6 +197,7 @@ fn serve() -> u16 {
                     Some("/inner") => INNER,
                     Some("/small") => SMALL,
                     Some("/edit") => EDIT,
+                    Some("/fields") => FIELDS,
                     Some("/many") => MANY,
                     Some("/asked") => ASKED,
                     Some("/text") => TEXT,
@@ -512,10 +537,12 @@ fn a_desk_reads_and_drives_a_real_browser() {
     d.post(&[PlannedEvent::Unicode { text: "Ada".into() }]);
     assert_eq!(d.find("field", "Name").value.as_deref(), Some("Ada"));
     assert_eq!(d.b.ax.focus(owner).unwrap().role, "field");
-    // Text by element goes after what the field holds, as on Windows.
+    // Text by element takes the place of what a one-line field holds, as on Windows.
     let name = d.find("field", "Name");
     assert_eq!(
-        d.b.ax.act(owner, &name, &AxAction::Insert(" Lovelace".into())).unwrap(),
+        d.b.ax
+            .act(owner, &name, &AxAction::Insert("Ada Lovelace".into()))
+            .unwrap(),
         "ax-insert"
     );
     assert_eq!(d.find("field", "Name").value.as_deref(), Some("Ada Lovelace"));
@@ -774,6 +801,88 @@ fn a_desk_holds_against_a_page_that_fights_it() {
         d.look.eval("document.documentElement.dataset.keys").unwrap(),
         "dShift d@ u@ uShift dShift d? u? uShift dShift dA uA uShift d7 u7 d- u-"
     );
+}
+
+#[test]
+fn a_desk_types_over_one_line_adds_to_a_longer_text_and_chooses_from_a_list() {
+    let Some(browser) = find_browser() else {
+        assert!(
+            std::env::var("FREEFALL_DESK_E2E").is_err(),
+            "FREEFALL_DESK_E2E is set and no browser was found"
+        );
+        eprintln!("no Edge or Chromium found: the desk test did not run");
+        return;
+    };
+    let port = serve();
+    let running = launch(&browser);
+    let mut d = Desk::at(&running);
+    d.open(&format!("http://127.0.0.1:{port}/fields"), "Fields");
+    let mut put = |role: &str, name: &str, text: &str| {
+        let el = d.find(role, name);
+        let done = d.b.ax.act(d.owner, &el, &AxAction::Insert(text.into()));
+        let said = d.look.eval(
+            "var said=document.documentElement.dataset.said||'';delete document.documentElement.dataset.said;said",
+        );
+        (done, said.unwrap().as_str().unwrap().to_string())
+    };
+    let chosen = Ok("ax-value");
+    assert_eq!(
+        put("field", "City", "Ashford"),
+        (Ok("ax-insert"), "city input Ashford".into())
+    );
+    let (_, said) = put("field", "Score", "74");
+    assert!(said.ends_with("city change Ashford, score input 74"), "{said}");
+    let (_, said) = put("field", "Mail", "c@d.example");
+    assert!(said.ends_with("mail input c@d.example"), "{said}");
+    let (_, said) = put("field", "Note", " and more");
+    assert!(said.ends_with("note input First line and more"), "{said}");
+
+    // A choice is heard by the page as a person's is, and holds.
+    let (done, said) = put("combobox", "Bank", "Castle Street");
+    assert_eq!(done, chosen);
+    assert!(said.ends_with("bank input c, bank change c"), "{said}");
+    assert_eq!(put("combobox", "Bank", "ABBEY").0, chosen);
+    assert_eq!(
+        put("combobox", "Bank", "Abbey"),
+        (chosen.clone(), "".into()),
+        "chosen already: nothing happens"
+    );
+    // Not in the list, a part of an option, or one that is off: the error names what can be chosen.
+    for missing in ["Dale", "Fernhill", "Eastern", "Castle", "Choose"] {
+        let (done, said) = put("combobox", "Bank", missing);
+        let error = done.unwrap_err();
+        assert!(error.starts_with("no_option: the list has "), "{error}");
+        assert!(
+            error.contains("\"Abbey\"") && error.contains("\"Castle Street\""),
+            "{error}"
+        );
+        for off in ["Dale", "Fernhill", "Choose"] {
+            assert!(!error.contains(off), "{error}");
+        }
+        assert_eq!(said, "", "nothing was chosen");
+    }
+    // A page that puts its list back is not taken for one that kept the choice.
+    let (done, _) = put("combobox", "Back", "Two");
+    assert!(done.unwrap_err().starts_with("option_not_kept: "));
+    for (role, name) in [("combobox", "Several"), ("checkbox", "Box")] {
+        let (done, said) = put(role, name, "One");
+        assert!(done.unwrap_err().starts_with("takes_no_text: "), "{name}");
+        assert_eq!(said, "");
+    }
+    // A box that suggests entries is a text field, one to choose from alone is a list: the safety gate
+    // judges what is put in a list as a choice.
+    for (name, role) in [
+        ("Search", "field"),
+        ("To", "field"),
+        ("Class", "combobox"),
+        ("Search actions", "combobox"),
+    ] {
+        d.find(role, name);
+    }
+    // A list that goes to another page, with a message on the way, took the choice.
+    let go = d.find("combobox", "Go");
+    assert_eq!(d.b.ax.act(d.owner, &go, &AxAction::Insert("Second".into())), chosen);
+    d.wait_heading("Second page");
 }
 
 #[test]
