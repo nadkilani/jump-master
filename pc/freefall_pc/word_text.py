@@ -3,6 +3,7 @@
 A .docx is a zip with XML in it, written by someone else: no more than LARGEST bytes are unpacked, a document type
 (the way to entities that grow or read files) is refused, and nothing in it is followed or run.
 """
+import posixpath
 import re
 import zipfile
 from xml.parsers import expat
@@ -16,6 +17,7 @@ STRICT = "http://purl.oclc.org/ooxml/wordprocessingml/main"
 SKIP = {"del", "moveFrom", "instrText", "delText", "Fallback"}
 DEEPEST = 300   # tags in tags
 MAIN = re.compile(r"/officeDocument\Z")
+STYLES = re.compile(r"/styles\Z")
 
 
 def _part(z, name):
@@ -39,30 +41,66 @@ def _parse(data, start, end=None, text=None):
         raise ValueError("not a Word file that can be read") from exc
 
 
-def _main(z):
-    """The name of the part with the text: most have "word/document.xml", some web tools another."""
-    found = []
+def _related(z, part, kind):
+    """The name of the part that `part` ("" for the file itself) points to as `kind`, or None."""
+    found, (folder, base) = [], posixpath.split(part)
+    rels = posixpath.join(folder, "_rels", base + ".rels")
 
     def start(_, attrs):
-        if MAIN.search(attrs.get("Type", "")) and attrs.get("TargetMode") != "External":
-            found.append(attrs.get("Target", "").lstrip("/"))
-    if "_rels/.rels" in z.namelist():
-        _parse(_part(z, "_rels/.rels"), start)
-    return found[0] if found and found[0] in z.namelist() else "word/document.xml"
+        if kind.search(attrs.get("Type", "")) and attrs.get("TargetMode") != "External":
+            found.append(posixpath.normpath(posixpath.join("/", folder, attrs.get("Target", ""))).lstrip("/"))
+    if rels in z.namelist():
+        _parse(_part(z, rels), start)
+    return found[0] if found and found[0] in z.namelist() else None
+
+
+def _on(space, attrs):
+    return attrs.get(space + " val", "1") not in ("0", "false", "off")
+
+
+def _hidden_styles(data):
+    """(the styles whose text is hidden, whether a paragraph without a style is). A style has what the one it is based on has."""
+    says, based, plain, inside = {}, {}, [None], []
+
+    def start(name, attrs):
+        space, _, tag = name.rpartition(" ")
+        inside.append((tag, attrs.get(space + " styleId")))
+        if len(inside) > DEEPEST:
+            raise ValueError("too deep")
+        if tag == "style" and attrs.get(space + " type") == "paragraph" and attrs.get(space + " default") in ("1", "true", "on"):
+            plain[0] = inside[-1][1]
+        elif len(inside) > 2 and inside[-2][0] == "style" and tag == "basedOn":
+            based[inside[-2][1]] = attrs.get(space + " val")
+        elif len(inside) > 3 and inside[-3][0] == "style" and inside[-2][0] == "rPr" and tag == "vanish":
+            says[inside[-3][1]] = _on(space, attrs)
+
+    _parse(data, start, lambda _: inside.pop())
+    hidden = set()
+    for style in says.keys() | based.keys():
+        at, seen = style, set()
+        while at not in says and at in based and at not in seen:
+            seen.add(at)
+            at = based[at]
+        if says.get(at):
+            hidden.add(style)
+    return hidden, plain[0] in hidden
 
 
 def words(path, most):
     """(text, whether it has more than `most` characters). ValueError when it is no readable Word file."""
     try:
         with zipfile.ZipFile(path) as z:
-            xml = _part(z, _main(z))
+            main = _related(z, "", MAIN) or "word/document.xml"   # some web tools give it another name
+            xml, styles = _part(z, main), _related(z, main, STYLES)
+            hiding, plain = _hidden_styles(_part(z, styles)) if styles else (set(), False)
     except ValueError:
         raise
     except (OSError, KeyError, RuntimeError, NotImplementedError, zipfile.BadZipFile, EOFError) as exc:
         raise ValueError("not a Word file that can be read") from exc
     except Exception as exc:  # noqa: BLE001 - zlib and lzma have errors of their own
         raise ValueError("not a Word file that can be read") from exc
-    out, skipping, inside, cells, runs = [], [], [], [], []   # where each open cell begins in `out`; each open run, and whether it is hidden
+    out, skipping, inside, cells = [], [], [], []   # where each open cell begins in `out`
+    paragraphs, runs = [], []   # whether the style of each open paragraph hides it; each open run: its begin, what it says itself, its style's word
 
     def start(name, attrs):
         space, _, tag = name.rpartition(" ")
@@ -75,9 +113,15 @@ def words(path, most):
             return
         if space in (W, STRICT):
             if tag == "r":
-                runs.append([len(out), False])
+                runs.append([len(out), None, False])
+            elif tag == "p":
+                paragraphs.append(plain)
+            elif tag == "pStyle" and inside[-3:-1] == ["p", "pPr"]:
+                paragraphs[-1] = attrs.get(space + " val") in hiding
+            elif tag == "rStyle" and inside[-3:-1] == ["r", "rPr"]:
+                runs[-1][2] = attrs.get(space + " val") in hiding
             elif tag == "vanish" and inside[-3:-1] == ["r", "rPr"]:
-                runs[-1][1] = attrs.get(space + " val", "1") not in ("0", "false", "off")
+                runs[-1][1] = _on(space, attrs)
             elif tag == "tc":
                 cells.append(len(out))
             elif tag == "ptab":
@@ -96,10 +140,12 @@ def words(path, most):
             skipping.pop()
         elif not skipping and space in (W, STRICT):
             if tag == "p":
+                paragraphs.pop()
                 out.append("\n")
             elif tag == "r":
-                begin, hidden = runs.pop()
-                if hidden:   # not on the page: not sent either
+                begin, own, style = runs.pop()
+                # Not on the page: not sent either. Word shows a run whose two styles both hide it.
+                if own if own is not None else style != bool(paragraphs and paragraphs[-1]):
                     del out[begin:]
             elif tag == "tc":
                 begin = cells.pop()

@@ -48,6 +48,44 @@ def test_what_the_page_does_not_show_is_left_out(tmp_path):
     assert word_text.words(docx(tmp_path / "strict.docx", p("strict"), head=strict), 1000)[0] == "strict"
 
 
+def styled(path, body, styles, target="styles.xml"):
+    kind = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"
+    with zipfile.ZipFile(docx(path, body), "a") as z:
+        z.writestr("word/_rels/document.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   f'<Relationship Id="r1" Type="{kind}" Target="{target}"/></Relationships>')
+        z.writestr("word/styles.xml", f'<w:styles xmlns:w="{word_text.W}">{styles}</w:styles>')
+    return path
+
+
+def style(name, kind="paragraph", more="", vanish=""):
+    return f'<w:style w:type="{kind}" w:styleId="{name}" {more}>{vanish}</w:style>'
+
+
+HIDES, SHOWS = "<w:rPr><w:vanish/></w:rPr>", '<w:rPr><w:vanish w:val="0"/></w:rPr>'
+
+
+@pytest.mark.parametrize("target", ["styles.xml", "/word/styles.xml"])
+def test_text_that_a_style_hides_is_left_out(tmp_path, target):
+    def run(text, *own):
+        return f"<w:r><w:rPr>{''.join(own)}</w:rPr><w:t>{text}</w:t></w:r>"
+
+    def para(name, *runs):
+        return f'<w:p><w:pPr><w:pStyle w:val="{name}"/></w:pPr>{"".join(runs)}</w:p>'
+    note, vanish = '<w:rStyle w:val="Note"/>', '<w:vanish w:val="0"/>'
+    styles = (style("Answers", vanish=HIDES) + style("Key", vanish='<w:basedOn w:val="Answers"/>') + style("Note", "character", vanish=HIDES)
+              + style("Shown", vanish='<w:basedOn w:val="Answers"/>' + SHOWS) + style("Loop", vanish='<w:basedOn w:val="Loop"/>'))
+    body = (p("one") + para("Answers", run("secret")) + para("Key", run("secret"), run("two", vanish)) + para("Shown", run("three"), run("secret", note))
+            + para("Loop", run("four")) + para("Answers", run("five", note)))
+    text, _ = word_text.words(styled(tmp_path / "a.docx", body, styles, target), 1000)
+    assert text.split() == ["one", "two", "three", "four", "five"]
+
+
+def test_the_style_of_every_paragraph_can_hide_too(tmp_path):
+    styles = style("Normal", more='w:default="1"', vanish=HIDES) + style("Body")
+    body = p("secret") + '<w:p><w:pPr><w:pStyle w:val="Body"/></w:pPr><w:r><w:t>shown</w:t></w:r></w:p>'
+    assert word_text.words(styled(tmp_path / "a.docx", body, styles), 1000)[0] == "shown"
+
+
 def test_the_main_part_can_have_another_name(tmp_path):
     path = docx(tmp_path / "a.docx", p("web"), name="word/document2.xml")
     with zipfile.ZipFile(path, "a") as z:
