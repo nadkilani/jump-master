@@ -510,6 +510,10 @@ static class Program {
         Expect(FindRules.Opens("a.pdf") && !FindRules.Opens("a.exe") && !FindRules.Opens("a.zip") && !FindRules.Opens("a.js") && !FindRules.Opens("a"),"what is opened from the list");
         Expect(String.Join("|",FindRules.Said(FindRules.Match("Find the PDF I downloaded yesterday",now)))=="PDFs|downloaded yesterday|","what was looked for");
     }
+    static void Backs(){
+        foreach(var s in new[]{"Put my files back","undo the sorting of my files","undo sorting my downloads","give my files their old names back","unsort my downloads","move the files back where they were","undo the file moves","undo renaming the files."})Expect(TidyRules.Back(s),"not an undo of the files: "+s);
+        foreach(var s in new[]{null,"","undo","undo that","undo the sort","undo the last move","undo the rename","put them back","undo the last window move","undo the last change in Word","put the title back","undo my edits"})Expect(!TidyRules.Back(s),"taken as an undo of files: "+s);
+    }
     // ---- "fill in this form from my CV" (FormRules.cs)
     static void Forms(){
         foreach(var s in new[]{"Fill in this form from my CV","fill out this application form with my resume.pdf","complete the form using my r\u00e9sum\u00e9","please fill in this visa application with the details from my passport","can you fill out these fields from the invoice","fill in my profile from my cv, please",
@@ -550,7 +554,7 @@ static class Program {
         foreach(var s in new[]{null,"","help me with this form","what can you do about this error","what can I do here","what does this do","show me examples of recursion"})Expect(!ExampleRules.Asked(s),"taken for the list: "+s);
     }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Finds();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Examples();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Backs();Names();Finds();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Examples();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

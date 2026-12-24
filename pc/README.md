@@ -194,7 +194,7 @@ Type `find the PDF I downloaded yesterday`, `where did I save my lease` or `find
 
 ## Sort files into folders
 
-Type `sort my Downloads into folders`, `clean up my desktop` or `sort my photos by year` on the home screen. Jump Master shows every file and the folder it would go into. Nothing moves until you press **Move**, and **Undo** puts the files back until you close that window or quit Jump Master.
+Type `sort my Downloads into folders`, `clean up my desktop` or `sort my photos by year` on the home screen. Jump Master shows every file and the folder it would go into. Nothing moves until you press **Move**, and **Undo** puts the files back. After you close that window, **Undo** stands on the home screen until your next task, and `put my files back` works until you quit Jump Master.
 
 - It works without a model or a key, and nothing leaves your PC. Only names, sizes and dates are used, and for photos by year or month the day the photo was taken.
 - It sorts by type, year or month, in Downloads, Desktop, Documents, Pictures, Screenshots or Videos. Leave out a group by clearing its box.
@@ -204,7 +204,7 @@ Type `sort my Downloads into folders`, `clean up my desktop` or `sort my photos 
 
 ## Name files by what is in them
 
-Type `rename the scans in my Downloads by what they are` or `give my screenshots better names` on the home screen. A window lists the PDFs, pictures and Word files in that folder, with the ones whose name says nothing first and already chosen, such as scan_0001.pdf or Document (3).docx. Press **Read**, check the new names, such as `2026-03-14 PG&E Electricity bill.pdf`, then press **Rename**. **Undo** gives the old names back until you close that window or quit Jump Master.
+Type `rename the scans in my Downloads by what they are` or `give my screenshots better names` on the home screen. A window lists the PDFs, pictures and Word files in that folder, with the ones whose name says nothing first and already chosen, such as scan_0001.pdf or Document (3).docx. Press **Read**, check the new names, such as `2026-03-14 PG&E Electricity bill.pdf`, then press **Rename**. **Undo** gives the old names back, also after you close that window, as with sorting files.
 
 - It needs a model. The first page of each PDF you choose, or the picture itself, goes to the model service named in the window, with everything it shows: amounts, addresses and numbers too. Of a Word file it is the first words, about a page; passwords and keys that are recognised are taken out of them. File names are not sent. Choose a model on your PC to keep the files here.
 - Each file is one model request, at most 40 files at a time. They count toward your usage limit.
