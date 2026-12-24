@@ -1,10 +1,17 @@
-# Jump Master 0.5.19 for Windows 11 x64
+# Jump Master 0.5.36 for Windows 11 x64
 
 Ask [Gemini Live](#live-voice) about a chart as it changes. Use [Desks](#desks) to check several websites at once and review the answers that need attention.
 
-[Download the installer](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Setup-x64.msi) · [Portable ZIP](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Portable-x64.zip) · [SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/SHA256SUMS.txt)
+[Download the installer](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Setup-x64.msi) · [Portable ZIP](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Portable-x64.zip) · [SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/SHA256SUMS.txt)
 
-Both downloads are unsigned. Windows may warn about an unknown publisher. Verify the checksum before opening the file.
+## The Windows warning
+
+Jump Master is not signed yet, so Windows does not know who made it and warns the first time.
+
+1. **Edge** may say the file isn't commonly downloaded. Open the **…** menu beside it, choose **Keep**, then **Keep anyway**.
+2. A blue box may say **Windows protected your PC**. Choose **More info**, then **Run anyway**. A school or work PC may not offer that: ask whoever looks after it.
+
+Do this only for a file from the links above. To be sure it is ours, compare its SHA-256 checksum with the list.
 
 ## Quick navigation
 

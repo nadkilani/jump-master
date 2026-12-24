@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jump Master for Windows 11 | Voice control for your PC</title>
-<meta name="description" content="Control Windows apps by voice, ask about changes on your screen and check several websites at once. Free and open source for Windows 11.">
+<title>Jump Master: free AI voice control for Windows 11</title>
+<meta name="description" content="Tell your PC what you want done. Jump Master fills in forms, sorts files, reads dates and lists off the screen, and asks before it sends. Free and open source for Windows 11.">
 <link rel="canonical" href="https://nadkilani.github.io/jump-master/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jump Master">
-<meta property="og:title" content="Jump Master for Windows 11 | Voice control for your PC">
-<meta property="og:description" content="Control Windows apps by voice, ask about changes on your screen and check several websites at once. Free and open source for Windows 11.">
+<meta property="og:title" content="Jump Master: free AI voice control for Windows 11">
+<meta property="og:description" content="Tell your PC what you want done. Jump Master fills in forms, sorts files, reads dates and lists off the screen, and asks before it sends. Free and open source for Windows 11.">
 <meta property="og:url" content="https://nadkilani.github.io/jump-master/">
 <meta property="og:image" content="https://nadkilani.github.io/jump-master/assets/share.png">
-<meta property="og:image:alt" content="Jump Master for Windows 11 in a Live voice session.">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Talk to your PC. It does the clicking. The Jump Master window, listening.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
@@ -22,13 +24,15 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Jump Master",
-  "description": "Control Windows apps by voice, ask about changes on your screen and check several websites at once. Free and open source for Windows 11.",
+  "description": "Tell your PC what you want done. Jump Master fills in forms, sorts files, reads dates and lists off the screen, and asks before it sends. Free and open source for Windows 11.",
   "url": "https://nadkilani.github.io/jump-master/",
   "sameAs": [
     "https://github.com/nadkilani/jump-master"
   ],
-  "downloadUrl": "https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Setup-x64.msi",
-  "softwareVersion": "0.5.19",
+  "image": "https://nadkilani.github.io/jump-master/assets/share.png",
+  "screenshot": "https://nadkilani.github.io/jump-master/assets/site-live.png",
+  "downloadUrl": "https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Setup-x64.msi",
+  "softwareVersion": "0.5.36",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "Windows 11 x64",
   "license": "https://opensource.org/licenses/MIT",
@@ -61,63 +65,107 @@
   <section class="hero">
     <div class="wrap center">
       <h1>Talk to your PC.</h1>
-      <p class="lede">Ask Jump Master to sort a column in Excel, format a paragraph in Word or explain a chart as it changes.</p>
+      <p class="lede">It does the clicking.</p>
       <div class="actions">
         <a class="button" href="#download">Download for Windows</a>
         <a class="more" href="assets/voice-office.mp4" data-open-clip="raw" aria-haspopup="dialog">Watch the demo</a>
       </div>
-      <p class="meta">Free and open source · Windows 11 x64 · Version 0.5.19</p>
-      <figure class="product-shot">
-        <img src="assets/app-live-light.png" width="721" height="472" alt="Jump Master listening after opening Notepad and typing a shopping list. Stop and Mute are visible.">
-      </figure>
+      <p class="meta">Free, open-source voice control for Windows 11. Or just type.</p>
+      <figure class="shot wide"><img src="assets/site-live.png" width="1440" height="942" alt="Jump Master listening after opening Notepad and typing a shopping list. Stop and Mute are visible."></figure>
     </div>
   </section>
 
-  <section class="section tint" id="live">
+  <section class="section tint" id="forms">
     <div class="wrap center">
-      <h2>“What changed in that chart?”</h2>
-      <p class="lede">Turn on <strong>Follow visual changes</strong> in Gemini Live. While you work, Jump Master can share new pictures of the area you choose, even between questions.</p>
-      <img class="companion" src="assets/companion-live-light.png" width="576" height="128" alt="Floating controls show what you’re sharing and let you mute or stop Live.">
-      <a class="more" href="./in-development/">What’s new in 0.5.19</a>
+      <h2>Forms, filled in.</h2>
+      <p class="lede">From your CV. You check every answer.</p>
+      <figure class="shot"><img src="assets/site-form.png" width="1228" height="1182" loading="lazy" alt="A list of form fields with the value found for each, ready to correct. The password is left to the person."></figure>
     </div>
   </section>
 
-  <section class="section center" id="desks">
+  <section class="section">
+    <div class="wrap wide tiles">
+      <article class="tile">
+        <h2>Downloads, sorted.</h2>
+        <p>One undo puts it all back.</p>
+        <figure class="shot"><img src="assets/site-sort.png" width="1228" height="1066" loading="lazy" alt="Files grouped into folders by kind, with a button to move them."></figure>
+      </article>
+      <article class="tile">
+        <h2>Trips, in your calendar.</h2>
+        <p>Read from the page you’re on.</p>
+        <figure class="shot"><img src="assets/site-dates.png" width="1228" height="994" loading="lazy" alt="A flight and a hotel stay, each with a button for the calendar."></figure>
+      </article>
+      <article class="tile">
+        <h2>Any list, in Excel.</h2>
+        <p>Hotels. Prices. People.</p>
+        <figure class="shot"><img src="assets/site-table.png" width="1228" height="972" loading="lazy" alt="Hotels with their prices and ratings in a table, with a button to open it in Excel."></figure>
+      </article>
+      <article class="tile">
+        <h2>A PDF in. Slides out.</h2>
+        <p>Or a study guide in Word.</p>
+        <figure class="shot"><img src="assets/site-slides.png" width="1228" height="1182" loading="lazy" alt="Slides made from a PDF about bees, each one ready to correct before PowerPoint opens."></figure>
+      </article>
+      <article class="tile">
+        <h2>Deadlines, from the syllabus.</h2>
+        <p>Ready for your calendar.</p>
+        <figure class="shot"><img src="assets/site-deadlines.png" width="1228" height="1164" loading="lazy" alt="An essay, a midterm and a final paper read from a syllabus, each with a button for the calendar."></figure>
+      </article>
+      <article class="tile" id="example">
+        <h2>Five searches. One table.</h2>
+        <p>While you keep working.</p>
+        <div class="sample">
+          <h3>“How did prices change?”</h3>
+          <input type="checkbox" id="review" aria-controls="prices">
+          <label for="review">Show only results to review (1)</label>
+          <table id="prices" aria-label="Example price changes from three made-up suppliers">
+            <thead><tr><th scope="col">Supplier</th><th scope="col">Reported</th><th scope="col">On the page</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">North</th><td>+4%</td><td>+4%</td></tr>
+              <tr class="mismatch"><th scope="row">Coast</th><td>+12%</td><td>−12%</td></tr>
+              <tr><th scope="row">Summit</th><td>−3%</td><td>−3%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <a class="more" href="./desks/">Explore Desks</a>
+      </article>
+    </div>
+  </section>
+
+  <section class="section night" id="control">
+    <div class="wrap center">
+      <h2>You have the last word.</h2>
+      <p class="lede">It asks before it sends, pays or deletes.<br>Esc twice stops everything.</p>
+      <figure class="shot small"><img src="assets/site-review.png" width="784" height="600" loading="lazy" alt="Send draft? Three buttons: Stop task, Decline and Allow once."></figure>
+    </div>
+  </section>
+
+  <section class="section center tint" id="speed">
     <div class="wrap">
-      <h2>Five browsers. One table.</h2>
-      <p class="lede">Let Desks check several websites while you keep writing. Filter the results to see which answers need a closer look.</p>
-      <a class="more" href="./desks/">Explore Desks</a>
-    </div>
-    <div class="research wrap" id="example">
-      <div class="sample">
-        <p class="sample-label">Desks example</p>
-        <h3>“How did prices change this month?”</h3>
-        <input type="checkbox" id="review" aria-controls="prices">
-        <label for="review">Show only results to review (1)</label>
-        <table id="prices" aria-label="Example price changes from three fictional suppliers">
-          <thead><tr><th scope="col">Supplier</th><th scope="col">Reported</th><th scope="col">Source page</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">North</th><td>+4%</td><td>+4%</td></tr>
-            <tr class="mismatch"><th scope="row">Coast</th><td>+12%</td><td>−12%</td></tr>
-            <tr><th scope="row">Summit</th><td>−3%</td><td>−3%</td></tr>
-          </tbody>
-        </table>
-        <p class="explain">Coast’s price fell 12%. A desk reported a rise.</p>
-      </div>
-      <p class="meta">Try the filter with sample data. Exports keep every row.</p>
+      <h2 class="figure">0.68 seconds.</h2>
+      <p class="lede">From your last word to its first move.</p>
+      <p class="fine">The median of 300 spoken requests in our own test, on a simulated screen. 294 were done right.</p>
+      <a class="more" href="./benchmarks/">See the benchmarks</a>
     </div>
   </section>
 
-  <section class="section night" id="download">
-    <div class="wrap center">
-      <h2>Jump Master for Windows.</h2>
-      <p class="lede">Local commands work without a key. For Live and Desks, bring your own key. Provider charges may apply.</p>
-      <p class="fine">Version 0.5.19 for Windows 11 x64 is unsigned. Windows may warn about an unknown publisher.</p>
+  <section class="section center" id="price">
+    <div class="wrap">
+      <h2 class="figure">$0 a month.</h2>
+      <p class="lede">Skydive starts at $100.</p>
+      <p class="fine">Skydive comes with <a href="https://chatgpt.com/pricing">ChatGPT Pro</a>, price read 23 December 2026. Your own AI key may cost extra.</p>
+      <a class="more" href="./openai-skydive-alternative-windows/">See them side by side</a>
+    </div>
+  </section>
+
+  <section class="section center tint" id="download">
+    <div class="wrap">
+      <h2>Free. Open source.</h2>
       <div class="actions">
-        <a class="button" href="https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Setup-x64.msi">Download installer</a>
-        <a class="more" href="https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Portable-x64.zip">Portable ZIP</a>
+        <a class="button" href="https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Setup-x64.msi">Download installer</a>
+        <a class="more" href="https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Portable-x64.zip">Portable ZIP</a>
       </div>
-      <p class="meta"><a href="https://github.com/nadkilani/jump-master/releases/download/v0.5.19/SHA256SUMS.txt">SHA-256 checksums</a> · <a href="https://github.com/nadkilani/jump-master/releases/tag/v0.5.19">Release notes</a></p>
+      <p class="meta">Windows 11 x64 · Version 0.5.36<br><a href="https://github.com/nadkilani/jump-master/releases/download/v0.5.36/SHA256SUMS.txt">Checksums</a> · <a href="https://github.com/nadkilani/jump-master/releases/tag/v0.5.36">Release notes</a></p>
+      <p class="fine">Uses your own AI key. Google offers a free one outside Europe and the UK, and may use what you send with it. Other services may charge. First time? If Windows shows a blue box, choose <strong>More info</strong>, then <strong>Run anyway</strong>. We’re not signed yet.</p>
     </div>
   </section>
 </main>
@@ -150,7 +198,7 @@
       <a href="./openai-skydive-alternative-windows/">Compare with Skydive and Cowork</a>
       <a href="./desks/">Desks</a>
       <a href="./in-development/">What’s new</a>
-      <a href="https://github.com/nadkilani/jump-master/blob/main/docs/benchmarks.md">Benchmarks</a>
+      <a href="./benchmarks/">Benchmarks</a>
       <a href="https://github.com/nadkilani/jump-master/blob/main/pc/README.md">User guide</a>
       <a href="https://github.com/nadkilani/jump-master/issues">Issues</a>
       <a href="https://github.com/nadkilani/jump-master">Source code</a>

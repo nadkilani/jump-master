@@ -38,7 +38,7 @@ You see it before it’s saved.
 
 Jump Master asks before it sends, pays, books, signs, deletes or publishes. You see what’s about to happen, and you decide.
 
-It won’t catch every button, so stay close when it counts.
+It won’t catch every button, so stay close when it counts. And leave **Run as administrator** off unless you need it: while it’s on, other programs on your PC could use it too.
 
 ## Live, when you want it.
 
@@ -58,4 +58,4 @@ AI can misread a number. Check the ones that matter.
 
 **JumpMaster-Setup-x64.msi** installs it. **JumpMaster-Portable-x64.zip** runs without installing.
 
-First time? If Windows shows a blue box, choose **More info**, then **Run anyway**. We’re not signed yet. Checksums are in **SHA256SUMS.txt**. Python 3.14.11 is built in, with updates until October 2030.
+First time? If Windows shows a blue box, choose **More info**, then **Run anyway**. We’re not signed yet, so do this only for a file from our own page. To be sure, compare it with **SHA256SUMS.txt**. Python 3.14.11 is built in, with updates until October 2030.
