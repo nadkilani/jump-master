@@ -13,8 +13,11 @@ at 140 s, and the brain's own limit was 120 s. Now:
   cleanly, between steps, so no text is half typed; the client lets go of
   held input as it ends. The UI is told what ran.
 - The brain agrees: this worker is the task's clock (the brain's own is
-  out of the way) and its turn budget is 3 turns per minute of allowance (6
-  for 2 minutes, the old default), raised by the same amount on Continue.
+  out of the way). Its turn budget only stops a model that spins: a
+  task that acts, typed or handed on by Live, gets 20 turns per minute of allowance (one every 3 s), so the
+  time the person chose is what ends it, and no limit gets as many as 30
+  minutes do. A desk, a step from Guide, Guide and Dry run keep 3 per minute.
+  Continue raises the budget by the same amount.
 - The native client gets no limit of its own (`--seconds` NO_LIMIT_S).
 - A Live session (features/live.py) has no time limit, as in the original (the app ends a quiet one, features/LiveRest.cs):
   this feature leaves it alone. A task Live hands to the planner keeps the
@@ -39,12 +42,15 @@ import time
 
 from freefall_pc import events, hooks
 from freefall_pc.features.task_report import safe_step
+from freefall_pc.request import ACTING
 
 DEFAULT_S = 120
 NO_LIMIT_S = 10 * 365 * 24 * 3600  # "no limit" for clocks that need a number
 WARN_S = 30          # the warning comes this long before the end
 GRACE_S = 20         # at the end, the next step waits this long for Continue
 TURNS_PER_MINUTE = 3
+ACTING_TURNS_PER_MINUTE = 20
+NO_LIMIT_TURNS_S = 1800  # no limit: the turns of the longest time Settings offers
 MAX_STEPS = 20       # step lines listed when the time runs out
 
 
@@ -60,8 +66,11 @@ def allowance(req):
     return req.get("time_limit", DEFAULT_S)
 
 
-def turns(seconds):
-    return max(1, math.ceil(seconds / 60 * TURNS_PER_MINUTE))
+def turns(seconds, req):
+    acts = req.get("mode") in ACTING and "desk" not in req and "guide_act" not in req
+    if acts:
+        return max(1, math.ceil((seconds or NO_LIMIT_TURNS_S) / 60 * ACTING_TURNS_PER_MINUTE))
+    return math.ceil(seconds / 60 * TURNS_PER_MINUTE)
 
 
 def live(req):
@@ -76,7 +85,7 @@ def limits(cfg, req):
         cfg.max_seconds = float(seconds or NO_LIMIT_S)
     else:
         cfg.max_seconds = float(NO_LIMIT_S)  # the worker ends the task
-    cfg.max_turns = max(cfg.turns_for(req.get("mode", "")), turns(seconds) if seconds else 0)
+    cfg.max_turns = max(cfg.turns_for(req.get("mode", "")), turns(seconds, req))
 
 
 def _state(ctx):
@@ -188,7 +197,7 @@ async def extend(ctx, msg):
         return
     s["deadline"] += s["allowance"]
     s["warned"] = s["holding"] = False
-    _more_turns(ctx, turns(s["allowance"]))
+    _more_turns(ctx, turns(s["allowance"], ctx.request))
     _report(ctx, "running")
     held, s["held"] = s["held"], []
     for event in held:
