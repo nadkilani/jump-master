@@ -27,7 +27,7 @@ Both downloads are unsigned. Windows may warn about an unknown publisher. Verify
 
 ## Upgrading from Freefall PC
 
-Close the old app before installing Jump Master. The per-user MSI replaces the previous installation: it moves from `%LOCALAPPDATA%\Freefall PC` to `%LOCALAPPDATA%\Jump Master`, and the Start menu entry is now Jump Master. Saved settings and keys stay where they were, in `%LOCALAPPDATA%\FreefallPC`, which keeps its old name on purpose. The old sign-in shortcut goes with the old app, so turn on "Start in the system tray when I sign in" again if you used it. If you turned on Run as administrator, Jump Master asks Windows once more at its first start from the new folder. The hands-free wake phrase is now **Jump Master**. Older portable folders can be retired after you confirm the upgrade.
+Close the old app before installing Jump Master. The per-user MSI replaces the previous installation: it moves from `%LOCALAPPDATA%\Freefall PC` to `%LOCALAPPDATA%\Jump Master`, and the Start menu entry is now Jump Master. **Finish** on the installer's last page opens the app. Saved settings and keys stay where they were, in `%LOCALAPPDATA%\FreefallPC`, which keeps its old name on purpose. The old sign-in shortcut goes with the old app, so turn on "Start in the system tray when I sign in" again if you used it. If you turned on Run as administrator, Jump Master asks Windows once more at its first start from the new folder. The hands-free wake phrase is now **Jump Master**. Older portable folders can be retired after you confirm the upgrade.
 
 ## First run
 
