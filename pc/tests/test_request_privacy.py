@@ -42,12 +42,14 @@ def test_every_place_that_builds_a_request_is_known():
 
 def test_a_job_on_a_chosen_file_goes_through_request_privacy():
     """These jobs start before Run (App.cs) reaches its checks, so what decides whether their worker may start asks the same one."""
-    asks = SOURCES["OwnWorker.cs"].partition("string OwnProblem(int vendor,string task){")[2].partition("UsageMeasure();")[0]
-    assert "PrivateTask(new RunPlan{Task=task," in asks and "if(held!=null)return held;" in asks
+    asks = SOURCES["OwnWorker.cs"].partition("string OwnProblem(int vendor,string sent){")[2].partition("UsageMeasure();")[0]
+    assert "string held=PrivateWords(vendor,sent);" in asks and "PrivateTask" not in asks and "if(held!=null)return held;" in asks
     jobs = {name: text for name, text in SOURCES.items() if "await OwnWork(" in text}
     assert set(jobs) == {"FileDates.cs", "FileNames.cs", "FileTable.cs", "Slides.cs"}
     for name, text in jobs.items():
-        assert re.search(r"=OwnProblem\(v,task\);", text), name   # before a file or a folder is opened, with the words that asked
+        assert re.search(r"=OwnProblem\(v,(task|\"\")\);", text), name   # before a file or a folder is opened
+        # The words are judged when they are sent, and only then: names and receipts send none of them.
+        assert ('{"ask",' in text) is ("OwnProblem(v,task)" in text), name
 
 
 def test_a_dropped_file_goes_only_to_the_service_its_window_names():

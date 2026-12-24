@@ -15,9 +15,10 @@ partial class Desktop {
         foreach(var name in new[]{"base_url","key_for","usage_budget"})if(extra.ContainsKey(name))fields[name]=extra[name];
         return fields;
     }
-    // Why no worker can start now, or null. vendor: the service the window names, which alone gets the files. task: the words that asked.
-    string OwnProblem(int vendor,string task){
-        string held=PrivateTask(new RunPlan{Task=task,Scope="",App="",Identity="",Mode=0,Vendor=vendor});   // Request privacy holds here too
+    // Why no worker can start now, or null. vendor: the service the window names, which alone gets the files. sent: the words of the person
+    // that go with the files. Custom instructions and earlier activity never do, so they are not judged.
+    string OwnProblem(int vendor,string sent){
+        string held=PrivateWords(vendor,sent);   // Request privacy holds here too
         if(held!=null)return held;
         UsageMeasure();
         if(usage.Check()!=null){UsagePause(false);return usage.PauseText();}
