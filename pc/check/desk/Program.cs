@@ -202,6 +202,153 @@ static class Program {
     static string PortOf(string path){return path.Substring(path.LastIndexOf('/')+1);}
     static KeyValuePair<int,string> Sent(int status,string html){return new KeyValuePair<int,string>(status,html);}
 
+    // A made-up browser that has page A and opens others when told to. It leaves the first `Deaf` calls of `Method` to
+    // the page `On` unanswered, or refuses them. Each attachment has a session of its own, as in a real browser.
+    sealed class SlowBrowser:IDisposable {
+        readonly System.Net.HttpListener listener=new System.Net.HttpListener();
+        readonly SemaphoreSlim sending=new SemaphoreSlim(1,1);
+        System.Net.WebSockets.WebSocket socket;
+        int sessions;
+        public readonly string Endpoint;
+        public readonly string On, Method;
+        public readonly int Deaf;
+        public volatile int Asked;
+        public bool Refuses;
+        public Func<int,Task> AsAsked=n=>Task.FromResult(0);   // what else happens at the n-th of those calls
+        public string Typed="", Filmed="", Left="";            // the pages keys went to, that were asked for pictures and whose session was ended
+        public SlowBrowser(string on,string method,int deaf){
+            On=on;Method=method;Deaf=deaf;
+            var free=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);
+            free.Start();int port=((System.Net.IPEndPoint)free.LocalEndpoint).Port;free.Stop();
+            Endpoint="ws://127.0.0.1:"+port+"/devtools/browser/11111111-2222-3333-4444-555555555555";
+            listener.Prefixes.Add("http://127.0.0.1:"+port+"/");listener.Start();
+            Task.Run(async delegate{
+                try{
+                    var asked=await listener.GetContextAsync();
+                    socket=(await asked.AcceptWebSocketAsync(null)).WebSocket;
+                    var buffer=new byte[65536];
+                    while(true){
+                        var got=await socket.ReceiveAsync(new ArraySegment<byte>(buffer),CancellationToken.None);
+                        if(got.MessageType==System.Net.WebSockets.WebSocketMessageType.Close)return;
+                        await Answer(System.Text.Encoding.UTF8.GetString(buffer,0,got.Count));
+                    }
+                }catch(Exception){}   // closed
+            });
+        }
+        static string Of(string text,string key){return System.Text.RegularExpressions.Regex.Match(text,"\""+key+"\":\"?([^\",}]*)").Groups[1].Value;}
+        async Task Answer(string call){
+            string method=Of(call,"method"), page=method=="Target.attachToTarget"?Of(call,"targetId"):Of(call,"sessionId").Split(' ')[0];
+            if(method=="Input.dispatchKeyEvent")Typed+=page;
+            if(method=="Page.startScreencast")Filmed+=page;
+            if(method=="Target.detachFromTarget")Left+=page;
+            if(method==Method && page==On){
+                int n=++Asked;
+                await AsAsked(n);
+                if(n<=Deaf){
+                    if(Refuses)await Send("{\"id\":"+Of(call,"id")+",\"error\":{\"message\":\"no such page\"}}");
+                    return;
+                }
+            }
+            await Send("{\"id\":"+Of(call,"id")+",\"result\":{"+(method=="Target.attachToTarget"?"\"sessionId\":\""+page+" "+(++sessions)+"\"":
+                method=="Runtime.evaluate"?"\"result\":{\"value\":\""+page+"\"}":"")+"}}");
+            if(method=="Target.setDiscoverTargets")await Opens("A");
+        }
+        public Task Opens(string page){
+            return Send("{\"method\":\"Target.targetCreated\",\"params\":{\"targetInfo\":{\"targetId\":\""+page+
+                "\",\"type\":\"page\",\"url\":\"https://example.com/"+page+"\"}}}");
+        }
+        async Task Send(string text){
+            await sending.WaitAsync();
+            try{
+                await socket.SendAsync(new ArraySegment<byte>(System.Text.Encoding.UTF8.GetBytes(text)),System.Net.WebSockets.WebSocketMessageType.Text,true,CancellationToken.None);
+            }finally{sending.Release();}
+        }
+        public void Dispose(){listener.Close();}
+    }
+    // Page B opens; the link must end on the page `ends`, or give B up after three tries (`ends` is null).
+    static async Task Follows(SlowBrowser browser,bool watched,string ends,string what,Func<DeskLink,Task> then=null){
+        using(browser){
+            var link=await DeskLink.Connect(browser.Endpoint);
+            try{
+                if(watched)await link.Watch(480,50,1);
+                await browser.Opens("B");
+                if(ends==null){
+                    Expect(await Until(()=>browser.Asked==3,30000),what+": it asked three times, not "+browser.Asked);
+                    await Task.Delay(DeskLink.AnswerMs+700);
+                    Expect(link.Open && !link.HasPage && browser.Asked==3,what+": it stopped then, after "+browser.Asked);
+                }else await On(link,browser,ends,what);
+                if(then!=null)await then(link);
+            }finally{link.Close();}
+        }
+    }
+    static async Task On(DeskLink link,SlowBrowser browser,string page,string what){
+        string read=null;
+        var clock=Stopwatch.StartNew();
+        while(clock.ElapsedMilliseconds<30000 && (read!=page || !link.HasPage || link.Address!="https://example.com/"+page || browser.Asked==0)){
+            await Task.Delay(50);
+            try{read=link.HasPage?await link.Read("page"):null;}catch(InvalidOperationException){}catch(TimeoutException){}
+        }
+        Expect(read==page && link.HasPage,what+": it reads "+(read??"no page")+" and not "+page+", after "+browser.Asked);
+    }
+    static async Task Slow(){
+        int had=DeskLink.AnswerMs;DeskLink.AnswerMs=1500;
+        try{
+            var closes=new SlowBrowser("B","Target.attachToTarget",1){Refuses=true};
+            var third=new SlowBrowser("B","Page.enable",99);third.AsAsked=n=>n==3?third.Opens("C"):Task.FromResult(0);
+            var pictures=new SlowBrowser("B","Page.startScreencast",99);pictures.AsAsked=n=>n==1?pictures.Opens("C"):Task.FromResult(0);
+            var later=new SlowBrowser("B","Page.enable",3);
+            var never=new SlowBrowser("B","Target.attachToTarget",99);
+            await Task.WhenAll(
+                Follows(new SlowBrowser("B","Page.enable",0),true,"B","a page that answers"),
+                Follows(new SlowBrowser("B","Target.attachToTarget",1),true,"B","attaching was not answered"),
+                Follows(new SlowBrowser("B","Page.enable",1),true,"B","a new page did not answer"),
+                Follows(new SlowBrowser("B","Emulation.setDeviceMetricsOverride",2),false,"B","a new page did not answer twice"),
+                Follows(new SlowBrowser("A","Page.stopScreencast",1),true,"B","the page that is left did not answer"),
+                Follows(new SlowBrowser("B","Page.startScreencast",1),true,"B","the pictures did not start"),
+                Follows(closes,true,"A","a page that closed at once"),
+                Follows(third,true,"C","another page opened at the last try"),
+                Follows(pictures,true,"C","another page opened while the pictures did not start"),
+                Follows(later,false,null,"a page that is silent for long",async link=>{
+                    link.Key(true,13,"Enter","Enter","\r",0,null);
+                    Expect(await Until(()=>later.Typed!="",10000) && later.Typed=="B","a person's keys still go to a page that is silent, not to "+later.Typed);
+                    await link.Watch(1280,80,1);
+                    await On(link,later,"B","a page that answers later is asked for again when somebody watches");
+                    Expect(later.Left=="BBB","the sessions it did not need are ended, not "+later.Left);
+                }),
+                Follows(never,true,null,"a page that cannot be attached",async link=>{
+                    link.Key(true,13,"Enter","Enter","\r",0,null);
+                    await link.Watch(1280,80,1);
+                    Expect(await Until(()=>never.Filmed=="AA",10000) && never.Typed=="A","keys and pictures stay with the same page: "+never.Typed+", "+never.Filmed);
+                }));
+        }finally{DeskLink.AnswerMs=had;}
+    }
+
+    // A page shows a question that the worker's client holds for the person. A second link that attaches to the page
+    // meanwhile, and may get no answer for it at first, must not answer the question by asking again or by leaving.
+    static async Task Held(string endpoint){
+        int had=DeskLink.AnswerMs;
+        var holder=await DeskLink.Connect(endpoint);
+        try{
+            var where=DeskLink.Args("targetId",(await holder.Call("Target.createTarget",DeskLink.Args("url",
+                "data:text/html,<title>asked</title><script>setTimeout(function(){document.title=confirm('Send it?')?'yes':'no'},1500)</script>"),false))["targetId"]);
+            Func<Task<string>> title=async delegate{return (string)((Dictionary<string,object>)(await holder.Call("Target.getTargetInfo",where,false))["targetInfo"])["title"];};
+            Expect(await Until(()=>holder.HasPage && holder.Address.Contains("asked"),1400),"the page with a question is attached before it asks");
+            await Task.Delay(2000);
+            DeskLink.AnswerMs=700;
+            try{
+                var second=await DeskLink.Connect(endpoint);
+                await Task.Delay(1500);
+                second.Close();
+            }catch(InvalidOperationException){}   // it had no page to show, and left
+            await Task.Delay(300);
+            string before=await title();
+            Expect(before=="asked","a second link leaves a page's question open, not answered "+before);
+            holder.Post("Page.handleJavaScriptDialog",DeskLink.Args("accept",true));
+            for(int k=0;k<30 && await title()!="yes";k++)await Task.Delay(100);
+            Expect(await title()=="yes","the holder's own answer still counts, not "+await title());
+            await holder.Call("Target.closeTarget",where,false);
+        }finally{DeskLink.AnswerMs=had;holder.Close();}
+    }
     static async Task Browser(string exe,string extra){
         string folder=Path.Combine(Path.GetTempPath(),"jump-master-desk-check");
         var clock=Stopwatch.StartNew();
@@ -240,6 +387,8 @@ static class Program {
             var still=await link.Picture(0.375,50);
             Expect(still.Length>100 && still[0]==0xFF && still[1]==0xD8,"a picture asked for is a JPEG");
             // A page's own question is left alone while a task runs, and answered no while the person has the desk.
+            await Held(browser.Endpoint);
+            Expect(await Reads(link,"document.title","Desk check",8000),"the link is back on its page when the other one closed");
             link.AnswersDialogs=true;
             var asked=link.Read("n.textContent=confirm('Leave?')?'yes':'no'");
             Expect(await Reads(link,"n.textContent","no",8000) && link.LastDialog=="Leave?","a page's question was answered no");
@@ -876,9 +1025,12 @@ static class Program {
         Paper();
         Proof();
         Person();
+        var one=new OneThread();
+        SynchronizationContext.SetSynchronizationContext(one);
+        var slow=Slow();
+        one.Run(slow);
+        if(slow.IsFaulted){failures++;Console.WriteLine("FAIL the slow browser check threw: "+slow.Exception.InnerException);}
         if(argv.Length>0){
-            var one=new OneThread();
-            SynchronizationContext.SetSynchronizationContext(one);
             var run=Browser(argv[0],argv.Length>1?argv[1]:null);
             one.Run(run);
             if(run.IsFaulted){failures++;Console.WriteLine("FAIL the browser check threw: "+run.Exception.InnerException);}

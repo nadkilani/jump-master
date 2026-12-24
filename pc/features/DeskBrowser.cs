@@ -426,7 +426,10 @@ class DeskLink {
     readonly SemaphoreSlim sending=new SemaphoreSlim(1,1);
     readonly CancellationTokenSource closing=new CancellationTokenSource();
     readonly List<string> pages=new List<string>();
-    const int MostBytes=32<<20, AnswerMs=20000;
+    readonly List<string> spent=new List<string>();   // sessions the shown page had before one was ready
+    const int MostBytes=32<<20, MostTries=3;
+    // How long the browser gets for an answer. Only the scripted check changes it.
+    public static int AnswerMs=20000;
     int next, pictureWidth, pictureQuality, pictureEvery;
     string page, session, want;
     bool following, watching, closed, ready;
@@ -568,7 +571,9 @@ class DeskLink {
     void Lost(){
         string gone=session;
         page=null;session=null;ready=false;
-        if(gone==null)return;
+        if(gone!=null)Unanswered(gone);
+    }
+    void Unanswered(string gone){
         foreach(var w in waiting.Where(x=>x.Value.Session==gone).ToArray()){
             waiting.Remove(w.Key);
             w.Value.Done.TrySetException(new InvalidOperationException("The desk's page closed."));
@@ -584,20 +589,29 @@ class DeskLink {
     static void Later(Task work){
         work.ContinueWith(t=>{var ignored=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);
     }
-    // Attach to the page that should be shown, until that stops changing.
+    // Ask for the page once more, where the browser had left it unanswered.
+    public void Again(){if(!ready)Later(Follow());}
+    // Attach to the page that should be shown, until that stops changing and the page is ready. An answer that does
+    // not come is asked for again: a link without a page would see no check for a person for as long as the desk
+    // works. Until a page is ready, input goes where it went before.
     async Task Follow(){
         if(following)return;
         following=true;
+        int late=0;string tried=null;
         try{
-            while(want!=page && Open){
+            while((want!=page || !ready) && Open){
                 string target=want;
                 if(target==null){Lost();break;}
+                if(target!=tried){tried=target;late=0;}
                 try{
-                    if(session!=null && watching)await Call("Page.stopScreencast",null,true);
+                    if(session!=null && ready && watching)await Call("Page.stopScreencast",null,true);
                 }catch(InvalidOperationException){}
+                catch(TimeoutException){}   // the page that is left: go to the next one without it
                 try{
                     ready=false;
                     var got=await Call("Target.attachToTarget",Args("targetId",target,"flatten",true),false);
+                    if(page!=target)spent.Clear();
+                    else if(session!=null)spent.Add(session);
                     session=(string)got["sessionId"];page=target;
                     await Call("Page.enable",null,true);
                     // The size the worker's client gives the page too, so a point in the picture is
@@ -607,15 +621,20 @@ class DeskLink {
                     await Call("Emulation.setFocusEmulationEnabled",Args("enabled",true),true);
                     ready=true;
                     Tell();
+                    // Not before: ending the session of a page that shows a question answers it "no".
+                    foreach(var old in spent){Unanswered(old);Later(Call("Target.detachFromTarget",Args("sessionId",old),false));}
+                    spent.Clear();
                     if(watching)await StartPictures();
                 }catch(InvalidOperationException){
                     // The page closed while we attached: the one before it, if any.
                     pages.Remove(target);
                     if(page==target)Lost();
                     if(want==target)want=pages.LastOrDefault();
+                }catch(TimeoutException){
+                    if(!ready && want==target && ++late==MostTries)break;
                 }
             }
-        }catch(TimeoutException){}
+        }
         finally{following=false;}
     }
 
@@ -660,6 +679,7 @@ class DeskLink {
             try{await Call("Page.stopScreencast",null,true);}catch(InvalidOperationException){}
         }
         watching=true;
+        Again();
         if(session!=null)await StartPictures();
     }
     async Task StartPictures(){
