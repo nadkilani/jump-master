@@ -487,8 +487,8 @@ def test_a_page_that_does_not_open_does_not_end_the_desk(bridge, browser):
 FORM = b"""<!doctype html><meta charset=utf-8><title>Form</title><h1>Form</h1>
 <p><input id=city aria-label=City value=Weston></p><p><textarea id=note aria-label=Note>First line</textarea></p>
 <p><select id=bank aria-label=Bank><option>Abbey</option><option>Castle Street</option></select></p>
-<script>['input','change'].forEach(function(k){addEventListener(k,function(e){
-fetch('/heard?'+[e.target.id,k,e.target.value].map(encodeURIComponent).join('_'));});});</script>"""
+<script>var n=0;['input','change'].forEach(function(k){addEventListener(k,function(e){
+fetch('/heard?'+[++n,e.target.id,k,e.target.value].map(encodeURIComponent).join('_'));});});</script>"""
 
 
 def test_a_form_that_holds_something_is_changed_through_the_whole_chain(bridge, browser):
@@ -507,8 +507,10 @@ def test_a_form_that_holds_something_is_changed_through_the_whole_chain(bridge, 
     assert results[3]["error"] == 'no_option: the list has "Castle Street", "Abbey"', results[3]
     told = json.dumps([r["body"] for r in m.plans()][4])
     assert "did not run (no_option)" in told and 'the list has \\"Castle Street' in told, told[-3000:]
-    assert site.wait("/heard?bank_change"), site.hits
-    heard = [unquote(h.partition("?")[2]) for h in site.hits if h.startswith("/heard")]
+    # The page numbers what it hears: each is a request of its own, and a later one can get here first.
+    assert site.wait("_bank_input") and site.wait("_bank_change"), site.hits
+    numbered = [unquote(h.partition("?")[2]).split("_", 1) for h in site.hits if h.startswith("/heard")]
+    heard = [what for _, what in sorted(numbered, key=lambda h: int(h[0]))]
     assert "city_input_Ashford" in heard and "note_input_First line and more" in heard, heard
     assert [h for h in heard if h.startswith("bank")] == ["bank_input_Castle Street", "bank_change_Castle Street"], heard
     assert w.texts("summary") == ["Changed"], w.events
