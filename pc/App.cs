@@ -172,10 +172,10 @@ partial class Desktop {
             if(!e.IsRepeat && !Busy && !paused) await Run();
         };
         // Before a key is saved the first example is not shown; the demo is in the tray menu.
-        TryFirst.Click += delegate { TryRequest(ExampleTask(true)); };
+        TryFirst.Click += delegate { TryRequest(Unquoted(TryFirst)); };
         TrySecond.Click += delegate {
             if(OfflineStart){if(!PracticeBusy()){Restore();Edit();}}
-            else TryRequest(ExampleTask(false));
+            else TryRequest(Unquoted(TrySecond));
         };
         win.PreviewKeyDown += async (s,e)=>{
             if(e.Key==System.Windows.Input.Key.Enter && System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control && !Busy && Home.IsVisible){
@@ -229,7 +229,7 @@ partial class Desktop {
         Ui.Large(Ui.Role(Go,Ui.RolePrimary)); Ui.Role(Save,Ui.RolePrimary); Ui.Role(Cancel,Ui.RoleSecondary);
         Ui.Large(Ui.Role(MuteLive,Ui.RoleSecondary)); Ui.Large(PauseTask);
         MuteLive.FontWeight=PauseTask.FontWeight=FontWeights.Medium;
-        foreach(var b in new[]{Provider,ModeMenu,AppMenu,Clear,TryFirst,TrySecond})Ui.Role(b,Ui.RolePlain);
+        foreach(var b in new[]{Provider,ModeMenu,AppMenu,Clear,TryFirst,TrySecond,SeeAll})Ui.Role(b,Ui.RolePlain);
         // The footer's choices: plain words, a little heavier than the line they sit on.
         foreach(var b in new[]{Provider,ModeMenu,AppMenu}){b.FontWeight=FontWeights.Medium;b.MinHeight=Theme.FootHeight;}
         foreach(var b in new[]{TryFirst,TrySecond}){b.FontSize=Theme.SizeField;b.Padding=Theme.TryPad;b.MinHeight=0;}
@@ -248,13 +248,15 @@ partial class Desktop {
         ModeMenu.ToolTip="Choose how Jump Master helps";
         MuteLive.ToolTip="Mute or unmute the microphone";
         TryFirst.ToolTip=TrySecond.ToolTip="Put this in the task field";
+        SeeAll.ToolTip="What you can ask";SeeAll.FontSize=Theme.SizeSmall;SeeAll.Padding=Theme.NoBorder;SeeAll.MinHeight=0;
     }
     // The home screen's two example requests (Main.xaml TryBlock). A click puts one in the field.
-    const string TryOne="Open Notepad and write a shopping list", TryTwo="Where do I change the margins?";
+    // What the button says, not what it would say now: the mode or the page in front may have changed since.
+    static string Unquoted(Button b){return ((string)b.Content).Trim('\u201C','\u201D');}
     static string Quoted(string s){return "\u201C"+s+"\u201D";}
     string ExampleTask(bool first){
         if(cfg.Vendor==7)return first?"List controls":"Find controls save";
-        return first?TryOne:TryTwo;
+        return ExamplePair()[first?0:1];   // features/ExampleList.cs
     }
     void TryRequest(string text){
         if(Busy || paused)return;
@@ -397,8 +399,6 @@ partial class Desktop {
         Hotkey.Text=liveNow?(ConnectionStep!=""?ConnectionStep:LiveFirstSession?"Esc twice stops everything":""):task || keyChecking || demoDone?"":OfflineStart?(keyAsked?KeyOpened:KeyFree):LiveReady?talkKeys:"Needs a Gemini or OpenAI key";
         ShowExamplesTitle();
         ExamplesTitle.Visibility=TryFirst.Visibility=Show(!OfflineStart);
-        TryFirst.Content=Quoted(ExampleTask(true));
-        TrySecond.Content=OfflineStart?"Use another service":Quoted(ExampleTask(false));
         Ui.Paint(TrySecond,Control.ForegroundProperty,OfflineStart?Token.InkSoft:Token.Ink);
         TrySecond.FontSize=OfflineStart?Theme.SizeBody:Theme.SizeField;
         TrySecond.ToolTip=OfflineStart?"Choose OpenAI, Anthropic, a local model or another service in Settings":"Put this in the task field";
@@ -442,6 +442,7 @@ partial class Desktop {
         if(remember && !replaying && !Demo && cfg.Mode!=n){cfg.Mode=n;SaveProfile();}
         if(n!=1 && guideTargets.Count!=0)ForgetGuideTargets();
         ModeMenu.Content=ModeNames[mode];
+        ShowExamplesTitle();   // one of them is for Drive
     }
     // The examples make way for the line that offers a web search: the window keeps its height, and
     // that line would leave their heading alone at its foot.
@@ -451,6 +452,9 @@ partial class Desktop {
     void ShowExamplesTitle(){
         ExamplesTitle.Text=cfg.Vendor!=7?"Try a task":
             Scope.SelectedIndex>0?"Try in the selected app":"Choose an app below to try these";
+        SeeAll.Visibility=Show(!Demo && cfg.Vendor!=7);
+        TryFirst.Content=Quoted(ExampleTask(true));
+        TrySecond.Content=OfflineStart?"Use another service":Quoted(ExampleTask(false));
     }
     void ShowScope(){
         ShowExamplesTitle();
@@ -755,6 +759,7 @@ partial class Desktop {
         if(!liveRun && !reviewPointer && !fromPause && TryUpdateCommand(task,false))return;
         if(!liveRun && !reviewPointer && !resume && TryDueCommand(task))return;
         if(!liveRun && !reviewPointer && !resume && !inSession && TryWalk(task))return;   // features/Walk.cs
+        if(!liveRun && !reviewPointer && !resume && !inSession && TryExamples(task))return;   // features/ExampleList.cs
         if(!liveRun && !reviewPointer && (resume || !inSession) && TryScreenTable(task,resume))return;   // features/ScreenTable.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryMailAnswers(task))return;   // features/MailAnswers.cs
         if(!liveRun && !reviewPointer && !resume && !inSession && TryCheckFile(task))return;   // features/CheckFile.cs
