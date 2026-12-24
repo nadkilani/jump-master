@@ -168,11 +168,11 @@ partial class Desktop {
             else if(OfflineStart)OpenKeyPage();   // features/FirstKey.cs
             else StartOrEndLive();
         };
-        SendTask.Click += async delegate { if(!Busy && !paused) await Run(); };
+        SendTask.Click += async delegate { if(!Busy && !paused){Remember(Prompt.Text);await Run();} };
         Prompt.KeyDown += async (s,e)=>{
             if(e.Key!=System.Windows.Input.Key.Enter || System.Windows.Input.Keyboard.Modifiers!=System.Windows.Input.ModifierKeys.None)return;
             e.Handled=true;
-            if(!e.IsRepeat && !Busy && !paused) await Run();
+            if(!e.IsRepeat && !Busy && !paused){Remember(Prompt.Text);await Run();}
         };
         // Before a key is saved the first example is not shown; the demo is in the tray menu.
         TryFirst.Click += delegate { TryRequest(Unquoted(TryFirst)); };
@@ -182,7 +182,7 @@ partial class Desktop {
         };
         win.PreviewKeyDown += async (s,e)=>{
             if(e.Key==System.Windows.Input.Key.Enter && System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control && !Busy && Home.IsVisible){
-                e.Handled=true; await Run();
+                e.Handled=true;Remember(Prompt.Text);await Run();
             }
             if(e.Key==System.Windows.Input.Key.Escape) {
                 var choice=System.Windows.Input.Keyboard.FocusedElement as ComboBox;

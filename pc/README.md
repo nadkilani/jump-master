@@ -18,6 +18,7 @@ Both downloads are unsigned. Windows may warn about an unknown publisher. Verify
 | Shortcut | Where | What it does |
 | --- | --- | --- |
 | **Esc twice** (within 1 s) | While a task or Live runs | Stops the task or ends the Live session. It does not work over an administrator window |
+| **Up** | In an empty task box | Brings back what you asked before; **Down** goes the other way. Kept in memory only. **Clear activity** and closing the app forget it, and text that looks like a password or a key is not kept |
 | **Ctrl + Space** | Anywhere while Jump Master runs | Opens the companion. Settings can change the shortcut |
 | **Ctrl + K** | Main window or companion | Jump to an open app by its name, program name or process ID without losing your draft |
 | **Ctrl + L** | Empty task box, Local commands | Lists the controls of the chosen app |
