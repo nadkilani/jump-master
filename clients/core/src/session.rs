@@ -141,15 +141,23 @@ pub const MAX_CAPTURE_FAILURES: u32 = 30;
 /// `frames_held`: the brain starts no turn until they flow again, and the
 /// app says why. Shorter holds only refuse input.
 pub const HOLD_REPORT_AFTER: f64 = 2.0;
+/// A website that is never shared must be gone this long before frames flow
+/// again: a browser can still paint the old page after its address changed.
+/// As long, the focused control is not read again after it was on one.
+pub const SITE_GONE: Duration = Duration::from_secs(1);
 /// Why no frame went out this time, besides an OS failure.
 enum Planned {
     /// Capture this, with the known password fields masked.
     Plan(CapturePlan),
     /// Windows could not establish where to mask. Retry without taking a picture.
     HoldMask,
+    /// A browser shows a website that is never shared, or does not say which.
+    HoldSite(String),
     /// Nothing to capture (Private mode, the target has no window on screen).
     Refused(Refusal),
 }
+/// A bound app's windows, on whichever display.
+const EVERYWHERE: [f64; 4] = [-1e6, -1e6, 2e6, 2e6];
 const MASK_HOLD: &str = "frame held: Windows could not check password field locations";
 /// Capture caps (#6), whatever the refresh asks for: at most one scheduled
 /// screen frame per [`MIN_REFRESH`] (240 a minute), and frames of at most
@@ -278,6 +286,16 @@ pub struct Client<T: Transport> {
     hold: Option<(String, f64)>,
     /// The hold went out in `client.state` (it lasted `hold_report_after`).
     hold_reported: bool,
+    /// The hold is for a website that is never shared ([`Client::hold_site`]).
+    site_held: bool,
+    /// Since when no such website shows, while `site_held`.
+    site_gone: Option<Instant>,
+    /// When the window in front was last found on one, by a report of its focus.
+    focus_private: Option<Instant>,
+    /// The hold is for the window in front, not for what is in the picture.
+    front_held: bool,
+    /// See [`SITE_GONE`]; tests shorten it.
+    pub site_gone_after: Duration,
     /// See [`HOLD_REPORT_AFTER`]; tests shorten it.
     pub hold_report_after: f64,
     /// The first frame seq after the shared app moved to another display
@@ -350,6 +368,11 @@ impl<T: Transport> Client<T> {
             refusals: Vec::new(),
             hold: None,
             hold_reported: false,
+            site_held: false,
+            site_gone: None,
+            focus_private: None,
+            front_held: false,
+            site_gone_after: SITE_GONE,
             hold_report_after: HOLD_REPORT_AFTER,
             geometry_from: 0,
             brain_closed: false,
@@ -479,6 +502,7 @@ impl<T: Transport> Client<T> {
         let plan = match self.frame_plan(bounds, &windows) {
             Planned::Plan(plan) => plan,
             Planned::HoldMask => return self.hold_frames(MASK_HOLD.into()),
+            Planned::HoldSite(why) => return self.hold_site(why),
             Planned::Refused(why) => {
                 self.stable = None;
                 self.log.push(format!("no frame: {why:?}"));
@@ -512,6 +536,10 @@ impl<T: Transport> Client<T> {
                 .push(format!("capture stopped: {}", self.guard.tripped().unwrap_or("guard")));
             return Ok(false);
         }
+        // The page may have changed before the grab: it is not sent then.
+        if self.site_shows(plan.region)? {
+            return Ok(false);
+        }
         // Frames flow again: the brain hears it before the frame arrives.
         self.release_hold()?;
         self.seq += 1;
@@ -542,11 +570,13 @@ impl<T: Transport> Client<T> {
         while self.frames.len() > KEEP_REVIEWED {
             self.frames.pop_front();
         }
-        if self.desktop_elements() {
-            self.send_desktop_table(seq, plan.region, size)?;
+        if self.desktop_elements() && !self.send_desktop_table(seq, plan.region, size)? {
+            return Ok(true);
         }
         if let Some(target) = self.binding() {
-            self.send_table(target, seq, plan.region, size)?;
+            if !self.send_table(target, seq, plan.region, size)? {
+                return Ok(true);
+            }
             let mapping = Mapping { region: plan.region, frame: size };
             self.last_frame_bytes = frame.jpeg.len() as u64;
             let serial = self.table_serial;
@@ -588,6 +618,23 @@ impl<T: Transport> Client<T> {
             Ok(plan) => plan,
             Err(why) => return Planned::Refused(why),
         };
+        let mut site = self.b.ax.private_site(self.binding(), plan.region);
+        // Input was refused for the window in front on another display: this
+        // holds until that window goes, or the brain would plan it again.
+        if site.is_none() && self.front_held {
+            site = self.b.ax.private_front();
+            self.front_held = site.is_some();
+        }
+        if let Some(why) = site {
+            self.site_gone = None;
+            return Planned::HoldSite(why);
+        }
+        if self.site_held
+            && let Some((why, _)) = &self.hold
+            && self.site_gone.get_or_insert_with(Instant::now).elapsed() < self.site_gone_after
+        {
+            return Planned::HoldSite(why.clone());
+        }
         // A failed Windows query is different from a successful empty scan.
         // Keep the reason generic so provider details stay out of client.state.
         let windows_mask = self.cfg.platform.as_deref() == Some("windows");
@@ -641,8 +688,57 @@ impl<T: Transport> Client<T> {
         Ok(false)
     }
 
+    /// [`Client::hold_frames`] for a website that is never shared: the
+    /// focused control, which can name what is on the page, is not read
+    /// either until frames flow again.
+    fn hold_site(&mut self, why: String) -> Result<bool, String> {
+        self.site_held = true;
+        self.hold_frames(held_reason(&why))
+    }
+
+    /// Whether a website that is never shared shows in `region` now. Asked
+    /// after each read of the screen and before it is sent, since the person
+    /// can open one at any moment. When it does, everything is held.
+    fn site_shows(&mut self, region: [f64; 4]) -> Result<bool, String> {
+        match self.b.ax.private_site(self.binding(), region) {
+            Some(why) => {
+                self.site_gone = None;
+                self.hold_site(why)?;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// Whether input could reach a website that is never shared: one in the
+    /// picture, or, without a bound app, in the window in front on any
+    /// display, where keys go. Asked right before anything is posted: a
+    /// site can open between two commands, by the first of them too.
+    fn input_reaches_site(&mut self) -> Result<bool, String> {
+        if let Some((_, m)) = self.frames.back().copied()
+            && self.site_shows(m.region)?
+        {
+            return Ok(true);
+        }
+        match self.binding() {
+            None => match self.b.ax.private_front() {
+                Some(why) => {
+                    self.front_held = true;
+                    self.site_gone = None;
+                    self.hold_site(why)?;
+                    Ok(true)
+                }
+                None => Ok(false),
+            },
+            Some(_) => Ok(false),
+        }
+    }
+
     /// A frame is about to go out: the hold is over.
     fn release_hold(&mut self) -> Result<(), String> {
+        self.site_held = false;
+        self.site_gone = None;
+        self.front_held = false;
         if self.hold.take().is_none() {
             return Ok(());
         }
@@ -778,7 +874,10 @@ impl<T: Transport> Client<T> {
         MIN_REFRESH.max(Duration::from_millis(bytes * 1000 / MAX_FRAME_BYTES_PER_SEC))
     }
 
-    fn send_table(&mut self, target: TargetBinding, seq: u32, region: [f64; 4], size: [u32; 2]) -> Result<(), String> {
+    ///
+    /// False: a website that is never shared came up meanwhile, and nothing
+    /// was sent.
+    fn send_table(&mut self, target: TargetBinding, seq: u32, region: [f64; 4], size: [u32; 2]) -> Result<bool, String> {
         // A failed accessibility read (a busy or hung target app) sends an
         // empty table for this frame: the planner uses coordinates, and an
         // element line naming it is refused as stale_target.
@@ -789,7 +888,11 @@ impl<T: Transport> Client<T> {
         let (elements, truncated) = privacy::element_table(&tree, target, size);
         // A desk's page text, read with the tree (None for every other backend).
         let text = self.b.ax.page_text().filter(|t| !t.is_empty()).map(page_text_cap);
-        self.publish_table(seq, size, elements, truncated, None, text)
+        if self.site_shows(region)? {
+            return Ok(false);
+        }
+        self.publish_table(seq, size, elements, truncated, None, text)?;
+        Ok(true)
     }
 
     /// The whole desktop has element tables: no bound app, and a backend
@@ -934,6 +1037,9 @@ impl<T: Transport> Client<T> {
             if self.poll_user()? != Decision::Ignore || self.stopped {
                 return Err(format!("stopped by the user's own input: {NOTHING}"));
             }
+            if self.site_shows(m.region)? {
+                return Err(format!("the screen is held: {NOTHING}"));
+            }
             match self.b.ax.reveal(owner, &el, m.region, m.frame) {
                 Ok(Reveal::InView(r)) if settled == Some(r) => {
                     return Ok(AxElement {
@@ -977,6 +1083,9 @@ impl<T: Transport> Client<T> {
         if stopped(self) {
             return (stop(), None);
         }
+        if self.site_shows(m.region) != Ok(false) {
+            return (Err(format!("the screen is held: {NOTHING}")), None);
+        }
         match self.b.ax.find_item(owner, name, m.region, m.frame) {
             Err(why) => (Err(format!("{why}: {NOTHING}")), None),
             Ok(Some(node)) => match privacy::found_item(&node, owner) {
@@ -989,6 +1098,9 @@ impl<T: Transport> Client<T> {
                 while walked < ITEM_WALK_MAX && began.elapsed() < ITEM_WALK_TIME {
                     if stopped(self) {
                         return (stop(), None);
+                    }
+                    if self.site_shows(m.region) != Ok(false) {
+                        return (Err(format!("the screen is held: {NOTHING}")), None);
                     }
                     match self.b.ax.item_names(owner, ITEM_WALK_STEP.min(ITEM_WALK_MAX - walked)) {
                         Ok(Some(step)) => names.extend(step),
@@ -1012,11 +1124,16 @@ impl<T: Transport> Client<T> {
         }
     }
 
-    fn send_desktop_table(&mut self, seq: u32, region: [f64; 4], size: [u32; 2]) -> Result<(), String> {
+    /// False as for [`Client::send_table`].
+    fn send_desktop_table(&mut self, seq: u32, region: [f64; 4], size: [u32; 2]) -> Result<bool, String> {
         let (elements, truncated, front, unread) = self.read_desktop(region, size);
+        if self.site_shows(region)? {
+            return Ok(false);
+        }
         let same = self.last_table.as_ref().is_some_and(|(e, s)| *e == elements && *s == size);
         self.front_filling = !(front && same);
-        self.publish_table(seq, size, elements, truncated, unread, None)
+        self.publish_table(seq, size, elements, truncated, unread, None)?;
+        Ok(true)
     }
 
     /// Send a table for frame `seq`: `unchanged` when it equals the last,
@@ -1159,6 +1276,11 @@ impl<T: Transport> Client<T> {
                 // so, so the brain does not ask again.
                 let last = self.frames.back().map(|(_, m)| *m);
                 let (mut revealed, mut reveal_error, mut item_names) = (None, None, None);
+                // A website that is never shared: nothing of the screen is
+                // read out, and nothing scrolls (`may_scroll`).
+                if let Some(m) = last {
+                    self.site_shows(m.region)?;
+                }
                 let shown = if let Some(want) = &q.reveal {
                     Some(self.reveal(want, last))
                 } else if let Some(name) = q.find_item.as_deref().filter(|n| !n.trim().is_empty()) {
@@ -1170,13 +1292,29 @@ impl<T: Transport> Client<T> {
                 };
                 // What is out of view only when asked, and read after a
                 // reveal: the answer shows the app as it is now.
-                let asked = q.out_of_view == Some(true) || shown.is_some();
+                let asked_to_show = shown.is_some();
+                let asked = q.out_of_view == Some(true) || asked_to_show;
                 match shown {
                     Some(Ok(e)) => revealed = Some(Box::new(e)),
                     Some(Err(why)) => reveal_error = Some(why),
                     None => {}
                 }
-                let read = self.read_for_query(last, asked);
+                let mut read = self.read_for_query(last, asked);
+                let private = match last {
+                    Some(m) => self.site_shows(m.region)?,
+                    None => false,
+                };
+                if private || self.site_held {
+                    read = QueryRead {
+                        elements: Vec::new(),
+                        frame: read.frame,
+                        unreadable: true,
+                        out_of_view: read.out_of_view.map(|_| Vec::new()),
+                        owner: None,
+                    };
+                    (revealed, item_names) = (None, None);
+                    reveal_error = asked_to_show.then(|| format!("the screen is held: {NOTHING}"));
+                }
                 let app = match &self.cfg.scope {
                     CaptureScope::Private { name, .. } => Some(name.clone()),
                     CaptureScope::FullScreen { .. } => None,
@@ -1309,6 +1447,10 @@ impl<T: Transport> Client<T> {
                 self.hold_frames(MASK_HOLD.into())?;
                 return Err("stale_target".into());
             }
+            Planned::HoldSite(why) => {
+                self.hold_site(why)?;
+                return Err("stale_target".into());
+            }
         };
         // The frame must belong to the current run of unchanged views (#50):
         // it outlives the frame history, and a change that reverted ended it.
@@ -1433,6 +1575,9 @@ impl<T: Transport> Client<T> {
                 if self.poll_user()? != Decision::Ignore || self.stopped {
                     return Err("interrupted by user".into());
                 }
+                if self.input_reaches_site()? {
+                    return Err("stale_target".into());
+                }
             }
             via = self
                 .b
@@ -1533,7 +1678,7 @@ impl<T: Transport> Client<T> {
             return Err("bad_command: interrupted by the user".into());
         }
         // Frames are held: nothing acts on the desktop until they flow (#17).
-        if self.hold.is_some() {
+        if self.hold.is_some() || self.input_reaches_site()? {
             return Err("stale_target".into());
         }
         let via = self.b.input.open(&target, self.cfg.mode == Mode::Drive)?;
@@ -1544,7 +1689,7 @@ impl<T: Transport> Client<T> {
         // Frames are held: the planner's newest frame may no longer show
         // the screen (a field may have moved under its mask, the app may be
         // split across displays). Nothing is posted until frames flow.
-        if self.hold.is_some() {
+        if self.hold.is_some() || self.input_reaches_site()? {
             return Err("stale_target".into());
         }
         self.refresh_due = true;
@@ -1779,6 +1924,10 @@ impl<T: Transport> Client<T> {
         };
         let after_cmd = ran.map(|(id, _)| id);
         let front = match self.binding() {
+            // Not even the name of a control on it.
+            _ if self.site_held || self.focus_private.is_some_and(|at| at.elapsed() < self.site_gone_after) => {
+                FrontFocus::default()
+            }
             Some(target) => FrontFocus {
                 app: None,
                 focus: self.b.ax.focus(target),
@@ -1822,6 +1971,18 @@ impl<T: Transport> Client<T> {
             y: (pointer.y / POINTER_STEP).round() * POINTER_STEP,
         };
         if self.last_state.as_ref() == Some(&coarse) && self.reported_after == after_cmd {
+            return Ok(());
+        }
+        // Its name is on the page: the next report, without a focus, goes out
+        // in its place. The window can be on a display that is not shared,
+        // so this asks about that window and holds nothing.
+        if state.ax_focus.is_some()
+            && match self.binding() {
+                Some(target) => self.b.ax.private_site(Some(target), EVERYWHERE).is_some(),
+                None => self.b.ax.private_front().is_some(),
+            }
+        {
+            self.focus_private = Some(Instant::now());
             return Ok(());
         }
         self.last_state = Some(coarse);
