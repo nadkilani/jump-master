@@ -1,57 +1,61 @@
-Jump Master 0.5.20 for Windows 11 x64
+Jump Master 0.5.36 for Windows 11 x64
 
-## Search the web from the home screen
+Say it once. It’s done.
 
-Type what you want looked up on the home screen, such as “hotel in Lisbon 12 to 15 February under $200 a night”. You see what will be shared first. Once you say yes, up to five browsers search side by side and fill in one table, with the page each answer came from.
+## Drop a file. Get it finished.
 
-**Desks** now starts with examples for hotels, restaurants and flights. It never books or pays. When a site asks for a check that you’re a person, the desk stops and calls you: do the check yourself and hand it back, or open the site in your own browser. Some sites don’t allow automated tools, so look at a site’s terms if you use it often.
+- “Make slides from this PDF.”
+- “Write a cover letter from my CV.”
+- “Put the table in this PDF into Excel.”
+- “Add the deadlines in this PDF to my calendar.”
 
-A desk that needs your OK now says so and comes into view. If nobody answers in 45 seconds, the step isn’t done, and the table says so.
+You see it before it’s saved.
 
-## See what is due this week
+## Your screen, sorted.
 
-Copy the calendar link from Canvas into **Workspace, Today, Due this week**. From then on the home screen says what’s due next. No AI service is involved, and the link stays encrypted on your PC. The list doesn’t know what you’ve handed in.
+- “Put this list in a spreadsheet.”
+- “Add this flight to my calendar.”
+- “Fill in this form from my CV.”
+- “Does this essay follow the rubric?”
+- “What needs an answer in my mail?”
 
-## It asks before it sends, pays or deletes
+## Downloads, tidy at last.
 
-With the whole desktop shared, Jump Master could press Send, Pay or Delete in Live, or in a typed Drive task, without asking first. It now asks. It also asks before Order, Subscribe, booking a table or a room, handing in coursework, starting a timed test, making a link public, Empty Recycle Bin, Restart and Shut down. If you switch to another app while it is asking, the step isn’t sent there. We recommend updating if you share your whole desktop.
+- “Sort my Downloads into folders.” One press puts it all back.
+- “Find the PDF I downloaded yesterday.”
+- “Rename the scans in my Downloads by what they are.”
+- “Make a spreadsheet from the receipts in my Downloads.”
 
-Before a send, the approval now names each field it shows, such as To and Subject, and says how many more there are.
+## Five searches. One table.
 
-It also asks less where nothing is at stake. A task that says “reply” or “submit” no longer asks at every step, and with Word as the shared app, typing a paragraph no longer asks.
+“Hotel in Lisbon 12 to 15 February under $200 a night.” Up to five browsers look at once, and every answer links to its page. They never book or pay. If a site wants to know you’re a person, it’s your turn.
 
-## Teach it a task once
+## Learn by doing.
 
-After a Background task in one app, choose **Save as routine**. Next time, ask in your own words: “search for Ben in customers” finds the routine you saved as “search for Ana in customers”. You see every step first, and nothing runs until you say so. A routine stops where the app has changed and tells you which step. Routines suit short tasks that search and open things. Most tasks that fill in a form can’t be saved yet.
+“Walk me through making a chart.” It points. You click.
 
-In Live, say “run my weekly report”. A card shows the steps, and **Allow once** starts them.
+## You have the last word.
 
-## Compare files and keep reports up to date
+Jump Master asks before it sends, pays, books, signs, deletes or publishes. You see what’s about to happen, and you decide.
 
-**Compare files** shows what changed between two exports, and **Watch a report** tells you when a saved report changes. Files in OneDrive work when they’re kept on your PC.
+It won’t catch every button, so stay close when it counts.
 
-**Create update** turns a table, copied Excel cells or finished research into a workbook, slides and an email draft. Correct one figure and it changes in all three. Please check the figures before you send them.
+## Live, when you want it.
 
-## Live follows you more closely
+Walk away and it ends by itself. One click brings it back.
 
-A new request stops the one that’s running before its next step. Undo now counts actions you interrupted.
+## Big jobs. No surprises.
 
-Live now sees documents in Word, Excel, PowerPoint and Google’s editors as a picture, which goes to the AI service you chose. When it could read only part of a long list, such as your inbox, it knows that.
+Long tasks keep going for as long as you choose, and stop when they’re stuck. The home screen shows what each one cost, when the price is known. Set a limit, and that’s that.
 
-## More careful research
+## What you hide stays hidden.
 
-A page that won’t open no longer ends a search. The desk tries it once more or goes to another page.
+Your privacy choices now cover slides, receipts, mail and web searches too.
 
-Desks no longer counts “No free plan” as found on a page that says there is one. When a page has the value only beside a “no”, it says that the page may say otherwise.
-
-## Clearer when something goes wrong
-
-A task that fails now says why, and what to do: a refused key, no credit left or no connection. An OpenAI or Anthropic key pasted on the first screen no longer goes to Google, and two keys added in one visit to Settings are both kept.
-
-## Bundled Python
-
-This release includes Python 3.14.11, up from 3.13.17. Python 3.13 no longer gets security updates built for Windows. 3.14 gets them until October 2027, and security fixes until October 2030.
+AI can misread a number. Check the ones that matter.
 
 ## Download
 
-Choose **JumpMaster-Setup-x64.msi** to install, or extract **JumpMaster-Portable-x64.zip** and open **JumpMaster.exe**. Both downloads are unsigned, so Windows may warn about an unknown publisher. Compare your download’s SHA-256 with **SHA256SUMS.txt**.
+**JumpMaster-Setup-x64.msi** installs it. **JumpMaster-Portable-x64.zip** runs without installing.
+
+First time? If Windows shows a blue box, choose **More info**, then **Run anyway**. We’re not signed yet. Checksums are in **SHA256SUMS.txt**. Python 3.14.11 is built in, with updates until October 2030.
