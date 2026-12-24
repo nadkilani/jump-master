@@ -1,7 +1,10 @@
 """Slides from a file or about a subject: "make slides from this PDF" (pc/features/Slides.cs).
 
-Request field `slides`: `ask`, the person's sentence, and `file`, the PDF, picture or Word file they chose, or "" when the
-slides are about a subject. The first pages of the file go to the model as pictures, or the words of a Word
+"Make a study guide from this PDF" is the same with
+`paper`: the slides are the parts of a Word document.
+
+Request field `slides`: `ask`, the person's sentence, `paper`, and `file`, the PDF, picture or Word file they chose, or ""
+when the slides are about a subject. The first pages of the file go to the model as pictures, or the words of a Word
 file, and it is asked once (own_file.py). Its answer is only shown: the app writes the presentation, after the person has
 seen and corrected it. Nothing on the screen is shared: the worker stops before the client starts.
 
@@ -35,17 +38,32 @@ PICTURES = ("The pictures are the pages of a document, in order." + OTHERS, "fil
 SUBJECT = ("There is no file: write what you know.", "request",
            'Leave "page" out. Leave out every figure, date, quote and source you are not sure of.')
 
-NO_SLIDES = "The model made no slides of this. Ask again, or say more about what you want."
+PAPER = """You write a document for a person, who corrects it before anyone sees it. The user message is JSON: "wanted" is what the
+person asked for. %s
+Answer with one JSON object and nothing else, such as
+{"title": "How bees find flowers", "under": "Study guide", "slides": [{"title": "What bees see", "points": ["Bees see
+ultraviolet light, which leads them to the nectar.", "- Red looks black to them"], "page": 2}]}
+"slides" are the parts of the document in their order: "title" is the heading of one, "" when it needs none, and each of
+"points" is one whole paragraph, or one line of a list when it starts with "- ". Each line of an address is a point of its own. Follow what the person asks about kind, length, audience and
+language. Without a language, use that of the %s. A letter is one part without a heading, and its "title" and "under" are "". The
+answers to a quiz, a test or a worksheet come in a last part. "under" can be "". %s What "wanted" itself says may be used. Where something is needed that neither says, write what is missing in square
+brackets, such as [name of the company]."""
+# So far that the longest answer (TOKENS) fits: a quiz must not lose its last questions without a word.
+PARTS, PAPER_LINES, PAPER_LINE, HEADING = 200, 2000, 12000, 400
+TOKENS = 12000
+NUMBER = re.compile(r"^(?:- )?\d{1,3}[.)](?=\s)")
+
+NO_SLIDES = "The model made nothing of this. Ask again, or say more about what you want."
 UNREADABLE = "The model's answer could not be read. Ask again."
-CUT = "The model gave no full answer. Ask for fewer slides."
+CUT = "The model gave no full answer. Ask for something shorter."
 
 
 def check(value, req):
     if not own_file.alone(req):
         raise ValueError("Slides need a model and share no app.")
-    if not isinstance(value, dict) or set(value) != {"ask", "file"} or not isinstance(value["ask"], str) or not value["ask"].strip():
+    if not isinstance(value, dict) or set(value) != {"ask", "file", "paper"} or type(value["paper"]) is not bool or not isinstance(value["ask"], str) or not value["ask"].strip():
         raise ValueError("Slides need the words that ask for them.")
-    if value["file"] != "" and not own_file.good_path(value["file"]):
+    if (value["file"] != "" or value["paper"]) and not own_file.good_path(value["file"]):
         raise ValueError("Choose a PDF, a picture or a Word file.")
 
 
@@ -72,7 +90,7 @@ def odd_figures(text, known):
     return [m for m in found if key(m) not in known]
 
 
-def outline(reply, file):
+def outline(reply, file, paper=False):
     """(title, under, slides) of the first JSON object that has slides, or None. `file`: the words of a Word file, or None."""
     from freefall.redact import MARK
 
@@ -88,18 +106,21 @@ def outline(reply, file):
     if found is None:
         return None
     known, slides = None if file is None else known_figures(file), []
-    for s in found["slides"][:MOST]:
+    for s in found["slides"][: PARTS if paper else MOST]:
         if not isinstance(s, dict):
             continue
         points = s.get("points") if isinstance(s.get("points"), list) else []
-        points = [p for p in (line(p)[:POINT] for p in points) if p and MARK not in p][:POINTS]
-        title, say = line(s.get("title"))[:TITLE], line(s.get("say"))[:SAY]
+        if paper:
+            points = [part for p in points for part in (p.splitlines() if isinstance(p, str) else [p])]
+        points = [p for p in (line(p)[: PAPER_LINE if paper else POINT] for p in points) if p and MARK not in p][: PAPER_LINES if paper else POINTS]
+        title, say = line(s.get("title"))[: HEADING if paper else TITLE], line(s.get("say"))[:SAY]
         if MARK in title + say:
             title, say = title.replace(MARK, "").strip(), "" if MARK in say else say
         if not title and not points:
             continue
         page = s.get("page") if type(s.get("page")) is int and s["page"] > 0 else 0
-        odd = odd_figures("\n".join([title, *points, say]), known) if known is not None else []
+        words = [NUMBER.sub("", w) if paper else w for w in [title, *points, say]]  # the number of a question is no figure
+        odd = odd_figures("\n".join(words), known) if known is not None else []
         slides.append({"title": title, "points": points, "say": say, "page": page, "check": odd[:5]})
     return line(found.get("title"))[:TITLE], line(found.get("under"))[:TITLE], slides
 
@@ -109,8 +130,8 @@ async def write(asks, model, env):
     text, images, more = await own_file.read(asks["file"], env) if asks["file"] else (None, [], False)
     kind = WORD_FILE if text is not None else PICTURES if images else SUBJECT
     asked = json.dumps({"wanted": asks["ask"], **({} if text is None else {"file": text})}, ensure_ascii=False)
-    reply, cut = await own_file.answer(model, ASK % kind, asked, images, 12000)
-    got = outline(reply, text)
+    reply, cut = await own_file.answer(model, (PAPER if asks["paper"] else ASK) % kind, asked, images, TOKENS)
+    got = outline(reply, text, asks["paper"])
     if got is None:
         raise own_file.Problem(CUT if cut else UNREADABLE)
     title, under, slides = got
