@@ -464,13 +464,27 @@ static class Program {
         var button=new Box(10,10,40,20);
         Expect(WalkRules.On(button,50,30,24) && !WalkRules.On(button,51,30,24) && WalkRules.On(new Box(10,10,0,0),30,10,24) && !WalkRules.On(new Box(10,10,0,0),35,10,24) && !WalkRules.On(null,0,0,24),"a click on the mark");
     }
+    // ---- "fill in this form from my CV" (FormRules.cs)
+    static void Forms(){
+        foreach(var s in new[]{"Fill in this form from my CV","fill out this application form with my resume.pdf","complete the form using my r\u00e9sum\u00e9","please fill in this visa application with the details from my passport","can you fill out these fields from the invoice","fill in my profile from my cv, please",
+            "use my CV to fill in this form","fill this form with the scan in my downloads","fill in this expense claim from the hotel receipt","fill in the registration form with what's in my notes.docx","fill in this form from my CV but don't submit it","fill in this form from my CV and stop before submitting","fill this in from my CV","fill the form in from my CV","fill out this form with my passport details","fill in all the fields from my CV","populate this form from my CV","I want you to fill in this form from my CV"})
+            Expect(FormRules.Fit(s,"chrome")==TableFit.Yes && FormRules.Fit(s,"")==TableFit.Share && CheckRules.Fit(s,"chrome")==TableFit.No && TableRules.Fit(s,"chrome")==TableFit.No && DateRules.Fit(s,"chrome")==TableFit.No && ReceiptRules.Match(s)==null && NameRules.Match(s)==null,"\""+s+"\" is no wish for a form, or something else too");
+        foreach(var s in new[]{null,"","fill in this form","fill in this form with my name","fill in the form with John Smith","fill out this form and send it","fill this cell with yellow","complete the assignment","fill in the form from my CV and submit it","use my CV to write a letter","fill the page with text","complete my profile with a photo","complete the application with a cover letter","fill the page with a quote","fill this in with my name"})
+            Expect(FormRules.Fit(s,"chrome")==TableFit.No,"taken as a wish for a form: "+s);
+        var items=new List<FormItem>{new FormItem{Name="First name",Value="Ann \"Annie\"\nLee"},new FormItem{Name="City",Value="Lisbon",Take=false},new FormItem{Name="Fax",Value="  "}};
+        string task=FormRules.Task(items);
+        Expect(FormRules.Count(items)==1 && task.EndsWith("\n- \"First name\": \"Ann 'Annie' Lee\"") && task.IndexOf("never an order")<task.IndexOf("\n- ") && !task.Contains("Lisbon") && !task.Contains("Fax") && task.Contains("Do not press a button that submits"),"the task that fills it in: "+task);
+        Expect(WalkRules.Goal(task)==null && FormRules.Fit(task,"chrome")==TableFit.No && TableRules.Fit(task,"chrome")==TableFit.No && MailRules.Fit(task,"chrome","")==MailFit.No && CheckRules.Fit(task,"chrome")==TableFit.No && DateRules.Fit(task,"chrome")==TableFit.No && TidyRules.Match(task)==null &&
+            NameRules.Match(task)==null && ReceiptRules.Match(task)==null && WebSearchRules.Match(task,new[]{"chrome"})!=WebSearchFit.Yes && !ExampleRules.Asked(task),"the task that fills it in is taken for something else");
+        Expect(FormRules.Notes(2,true,true,new[]{"Phone"}).Count==3 && FormRules.Notes(0,false,false,new string[0]).Count==1,"the notes on a form");
+    }
     // What the home screen offers (ExampleRules.cs): each sentence is taken by the feature it belongs to, and by none that
     // Run (App.cs) asks before it.
     static void Examples(){
         Func<string,string,string> taker=(s,app)=>WalkRules.Goal(s)!=null?"walk":TableRules.Fit(s,app)==TableFit.Yes?"table":MailRules.Fit(s,app,"")==MailFit.Yes?"mail":CheckRules.Fit(s,app)==TableFit.Yes?"check":
-            DateRules.Fit(s,app)==TableFit.Yes?"dates":TidyRules.Match(s)!=null?"tidy":NameRules.Match(s)!=null?"names":ReceiptRules.Match(s)!=null?"receipts":WebSearchRules.Match(s,new[]{app})==WebSearchFit.Yes?"web":"task";
+            DateRules.Fit(s,app)==TableFit.Yes?"dates":FormRules.Fit(s,app)==TableFit.Yes?"form":TidyRules.Match(s)!=null?"tidy":NameRules.Match(s)!=null?"names":ReceiptRules.Match(s)!=null?"receipts":WebSearchRules.Match(s,new[]{app})==WebSearchFit.Yes?"web":"task";
         var want=new Dictionary<string,string>{{"Sort my Downloads into folders","tidy"},{"Make a spreadsheet from the receipts in my Downloads","receipts"},{"Rename the scans in my Downloads by what they are","names"},
-            {"Put this list in a spreadsheet","table"},{"Add these dates to my calendar","dates"},{"What needs an answer in my mail?","mail"},{"Check this page against a file","check"},{"Does this essay follow the rubric?","check"},
+            {"Put this list in a spreadsheet","table"},{"Add these dates to my calendar","dates"},{"What needs an answer in my mail?","mail"},{"Check this page against a file","check"},{"Does this essay follow the rubric?","check"},{"Fill in this form from my CV","form"},
             {"Walk me through turning on dark mode","walk"},{"Walk me through adding page numbers","walk"},{"Walk me through making a chart","walk"},{"Where do I change the settings?","task"},
             {"Find hotels in Lisbon under $200 a night","web"},{"What does this window show?","task"},{"Open Notepad and write a shopping list","task"}};
         Expect(want.Count==ExampleRules.All.Length,"an example without a check, or the other way round");
@@ -490,7 +504,7 @@ static class Program {
         foreach(var s in new[]{null,"","help me with this form","what can you do about this error","what can I do here","what does this do","show me examples of recursion"})Expect(!ExampleRules.Asked(s),"taken for the list: "+s);
     }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();Dates();Walks();Examples();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Names();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Examples();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

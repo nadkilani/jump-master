@@ -16,7 +16,7 @@ using System.Windows.Interop;
 // next page or another site, and puts the new rows below. The table is held by its window and is gone when that closes.
 partial class Desktop {
     bool tableRun;                // only while its own Run is under way
-    string tableFrom="", tableTask="";   // of the last task when it was a table; an open window keeps its own
+    string tableFrom="", tableApp="", tableTask="";   // of the last task when it was a table; an open window keeps its own
     bool tableMore;               // that Run adds to the table in the open window
     const int TableMost=300;      // rows in one window
     List<string[]> tableRows=new List<string[]>();   // header first
@@ -28,8 +28,8 @@ partial class Desktop {
     bool TableAdding{get{return tableMore && tableWindow!=null;}}
 
     void Init_ScreenTable(){
-        AddApprovalLine(delegate(RunPlan plan){return tableRun && plan.Task==tableTask?(tableFile!=null?CheckRules.Shares(Path.GetFileName(tableFile)):tableDates?"You get a list of the dates on the screen. Nothing is pressed, changed or added to your calendar.":"You get a table of what is on the screen. Nothing is pressed or changed."):null;});
-        AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> fields){if(tableRun && plan.Task==tableTask){fields["screen_table"]=TableAdding?(object)tableRows[0]:true;if(tableFile!=null)fields["check_file"]=tableFile;if(tableDates)fields["screen_dates"]=DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);}});
+        AddApprovalLine(delegate(RunPlan plan){return tableRun && plan.Task==tableTask?(tableFile!=null?tableForm?FormRules.Shares(Path.GetFileName(tableFile)):CheckRules.Shares(Path.GetFileName(tableFile)):tableDates?"You get a list of the dates on the screen. Nothing is pressed, changed or added to your calendar.":"You get a table of what is on the screen. Nothing is pressed or changed."):null;});
+        AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> fields){if(tableRun && plan.Task==tableTask){fields["screen_table"]=TableAdding?(object)tableRows[0]:true;if(tableFile!=null)fields["check_file"]=tableFile;if(tableForm)fields["fill_form"]=true;if(tableDates)fields["screen_dates"]=DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);}});
         On("screen_table",e=>TableShow(e.Data));
         AppClosing+=TableClose;ConversationCleared+=TableClose;
         // Before a model is shown a whole screen, as with the other lists.
@@ -56,10 +56,10 @@ partial class Desktop {
         else{var t=TableRun(index,task);}
         return true;
     }
-    async Task TableRun(int index,string task,bool resume=false,bool more=false,string file=null,bool dates=false){
-        if(!resume){tableFile=file;tableDates=dates;}   // features/CheckFile.cs, features/Dates.cs
+    async Task TableRun(int index,string task,bool resume=false,bool more=false,string file=null,bool dates=false,bool form=false){
+        if(!resume){tableFile=file;tableDates=dates;tableForm=form;}   // features/CheckFile.cs, features/Dates.cs, features/Form.cs
         int before=mode;
-        tableRun=true;tableMore=more;tableFrom=AppTitle(index);tableTask=task;SetMode(1);
+        tableApp=identities[index];tableRun=true;tableMore=more;tableFrom=AppTitle(index);tableTask=task;SetMode(1);
         try{await Run(resume);}catch(Exception ex){Add("Issue",ex.Message);}
         finally{tableRun=tableMore=false;if(!Busy && mode==1)SetMode(before);}
     }

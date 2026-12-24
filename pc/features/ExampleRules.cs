@@ -25,6 +25,7 @@ static class ExampleRules {
         new AskLine(Screen,"What needs an answer in my mail?","Reads the part of your inbox that is on the screen.",AskSite.Mail),
         new AskLine(Screen,"Check this page against a file","Finds what does not agree with a PDF, a Word file or a picture.",AskSite.Page),
         new AskLine(Screen,"Does this essay follow the rubric?","Asks for the rubric, then lists what seems to be missing.",AskSite.Writing),
+        new AskLine(Screen,"Fill in this form from my CV","Or from any PDF, Word file or picture. You check each value first, and send the form yourself.",AskSite.Page),
         new AskLine(Learn,"Walk me through turning on dark mode","One step at a time. You do each one.",AskSite.Desktop),
         new AskLine(Learn,"Walk me through adding page numbers","The same, in the app you chose.",AskSite.Writing),
         new AskLine(Learn,"Walk me through making a chart","The same, in a spreadsheet.",AskSite.Sheet),
