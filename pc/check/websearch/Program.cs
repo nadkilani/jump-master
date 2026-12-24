@@ -515,6 +515,27 @@ static class Program {
         foreach(var s in new[]{null,"","undo","undo that","undo the sort","undo the last move","undo the rename","put them back","undo the last window move","undo the last change in Word","put the title back","undo my edits"})Expect(!TidyRules.Back(s),"taken as an undo of files: "+s);
     }
     // ---- "fill in this form from my CV" (FormRules.cs)
+    // "Make slides from this PDF" (pc/features/SlideRules.cs): from a file, about a subject, or neither.
+    static void Slides(){
+        foreach(var s in new[]{"Make slides from this PDF","make a presentation from my essay","Turn this document into slides","create a 10 slide powerpoint from my notes for class","can you make me a short slideshow out of the lecture notes in my downloads?",
+            "summarize this report as a presentation in Spanish","make 8 slides from lease agreement.pdf with speaker notes","turn my report into a deck for the board","please create a pptx based on my thesis chapter","make a slide deck using the case study for a 10 minute talk",
+            "convert bees.docx to PowerPoint","make a presentation for my biology class from the textbook","build a slide deck of this paper","make a class presentation from this handout","prepare slides for tomorrow from my lesson plan","make a presentation on my thesis","make slides about the attached report","make slides about this PDF","make slides for this pdf","make a presentation using my notes for the board","I need a presentation from my essay","make a presentation with report.pdf","make slides about the report","make slides using the lecture notes"})
+            Expect(SlideRules.Match(s,"chrome")==SlideAsk.File && SlideRules.Match(s,null)==SlideAsk.File && SlideRules.Match(s,"POWERPNT")==SlideAsk.File && ReceiptRules.Match(s)==null && NameRules.Match(s)==null && FindRules.Match(s,DateTime.Now)==null &&
+                CheckRules.Fit(s,"chrome")==TableFit.No && FormRules.Fit(s,"chrome")==TableFit.No && TableRules.Fit(s,"chrome")==TableFit.No,"not slides from a file, or something else too: "+s);
+        foreach(var s in new[]{"Make slides about photosynthesis","create a presentation on the French Revolution for 9th grade","make me a 5 slide powerpoint about bees","write a short slideshow about my trip to Lisbon","make a presentation in PowerPoint about renewable energy","prepare a deck about our Q3 results?",
+            "make slides for my class about the water cycle","create a professional presentation about solar power","I need a presentation about bees","I'd like a detailed pitch deck about our startup","make slides about gamma rays","make a presentation about Berlin past and present","make a presentation about a case study on Tesla","make slides on the paper industry","make a presentation about the Domesday Book","make slides about the Mueller Report","Create a presentation for a case study on Tesla"})
+            Expect(SlideRules.Match(s,"chrome")==SlideAsk.Subject && SlideRules.Match(s,"POWERPNT")==SlideAsk.No && FindRules.Match(s,DateTime.Now)==null,"not slides about a subject: "+s);
+        foreach(var s in new[]{null,"","make slides","make a slide about bees","make slides about this","make a presentation on my desktop","make a presentation about this page","make slides from this website","make slides from this PDF and email it to Ann","make slides from my notes in Google Slides",
+            "make a deck about bees in Canva","add a slide about bees to my presentation","find my presentation about bees","open the presentation about bees","make the presentation from this file shorter","turn this presentation into a PDF","make slides from what is on the screen","play the slideshow",
+            "make a presentation about bees and then send it to Ann","make a document from my slides","turn this spreadsheet into slides","make a presentation about what I have open","write an essay about presentations","turn off the presentation mode","make my presentation about bees longer","fix this presentation from the file notes.pdf","make a presentation with a photo of my dog","make slides with a summary of the French Revolution","make a presentation about electric cars and search the web for recent figures","make slides about bees and copy it to my USB","make slides about bees in Gamma","I need the presentation about bees","I want to give a presentation"})
+            Expect(SlideRules.Match(s,"chrome")==SlideAsk.No,"taken as a wish for slides: "+s);
+        var item=new SlideItem{Points=" a \n\n\u2022 b\r\n- c"};
+        Expect(String.Join("|",item.Lines())=="a|b|- c","the lines of a slide: "+String.Join("|",item.Lines()));
+        Expect(SlideRules.Odd(new List<string>())=="" && SlideRules.Odd(new List<string>{"42"})=="Check: 42 is not in the file." && SlideRules.Odd(new List<string>{"1","2","3"})=="Check: 1, 2 and 3 are not in the file.","the figures that are not in the file");
+        var day=new DateTime(2026,12,23);
+        Expect(SlideRules.FileName("Bees: how/why?",day)=="Bees how why 2026-12-23.pptx" && SlideRules.FileName("..",day)=="Slides 2026-12-23.pptx" && SlideRules.FileName(new String('a',30)+" "+new String('b',90),day)==new String('a',30)+" 2026-12-23.pptx","a name for the slides");
+        Expect(SlideRules.Notes(true,20,true,true).Count==2 && SlideRules.Notes(true,20,true,false)[0].StartsWith("Only the first 20 pages") && SlideRules.Notes(true,0,true,false)[0].StartsWith("Only the first part") && SlideRules.Notes(false,0,false,false)[0].Contains("without a source") && SlideRules.Total(1)=="1 slide","the notes on the slides");
+    }
     static void Forms(){
         foreach(var s in new[]{"Fill in this form from my CV","fill out this application form with my resume.pdf","complete the form using my r\u00e9sum\u00e9","please fill in this visa application with the details from my passport","can you fill out these fields from the invoice","fill in my profile from my cv, please",
             "use my CV to fill in this form","fill this form with the scan in my downloads","fill in this expense claim from the hotel receipt","fill in the registration form with what's in my notes.docx","fill in this form from my CV but don't submit it","fill in this form from my CV and stop before submitting","fill this in from my CV","fill the form in from my CV","fill out this form with my passport details","fill in all the fields from my CV","populate this form from my CV","I want you to fill in this form from my CV"})
@@ -532,8 +553,8 @@ static class Program {
     // Run (App.cs) asks before it.
     static void Examples(){
         Func<string,string,string> taker=(s,app)=>WalkRules.Goal(s)!=null?"walk":TableRules.Fit(s,app)==TableFit.Yes?"table":MailRules.Fit(s,app,"")==MailFit.Yes?"mail":CheckRules.Fit(s,app)==TableFit.Yes?"check":
-            DateRules.Fit(s,app)==TableFit.Yes?"dates":FormRules.Fit(s,app)==TableFit.Yes?"form":TidyRules.Match(s)!=null?"tidy":NameRules.Match(s)!=null?"names":ReceiptRules.Match(s)!=null?"receipts":FindRules.Match(s,new DateTime(2026,12,23))!=null?"find":WebSearchRules.Match(s,new[]{app})==WebSearchFit.Yes?"web":"task";
-        var want=new Dictionary<string,string>{{"Sort my Downloads into folders","tidy"},{"Find the PDF I downloaded yesterday","find"},{"Make a spreadsheet from the receipts in my Downloads","receipts"},{"Rename the scans in my Downloads by what they are","names"},
+            DateRules.Fit(s,app)==TableFit.Yes?"dates":FormRules.Fit(s,app)==TableFit.Yes?"form":TidyRules.Match(s)!=null?"tidy":NameRules.Match(s)!=null?"names":ReceiptRules.Match(s)!=null?"receipts":SlideRules.Match(s,app)==SlideAsk.File?"slides":FindRules.Match(s,new DateTime(2026,12,23))!=null?"find":WebSearchRules.Match(s,new[]{app})==WebSearchFit.Yes?"web":"task";
+        var want=new Dictionary<string,string>{{"Sort my Downloads into folders","tidy"},{"Find the PDF I downloaded yesterday","find"},{"Make a spreadsheet from the receipts in my Downloads","receipts"},{"Rename the scans in my Downloads by what they are","names"},{"Make slides from a PDF","slides"},
             {"Put this list in a spreadsheet","table"},{"Add these dates to my calendar","dates"},{"What needs an answer in my mail?","mail"},{"Check this page against a file","check"},{"Does this essay follow the rubric?","check"},{"Fill in this form from my CV","form"},
             {"Walk me through turning on dark mode","walk"},{"Walk me through adding page numbers","walk"},{"Walk me through making a chart","walk"},{"Where do I change the settings?","task"},
             {"Find hotels in Lisbon under $200 a night","web"},{"What does this window show?","task"},{"Open Notepad and write a shopping list","task"}};
@@ -554,7 +575,7 @@ static class Program {
         foreach(var s in new[]{null,"","help me with this form","what can you do about this error","what can I do here","what does this do","show me examples of recursion"})Expect(!ExampleRules.Asked(s),"taken for the list: "+s);
     }
     static int Main(){
-        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Backs();Names();Finds();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Examples();
+        Searches();Tasks();Words();Plans();Mail();Tables();Tidy();Backs();Names();Finds();Receipts();Aloud();CheckFiles();Dates();Walks();Forms();Slides();Examples();
         if(failures==0)Console.WriteLine("web search: "+checks+" checks passed");
         return failures==0?0:1;
     }

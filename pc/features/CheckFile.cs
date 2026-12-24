@@ -29,15 +29,15 @@ partial class Desktop {
         }
         return true;
     }
-    // The file the person picks for these words and this app, or null: then it is said why.
+    // The file the person picks for these words and this app (-1: none), or null: then it is said why.
     string ChosenFile(int index,string task,string title,string nothing){
-        string app=identities[index],file;
+        string app=index<0?"":identities[index],file;
         reviewing=true;   // as other dialogs: nothing starts behind it
         try{file=checkPick!=null?checkPick(task):CheckPick(task,title);}finally{reviewing=false;}
         string problem=file==null?null:CheckProblem(file);
         if(file==null)Add("Jump Master","No file was chosen, so "+nothing+". If you meant something else, ask in other words.");
         else if(problem!=null)Add("Issue",problem);
-        else if(Busy || Scope.SelectedIndex!=index || index>=identities.Count || identities[index]!=app || Prompt.Text.Trim()!=task)Add("Issue","The chosen app or your words changed meanwhile. Ask again.");
+        else if(Busy || Scope.SelectedIndex!=index || index>=identities.Count || (index<0?"":identities[index])!=app || Prompt.Text.Trim()!=task)Add("Issue","The chosen app or your words changed meanwhile. Ask again.");
         else return file;
         return null;
     }

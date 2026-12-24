@@ -823,9 +823,37 @@ static class Program {
             !DeskProof.Renamed("https://a.example/s","https://b.example/s") && !DeskProof.Renamed("https://a.example/s","about:blank") &&
             DeskProof.Address("about:blank")=="" && DeskProof.Address(null)=="","two addresses of the same page are the same: "+DeskProof.Address("https://www.A.example/Pricing/#plans"));
     }
+    // Slides from a file (features/SlideFile.cs): every part is XML, every link inside leads somewhere, and nothing leads out.
+    static void Outline(){
+        string keep=Environment.GetEnvironmentVariable("DESK_CHECK_FILES"),path=Path.Combine(String.IsNullOrEmpty(keep)?Path.GetTempPath():keep,"outline-"+Guid.NewGuid().ToString("N")+".pptx");
+        var items=new List<SlideItem>{
+            new SlideItem{Title="Bees see colours we cannot",Points="Ultraviolet marks lead to the nectar\n\n \u2022 Red looks black to a bee\nA <bee> & \"its\" eye\u0001",Say="Start with the photo.",Page=2},
+            new SlideItem{Title="A title that goes on for so long that it needs a second line on the slide to be read at all",Points=String.Join("\n",Enumerable.Repeat("A line that is long enough to be broken in two on a slide of the usual width, as many are",7))},
+            new SlideItem{Title="Only a title"},new SlideItem{Title=new String('\u05d0',100),Points="2. \u05d3\u05d1\u05d5\u05e8\u05d9\u05dd"}};
+        try{
+            DeskFiles.SaveOutline(path,"How bees find flowers","Biology, week 3",items);
+            var seen=new Dictionary<string,string>();
+            using(var file=System.IO.Packaging.Package.Open(path,FileMode.Open,FileAccess.Read)){
+                foreach(var part in file.GetParts()){
+                    if(part.ContentType.EndsWith("relationships+xml"))continue;
+                    foreach(var link in part.GetRelationships())Expect(link.TargetMode==System.IO.Packaging.TargetMode.Internal && file.PartExists(System.IO.Packaging.PackUriHelper.ResolvePartUri(part.Uri,link.TargetUri)),"a link in "+part.Uri+" leads nowhere: "+link.TargetUri);
+                    var doc=new System.Xml.XmlDocument{XmlResolver=null};
+                    using(var stream=part.GetStream())doc.Load(stream);
+                    seen[part.Uri.ToString()]=doc.OuterXml;
+                    foreach(System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(doc.OuterXml,"r:id=\"(\\w+)\""))Expect(part.RelationshipExists(m.Groups[1].Value),part.Uri+" names a link it does not have: "+m.Value);
+                }
+            }
+            Expect(seen.Keys.Count(k=>k.StartsWith("/ppt/slides/"))==5 && seen.Keys.Count(k=>k.StartsWith("/ppt/notesSlides/"))==1 && seen["/ppt/notesSlides/notesSlide1.xml"].Contains("Start with the photo."),"the parts of the slides: "+String.Join(" ",seen.Keys));
+            string one=seen["/ppt/slides/slide2.xml"];
+            Expect(one.Contains("<a:t>Red looks black to a bee</a:t>") && one.Contains("A &lt;bee&gt; &amp; \"its\" eye</a:t>") && System.Text.RegularExpressions.Regex.Matches(one,"<a:p>").Count==1+3+1,"the lines of a slide: "+one);
+            Expect(seen["/ppt/slides/slide3.xml"].Contains("fontScale") && !one.Contains("fontScale"),"long text is not made small, or short text is");
+            Expect(!one.Contains("rtl=") && seen["/ppt/slides/slide5.xml"].Contains("<a:pPr algn=\"r\" rtl=\"1\" />") && seen["/ppt/slides/slide5.xml"].Contains("fontScale=\"75000\""),"Hebrew runs from left to right, or a long title is not made small");
+        }finally{if(String.IsNullOrEmpty(keep))File.Delete(path);}
+    }
     static int Main(string[] argv){
         Rules();
         Sheet();
+        Outline();
         Proof();
         Person();
         if(argv.Length>0){
