@@ -7,6 +7,8 @@ import re
 import zipfile
 from xml.parsers import expat
 
+from freefall.redact import redact_document
+
 LARGEST = 20_000_000
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 STRICT = "http://purl.oclc.org/ooxml/wordprocessingml/main"
@@ -116,3 +118,13 @@ def words(path, most):
     got = "\n".join(line.rstrip(" \t") for line in "".join(out).split("\n"))   # a pattern takes minutes on a long run of spaces
     got = re.sub(r"\n{3,}", "\n\n", got).strip()
     return got[:most], len(got) > most
+
+
+def to_send(path, most):
+    """As `words`, with keys and passwords taken out. They are looked for in a little more than is sent, so that none
+    goes out in part because the cut runs through it."""
+    text, more = words(path, most + 300)
+    if more:
+        text = (text.rsplit(None, 1) or [""])[0]
+    text = redact_document(text)
+    return text[:most], more or len(text) > most

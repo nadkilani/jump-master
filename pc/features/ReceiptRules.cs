@@ -41,8 +41,8 @@ static class ReceiptRules {
     static readonly Regex Bill=new Regex(@"(?<!\p{L})(?:e?receipts?|invoices?|(?<bill>bills?)|folio|facturas?|factures?|recibos?|re[cç]us?|\p{L}*rechnung(?:en)?|quittung(?:en)?|belege?|ricevut[ae]|fattur[ae]|faturas?)(?!\p{L})|发票|收据",Plain);
     static readonly Regex Picture=new Regex(@"\.(?:jpe?g|png|heic|webp|gif|bmp|tiff?)\z",Plain);
     // Does the name say it is one? Only then it is chosen for the person: a photo with no such name can be anything.
-    // In the name of a picture "Bill" may be a person.
-    public static bool Likely(string name){return Bill.Matches(name).Cast<Match>().Any(m=>!m.Groups["bill"].Success || !Picture.IsMatch(name));}
+    // In the name of a picture or a letter "Bill" may be a person.
+    public static bool Likely(string name){return Bill.Matches(name).Cast<Match>().Any(m=>!m.Groups["bill"].Success || !(Picture.IsMatch(name) || CheckRules.Word(name)));}
 
     public static readonly string[] Kinds={"hotel","flight","train","taxi","car","fuel","parking","meal","groceries","office","software","phone","event","other"};
     static readonly string[] Thousandths={"BHD","IQD","JOD","KWD","LYD","OMR","TND"};
@@ -97,7 +97,7 @@ static class ReceiptRules {
     public static string[] Currencies(IList<Row> rows){return rows.Select(r=>r.Currency).Distinct().OrderBy(c=>c==""?1:0).ThenBy(c=>c,StringComparer.Ordinal).Select(c=>c==""?NoCurrency:c).ToArray();}
     // `ended`: why the reading stopped early, or "". `left`: chosen files that gave no row. `more`: not all files of the folder were offered.
     public static List<string> Notes(IList<Row> rows,string ended,int left,bool more){
-        var notes=new List<string>{"A model read these from pictures of the receipts. Compare each amount with its receipt before you hand this in."};
+        var notes=new List<string>{"A model read these from the receipts. Compare each amount with its receipt before you hand this in."};
         string sums=Sums(rows);
         if(sums!="")notes.Add("When this was made: "+sums);
         if(!String.IsNullOrEmpty(ended))notes.Add("Not all chosen files were read. "+ended);

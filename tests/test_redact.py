@@ -13,7 +13,7 @@ import pytest
 from freefall.config import Config
 from freefall.providers import _http, get_provider
 from freefall.providers.base import Message, ProviderError
-from freefall.redact import MARK, MAX_SCAN, redact
+from freefall.redact import MARK, MAX_SCAN, redact, redact_document
 from freefall.types import Frame
 
 OR_KEY = "sk-or-v1-" + "0a" * 16  # synthetic keys, built at runtime
@@ -546,3 +546,32 @@ def test_private_key_words_without_a_block_are_left_alone():
         "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n-----END PUBLIC KEY-----",
     ):
         assert redact(text) == text
+
+
+@pytest.mark.parametrize("text", [
+    "Authorization: 045123  Date 2026-03-14  Total 312.40 EUR",
+    "Payment authorization:\nTotal 312.40 EUR paid 2026-03-14",
+    "Authorization: | 045123 | Total | 312.40 EUR",
+    "TOTAL**************312.40 EUR",
+    "Basic Accounting course syllabus",
+    "Letter of Authorization: medical care of a child, 14 March 2026",
+    "Cookie: chocolate chip recipe",
+    "Password | User",
+])
+def test_a_document_keeps_its_dates_amounts_and_titles(text):
+    assert redact_document(text) == text
+
+
+@pytest.mark.parametrize("text", [
+    "Authorization: Bearer S3ntinelA1b2C3d4E5f6",
+    "Authorization: Basic S3ntinelA1b2C3d4E5f6==",
+    "Password: S3ntinel",
+    "Password: | S3ntinel | note",
+    "API key | S3ntinel",
+    "Passwort: S3ntinel",
+    "the key sk-S3ntinelA1b2C3d4",
+    "https://ana:S3ntinel@example.com/x",
+    "-----BEGIN PRIVATE KEY-----\nS3ntinel\n-----END PRIVATE KEY-----",
+])
+def test_a_document_keeps_no_key_or_labelled_password(text):
+    assert "S3ntinel" not in redact_document(text)
