@@ -24,16 +24,22 @@ partial class Desktop {
         if(fit==TableFit.Share)Add("Issue","Choose the app that shows what to check, not the whole screen, then ask again.");
         else if(cfg.Vendor==0 || cfg.Vendor==7)Add("Issue","Checking against a file needs a model. Choose one in Settings, then ask again.");
         else{
-            string app=identities[index],file;
-            reviewing=true;   // as other dialogs: nothing starts behind it
-            try{file=(checkPick??CheckPick)(task);}finally{reviewing=false;}
-            string problem=file==null?null:CheckProblem(file);
-            if(file==null)Add("Jump Master","No file was chosen, so nothing was compared. If you meant something else, ask in other words.");
-            else if(problem!=null)Add("Issue",problem);
-            else if(Busy || Scope.SelectedIndex!=index || index>=identities.Count || identities[index]!=app || Prompt.Text.Trim()!=task)Add("Issue","The chosen app or your words changed meanwhile. Ask again.");
-            else{var t=TableRun(index,task,false,false,file);}
+            string file=ChosenFile(index,task,"Choose the file to check against","nothing was compared");
+            if(file!=null){var t=TableRun(index,task,false,false,file);}
         }
         return true;
+    }
+    // The file the person picks for these words and this app, or null: then it is said why.
+    string ChosenFile(int index,string task,string title,string nothing){
+        string app=identities[index],file;
+        reviewing=true;   // as other dialogs: nothing starts behind it
+        try{file=checkPick!=null?checkPick(task):CheckPick(task,title);}finally{reviewing=false;}
+        string problem=file==null?null:CheckProblem(file);
+        if(file==null)Add("Jump Master","No file was chosen, so "+nothing+". If you meant something else, ask in other words.");
+        else if(problem!=null)Add("Issue",problem);
+        else if(Busy || Scope.SelectedIndex!=index || index>=identities.Count || identities[index]!=app || Prompt.Text.Trim()!=task)Add("Issue","The chosen app or your words changed meanwhile. Ask again.");
+        else return file;
+        return null;
     }
     static string CheckProblem(string file){
         try{
@@ -45,13 +51,13 @@ partial class Desktop {
         catch(UnauthorizedAccessException){return "Windows does not let Jump Master read that file. Choose another one.";}
     }
     // Choosing the file is what allows it to be sent, so the person always does it, also when the words name one.
-    string CheckPick(string task){
+    string CheckPick(string task,string title){
         string downloads=tidyPlace("Downloads"),found=null;
         string name=CheckRules.Name(task,n=>{
             found=new[]{downloads,tidyPlace("Desktop"),tidyPlace("Documents")}.FirstOrDefault(f=>!String.IsNullOrEmpty(f) && File.Exists(Path.Combine(f,n)));
             return found!=null;
         });
-        var picker=new Microsoft.Win32.OpenFileDialog{Title="Choose the file to check against. "+Names[cfg.Vendor]+" gets its first pages or its words",
+        var picker=new Microsoft.Win32.OpenFileDialog{Title=title+". "+Names[cfg.Vendor]+" gets its first pages or its words",
             Filter="PDF, Word file or picture|*.pdf;*.docx;*.jpg;*.jpeg;*.png;*.heic;*.webp;*.bmp",FileName=name,InitialDirectory=found??downloads??""};
         return picker.ShowDialog(Floating?bubble:win)==true?picker.FileName:null;
     }
