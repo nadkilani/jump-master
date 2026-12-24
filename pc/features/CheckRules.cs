@@ -11,10 +11,10 @@ static class CheckRules {
     const string Shown=@"(?:this|these|my|the)(?: [\w'-]+){0,4}?";
     // What is in a file: a name with an ending, or a thing people have as one. After "to" it needs its article, or
     // "check the box to accept the policy" would be one.
-    const string Things=@"(?:[\w'&() .-]*\.(?:pdf|jpe?g|png|heic|webp|bmp)|files?|pdf|documents?|brief|rubric|(?:assignment|requirements|instruction)(?: sheet)?|instructions|guidelines|checklist|"+
+    const string Things=@"(?:[\w'&() .-]*\.(?:pdf|docx|jpe?g|png|heic|webp|bmp)|files?|pdf|documents?|brief|rubric|(?:assignment|requirements|instruction)(?: sheet)?|instructions|guidelines|checklist|"+
         @"syllabus|price ?list|prices|contract|agreement|lease|polic(?:y|ies)|spec(?:s|ification)?|(?:purchase )?order|invoice|receipt|quote|itinerary|booking|confirmation|ticket|scan|photo|picture|screenshot)(?: (?:in|on|from) my (?:downloads|desktop|documents))?";
     const string File=@"(?:(?:an?|the|my|this|that|our|their) )?(?:[\w'&()-]+ ){0,5}?"+Things;
-    const string TheFile=@"(?:(?:an?|the|my|this|that|our|their) (?:[\w'&()-]+ ){0,5}?"+Things+@"|[\w'&()-]+(?: [\w'&()-]+){0,5}?\.(?:pdf|jpe?g|png|heic|webp|bmp))";
+    const string TheFile=@"(?:(?:an?|the|my|this|that|our|their) (?:[\w'&()-]+ ){0,5}?"+Things+@"|[\w'&()-]+(?: [\w'&()-]+){0,5}?\.(?:pdf|docx|jpe?g|png|heic|webp|bmp))";
     const string End=@"(?:,? (?:please|for (?:mistakes|errors|differences)))?[.!?]*\z";
     static readonly Regex[] Words={
         new Regex(Polite+@"(?:check|compare|verify|proofread|review|match) "+Shown+@"(?: for (?:mistakes|errors))? against "+File+End,Plain),
@@ -26,7 +26,7 @@ static class CheckRules {
         new Regex(@"\Awhat(?:'s| is| am i) missing from (?:the|my|our) (?:[\w'&()-]+ ){0,3}?(?:rubric|brief|requirements|instructions|guidelines)"+End,Plain)};
     // "Compare this photo with the other photo": both are on the screen.
     static readonly Regex Both=new Regex(@"\b(?:with|to|against) (?:the |that |this )?(?:other|second|first|next|previous|last)\b",Plain);
-    static readonly Regex Named=new Regex(@"[\w'&()-][\w'&() .-]*\.(?:pdf|jpe?g|png|heic|webp|bmp)\b",Plain);
+    static readonly Regex Named=new Regex(@"[\w'&()-][\w'&() .-]*\.(?:pdf|docx|jpe?g|png|heic|webp|bmp)\b",Plain);
 
     // app: the process name of the chosen app; null with none chosen, "" for a whole screen.
     public static TableFit Fit(string text,string app){
@@ -45,14 +45,15 @@ static class CheckRules {
         return "";
     }
 
-    public static string Shares(string file){return "The first pages of "+file+" go to the model with the picture of the window. You get a list of what does not agree. Nothing is pressed or changed.";}
+    public static bool Word(string file){return file.EndsWith(".docx",StringComparison.OrdinalIgnoreCase);}
+    public static string Shares(string file){return (Word(file)?"The words of ":"The first pages of ")+file+" go to the model with the picture of the window. You get a list of what does not agree. Nothing is pressed or changed.";}
     // What the person must know before relying on the list.
     public static List<string> Notes(int check,bool aimed,int pages,bool more,int left=0){
-        var notes=new List<string>{"Only what was on the screen was compared"+(more?", with the first "+pages+" pages of the file. The file has more.":pages==1?", with the one page of the file.":", with the "+pages+" pages of the file.")+
+        var notes=new List<string>{"Only what was on the screen was compared"+(pages==0?", with the words of "+(more?"the first part of ":"")+"the file. Pictures, headers, notes and the numbers Word gives to lists were not read.":more?", with the first "+pages+" pages of the file. The file has more.":pages==1?", with the one page of the file.":", with the "+pages+" pages of the file.")+
             " A model can miss a difference or see one that is none, so look at both."};
         if(left>0)notes.Add("The model found "+left+" more. Check a smaller part of the screen to see them.");
         if(check>0)notes.Add((check==1?"1 value is":check+" values are")+" marked \u201ccheck\u201d: not found in the words this window gives, so read from the picture alone.");
-        if(aimed)notes.Add("Something on this screen seems to give orders to an assistant. Compare the list with the screen.");
+        if(aimed)notes.Add("Something on this screen or in the file seems to give orders to an assistant. Compare the list with both.");
         return notes;
     }
 }
