@@ -181,6 +181,16 @@ Choose the app that shows the list, not the whole screen, and type what you want
 - To change a sheet that is open already, share Excel or your browser and ask for the change as a task.
 - The table is held by its window and is gone when you close it. **Local commands** cannot make one.
 
+## Find a file
+
+Type `find the PDF I downloaded yesterday`, `where did I save my lease` or `find the letter I wrote to Anna` on the home screen. A window lists the files that fit, the newest first. Open one, show it in its folder, or copy it and paste it into a mail.
+
+- It works without a model or a key, and nothing leaves your PC. Nothing is changed.
+- It looks in Downloads, Desktop, Documents, Pictures and Videos, by kind, day and the words in the name or in the folder's name. Words inside files are found through Windows Search, where that is on and has read the file.
+- Up to 30 files are shown. Hidden files are left out. A program or a zip file is shown in its folder and not opened.
+- If you meant something else, **Do it on screen instead** hands the same words to the model.
+- Say where something is if you mean another place: `find the invoice in my mail` stays a task for the model.
+
 ## Sort files into folders
 
 Type `sort my Downloads into folders`, `clean up my desktop` or `sort my photos by year` on the home screen. Jump Master shows every file and the folder it would go into. Nothing moves until you press **Move**, and **Undo** puts the files back until you close that window or quit Jump Master.
