@@ -1762,6 +1762,10 @@ partial class Desktop {
         DeskExpect(past.Opened==null,"a page from before a click is taken for the one the check stands on: "+past.Opened);
         DeskStop(past);
         DeskExpect(past.State==DeskStopped && past.Problem==DeskPerson.Left("127.0.0.1") && past.Outcome=="","a desk closed at a check does not say what was not read: "+past.State+" "+past.Problem);
+        // A page that cannot be read at the end: the answer may come from a check, so there is none.
+        var unread=new Desk{Number=98,Task="t",Finished=true,Result="rate: 99",Said="rate: 99"};
+        DeskUnread(unread);
+        DeskExpect(unread.Outcome=="" && DeskRules.Ending(unread.Finished,0,unread.Problem,unread.StepFault,unread.Outcome)==DeskPerson.Unread,"an answer from a page nobody could read is taken: "+unread.Outcome+" "+unread.Problem);
         // Nobody comes: the desk ends and says so, with nothing in its place.
         var alone=new Desk{Number=99,Task="t",State=DeskYours,Check="shop.example",Result="rate: 99",CheckSince=DateTime.UtcNow.AddSeconds(-DeskPerson.WaitSeconds-1)};
         DeskExpect(DeskGoesOnAlone(alone,new DeskPerson.Page()) && !DeskGoesOnAlone(alone,new DeskPerson.Page()),"a check that comes and goes by itself has a desk go on again and again");
