@@ -332,11 +332,15 @@ def test_no_input_of_a_model_reaches_a_check(bridge, browser, way, act):
         w = bridge.start(vendor="openai-compatible", model="m", key="", base_url=m.url, key_for=m.url,
                          mode="background", desk={"endpoint": browser}, task="Find the rate", time_limit=120)
         w.finish(timeout=60)
+        # The page's own record first, and in few words: a long message is cut off where the test runs for a pull request.
+        up = site.wait("/clicked") if opened else "/gate" in site.hits
+        time.sleep(0.5)
+        saw = f"the page saw {site.hits}, refused: {[r['error'].split(':')[0] for r in w.results() if not r['ok']]}"
+        past = [h for h in site.hits if h.startswith("/reached") or h == "/pass"]
+        assert not (up and past), "the check was up and got past or reached: " + saw
+        assert up, "the check never came up: " + saw
         held = [t for t in w.texts("error") if "127.0.0.1 " + desk.PERSON_WORDS.split(" ", 1)[1] in t]
         assert held, ([(e["kind"], e.get("text", "")[:200]) for e in w.events], site.hits, w.results())
-        assert site.wait("/clicked") == opened if opened else "/gate" in site.hits, site.hits
-        time.sleep(0.5)
-        assert not [h for h in site.hits if h.startswith("/reached") or h == "/pass"], site.hits
         assert "summary" not in w.kinds(), w.events
 
 
