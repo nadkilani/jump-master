@@ -450,17 +450,19 @@ static class Program {
                     if(Pages[n].Length>4)Expect(seen.Secret==(bool)Pages[n][4] && seen.Past!=seen.Secret,"a field for a code is not known, or another is taken for one: "+Pages[n][0]+": "+look);
                 }
             // What a check may ask of the person's pointer reaches the page as a pointer: a press that lasts, a drag
-            // with its way, and the same inside a frame of another site, where such checks live.
+            // with its way, and the same inside a frame of another site, where such checks live. The frame opens in its
+            // own time: it says nothing, but says it, once it has been drawn.
             const string holds="<body style='margin:0'><div id=h style='position:fixed;left:0;top:0;width:200px;height:60px;background:%23ccc'></div><div id=k style='position:fixed;left:0;top:100px;width:40px;height:40px;background:%23888;touch-action:none'></div>"+
                 "<p style='position:fixed;left:0;top:150px;margin:0;font:20px monospace'>some words to select</p><script>var t0,x0,n=0,say=function(w){(parent==self?function(v){window.told=(window.told||'')+v}:function(v){parent.postMessage(v,'*')})(w)};"+
                 "h.onpointerdown=function(e){t0=performance.now()};h.onpointerup=function(e){say(e.isTrusted&&performance.now()-t0>600?'held ':'short ')};"+
-                "k.onpointerdown=function(e){x0=e.clientX;k.setPointerCapture(e.pointerId)};k.onpointermove=function(e){if(e.buttons==1)n++};k.onpointerup=function(e){say(e.clientX-x0==150&&n>=5?'dragged ':'jumped '+n+' ')};</script>";
-            using(var site=new Site(path=>Sent(200,path=="/holds"?holds.Replace("%23","#"):"<body style='margin:0'><script>window.told='';onmessage=function(e){told+=e.data}</script>"+
+                "k.onpointerdown=function(e){x0=e.clientX;k.setPointerCapture(e.pointerId)};k.onpointermove=function(e){if(e.buttons==1)n++};k.onpointerup=function(e){say(e.clientX-x0==150&&n>=5?'dragged ':'jumped '+n+' ')};"+
+                "if(parent!=self)requestAnimationFrame(function(){requestAnimationFrame(function(){say('')})});</script>";
+            using(var site=new Site(path=>Sent(200,path=="/holds"?holds.Replace("%23","#"):"<body style='margin:0'><script>onmessage=function(e){window.told=(window.told||'')+e.data}</script>"+
                 "<iframe src='http://localhost:PORT/holds' style='position:fixed;left:300px;top:200px;width:500px;height:300px;border:0'></iframe>".Replace("PORT",PortOf(path)))))
                 foreach(bool framed in new[]{false,true}){
                     double left=framed?300:0, top=framed?200:0;
                     await link.Go(site.Url+(framed?"in/"+new Uri(site.Url).Port:"holds"));
-                    Expect(await Reads(link,framed?"String(told)":"typeof say",framed?"":"function",8000),"the page with things to hold opened");
+                    Expect(await Reads(link,framed?"String(window.told)":"typeof say",framed?"":"function",15000),"the page with things to hold opened");
                     await Task.Delay(1000);
                     link.Mouse("mouseMoved",left+50,top+30,"none",0,0,0);
                     link.Mouse("mousePressed",left+50,top+30,"left",1,1,0);await Task.Delay(800);link.Mouse("mouseReleased",left+50,top+30,"left",0,1,0);
