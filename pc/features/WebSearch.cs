@@ -219,7 +219,7 @@ partial class Desktop {
                 bool asked=await WebSearchAsked(delegate{var ignored=Run();},page=>{
                     var texts=FindAll<TextBlock>(page).Where(t=>t.IsVisible).Select(t=>t.Text??"").ToList();
                     said=String.Join("\n",texts);heading=texts.Contains(WebCheckSentence)?WebCheckSentence:"";height=page.ActualHeight;
-                    PressButton("Don't start")(page);
+                    PressButton("Don\u2019t start")(page);
                 });
                 CheckLog("web search: its approval is "+Math.Round(height)+" high; the work area is "+Math.Round(SystemParameters.WorkArea.Height));
                 DeskExpect(asked && heading!="" && said.Contains("Up to 5 searches") && said.Contains("20 minutes of work at most") && said.Contains("2 at once and up to 5 minutes of work each") &&
@@ -232,7 +232,7 @@ partial class Desktop {
                 said="";
                 asked=await WebSearchAsked(delegate{webScreen.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));},page=>{
                     said=String.Join("\n",FindAll<TextBlock>(page).Where(t=>t.IsVisible).Select(t=>t.Text??""));
-                    PressButton("Don't start")(page);
+                    PressButton("Don\u2019t start")(page);
                 });
                 DeskExpect(asked && said.Contains("Jump Master will") && !said.Contains("searches") && !webOnScreen && !Busy && Prompt.Text==WebCheckSentence,"the task cannot be done on screen instead: "+said);
             }
@@ -254,7 +254,7 @@ partial class Desktop {
                 string said="";
                 bool asked=await WebSearchAsked(delegate{WebSearchStart(WebCheckSentence);},page=>{
                     said=String.Join("\n",FindAll<TextBlock>(page).Where(t=>t.IsVisible).Select(t=>t.Text??""));
-                    PressButton("Don't start")(page);
+                    PressButton("Don\u2019t start")(page);
                 });
                 DeskExpect(asked && said.Contains("This replaces what is typed in the window where the table appears") && deskTask.Text=="a draft" && desks.Count==0,"a draft in the boxes goes without a word: "+said);
             }
