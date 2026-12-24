@@ -82,9 +82,9 @@ partial class Desktop {
         data.TryGetValue("missing",out value);
         int pages=(int)(UsageInt(data,"pages")??0);
         var view=formWindow=new Window{Title="Fill in this form",Width=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Width),
-            Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,
+            MinWidth=Theme.PracticeWidth,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);
+        DeskStyle(view);FitPage(view);
         // No screen capture holds the list, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Closed+=delegate{if(formWindow==view){formWindow=null;formGo=null;formItems=new List<FormItem>();}};

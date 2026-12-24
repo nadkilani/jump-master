@@ -63,9 +63,9 @@ partial class Desktop {
             if(sentWindow.WindowState==WindowState.Minimized)sentWindow.WindowState=WindowState.Normal;
             sentWindow.Activate();return;
         }
-        var view=sentWindow=new Window{Title="What was sent",Width=Theme.PageWidth,Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
-            MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);
+        var view=sentWindow=new Window{Title="What was sent",Width=Theme.PageWidth,
+            MinWidth=Theme.PracticeWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
+        DeskStyle(view);FitPage(view);
         // No screen capture holds these pictures again, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Closed+=delegate{if(sentWindow==view)sentWindow=null;};

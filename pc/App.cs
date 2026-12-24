@@ -229,10 +229,10 @@ partial class Desktop {
         Ui.Large(Ui.Role(Go,Ui.RolePrimary)); Ui.Role(Save,Ui.RolePrimary); Ui.Role(Cancel,Ui.RoleSecondary);
         Ui.Large(Ui.Role(MuteLive,Ui.RoleSecondary)); Ui.Large(PauseTask);
         MuteLive.FontWeight=PauseTask.FontWeight=FontWeights.Medium;
-        foreach(var b in new[]{Provider,ModeMenu,AppMenu,Clear,TryFirst,TrySecond,SeeAll})Ui.Role(b,Ui.RolePlain);
+        foreach(var b in new[]{Provider,ModeMenu,AppMenu,Clear,TryFirst,TrySecond,NoKeyFirst,SeeAll})Ui.Role(b,Ui.RolePlain);
         // The footer's choices: plain words, a little heavier than the line they sit on.
         foreach(var b in new[]{Provider,ModeMenu,AppMenu}){b.FontWeight=FontWeights.Medium;b.MinHeight=Theme.FootHeight;}
-        foreach(var b in new[]{TryFirst,TrySecond}){b.FontSize=Theme.SizeField;b.Padding=Theme.TryPad;b.MinHeight=0;}
+        foreach(var b in new[]{TryFirst,TrySecond,NoKeyFirst}){b.FontSize=Theme.SizeField;b.Padding=Theme.TryPad;b.MinHeight=0;}
         // The activity sits at the top of its row, as high as the whole rows it shows (SnapFeed).
         Scroll.VerticalAlignment=VerticalAlignment.Top;
         Home.SizeChanged+=delegate{SnapFeedLater();};
@@ -341,6 +341,9 @@ partial class Desktop {
         if(PlaybookButton!=null)PlaybookButton.Visibility=Show(cfg.Vendor==7 || teaching || replaying);
         if(deskButton!=null)deskButton.Visibility=Show(!OfflineStart);   // features/Desks.cs
         if(Go==null)return;
+        // The first screen has no other pages in its header, unless notes were saved here before.
+        AskLocal.Visibility=Show(!OfflineStart);
+        WorkspaceButton.Visibility=Show(!OfflineStart || File.Exists(Path.Combine(Folder,"workspace.dat")));
         // Live from the moment the microphone opens (a start still waiting on the first-time
         // dialog is not Live yet); Go ends a start under way either way (Go.Click).
         bool liveNow=liveOn, task=Busy || paused || taskLive || previewCancel!=null, stop=liveNow || task;
@@ -353,7 +356,7 @@ partial class Desktop {
         Headline.Text=liveNow?liveWord:Busy && cancelled?(paused?"Pausing":"Stopping"):paused?"Paused":task?(OfflineStart?"Running demo":"Working"):
             demoDone?(cancelled?"Demo stopped":failed?"Demo did not finish":"Demo finished"):
             doneHeading!=null && !keyChecking?doneHeading:
-            keyChecking?"Checking your key":OfflineStart?"Add your Gemini key":"What do you want done?";
+            keyChecking?"Checking your key":OfflineStart?"Add your Gemini key":keyReady && LiveReady && !activity?KeyReady:"What do you want done?";
         Headline.ToolTip=doneHeading!=null && Headline.Text==doneHeading?doneHeading:null;
         Hint.Text=Demo?"Typed tasks use a fixed example":cfg.Vendor==7?"Ctrl + L to list controls":"Or type it here";
         // During Live: the last thing heard. The reply too only when it is not spoken aloud.
@@ -399,6 +402,7 @@ partial class Desktop {
         Hotkey.Text=liveNow?(ConnectionStep!=""?ConnectionStep:LiveFirstSession?"Esc twice stops everything":""):task || keyChecking || demoDone?"":OfflineStart?(keyAsked?KeyOpened:KeyFree):LiveReady?talkKeys:"Needs a Gemini or OpenAI key";
         ShowExamplesTitle();
         ExamplesTitle.Visibility=TryFirst.Visibility=Show(!OfflineStart);
+        NoKeyBlock.Visibility=Show(OfflineStart);
         Ui.Paint(TrySecond,Control.ForegroundProperty,OfflineStart?Token.InkSoft:Token.Ink);
         TrySecond.FontSize=OfflineStart?Theme.SizeBody:Theme.SizeField;
         TrySecond.ToolTip=OfflineStart?"Choose OpenAI, Anthropic, a local model or another service in Settings":"Put this in the task field";
@@ -416,7 +420,7 @@ partial class Desktop {
         Provider.IsEnabled=true;
         ModeMenu.IsEnabled=AppMenu.IsEnabled=!Demo;
         Apps(); SetMode(Demo?0:cfg.Mode);
-        Forget(); Feed.Children.Clear(); activity=false; demoRan=false; doneHeading=null; Raise(HomeReset);
+        Forget(); Feed.Children.Clear(); activity=false; demoRan=false; doneHeading=null; keyReady=false; Raise(HomeReset);
         // No "Ready" row: the Try block says what a first task looks like.
         SetLive(false);
         Status.Text=IdleStatus;
@@ -872,7 +876,7 @@ partial class Desktop {
         int runEpoch=epoch;
         currentTask=task;lastError=response=answer="";
         demoRan=vendor==0 && !liveRun && OfflineStart;
-        doneHeading=null;
+        doneHeading=null;keyReady=false;
         if(!fromPause)Prompt.Clear();
         if(prior=="" && !routedLocal){Feed.Children.Clear();activity=false;}
         ClearMark(); Silence();

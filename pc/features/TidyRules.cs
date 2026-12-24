@@ -108,9 +108,9 @@ static class TidyRules {
 
     // Hidden files, downloads that have not finished, shortcuts and the marks of an open Office file stay.
     static readonly string[] Stay={".lnk",".url",".ini",".crdownload",".part",".partial",".download",".tmp",".opdownload"};
+    static bool Unseen(FileInfo f){return (f.Attributes&(FileAttributes.Hidden|FileAttributes.System))!=0 || f.Name.StartsWith(".",StringComparison.Ordinal);}
     public static bool Skip(FileInfo f){
-        return (f.Attributes&(FileAttributes.Hidden|FileAttributes.System))!=0 || f.Name.StartsWith("~$",StringComparison.Ordinal) ||
-            f.Name.StartsWith(".",StringComparison.Ordinal) || Lists.Contains(f.Name,StringComparer.OrdinalIgnoreCase) || Stay.Contains(f.Extension.ToLowerInvariant());
+        return Unseen(f) || f.Name.StartsWith("~$",StringComparison.Ordinal) || Lists.Contains(f.Name,StringComparer.OrdinalIgnoreCase) || Stay.Contains(f.Extension.ToLowerInvariant());
     }
     // Files that stand beside others under the same name belong to them: a photo and its edits, a film and its subtitles,
     // the parts of an archive.
@@ -152,7 +152,8 @@ static class TidyRules {
         var names=new HashSet<string>(all.Select(f=>f.Name),StringComparer.OrdinalIgnoreCase);
         foreach(var same in all.GroupBy(f=>Stem(f.Name,names),StringComparer.OrdinalIgnoreCase).Where(g=>g.Select(f=>goes[f]).Distinct().Count()>1))
             foreach(var f in same)goes[f]=null;
-        plan.Left=goes.Values.Count(v=>v==null);
+        // What Windows hides, such as desktop.ini, is not spoken of.
+        plan.Left=goes.Count(g=>g.Value==null && !Unseen(g.Key));
         foreach(var f in all){
             string folder=goes[f];
             if(folder==null)continue;

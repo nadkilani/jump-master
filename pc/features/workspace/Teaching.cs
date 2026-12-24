@@ -7,8 +7,8 @@ using System.Windows.Controls;
 partial class Desktop {
     sealed partial class Workspace {
         partial void InitTeaching(){
-            ActionButton("Teach",TeachEdits);
-            ActionButton("Recipes",UseRecipe);
+            ActionButton("Teach",TeachEdits,moreActions);
+            ActionButton("Recipes",UseRecipe,moreActions);
         }
         void TeachEdits(){
             var view=Sheet("Teach an edit");
