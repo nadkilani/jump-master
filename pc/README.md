@@ -225,6 +225,19 @@ Type `make a spreadsheet from the receipts in my Downloads`, `make an expense re
 - The model can misread an amount. One it cannot read is left empty, and the window says how many are not in the total. It also says when two receipts have the same day and amount.
 - Only the first page of a PDF is read. A total on a later page is missed, so check long invoices.
 
+## Be walked through something, one step at a time
+
+Choose the app, or the whole screen when it takes more than one, and type `walk me through turning on dark mode` or `show me step by step how to merge cells`. Jump Master says one thing to do and marks where. You do it. When you click the marked control, it looks at the app again and shows the next step, until the screen shows that you are there.
+
+- You do every step. Jump Master never clicks or types in a walkthrough.
+- When a step is to type, drag, right-click or choose something, or when nothing is marked, press **Next step** once you have done it, or type `next`.
+- Lost? Type it, such as `I don't see it`. Until the walkthrough ends, everything you type is part of it, and Jump Master stays in Guide, where it can't act. **End** or `stop` ends it, and your own mode comes back. So does stopping a step with Esc twice, choosing another app or mode, or 20 minutes without a step.
+- It needs a model, and each step is a new picture and one task of its own on your usage. After 30 steps it stops; ask again to go on.
+- While a marked step waits, Jump Master checks whether the mouse button goes down on the marked control. It doesn't keep or send where you click.
+- With **Show where Jump Master points, on the primary screen** off in Settings, the steps come as text only and you press **Next step** each time.
+- A step that asks for a password or a code is not shown. Do that one yourself, then press **Next step**.
+- A model can point at the wrong thing. Before a step that buys, sends or deletes something, read what the app says.
+
 ## Marks and pinned answers
 
 - In Guide, with pointers on in Settings, a vision model can circle a control, draw a box around an area or number the steps on the app you shared. Marks sit over that app only, follow it when it moves or its display scaling changes, hide while another app is in front and go when it changes size or closes. They never take a click: the app underneath works as usual. Jump Master hides them over a password field.
