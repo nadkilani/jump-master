@@ -111,6 +111,7 @@ partial class Desktop {
         System.Windows.Automation.AutomationProperties.SetHelpText(draft,"Enter sends. Shift + Enter starts a new line.");
         draft.PreviewKeyDown+=PointByNumber;
         draft.PreviewKeyDown+=ReviewPrivateDraft;
+        draft.PreviewKeyDown+=RecallKey;
         watermark=Ui.Text("Ask Jump Master",Theme.Body,Token.InkFaint);watermark.Margin=Theme.CaretNudge;watermark.IsHitTestVisible=false;
         input.Children.Add(draft);input.Children.Add(watermark);
         // Validation belongs to this draft. The task that is already
@@ -511,7 +512,7 @@ partial class Desktop {
             try{while(Busy)await Task.Delay(50);}finally{replacing=false;}
             if(draft.Text!=submitted)return; // Edits made during Stop need a new Enter.
         }
-        if(!closing && Floating)await Run();
+        if(!closing && Floating){Remember(submitted);await Run();}
     }
     void Compact(){
         if(WorkspaceHolds(Compact))return;
