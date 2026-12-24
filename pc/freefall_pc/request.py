@@ -5,9 +5,10 @@ import re
 
 from freefall.commands import quote
 from freefall.config import Config
+from freefall.instant import without_ending
 
 from . import hooks
-from .discovery import available, discover, guide_script, names, suggest
+from .discovery import called, discover, guide_script, suggest
 
 CLOUD = {"openai", "anthropic", "gemini", "openrouter", "deepseek", "vercel"}
 LOCAL = {"ollama", "lmstudio"}
@@ -39,7 +40,7 @@ def control_script(text, elements, mode):
 
 def control_plan(text, elements, mode):
     """Keep suggested labels in the temporary picker, outside the command stream."""
-    command = text.strip().rstrip(".!?")
+    command = without_ending(text)
     default = 'say "Try list controls or show me followed by an exact name."\ndone "No matching command"\n'
     results = discover(text, elements)
     if results is not None:
@@ -51,9 +52,9 @@ def control_plan(text, elements, mode):
         return default, None
     verb, name = match[1].lower(), match[2].strip()
     acting = verb in {"click","tap","select"} and mode != "guide"
-    choices = [el for el in elements if available(el) and name.casefold() in names(el)]
+    choices = called(name, elements)
     if not choices:
-        nearby = suggest(name, elements)
+        nearby = suggest(name.removesuffix("..."), elements)
         if nearby:
             return 'say "Nothing clicked. Choose a close match to see it in Guide."\ndone "Similar controls found"\n', nearby
     if len(choices)!=1:

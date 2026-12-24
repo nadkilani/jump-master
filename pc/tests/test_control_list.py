@@ -58,3 +58,18 @@ def test_no_label_in_script_and_no_more_than_five_marks():
     assert "Quoted" not in script and "press" not in script
     assert discover("list controls\nclick OK", rows) is None
     assert discover("find controls " + "x"*200, rows) is None
+
+
+def test_dots_at_the_end_are_part_of_a_name():
+    font, dialog = button(1, "Font"), button(2, "Font…")
+    def plan(said, *rows):
+        script, picks = control_plan(said, list(rows), "drive")
+        return script.split("\n")[0] if picks is None else picks
+    for said in ("click Font...", "click font…", "click Font…."):
+        assert plan(said, font, dialog) == "press #2"
+        assert plan(said, font, dict(dialog, enabled=False)) == [(1, "Font", "button")]
+    assert plan("click Font", font, dialog) == plan("click Font.", font, dialog) == "press #1"
+    # Named without its dots, it is offered and not pressed.
+    assert plan("click Font", dialog) == [(2, "Font…", "button")]
+    assert control_plan("show me Font...", [font, dialog], "guide")[0].startswith("point #2")
+    assert control_plan("list controls...", [font], "guide")[1] == [(1, "Font", "button")]
