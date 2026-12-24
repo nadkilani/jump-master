@@ -70,9 +70,9 @@ partial class Desktop {
         var rows=(list as IEnumerable??new object[0]).OfType<Dictionary<string,object>>().ToList();
         int read=MailCount(data,"read");
         var gaps=MailRules.Gaps(Flag(data,"partial"),MailCount(data,"dropped"),Flag(data,"unclear"),Flag(data,"aimed"));
-        var view=mailWindow=new Window{Title="What needs an answer",Width=Theme.PageWidth,Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
-            MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);
+        var view=mailWindow=new Window{Title="What needs an answer",Width=Theme.PageWidth,
+            MinWidth=Theme.PracticeWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
+        DeskStyle(view);FitPage(view);
         // No screen capture holds the list either, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Closed+=delegate{if(mailWindow==view)mailWindow=null;};

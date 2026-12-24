@@ -253,6 +253,22 @@ The first page remains visible when text spills over. Save stays disabled.
 
 Newest first. Each entry: what was recommended, what was picked, what was rejected and why.
 
+**23 December 2026. The first minute.** The first screen asked for a key before the app had done anything. Picked:
+the key stays the one filled button, and under it stands one thing that works with no key, "Sort my Downloads into
+folders". The screen's budget goes from 25 to 33 words and from 6 to 7 controls for it. After the key works the heading
+says "Ready." once. Rejected: counting the files in Downloads unasked, which would surprise people the wrong way, and
+a tour. Not seen on a real PC yet.
+
+**23 December 2026. A quieter workspace.** The page showed 20 commands at once, and its top row wrapped. Picked: notes,
+three pages and three commands, with "More" in both places for the rest. Nothing was removed. The first screen no longer
+shows Ask and Workspace, unless notes were saved here before. Rejected: a second menu bar, and dropping commands nobody
+has said they do not use. Not seen on a real PC yet.
+
+**23 December 2026. Windows as high as what they say.** Lists opened at a fixed height with the button at the foot of an
+empty page. Picked: they open as high as their rows, up to the old height, and scroll beyond it (`FitPage.cs`). A list
+that grows while it is open makes room once, and never undoes a size the person chose. A long group of files shows its
+first four names and "Show all". Rejected: a height that follows every change, which moves buttons under a press.
+
 **23 December 2026. A review that is taller than the screen.** On a laptop at 150% a long step pushed
 the buttons off the screen. Picked: the window stops at the work area and its text scrolls; where the
 step goes stands directly above the buttons and never scrolls, and while there is more to read a quiet

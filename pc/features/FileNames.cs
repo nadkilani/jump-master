@@ -75,9 +75,9 @@ partial class Desktop {
         if(nameWindow!=null)nameWindow.Close();
         namePlan=plan;nameRows.Clear();nameVendor=cfg.Vendor;
         string title=(nameBills?"Receipts":"Name the files")+" in your "+ask.Place+" folder";
-        var view=nameWindow=new Window{Title=title,Width=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Width),Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
-            MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);
+        var view=nameWindow=new Window{Title=title,Width=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Width),
+            MinWidth=Theme.PracticeWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
+        DeskStyle(view);FitPage(view);
         // No screen capture holds the file names either, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Closing+=(s,e)=>{if(nameMoving && !closing)e.Cancel=true;};
@@ -107,9 +107,9 @@ partial class Desktop {
         pane.Children.Add(new ScrollViewer{Content=rows,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         view.Content=pane;
         nameEnd=null;NamesCount();
-        nameSaid.Text=nameBills?(nameRows.All(r=>r.Box.IsChecked!=true)?"No name says it is a receipt, so none is chosen. Choose the ones to read.":"The files whose name says receipt or bill are chosen."):
+        nameSaid.Text=nameBills?(nameRows.All(r=>r.Box.IsChecked!=true)?"No name says it is a receipt, so none is chosen. Choose the ones to read.":"Files named like a receipt are chosen."):
             nameRows.All(r=>r.Box.IsChecked!=true)?"These names already seem to say what the files are, so none is chosen.":
-            nameRows.Any(r=>r.Box.IsChecked!=true)?"The files whose name says nothing are chosen.":"";
+            nameRows.Any(r=>r.Box.IsChecked!=true)?"Only files with unclear names are chosen.":"";
         view.Show();
     }
     // In a text of its own: a box takes the first _ of plain words for a key to press.
@@ -221,8 +221,9 @@ partial class Desktop {
         if(!nameBills)foreach(var r in nameRows.Where(r=>r.Given!=null)){r.Given=r.File.As;NamesLabel(r,r.Given);}
         if(named>0)foreach(var r in nameRows.Where(r=>r.Given==null))r.Box.IsChecked=false;
         NamesCount();
-        if(nameBills){ReceiptsSay(why);return;}
+        if(nameBills){ReceiptsSay(why);FitMore(nameWindow);return;}
         nameSaid.Text=(why==""?"":why+" ")+(named>0?"Check the names against the files. Clear the ones that are wrong.":why==""?"No name was found.":"");
+        FitMore(nameWindow);
     }
 
     // ---- renaming and the way back

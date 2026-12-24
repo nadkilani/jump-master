@@ -79,9 +79,9 @@ partial class Desktop {
         int left=(int)(UsageInt(data,"left")??0)+found-items.Count;
         var pc=TimeZoneInfo.Local;var way=CultureInfo.CurrentCulture;
         var view=dateWindow=new Window{Title="Dates for your calendar",Width=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Width),
-            Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,
+            MinWidth=Theme.PracticeWidth,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);
+        DeskStyle(view);FitPage(view);
         // No screen capture holds the list, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Closed+=delegate{if(dateWindow==view){dateWindow=null;dateSave=null;dateItems=new List<DateItem>();}};

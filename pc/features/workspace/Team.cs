@@ -20,7 +20,7 @@ partial class Desktop {
             public TextWorker Worker;
             public Button Stop,Use,Run;
         }
-        partial void InitTeam(){ActionButton("Team",OpenTeam);}
+        partial void InitTeam(){ActionButton("Team",OpenTeam,moreActions);}
         static bool Confirm(Window view,string text){
             return MessageBox.Show(view,text,view.Title,MessageBoxButton.YesNo,MessageBoxImage.Question,
                 MessageBoxResult.No)==MessageBoxResult.Yes;

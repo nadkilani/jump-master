@@ -114,7 +114,7 @@ partial class Desktop {
             tableChecks+=added.Sum(i=>columns.Where((h,c)=>doubt.Contains(i+","+c)).Count());
             if(!tableSource.Split(new[]{", "},StringSplitOptions.None).Contains(tableFrom))tableSource+=", "+tableFrom;
             tableAimed|=Flag(data,"aimed");
-            TableFill(tableWindow,tableTask);
+            TableFill(tableWindow,tableTask);FitMore(tableWindow);
             tableSaid.Text=TableRules.Added(added.Count,read.Count);
             return;
         }
@@ -123,9 +123,9 @@ partial class Desktop {
         tableSource=tableFrom;tableAimed=Flag(data,"aimed");tableChecks=doubt.Count;
         tableRows=new[]{columns.ToArray()}.Concat(read).ToList();
         var view=tableWindow=new Window{Title=tableChecked!=null?"Checked against a file":"Table from the screen",Width=Math.Min(columns.Count>3?Theme.DeskWidth:Theme.PageWidth,SystemParameters.WorkArea.Width),
-            Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,
+            MinWidth=Theme.PracticeWidth,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);
+        DeskStyle(view);FitPage(view);
         // No screen capture holds the table either, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Closed+=delegate{if(tableWindow==view){tableWindow=null;tableAdd=null;tableRows=new List<string[]>();}};

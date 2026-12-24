@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 
@@ -33,6 +34,7 @@ partial class Desktop {
     Window tidyWindow;
     TidyPlan tidyPlan;
     bool tidyBusy;
+    const int TidyShown=4;   // names under a group before "Show all"
     TextBlock tidySaid;
     Button tidyGo,tidyUndo;
     List<CheckBox> tidyFolders=new List<CheckBox>();
@@ -61,8 +63,10 @@ partial class Desktop {
         var t=TidyOpen(ask);
         return true;
     }
-    async Task TidyOpen(TidyAsk ask){
-        if(tidyBusy){Add("Issue","Files are still being sorted. Wait for that, then ask again.");return;}
+    // `say`: where a sentence goes when no window opens, else the activity.
+    async Task TidyOpen(TidyAsk ask,Action<string> say=null){
+        Action<string,string> tell=(label,words)=>{if(say!=null)say(words);else Add(label,words);};
+        if(tidyBusy){tell("Issue","Files are still being sorted. Wait for that, then ask again.");return;}
         if(tidyWindow!=null && tidyPlan.Files.Any(f=>f.Moved!=null)){
             // Its Undo would be gone.
             tidySaid.Text="Close this window first if everything is where you want it. Then ask again.";
@@ -82,8 +86,9 @@ partial class Desktop {
         catch(Exception){problem="Your "+ask.Place+" folder could not be read.";}
         finally{tidyBusy=false;}
         if(closing)return;
+        if(problem==null && plan.Files.Count==0 && plan.Left==0){tell("Done","There are no loose files in your "+ask.Place+" folder. Nothing to sort.");return;}
         if(problem==null && plan.Files.Count==0)problem="Nothing in your "+ask.Place+" folder fits. Files in folders inside it are left alone.";
-        if(problem!=null){Add("Issue",problem);return;}
+        if(problem!=null){tell("Issue",problem);return;}
         TidyShow(ask,plan);
     }
     // The day a picture was taken, from the picture. One that is only in the cloud is not fetched for it.
@@ -104,9 +109,9 @@ partial class Desktop {
         if(tidyWindow!=null)tidyWindow.Close();
         tidyPlan=plan;tidyFolders.Clear();
         string title="Sort your "+ask.Place+" folder";
-        var view=tidyWindow=new Window{Title=title,Width=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Width),Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),
-            MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
-        DeskStyle(view);
+        var view=tidyWindow=new Window{Title=title,Width=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Width),
+            MinWidth=Theme.PracticeWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
+        DeskStyle(view);FitPage(view);
         // No screen capture holds the file names either, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Closing+=(s,e)=>{if(tidyBusy && !closing)e.Cancel=true;};
@@ -115,9 +120,10 @@ partial class Desktop {
         var head=new StackPanel();DeskDock(pane,head,Theme.Below);
         head.Children.Add(Ui.Text(title,Theme.SayLarge,Token.Ink));
         head.Children.Add(DeskGap(Ui.FactLine(TidyRules.Count(plan.Files.Count),"Nothing leaves this PC",plan.Left>0?TidyRules.Count(plan.Left)+(plan.Left==1?" stays where it is":" stay where they are"):""),Theme.NoteGap));
-        head.Children.Add(Ui.Note("Each group goes into a folder of that name in "+plan.Root+". Files are only moved: nothing is deleted or replaced."+
+        var how=Ui.Note("Each group becomes a folder in "+ask.Place+". Nothing is deleted or replaced."+
             (plan.More?" These are the first "+TidyRules.Count(TidyRules.Most)+". Move them, close this window and ask again for the rest.":"")+
-            (plan.Used!=null?" Pictures, videos and audio stay, because "+plan.Used+" may use them.":"")));
+            (plan.Used!=null?" Pictures, videos and audio stay, because "+plan.Used+" may use them.":""));
+        how.ToolTip=plan.Root;head.Children.Add(how);
         var foot=new StackPanel{Margin=Theme.Above};DockPanel.SetDock(foot,Dock.Bottom);pane.Children.Add(foot);
         var actions=new WrapPanel();foot.Children.Add(actions);
         tidyGo=Ui.Primary("Move","Move the files of the chosen groups",delegate{var t=TidyWork(false);});tidyGo.Margin=Theme.After;actions.Children.Add(tidyGo);
@@ -130,8 +136,17 @@ partial class Desktop {
             box.Click+=delegate{TidyCount();};
             tidyFolders.Add(box);rows.Children.Add(box);
             var names=DueText(Theme.Small);names.Margin=Theme.NoteGap;
-            names.Text=String.Join("\n",group.Select(f=>f.As==f.Name?f.Name:f.Name+", as "+f.As));
+            var lines=group.Select(f=>f.As==f.Name?f.Name:f.Name+", as "+f.As).ToList();
+            // A folder of hundreds is read group by group: the first few, and the rest on a press.
+            bool cut=lines.Count>TidyShown+2;
+            names.Text=String.Join("\n",cut?lines.Take(TidyShown):lines);
             rows.Children.Add(names);
+            if(cut){
+                Button rest=null;
+                rest=Ui.Plain("Show all "+lines.Count,"Show every file in "+group.Key,delegate{names.Text=String.Join("\n",lines);rest.Visibility=Visibility.Collapsed;});
+                rest.HorizontalAlignment=HorizontalAlignment.Left;rest.Padding=Theme.NoBorder;rest.MinHeight=0;rest.Margin=Theme.NoteGap;
+                rows.Children.Add(rest);
+            }
         }
         pane.Children.Add(new ScrollViewer{Content=rows,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         view.Content=pane;
@@ -177,6 +192,10 @@ partial class Desktop {
             Prompt.Text="Sort my downloads into folders";
             await Run();await wait(()=>tidyWindow!=null);
             if(Busy || Prompt.Text!="" || !Equals(tidyGo.Content,"Move 5 files") || tidyFolders.Count!=4 || Directory.GetDirectories(root).Length!=0)throw new Exception("The plan is not as expected, or something moved: "+tidyGo.Content);
+            // The window is as high as its list, with the button right under it (FitPage.cs).
+            await Settle();
+            if(tidyWindow.ActualHeight>=Theme.PageWidth-1 || tidyWindow.SizeToContent!=SizeToContent.Manual || !Double.IsPositiveInfinity(tidyWindow.MaxHeight))
+                throw new Exception("The window for five files is "+tidyWindow.ActualHeight+" high, or cannot be resized");
             foreach(string p in new[]{"dark","light"}){Theme.Use(p);await Settle();Snapshot(Theme.Look+"-"+p+"-sort-files",tidyWindow);}
             tidyFolders.Single(b=>(string)b.Tag=="Installers").IsChecked=false;TidyCount();
             using(new FileStream(Path.Combine(root,"Budget.xlsx"),FileMode.Open,FileAccess.Read,FileShare.Read)){await TidyWork(false);}
@@ -186,6 +205,26 @@ partial class Desktop {
             await TidyWork(true);
             if(TidyLinked(root) || TidyLinked(Path.Combine(root,"Lease.pdf")) || !TidyLinked(Path.Combine(root,"nothing.pdf")))throw new Exception("What is a link is not told right");
             if(Directory.GetFiles(root).Length!=6 || Directory.GetDirectories(root).Length!=0 || tidyUndo.IsVisible)throw new Exception("Undo did not put everything back: "+tidySaid.Text);
+            // A long group shows its first names and a way to the rest.
+            for(int i=0;i<8;i++)File.WriteAllText(Path.Combine(root,"Letter "+i+".pdf"),"x");
+            tidyWindow.Close();
+            Prompt.Text="Sort my downloads into folders";
+            await Run();await wait(()=>tidyWindow!=null);
+            var all=FindAll<Button>(tidyWindow).Where(b=>b.IsVisible && ((b.Content as string)??"").StartsWith("Show all")).ToList();
+            Func<string,bool> says=words=>FindAll<TextBlock>(tidyWindow).Any(t=>t.IsVisible && t.Text.Contains(words));
+            if(all.Count!=1 || (string)all[0].Content!="Show all 10" || says("Receipt march.pdf"))throw new Exception("Ten files of one kind are not cut to the first few");
+            Snapshot(Theme.Look+"-sort-files-many",tidyWindow);
+            all[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));await Settle();
+            // Asked again with more to show, an open window grows and keeps its place on the screen (FitPage.cs).
+            var grows=new Window{Width=Theme.PageWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+            var more=new StackPanel();grows.Content=more;DeskStyle(grows);FitPage(grows);grows.Show();await Settle();
+            double small=grows.ActualHeight;
+            for(int i=0;i<60;i++)more.Children.Add(Ui.Note("A line"));
+            FitMore(grows);await Settle();
+            double tall=grows.ActualHeight,end=grows.Top+tall;
+            grows.Close();
+            if(small>Theme.PracticeHeight+1 || tall<=small || tall>Theme.PageWidth+1 || end>SystemParameters.WorkArea.Bottom+1)throw new Exception("A list that grows went from "+small+" to "+tall+" high and ends at "+end);
+            if(all[0].IsVisible || !says("Receipt march.pdf") || !Equals(tidyGo.Content,"Move 13 files"))throw new Exception("Show all does not show the rest: "+tidyGo.Content);
         }finally{
             tidyPlace=place;Theme.Use(palette);if(tidyWindow!=null)tidyWindow.Close();Prompt.Clear();Back();
             if(Directory.Exists(root))Directory.Delete(root,true);
