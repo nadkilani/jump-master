@@ -132,6 +132,18 @@ def test_files_are_read_for_two_things_only(value, req):
         view_files.check_for(value, req)
 
 
+@posix
+def test_one_page_of_a_file(tmp_path, monkeypatch):
+    """The number goes along only past the first page; exit code 3 is "no such page"."""
+    import asyncio
+
+    from freefall_pc import worker
+    monkeypatch.setattr(worker, "_client_path", script_client(
+        tmp_path, "sys.stdout.buffer.write(b'\\xff\\xd8' + repr(sys.argv[1:]).encode())\nsys.exit(3 if sys.argv[-1] == '4' else 0)"))
+    got = [asyncio.run(view_files.picture("/a.pdf", {}, n)) for n in (1, 3, 4)]
+    assert got == [b"\xff\xd8['--picture', '/a.pdf']", b"\xff\xd8['--picture', '/a.pdf', '3']", b""]
+
+
 def test_what_the_model_said_is_read_as_three_short_lines():
     assert view_files.facts("Here:\n```json\n" + BILL + "\n```") == {"date": "2026-03-14", "from": "PG&E", "what": "Electricity bill"}
     assert view_files.facts('{"note": {}} {"what": "A\\n  B", "date": null}') == {"what": "A B"}
