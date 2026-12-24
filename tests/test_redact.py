@@ -588,6 +588,22 @@ def test_a_document_keeps_no_key_or_labelled_password(text):
     "Cookie: theme=dark; sid=tulip raven",
     "Set-Cookie: sid=tulipraven; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly",
     "Cookie | sid=tulipraven | note",
+    '"Authorization": "Bearer tulip-raven-77"',
+    '{"Authorization": "Bearer tulipraven", "Accept": "json"}',
+    '"Authorization": "Basic YWxpY2U6dHVsaXA="',
+    "('Authorization', 'Bearer tulip-raven-77')",
+    '{\\"Authorization\\": \\"Bearer tulip-raven-77\\"}',
+    "\u201cAuthorization\u201d: \u201cBearer tulipraven\u201d",
+    'curl -H "Authorization: Bearer tulipraven" https://example.com',
+    "Authorization: Bearer tulipraven",
+    "Authorization: Bearer tulip-raven-77 and more",
+    '"Cookie": "sid=tulipraven; theme=raven dark"',
+    "{'Cookie': 'sid=tulipraven'}",
+    '{\\"Cookie\\": \\"sid=tulipraven\\"}',
+    "\u201cCookie\u201d: \u201csid=tulipraven\u201d",
+    'curl -b "sid=tulipraven; theme=raven" https://example.com',
+    "curl https://example.com --cookie 'sid=tulipraven'",
+    "curl -b sid=tulipraven https://example.com",
 ])
 def test_a_document_keeps_no_header_that_signs_in(text):
     after = redact_document(text)
@@ -597,6 +613,15 @@ def test_a_document_keeps_no_header_that_signs_in(text):
 @pytest.mark.parametrize("text", [
     "Authorization: Basic medical care of a child, 14 March 2026",
     "Authorization: Token payment, 312.40 EUR",
+    "Authorization: Basic Co-payment 20 EUR",
+    "Authorization: Basic Co-payment",
+    "Authorization: Basic Insurance",
+    "Authorization: Basic Optional extras",
+    "Authorization: Bearer of this letter may collect the parcel",
+    "Payment authorization: token 045123 Date 2026-03-14",
+    '"Authorization": "Basic membership"',
+    '"Cookie": "chocolate chip"',
+    "tar -b 20 archive, x -b y = 3",
     "Cookie: 200 g sugar; bake 12 min | 24 pieces",
     "Cookies\nsession=2 hours",
 ])
@@ -604,8 +629,14 @@ def test_words_that_only_look_like_a_header_stay(text):
     assert redact_document(text) == text
 
 
+def test_only_the_login_is_taken_out_of_a_quoted_header():
+    assert redact_document('{"Authorization": "Bearer tulipraven", "Total": "312.40"}') == f'{{"Authorization": "Bearer {MARK}", "Total": "312.40"}}'
+    assert redact_document('curl -b "sid=tulip" https://example.com') == f'curl -b "{MARK}" https://example.com'
+
+
 def test_a_long_header_in_a_document_takes_no_time():
     began = time.perf_counter()
-    for text in ("Cookie: a=b" + "; c" * 20_000, "Cookie: a=b;" + " " * 60_000, "Authorization:" + " " * 60_000, "Cookie: a=" + "=;" * 30_000):
+    for text in ("Cookie: a=b" + "; c" * 20_000, "Cookie: a=b;" + " " * 60_000, "Authorization:" + " " * 60_000, "Cookie: a=" + "=;" * 30_000,
+                 "cookie:" * 9_000, 'cookie="' * 8_000, "curl" + " -b a" * 12_000, "Authorization: Token " * 3_000, "-b \t" * 15_000):
         redact_document(text)
     assert time.perf_counter() - began < 5

@@ -9,8 +9,10 @@ reads keys from) and common token shapes with `[redacted]`, and keeps the rest
 
 from __future__ import annotations
 
+import base64
 import os
 import re
+from contextlib import suppress
 
 MARK = "[redacted]"
 
@@ -443,15 +445,45 @@ _LABELLED = re.compile(
 )
 
 
-# Headers copied into a document, on one line or in two cells. A title or a recipe has the same first words, so a login
-# must not be one plain word, and a cookie must be name=value.
-_HEADER = r"[ \t\u00a0]*(?:[:=][ \t\u00a0]*(?:\|[ \t\u00a0]*)?|\|[ \t\u00a0]*)"
+# Headers copied into a document: on one line, in two cells, or quoted as in JSON or a curl command. Titles, receipts and
+# recipes have the same first words, so what follows has to look like a login (_scrub_login) or be a name=value cookie.
+_QUOTE = "\"'`\u201c\u201d\u201e\u2018\u2019"
+_GAP = r"[ \t\u00a0]*"
+_HEADER = rf"(?:\\?[{_QUOTE}])?{_GAP}(?:[:=]{_GAP}(?:\|{_GAP})?|\|{_GAP}|,{_GAP}(?=b?\\?[{_QUOTE}]))"
 _LOGIN_LINE = re.compile(
-    r"((?i:\b" + _AUTH_KEY + _HEADER + _ALL_AUTH_SCHEMES + r")[ \t\u00a0]+)(?![A-Za-z]?[a-z]+[.,;:]?(?:\s|\Z))[^\s|]{6,}"
+    rf"(\b{_AUTH_KEY}{_HEADER}(?:b?\\?[{_QUOTE}]{_GAP})?({_ALL_AUTH_SCHEMES})[ \t\u00a0]+)([^\s|\\{_QUOTE}]{{6,}})", re.I
+)
+_ENDS = re.compile(rf"{_GAP}(?:[|\\\r\n{_QUOTE}]|\Z)")
+_WORDS = re.compile(r"[A-Za-z]?[a-z]+(?:-[A-Za-z]?[a-z]+)*[.,;:]?")
+_BASIC = re.compile(r"[A-Za-z0-9+/]{7,}={0,2}")
+_COOKIE = r"[^\s;=|]{1,80}="
+_COOKIE_QUOTED = re.compile(
+    rf"((?:\b(?:set-)?cookie{_HEADER}|(?:(?<=\s)|^)(?:-b|--cookie)[= \t\u00a0]*)b?\\?)"
+    + "(?:" + "|".join(f"([{a}])" + rf"{_COOKIE}[^\r\n{z}]*" for a, z in (('"', '"'), ("'", "'"), ("`", "`"), ("\u201c\u201d\u201e", "\u201c\u201d"), ("\u2018\u2019", "\u2019"))) + ")",
+    re.I | re.M,
 )
 _COOKIE_LINE = re.compile(
-    r"(\b(?:set-)?cookie" + _HEADER + r")[^\s;=|]+=[^\s;]*(?:;[ \t]*[^\s;=|]+(?:=(?:(?![ \t]\|)[^;\r\n])*)?)*", re.I
+    rf"(\b(?:set-)?cookie{_HEADER}){_COOKIE}[^\s;]*(?:;[ \t]*[^\s;=|]+(?:=(?:(?![ \t]\|)[^;\r\n])*)?)*", re.I
 )
+_CURL_COOKIE = re.compile(rf"(\s(?:-b|--cookie)[= \t\u00a0]*){_COOKIE}[^\s]*")
+
+
+def _scrub_login(match: re.Match[str]) -> str:
+    before, scheme, token = match.groups()
+    if scheme.lower() == "basic":
+        # base64 of "user:password", or that pair as it is; "Co-payment" is neither.
+        bare = token.rstrip(".,;:")
+        secret = bool(re.fullmatch(r"[A-Za-z][^\s:]*:[^\s:]{3,}", bare))
+        if _BASIC.fullmatch(bare):
+            with suppress(ValueError):
+                pair = base64.b64decode(bare.rstrip("=") + "=" * (-len(bare.rstrip("=")) % 4)).decode()
+                secret |= ":" in pair and pair.isprintable()
+    else:
+        # A word is a login only when nothing follows it: "Authorization: Token payment, 312.40".
+        secret = bool(_ENDS.match(match.string, match.end())) or (
+            any(c.isalpha() for c in token) and not _WORDS.fullmatch(token)
+        )
+    return before + MARK if secret else match.group(0)
 
 
 def redact_document(text: str) -> str:
@@ -461,7 +493,11 @@ def redact_document(text: str) -> str:
     if not text:
         return text
     text = _LABELLED.sub(r"\1" + MARK, redact(text, headers=False))
-    text = _COOKIE_LINE.sub(r"\1" + MARK, _LOGIN_LINE.sub(r"\1" + MARK, text))
+    text = _LOGIN_LINE.sub(_scrub_login, text)
+    text = _COOKIE_QUOTED.sub(lambda m: m[1] + next(filter(None, m.groups()[1:])) + MARK, text)
+    text = _COOKIE_LINE.sub(r"\1" + MARK, text)
+    if "curl" in text:
+        text = _CURL_COOKIE.sub(r"\1" + MARK, text)
     return _KEYISH_RUN.sub(lambda m: MARK if any(_looks_random(p) for p in re.split(r"[-_*+/=]", m.group(0))) or _looks_base64(m.group(0)) else m.group(0), text)
 
 
