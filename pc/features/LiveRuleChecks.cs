@@ -9,6 +9,7 @@ using System.Linq;
 // failure when ok is false.
 static class LiveRuleChecks {
     // A WAV file in memory: a tone, `rate` Hz, `channels`, 16 bit, `ms` long.
+    static int Rest(double quiet,double alone){return LiveRules.Rest(TimeSpan.FromMinutes(quiet),TimeSpan.FromMinutes(alone));}
     public static byte[] Tone(int rate,int channels,int ms){
         int frames=rate*ms/1000;
         var data=new byte[frames*channels*2];
@@ -123,6 +124,7 @@ static class LiveRuleChecks {
         voice.Dispose();
 
         // The microphone while the reply plays.
+        expect(Rest(8.9,8.9)==0 && Rest(9,9)==1 && Rest(10,10)==2 && Rest(500,500)==2 && Rest(0.5,45)==0 && Rest(0.5,59)==1 && Rest(0.5,60)==2,"a session nobody uses ends");
         expect(LiveRules.SendMicrophone(false,false,false),"speakers, quiet: the microphone is sent");
         expect(!LiveRules.SendMicrophone(false,false,true),"speakers, reply playing: the microphone is held back");
         expect(LiveRules.SendMicrophone(false,true,true),"headphones: the person can talk over the reply");

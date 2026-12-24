@@ -16,7 +16,7 @@ at 140 s, and the brain's own limit was 120 s. Now:
   out of the way) and its turn budget is 3 turns per minute of allowance (6
   for 2 minutes, the old default), raised by the same amount on Continue.
 - The native client gets no limit of its own (`--seconds` NO_LIMIT_S).
-- A Live session (features/live.py) has no time limit, as in the original:
+- A Live session (features/live.py) has no time limit, as in the original (the app ends a quiet one, features/LiveRest.cs):
   this feature leaves it alone. A task Live hands to the planner keeps the
   allowance as the brain's own per-task limit.
 

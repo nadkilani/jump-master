@@ -250,6 +250,7 @@ partial class Desktop {
         string line, kind;
         if(done){line=pillResult;kind="result";}
         else if(voice && ConnectionStep!=""){line=ConnectionStep;kind="connecting";}
+        else if(voice && liveRestTold){line=LiveRules.RestSoon;kind="notice";}   // features/LiveRest.cs
         else if(muted){line="";kind="muted";}
         else if(voice){line=reply?SaidReply.Text:liveHeard;kind=reply?"reply":"heard";if(String.IsNullOrWhiteSpace(line)){line="Say what you want done";kind="prompt";}}
         else if(pillStep!="" && Busy){line=pillStep;kind="step";}
