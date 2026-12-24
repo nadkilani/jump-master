@@ -110,6 +110,7 @@ Request fields today: `vendor model key task context instructions desktop mode a
 | 14 action pace | `features/ActionPace.cs` (Profile `ActionPace`) | `features/pace.py` (request field `pace`, flag `--pace-slow`) | `core/src/pace.rs`, `session.rs` `post_paced` |
 | 18 open apps, folders, links | `features/OpenApproval.cs` (request field `open_allowed`) | `features/review_open.py` (flag `--open`, binds `open_approved`) | `core/src/open.rs`, `session.rs` `open`, `windows/src/open.rs`, `win/open.rs`; `protocol` `WireCommand.open_approved` |
 | 8 clarifying questions | `features/Question.cs` (hands-free answers through `HandsFree.cs` `liveAnswer`) | `features/question.py` | |
+| read aloud | `Native.cs` (`ReadAloud`, `Silence`), `features/Aloud.cs` (a waiting step, a failed task, `Check_Aloud`); the words in `features/AloudRules.cs` (tested on Linux through `pc/check/websearch/`) | | |
 | 28 time limit per task | `features/TimeLimit.cs` | `features/time_limit.py`; `context.py` `client_seconds`, `worker_seconds` used by `worker.py` | |
 | 7 change a running task | `features/Correction.cs` (`CorrectTask`, from `Companion.cs` `SubmitBar`; hands-free through `liveAnswer`), rules in `features/TaskChangeRules.cs` | `features/correction.py` | brain `Session.expect_recheck`, `dispatch.py` `WireGate` (`RECHECK_REASON`: a step that may already have run is reviewed before it repeats) |
 | 2 resume after the app closed or was replaced | `features/ResumeTarget.cs` (run check, approval line), rules in `features/TaskChangeRules.cs` | | |
