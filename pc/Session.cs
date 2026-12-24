@@ -164,6 +164,7 @@ partial class Desktop {
         var yes=Ui.Primary("Allow once","Allow once",delegate{Decide(true);});
         buttons.Children.Add(stop);buttons.Children.Add(no);buttons.Children.Add(yes);
         foot.Children.Add(buttons);w.Content=page;
+        System.Windows.Automation.AutomationProperties.SetName(w,NameOf(mismatch,heading.Text,scope,destination,details,note.Text));   // as in Approval (App.cs)
         w.Loaded+=delegate{
             if(takesFocus)no.Focus();
             fit();w.UpdateLayout();   // the line has its room before the window has its place
