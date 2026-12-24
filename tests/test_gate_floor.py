@@ -295,6 +295,37 @@ def test_a_button_that_may_book_or_register_always_asks_and_a_link_opens():
         assert not SafetyGate.floor(cmd, targets=[el(1, role, text, 10, 20)]), (role, text)
 
 
+def test_sharing_from_the_dialog_that_names_the_person_asks():
+    """On a page or a ribbon "Share" opens that dialog; in it, the folder is shared and the mail goes out."""
+    cmd = parse_line("click 10 20")
+    inside = dict(dialog="Share: House papers. Person. They get an e-mail with a link to the folder.")
+    for text in ("Share", "Invite", "Share anyway", "Share folder", "Share with Anna", "Share (2)", "Invite people"):
+        assert SafetyGate.floor(cmd, targets=[dict(el(1, "button", text, 10, 20), **inside)]), text
+        assert not SafetyGate.floor(cmd, targets=[el(1, "button", text, 10, 20)]), text
+    for role, text in (("tab", "Share"), ("button", "Share…"), ("button", "Cancel"), ("button", "Shared with me")):
+        assert not SafetyGate.floor(cmd, targets=[dict(el(1, role, text, 10, 20), **inside)]), (role, text)
+
+
+def test_an_entry_picked_in_a_list_is_judged_by_its_name():
+    """`type #N` on a list picks the entry of that name, and many lists act at once."""
+    box = {"n": 3, "role": "combobox", "title": "Action", "x": 0, "y": 0, "w": 90, "h": 20}
+    table = {3: box}
+    for text in ("Delete", "Send now", "Approve", "Discard", "Make public", "Cancel booking", "Anyone with the link"):
+        cmd = parse_line(f'type #3 "{text}"', elements=table)
+        assert "picks" in SafetyGate.floor(cmd), text
+    mac = {3: dict(box, role="AXPopUpButton")}
+    assert "picks" in SafetyGate.floor(parse_line('type #3 "Delete the selected items permanently"', elements=mac))
+    # A search box or an address bar is often reported as a list as well.
+    for name in ("Search with Google or enter address", "Address and search bar", "Find a flight"):
+        for text in ("buy shoes", "post office near me", "paypal login", "how to delete old photos"):
+            assert not SafetyGate.floor(parse_line(f'type #3 "{text}"', elements={3: dict(box, title=name)})), text
+    for text in ("Everyday account", "Can view", "Taxi", "18:00"):
+        assert not SafetyGate.floor(parse_line(f'type #3 "{text}"', elements=table)), text
+    # The same words typed into a text field are only text.
+    field = {3: dict(box, role="field")}
+    assert not SafetyGate.floor(parse_line('type #3 "Delete"', elements=field))
+
+
 def test_a_price_on_a_button_or_menu_item_has_a_floor():
     cmd = parse_line("click 10 20")
     for role, text in (

@@ -1829,6 +1829,10 @@ BUTTON_WHOLE = re.compile(
     r"request (?:a |my )?(?:full |partial )?refund|make (?:an |my )?offer|redeem points",
     re.I,
 )
+# Whole names that open a dialog from a page or a ribbon, and act in the dialog.
+DIALOG_WHOLE = re.compile(
+    r"share(?: (?:anyway|now|with .+|(?:by|via) .+|\(\d+\)|(?:the |this )?(?:access|calendar|document|file|folder|link|page)))?|invite(?: .+)?", re.I
+)
 # What a page writes behind a name: a shortcut, an arrow, "now".
 _BEHIND = re.compile(r"(?:\s*(?:\((?:ctrl|alt|shift|cmd|win|enter|f\d)[^()]{0,16}\)|[>\u203a\u00bb\u2192]+)|\s+now)+[.\u2026!]*$", re.I)
 # A window on the taskbar or a file, not something to press on a page: "Book budget.xlsx - Excel".
@@ -1851,7 +1855,7 @@ def press_name(el: object) -> bool:
     if PRESS_NAMES.fullmatch(name) or PRESS_NAMES.fullmatch(bare):
         return True
     button = role == "button" or (role == "control" and not re.search(r"\b(?:link|tab)\b", full, re.I))
-    if button and BUTTON_WHOLE.fullmatch(bare):
+    if button and (BUTTON_WHOLE.fullmatch(bare) or (element_dialog(el) and DIALOG_WHOLE.fullmatch(bare))):
         return True
     return button and len(name.split()) <= 12 and not _TITLE.search(name) and bool(BUTTON_NAMES.search(name))
 
@@ -1925,6 +1929,22 @@ def tells_what(el: object, verb: str = "click") -> bool:
     if _HARMLESS.fullmatch(n):
         return verb != "drag"
     return role in _PLACES and verb in ("click", "el_press") and not any(_ACT.match(r) for r in readings(n))
+
+
+OPTION_WORDS = 12  # longer text is no entry of a list
+_LIST_ROLES = frozenset({"combobox", "popupbutton"})
+# A box that takes any words, and is often reported as a list too. What is typed there acts on nothing yet.
+_FREE_TEXT = re.compile(r"\b(?:search|find|look up|filter|address|url|web|suche\w*|recherche\w*|buscar|cerca|zoek\w*)\b", re.I)
+
+
+def picks_entry(cmd: Command, el: object) -> str:
+    """What `type #N` picks in a list, or "" when it types into a box for any words."""
+    if cmd.verb != "el_type" or not isinstance(el, dict) or element_role(el) not in _LIST_ROLES:
+        return ""
+    if el.get("placeholder") or any(_FREE_TEXT.search(n) for n in element_names(el)):
+        return ""
+    text = " ".join(cmd.args["text"].split())
+    return text if len(text.split()) <= OPTION_WORDS else ""
 
 
 def floor_word(text: str) -> bool:
@@ -2279,6 +2299,10 @@ class SafetyGate:
             return f"target is {under}"
         for el in SafetyGate._elements(cmd, targets):
             names = element_names(el)
+            if entry := picks_entry(cmd, el):
+                # Many lists act at once: judged like a menu item of that name.
+                if risky(entry) or confirms(entry) or floor_word(entry) or press_name({"role": "menuitem", "title": entry}):
+                    return f"picks {quote(entry[:80])} in {element_describe(el)}"
             if any(risky(n) or confirms(n) or floor_word(n) for n in names) or press_name(el):
                 return f"target is {element_describe(el)}"
             if priced_button(el):
