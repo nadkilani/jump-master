@@ -48,3 +48,10 @@ def test_a_job_on_a_chosen_file_goes_through_request_privacy():
     assert set(jobs) == {"FileDates.cs", "FileNames.cs", "FileTable.cs", "Slides.cs"}
     for name, text in jobs.items():
         assert re.search(r"=OwnProblem\(v,task\);", text), name   # before a file or a folder is opened, with the words that asked
+
+
+def test_a_dropped_file_goes_only_to_the_service_its_window_names():
+    drop = SOURCES["FileDrop.cs"].partition("void DropShow(")[2].partition("void DropGive(")[0]
+    assert 'Names[named]+" gets its first pages' in drop
+    check = re.search(r'if\(cfg\.Vendor!=named \|\| AddressFor\(named\)!=at\)Add\("Issue",[^;]*;\s*else DropGive\(file,words\);', drop)
+    assert check and drop.count("DropGive(") == 1

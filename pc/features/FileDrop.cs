@@ -64,7 +64,7 @@ partial class Desktop {
         if(problem!=null){Add("Issue",problem);if(Prefs.IsVisible)MessageBox.Show(win,problem,"Jump Master");return;}
         if(dropWindow!=null)dropWindow.Close();
         string file=files[0],name=Path.GetFileName(file),draft=Prompt.Text.Trim();
-        int index=Scope.SelectedIndex;
+        int index=Scope.SelectedIndex,named=cfg.Vendor;string at=AddressFor(named);
         var view=dropWindow=new Window{Title=name,Width=Theme.PracticeWidth,SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,
             WindowStartupLocation=win.IsVisible?WindowStartupLocation.CenterOwner:WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
         if(win.IsVisible)view.Owner=win;
@@ -73,11 +73,16 @@ partial class Desktop {
         view.Closed+=delegate{if(dropWindow==view)dropWindow=null;};
         var pane=new StackPanel{Margin=Theme.WindowPad};
         var title=Ui.Text(name,Theme.SayLarge,Token.Ink);title.TextTrimming=TextTrimming.CharacterEllipsis;title.TextWrapping=TextWrapping.NoWrap;title.ToolTip=name;pane.Children.Add(title);
-        pane.Children.Add(DeskGap(Ui.Note("What should it become? Once you choose, "+Names[cfg.Vendor]+" gets its first pages or its words."),Theme.NoteGap));
+        pane.Children.Add(DeskGap(Ui.Note("What should it become? Once you choose, "+Names[named]+" gets its first pages or its words."),Theme.NoteGap));
         var list=new StackPanel{Margin=Theme.Above};pane.Children.Add(list);
         foreach(var o in DropRules.Offers(name,DropWords(draft)?draft:"",index>=0 && !ScreenAt(index))){
             string words=o.Words;
-            var choose=Ui.Plain(o.Label,o.Label,delegate{view.Close();DropGive(file,words);});
+            var choose=Ui.Plain(o.Label,o.Label,delegate{
+                view.Close();
+                // The file goes to the service this window names, or nowhere.
+                if(cfg.Vendor!=named || AddressFor(named)!=at)Add("Issue","You chose another model service since. Drop the file again.");
+                else DropGive(file,words);
+            });
             choose.ToolTip="Same as typing: "+words;choose.Content=new TextBlock{Text=o.Label,TextWrapping=TextWrapping.Wrap};
             choose.HorizontalAlignment=HorizontalAlignment.Left;choose.FontSize=Theme.SizeField;choose.Padding=Theme.TryPad;
             list.Children.Add(choose);
@@ -126,6 +131,12 @@ partial class Desktop {
             var wish=asked==null || !asked.ContainsKey("file_dates")?null:(Dictionary<string,object>)asked["file_dates"];
             if(wish==null || (string)wish["file"]!=file || picked || dropWindow!=null || givenFile!=null || Prompt.Text!="my own words")throw new Exception("A click on an offer: "+lastError+" "+Prompt.Text);
             DatesClose();
+            // After another service was chosen the window names the wrong one: nothing goes out.
+            asked=null;DropShow(new[]{file});await Settle();
+            cfg.Vendor=2;string second=cfg.Keys[2];cfg.Keys[2]="sk-test";
+            try{FindAll<Button>(dropWindow).First(b=>b.IsVisible && ((b.ToolTip as string)??"").StartsWith("Same as")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));await Settle();}
+            finally{cfg.Vendor=1;cfg.Keys[2]=second;}
+            if(asked!=null || dropWindow!=null || !lastError.Contains("another model service"))throw new Exception("A dropped file went to a service its window did not name: "+lastError);
             // Words that no feature takes never become a task, and the own words are back.
             Prompt.Text="my own words";asked=null;
             DropGive(file,"tidy up this page");
