@@ -73,6 +73,13 @@ static class Program {
         // A custom server's address is written with its key, never one without the other.
         u=open();u.Addresses[custom]="https://gw.example.com/v1";u.Keys[custom]="made-up";
         Expect(u.ToSave().Contains(custom) && u.Addresses[custom]=="https://gw.example.com/v1","the address goes with its key");
+        // A key typed for one address is not kept when the saved address is put back. Another spelling is no other address.
+        Func<string,string> normal=a=>(a??"").Trim().TrimEnd('/');
+        var saved=new string[names.Length];saved[custom]="https://a.example.com/v1";
+        u=new UnsavedServices(custom,new string[names.Length],new string[names.Length],saved);
+        Expect(!u.Readdressed(custom,"https://a.example.com/v1/",normal),"a slash at the end is no other address");
+        Expect(u.Readdressed(custom,"https://b.example.com/v1",normal) && u.Addresses[custom]=="https://b.example.com/v1","another address");
+        Expect(u.Readdressed(custom,"https://a.example.com/v1",normal),"the saved address put back is another address than the one before");
         // An OpenAI key pasted over a Gemini key typed just before: both stay, each at its service.
         u=open();u.Keys[gemini]=second;u.Move(gemini,openAi,first);
         Expect(u.Keys[gemini]==second && u.Keys[openAi]==first,"a pasted key moves, the one before it stays");

@@ -73,7 +73,7 @@ partial class Desktop {
         if(closing || sessionLocked || sentence=="")return;
         string problem=UpdateCommandBusy() || UpdateCommandReviewing() || savingUpdate || mcpTaskId>0?UpdateWait.Busy:
             desks.Any(d=>d.Active || d.State==DeskWaiting)?"Searches are already running. Wait for them or stop them, then search again.":
-            PrivateTask(new RunPlan{Task=sentence,Scope="",App="",Identity="",Mode=2,Vendor=cfg.Vendor})??DeskReady();   // Request privacy holds here too
+            PrivateWords(cfg.Vendor,sentence)??DeskReady(sentence);   // Request privacy holds here too
         if(problem!=null){Add("Issue",WebSearchRules.Plain(problem));return;}   // the sentence stays in the box
         int v=cfg.Vendor, most=WebSearchRules.MostSearches, atOnce=Math.Max(1,Math.Min(Math.Min(DeskRules.MostAtOnce,most),cfg.DeskCount));
         int minutes=DeskRules.Minutes.Contains(cfg.DeskMinutes)?cfg.DeskMinutes:DeskRules.Minutes[1];
@@ -117,7 +117,7 @@ partial class Desktop {
             safe=WebSearchRules.Safe(run.Sentence,task,columns,lines);
             problem=d.Steps>0?"The plan was not made from your words alone, so none started. Read the plan, then start it.":
                 safe==null?"The plan holds a web address that you did not type, so none started. Read the plan, then start it.":
-                WebSearchAgreed(d.Use)?DeskReady():"Settings changed while the searches were planned, so none started. Read the plan, then start it.";
+                WebSearchAgreed(d.Use)?DeskReady(task,deskLines.Text,deskColumns.Text):"Settings changed while the searches were planned, so none started. Read the plan, then start it.";
         }
         if(problem!=null){DeskSay(WebSearchRules.Plain(problem));return;}
         var kept=safe.Take(WebSearchRules.MostSearches).ToArray();

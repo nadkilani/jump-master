@@ -117,6 +117,13 @@ class UnsavedServices {
     public string Problem(int v,string message,string[] names){
         return v==Chosen?message:message+" This is for "+names[v]+". Your tasks will use "+names[Chosen]+".";
     }
+    // The address typed for service v. True when it is another one: a key in the field was for the one before,
+    // also when the saved address is put back. normal: how two spellings of one address are made the same.
+    public bool Readdressed(int v,string address,Func<string,string> normal){
+        string was=normal(Addresses[v]);
+        Addresses[v]=address;
+        return normal(address)!=was;
+    }
     // A key typed or pasted at one service turned out to be another's: it moves there. When it
     // was typed letter by letter its beginning was held for the first service, which gets its
     // saved key back. A whole key that was typed there before stays.

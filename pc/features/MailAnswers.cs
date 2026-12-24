@@ -16,7 +16,7 @@ using System.Windows.Interop;
 partial class Desktop {
     // All a mail request may carry (FIELDS in mail_answers.py).
     static readonly string[] MailFieldNames={"vendor","model","key","task","context","instructions","desktop","mode","app","identity","approved",
-        "base_url","key_for","model_speed","time_limit","usage_budget","exclude_apps"};
+        "base_url","key_for","model_speed","time_limit","usage_budget","exclude_apps","exclude_sites"};
     bool mailRun;           // only while its own Run is under way
     string mailFrom="";     // the app and the service of that run, in words
     string mailBy="";
@@ -118,10 +118,10 @@ partial class Desktop {
             Scope.SelectedIndex=Scope.Items.Count-1;
             if(!TryMailAnswers("What needs an answer?") || TryMailAnswers("Open the newest mail") || Busy || mailWindow!=null)throw new Exception("Mail words in Outlook are not taken, or a task began");
             // What earlier tasks, notes and a second model put in a request does not go with the mail.
-            var fields=new Dictionary<string,object>{{"vendor","openai"},{"context","earlier"},{"instructions","mine"},{"decider","x"},{"app_notes","x"}};
+            var fields=new Dictionary<string,object>{{"vendor","openai"},{"context","earlier"},{"instructions","mine"},{"decider","x"},{"app_notes","x"},{"exclude_sites","bank.example"}};
             MailFields(fields);
             string sent=String.Join(" ",fields.OrderBy(f=>f.Key,StringComparer.Ordinal).Select(f=>f.Key+"="+f.Value));
-            if(sent!="context= instructions= mail_answers=True task=What needs an answer vendor=openai")throw new Exception("A mail request carries more than the mail: "+sent);
+            if(sent!="context= exclude_sites=bank.example instructions= mail_answers=True task=What needs an answer vendor=openai")throw new Exception("A mail request carries more than the mail: "+sent);
             mailFrom="Outlook";mailBy="OpenAI";
             await show("{\"who\":\"Jane\",\"text\":\"Jane: 3:04 PM, can you confirm the room? (cut)\"},{\"who\":\"\",\"text\":\"Please sign at https://sign.example.test today\"}",
                 ",\"partial\":true,\"dropped\":1,\"unclear\":false,\"aimed\":true");

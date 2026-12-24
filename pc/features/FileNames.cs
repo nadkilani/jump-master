@@ -23,6 +23,7 @@ partial class Desktop {
     bool nameBusy,nameListing,nameMoving,nameStopped;   // files are read or renamed; the folder is listed; files are renamed; Stop was pressed
     bool nameLimit;                                 // the usage limit ended the reading
     int nameVendor;                                 // the service the window names: only that one gets the files
+    string nameAddress;                             // and where that one is, for a server of the person's own
     string nameEnd;                                 // why the reading ended, "" when it is through
     TextBlock nameSaid;
     Button nameGo,nameStop,nameUndo;
@@ -36,6 +37,8 @@ partial class Desktop {
         int v=cfg.Vendor;
         if(v==0 || v==7){Add("Issue",(bills?"Reading receipts":"Naming files by what is in them")+" needs a model. Choose one in Settings, then ask again.");return true;}
         if(NeedsKey(v) && String.IsNullOrWhiteSpace(RunKey(v))){Restore();Edit();Secret.Focus();return true;}
+        string held=OwnProblem(v,"");
+        if(held!=null){Add("Issue",held);return true;}
         Prompt.Clear();
         var t=NamesOpen(ask,bills);
         return true;
@@ -73,7 +76,7 @@ partial class Desktop {
     // ---- the window
     void NamesShow(TidyAsk ask,TidyPlan plan){
         if(nameWindow!=null)nameWindow.Close();
-        namePlan=plan;nameRows.Clear();nameVendor=cfg.Vendor;
+        namePlan=plan;nameRows.Clear();nameVendor=cfg.Vendor;nameAddress=AddressFor(nameVendor);
         string title=(nameBills?"Receipts":"Name the files")+" in your "+ask.Place+" folder";
         var view=nameWindow=new Window{Title=title,Width=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Width),
             MinWidth=Theme.PracticeWidth,WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
@@ -141,7 +144,7 @@ partial class Desktop {
     }
     async Task NamesRead(){
         if(nameBusy || nameWindow==null)return;
-        string not=OwnProblem(nameVendor);
+        string not=OwnMoved(nameVendor,nameAddress)??OwnProblem(nameVendor,"");
         if(not!=null){nameSaid.Text=not;return;}
         var view=nameWindow;
         nameAsked=nameRows.Where(r=>r.Box.IsChecked==true).ToList();
