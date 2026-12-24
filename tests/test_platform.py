@@ -31,6 +31,7 @@ def test_pc_prompts_use_ctrl_shortcuts(platform):
         assert pc in p, pc
     # Other parts of the prompt are unchanged.
     assert "Never send, delete, buy, post or submit" in p
+    assert "When two fit" in p and "do not choose" in p  # a person asks "which Anna?", and so does it
     guide = system_prompt(platform=platform, guide=True)
     assert "their Mac" not in guide and "computer" in guide
 
