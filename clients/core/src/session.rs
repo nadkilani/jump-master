@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::backend::{AxAction, Backends, FrontFocus, Reveal};
+use crate::backend::{self, AxAction, Backends, FrontFocus, Reveal};
 use crate::geometry::{self, Placement};
 use crate::lines::{self, Line};
 use crate::media::{self, MediaKind};
@@ -1784,10 +1784,13 @@ impl<T: Transport> Client<T> {
                 || (matches!(action, AxAction::Press)
                     && matches!(current.role.as_str(), "field" | "combobox" | "document")))
         {
-            return Err(
-                "background_focus: focusing would steal the foreground in Background mode; use coordinates or Drive mode"
-                    .into(),
-            );
+            let chooses = current.role == "combobox" && self.cfg.platform.as_deref() == Some("windows");
+            return Err(if chooses {
+                backend::BACKGROUND_FOCUS_LIST
+            } else {
+                backend::BACKGROUND_FOCUS
+            }
+            .into());
         }
         let read_back = json!({ "role": current.role, "title": current.title, "label": current.label });
         if self.cfg.mode == Mode::DryRun {

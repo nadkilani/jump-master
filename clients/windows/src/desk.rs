@@ -47,6 +47,7 @@ use serde_json::{Value, json};
 use tungstenite::{Message, WebSocket};
 
 use crate::keys::{self, Vk};
+use crate::uia;
 
 /// The view every desk has, in page pixels (and frame pixels).
 pub const VIEW: [u32; 2] = [1280, 800];
@@ -61,6 +62,8 @@ const READ_WAIT: Duration = Duration::from_millis(200);
 const LOAD_WAIT: Duration = Duration::from_secs(12);
 // How long a page that may be about to ask for a person is waited for before it gets input.
 const PERSON_WAIT: Duration = Duration::from_millis(2500);
+// How long after a choice in a list box the page is asked whether the box still shows it.
+const CHOICE_HOLDS: Duration = Duration::from_millis(150);
 const MASK_PAD: f64 = 4.0;
 const WORLD_NAME: &str = "jump-master-desk";
 
@@ -539,6 +542,13 @@ function deepAt(x,y){
 function editor(el){
   while(el&&el.isContentEditable&&el.parentElement&&el.parentElement.isContentEditable)el=el.parentElement;
   return el;
+}
+// A list box's options a person could choose: [where it is, what it reads, is it chosen].
+function options(el){
+  return [].map.call(el.options,function(o,i){
+    var g=o.parentElement,off=o.disabled||(g.tagName==='OPTGROUP'&&g.disabled);
+    return off||el.ownerDocument.defaultView.getComputedStyle(o).display==='none'?null:[i,o.label,i===el.selectedIndex];
+  }).filter(Boolean);
 }
 "#
     };
@@ -1171,6 +1181,45 @@ struct DeskAx {
     text: Option<String>,
 }
 
+/// Chooses the option that reads as `want` in the list box at a place of the
+/// page, as a person's choice does: the page hears `input` and `change`.
+/// `options` are what the page helper of that name returned for it.
+fn choose(b: &mut Browser, at: (f64, f64), options: &Value, want: &str) -> Result<&'static str, String> {
+    let options = options.as_array().map_or(&[][..], Vec::as_slice);
+    let names: Vec<String> = options
+        .iter()
+        .map(|o| o[1].as_str().unwrap_or("").to_string())
+        .collect();
+    let option = &options[uia::pick_option(&names, want)?];
+    if option[2] == true {
+        return Ok("ax-value");
+    }
+    b.for_the_desk(Some(at), true)?;
+    let (x, y) = at;
+    let (i, name) = (&option[0], &option[1]);
+    let done = b.eval(&format!(
+        "(function(){{{PAGE_HELPERS} var el=deepAt({x},{y}),o=el&&el.tagName==='SELECT'&&el.options[{i}];\
+         if(!o||o.label!=={name})return false;\
+         el.focus();el.selectedIndex={i};window.jmChosen=[el,o.label];\
+         el.dispatchEvent(new Event('input',{{bubbles:true,composed:true}}));el.dispatchEvent(new Event('change',{{bubbles:true}}));\
+         return true;}})()"
+    ))?;
+    if done != Value::Bool(true) {
+        return Err("stale_target".into());
+    }
+    // A page may put its list back a moment later. One that went elsewhere, or
+    // made a new list, took the choice.
+    std::thread::sleep(CHOICE_HOLDS);
+    let kept = b.eval(
+        "(function(){var c=window.jmChosen,o=c&&c[0].isConnected&&c[0].options[c[0].selectedIndex];window.jmChosen=null;\
+         return !c||!c[0].isConnected||!!o&&o.label===c[1];})()",
+    );
+    if kept == Ok(Value::Bool(false)) {
+        return Err(uia::OPTION_NOT_KEPT.into());
+    }
+    Ok("ax-value")
+}
+
 impl Accessibility for DeskAx {
     fn tree(&mut self, target: TargetBinding, region: [f64; 4], frame: [u32; 2]) -> Result<Vec<AxNode>, String> {
         self.text = None;
@@ -1207,7 +1256,8 @@ impl Accessibility for DeskAx {
                 Ok("ax-focus")
             }
             AxAction::Insert(text) => {
-                // As on Windows: the text goes after what the field holds. In
+                // As on Windows: the text takes the place of what a one-line
+                // box holds, and goes after what a longer one does. In
                 // formatted text the point falls on a paragraph or a bold word:
                 // the text goes to the end of the whole editor, not of that part.
                 b.for_the_desk(Some((x, y)), true)?;
@@ -1215,19 +1265,23 @@ impl Accessibility for DeskAx {
                     "(function(){{{PAGE_HELPERS} var el=editor(deepAt({x},{y}));if(!el)return 'gone';\
                      var kind=el.tagName==='INPUT'?(el.type||'text').toLowerCase():'';\
                      if(kind==='password')return 'secure';\
+                     if(el.tagName==='SELECT'&&!el.multiple&&!el.matches(':disabled'))return options(el);\
                      var typed=el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&!/^(button|submit|reset|image|file|checkbox|radio|range|color|hidden)$/.test(kind));\
                      var edits=el.isContentEditable||(typed&&!el.readOnly&&!el.matches(':disabled'));\
                      if(!edits)return 'no';el.focus();\
-                     try{{if(el.setSelectionRange){{var n=el.value.length;el.setSelectionRange(n,n);}}else{{var s=el.ownerDocument.getSelection();s.selectAllChildren(el);s.collapseToEnd();}}}}catch(e){{}}\
+                     try{{if(kind)el.select();else if(el.setSelectionRange){{var n=el.value.length;el.setSelectionRange(n,n);}}else{{var s=el.ownerDocument.getSelection();s.selectAllChildren(el);s.collapseToEnd();}}}}catch(e){{}}\
                      return 'ok';}})()"
                 ))?;
+                if ready.is_array() {
+                    return choose(&mut b, (x, y), &ready, text);
+                }
                 match ready.as_str() {
                     Some("ok") => {}
                     Some("secure") => {
                         return Err("bad_command: secure text fields are never read or typed by element".into());
                     }
                     Some("gone") => return Err("stale_target".into()),
-                    _ => return Err("bad_command: element takes no text".into()),
+                    _ => return Err(uia::TAKES_NO_TEXT.into()),
                 }
                 b.input("Input.insertText", json!({ "text": text }))?;
                 Ok("ax-insert")

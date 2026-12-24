@@ -53,9 +53,13 @@ impl Brain {
 }
 
 fn session(mode: Mode, private: bool) -> (Client<MemTransport>, Brain, FakeHandles) {
+    session_of("freefall-test/0.1", mode, private)
+}
+
+fn session_of(client: &str, mode: Mode, private: bool) -> (Client<MemTransport>, Brain, FakeHandles) {
     let (client_end, brain_end) = mem_pair();
     let (backends, handles) = fakes::backends(private.then_some(APP));
-    let mut cfg = ClientConfig::new("freefall-test/0.1");
+    let mut cfg = ClientConfig::new(client);
     cfg.mode = mode;
     if private {
         cfg.scope = CaptureScope::Private {
@@ -392,6 +396,35 @@ fn background_refuses_focus_stealing_element_lines_and_says_why() {
     let acted = h.acted.borrow();
     assert_eq!(acted.len(), 2, "the refused lines never reached the backend: {acted:?}");
     assert!(acted.iter().all(|(_, a)| *a != AxAction::Focus));
+}
+
+#[test]
+fn a_press_on_a_list_box_in_background_says_how_to_choose_where_that_works() {
+    for (client, says) in [("freefall-windows/0.1", true), ("freefall-linux/0.1", false)] {
+        let (mut c, mut brain, h) = session_of(client, Mode::Background, true);
+        h.tree.borrow_mut().push(AxNode {
+            role: "combobox".into(),
+            title: Some("Bank".into()),
+            enabled: true,
+            owner: Some(APP),
+            rect: [300, 400, 200, 30],
+            ..Default::default()
+        });
+        assert!(c.capture_once().unwrap());
+        for t in ["media", "media.frame.meta", "ax.elements"] {
+            brain.expect(t);
+        }
+        let press = json!([{"cmd_id": "c1", "line": "press #1", "frame_seq": 1, "mode": "background", "element": {"table": "t1", "n": 1}}]);
+        let r = command(&mut brain, &mut c, press);
+        let why = r[0]["error"].as_str().expect("a refusal carries its reason");
+        assert!(why.starts_with("background_focus: "), "{why}");
+        assert_eq!(
+            why.contains("write type #N \"the option's text\""),
+            says,
+            "{client}: {why}"
+        );
+        assert!(h.acted.borrow().is_empty());
+    }
 }
 
 /// Element lines when two controls share a role, names and frame: the row

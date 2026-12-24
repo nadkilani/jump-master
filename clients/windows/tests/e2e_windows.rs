@@ -1659,8 +1659,15 @@ struct OwnWindow {
     read_only: windows::Win32::Foundation::HWND,
     /// EDIT, writable, hidden until a test shows it.
     extra: windows::Win32::Foundation::HWND,
+    /// EDIT, multi-line, hidden until a test shows it.
+    notes: windows::Win32::Foundation::HWND,
+    /// COMBOBOX, a list to choose from ("Abbey", "Castle Street"), hidden until a test shows it.
+    list: windows::Win32::Foundation::HWND,
     ui: Option<std::thread::JoinHandle<()>>,
 }
+
+/// How often a combo box told an `own_window` that another option was chosen.
+static CHOICES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 impl Drop for OwnWindow {
     fn drop(&mut self) {
@@ -1681,15 +1688,20 @@ fn own_window() -> OwnWindow {
     use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, HBRUSH};
     use windows::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, ES_AUTOHSCROLL, ES_MULTILINE, ES_PASSWORD,
-        ES_READONLY, GetMessageW, MSG, PostQuitMessage, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow,
-        TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_DESTROY, WNDCLASSW, WS_BORDER, WS_CHILD,
-        WS_EX_NOACTIVATE, WS_POPUP, WS_VISIBLE,
+        CB_ADDSTRING, CBN_SELCHANGE, CBS_DROPDOWNLIST, CreateWindowExW, DefWindowProcW, DestroyWindow,
+        DispatchMessageW, ES_AUTOHSCROLL, ES_MULTILINE, ES_PASSWORD, ES_READONLY, GetMessageW, MSG, PostQuitMessage,
+        RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SendMessageW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
+        WINDOW_STYLE, WM_CLOSE, WM_COMMAND, WM_DESTROY, WNDCLASSW, WS_BORDER, WS_CHILD, WS_EX_NOACTIVATE, WS_POPUP,
+        WS_VISIBLE,
     };
     use windows::core::{PCWSTR, w};
 
     extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         match msg {
+            WM_COMMAND if lparam.0 != 0 && (wparam.0 >> 16) as u32 == CBN_SELCHANGE => {
+                CHOICES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                LRESULT(0)
+            }
             WM_CLOSE => {
                 // SAFETY: closes our own test window.
                 unsafe {
@@ -1730,7 +1742,7 @@ fn own_window() -> OwnWindow {
                 160,
                 160,
                 420,
-                240,
+                300,
                 None,
                 None,
                 Some(inst.into()),
@@ -1769,8 +1781,15 @@ fn own_window() -> OwnWindow {
             );
             let extra = child(w!("EDIT"), w!(""), WS_BORDER.0 | ES_AUTOHSCROLL as u32, 132);
             let _ = ShowWindow(extra, SW_HIDE);
+            let list = child(w!("COMBOBOX"), w!(""), CBS_DROPDOWNLIST as u32, 172);
+            for option in [w!("Abbey"), w!("Castle Street")] {
+                SendMessageW(list, CB_ADDSTRING, None, Some(LPARAM(option.as_ptr() as isize)));
+            }
+            let _ = ShowWindow(list, SW_HIDE);
+            let notes = child(w!("EDIT"), w!("a longer text"), WS_BORDER.0 | ES_MULTILINE as u32, 212);
+            let _ = ShowWindow(notes, SW_HIDE);
             let _ = ShowWindow(main, SW_SHOWNOACTIVATE);
-            tx.send([main, rich, password, read_only, extra].map(|h| h.0 as isize))
+            tx.send([main, rich, password, read_only, extra, notes, list].map(|h| h.0 as isize))
                 .unwrap();
             let mut msg = MSG::default();
             while freefall_windows::hooks::pumped(GetMessageW(&mut msg, None, 0, 0).0)
@@ -1782,13 +1801,15 @@ fn own_window() -> OwnWindow {
         }
     });
     let h = rx.recv_timeout(Duration::from_secs(5)).expect("the test window");
-    let [main, rich, password, read_only, extra] = h.map(|h| HWND(h as *mut _));
+    let [main, rich, password, read_only, extra, notes, list] = h.map(|h| HWND(h as *mut _));
     OwnWindow {
         main,
         rich,
         password,
         read_only,
         extra,
+        notes,
+        list,
         ui: Some(ui),
     }
 }
@@ -1828,7 +1849,8 @@ fn foreground() -> isize {
 
 /// Background `type #N` into a classic edit control sends its characters to
 /// the control's own window, which leaves the foreground where it was;
-/// ValuePattern.SetValue would bring the app to the front.
+/// ValuePattern.SetValue would bring the app to the front. The text takes the
+/// place of what a one-line box holds and goes after what a longer one does.
 #[test]
 fn background_type_into_an_edit_element_leaves_the_foreground_alone() {
     if !enabled() {
@@ -1847,6 +1869,7 @@ fn background_type_into_an_edit_element_leaves_the_foreground_alone() {
         // SAFETY: our own controls.
         unsafe {
             let _ = ShowWindow(w.extra, SW_SHOWNOACTIVATE);
+            let _ = ShowWindow(w.notes, SW_SHOWNOACTIVATE);
             SetWindowTextW(w.extra, w!("edit me")).unwrap();
         }
     }
@@ -1856,22 +1879,78 @@ fn background_type_into_an_edit_element_leaves_the_foreground_alone() {
     let frame = [bounds[2].round() as u32, bounds[3].round() as u32];
     let tree = b.ax.tree(target, bounds, frame).unwrap();
     let (table, _) = privacy::element_table(&tree, target, frame);
-    let field = table
-        .iter()
-        .find(|e| e.value.as_deref() == Some("edit me"))
-        .unwrap_or_else(|| panic!("no Edit field in {table:?}"));
-    let via =
-        b.ax.act(
-            target,
-            field,
-            &freefall_client_core::backend::AxAction::Insert(" now".into()),
-        )
-        .unwrap();
-    assert_eq!(via, "ax-insert", "messages to the control, not SetValue");
-    assert_eq!(text_becomes(w.extra, "edit me now"), "edit me now");
+    for (holds, control, text, want) in [
+        ("edit me", w.extra, "now", "now"),
+        ("a longer text", w.notes, " now", "a longer text now"),
+    ] {
+        let field = table
+            .iter()
+            .find(|e| e.value.as_deref() == Some(holds))
+            .unwrap_or_else(|| panic!("no field with {holds:?} in {table:?}"));
+        let via =
+            b.ax.act(
+                target,
+                field,
+                &freefall_client_core::backend::AxAction::Insert(text.into()),
+            )
+            .unwrap();
+        assert_eq!(via, "ax-insert", "messages to the control, not SetValue");
+        assert_eq!(text_becomes(control, want), want);
+    }
+    let read_only = table.iter().find(|e| e.value.as_deref() == Some("fixed")).unwrap();
+    let insert = freefall_client_core::backend::AxAction::Insert("x".into());
+    let refused = b.ax.act(target, read_only, &insert).unwrap_err();
+    assert!(refused.starts_with("takes_no_text: "), "{refused}");
     assert_eq!(foreground(), before, "typing by element did not take the foreground");
     assert_eq!(text_of(w.read_only), "fixed");
     let _ = (w.password, w.rich);
+}
+
+/// Background `type #N` on a list box chooses the option that reads so, tells
+/// the app as a person's choice does, and leaves the list closed and the
+/// foreground alone. An option that is not there is refused with those that are.
+#[test]
+fn background_type_on_a_list_box_chooses_an_option() {
+    use freefall_client_core::backend::AxAction;
+    use std::sync::atomic::Ordering::SeqCst;
+    use windows::Win32::UI::WindowsAndMessaging::{CB_GETDROPPEDSTATE, SW_SHOWNOACTIVATE, SendMessageW, ShowWindow};
+    if !enabled() {
+        return;
+    }
+    win::init().unwrap();
+    let w = own_window();
+    let before = foreground();
+    // SAFETY: our own control.
+    unsafe {
+        let _ = ShowWindow(w.list, SW_SHOWNOACTIVATE);
+    }
+    let target = this_process();
+    let mut b = win::backends(Some(target), true).unwrap();
+    let bounds = b.capture.display_bounds(1).unwrap();
+    let frame = [bounds[2].round() as u32, bounds[3].round() as u32];
+    let tree = b.ax.tree(target, bounds, frame).unwrap();
+    let (table, _) = privacy::element_table(&tree, target, frame);
+    let list = table
+        .iter()
+        .find(|e| e.role == "combobox")
+        .unwrap_or_else(|| panic!("no list box in {table:?}"));
+    let mut choose = |text: &str| {
+        let done = b.ax.act(target, list, &AxAction::Insert(text.into()));
+        assert_eq!(foreground(), before, "{text:?} did not take the foreground");
+        done
+    };
+    let told = CHOICES.load(SeqCst);
+    assert_eq!(choose("castle street"), Ok("ax-value"));
+    assert_eq!(text_becomes(w.list, "Castle Street"), "Castle Street");
+    assert_eq!(CHOICES.load(SeqCst), told + 1, "the app was told once");
+    assert_eq!(
+        choose("Castle"),
+        Err(r#"no_option: the list has "Castle Street", "Abbey""#.into())
+    );
+    assert_eq!(text_of(w.list), "Castle Street");
+    // SAFETY: a plain read of our own control.
+    let dropped = unsafe { SendMessageW(w.list, CB_GETDROPPEDSTATE, None, None) };
+    assert_eq!(dropped.0, 0, "the list is closed");
 }
 
 /// Raw Background `type` while the app reports no focus: the characters go
