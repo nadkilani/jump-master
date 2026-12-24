@@ -29,6 +29,11 @@ sealed class TidyPlan {
     public List<string> Made=new List<string>();   // folders this made
 }
 static class TidyRules {
+    // Only words about files: "undo the sort" can mean a column, and "undo" the last thing in the app that is open.
+    static readonly Regex UndoFiles=new Regex(@"\A(?:please )?(?:undo (?:the |my )?(?:last )?(?:file (?:moves?|names?|sort(?:ing)?|renam(?:e|ing))|(?:sorting|renaming|moving|sort|move|rename) (?:of )?(?:the |my )?(?:files|downloads))|(?:put|move) (?:all )?(?:the |my )?(?:files|downloads) back(?: (?:where they were|as they were))?|give (?:the |my )?files their old names back|unsort (?:the |my )?(?:files|downloads|desktop|documents|pictures))(?: please)?\z",Plain);
+    public static bool Back(string text){
+        return UndoFiles.IsMatch(String.Join(" ",(text??"").Split((char[])null,StringSplitOptions.RemoveEmptyEntries)).TrimEnd('.','!'));
+    }
     public const int Most=2000;
     const RegexOptions Plain=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     static readonly Regex Words=new Regex(@"\A(?:please |can you |could you )?(?:sort|organi[sz]e|tidy(?: up)?|clean up|group)"+

@@ -81,7 +81,7 @@ partial class Desktop {
         // No screen capture holds the file names either, as with Due this week.
         view.SourceInitialized+=delegate{SetWindowDisplayAffinity(new WindowInteropHelper(view).Handle,0x11);};
         view.Closing+=(s,e)=>{if(nameMoving && !closing)e.Cancel=true;};
-        view.Closed+=delegate{NamesStop();if(nameWindow==view){nameWindow=null;namePlan=null;}};
+        view.Closed+=delegate{NamesStop();if(nameWindow==view){nameWindow=null;namePlan=null;}FilesUndoKeep(plan);};
         var pane=new DockPanel{Margin=Theme.WindowPad};
         var head=new StackPanel();DeskDock(pane,head,Theme.Below);
         head.Children.Add(Ui.Text(title,Theme.SayLarge,Token.Ink));
@@ -244,7 +244,7 @@ partial class Desktop {
         }
         NamesCount();
         nameSaid.Text=NameRules.Done(plan,Math.Abs(plan.Files.Count(f=>f.Moved!=null)-before),undo)+
-            (problem==null?"":" It stopped early: "+problem)+(undo || plan.Files.All(f=>f.Moved==null)?"":" Undo works until you close this window or quit Jump Master.");
+            (problem==null?"":" It stopped early: "+problem)+(undo || plan.Files.All(f=>f.Moved==null)?"":" Undo works until you quit Jump Master.");
     }
 
     // ---- self-test: a folder of its own, and the worker's words as they come
