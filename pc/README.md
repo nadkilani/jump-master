@@ -193,13 +193,13 @@ Type `sort my Downloads into folders`, `clean up my desktop` or `sort my photos 
 
 ## Name files by what is in them
 
-Type `rename the scans in my Downloads by what they are` or `give my screenshots better names` on the home screen. A window lists the PDFs and pictures in that folder, with the ones whose name says nothing first and already chosen, such as scan_0001.pdf. Press **Read**, check the new names, such as `2026-03-14 PG&E Electricity bill.pdf`, then press **Rename**. **Undo** gives the old names back until you close that window or quit Jump Master.
+Type `rename the scans in my Downloads by what they are` or `give my screenshots better names` on the home screen. A window lists the PDFs, pictures and Word files in that folder, with the ones whose name says nothing first and already chosen, such as scan_0001.pdf or Document (3).docx. Press **Read**, check the new names, such as `2026-03-14 PG&E Electricity bill.pdf`, then press **Rename**. **Undo** gives the old names back until you close that window or quit Jump Master.
 
-- It needs a model. The first page of each PDF you choose, or the picture itself, goes to the model service named in the window, with everything it shows: amounts, addresses and numbers too. File names are not sent. Choose a model on your PC to keep the files here.
+- It needs a model. The first page of each PDF you choose, or the picture itself, goes to the model service named in the window, with everything it shows: amounts, addresses and numbers too. Of a Word file it is the first words, about a page; passwords and keys that are recognised are taken out of them. File names are not sent. Choose a model on your PC to keep the files here.
 - Each file is one model request, at most 40 files at a time. They count toward your usage limit.
 - The model can be wrong, so check the names. It is asked to leave out account, card and tax numbers, and Jump Master takes long numbers out of the name.
 - Nothing is renamed before you press **Rename**, no file is replaced, and the contents and the ending of a file never change.
-- Word files, files that are only in the cloud, files over 100 MB and a photo with its edits saved beside it are left out.
+- Older Word files (.doc), files that are only in the cloud, files over 100 MB and a photo with its edits saved beside it are left out.
 
 ## Check what is on the screen against a file
 
@@ -222,10 +222,10 @@ Show a flight, a hotel booking, an email or a syllabus in its app, choose that a
 
 ## Put receipts in a spreadsheet
 
-Type `make a spreadsheet from the receipts in my Downloads`, `make an expense report from my receipts` or `add up the invoices on my desktop`. A window lists the PDFs and pictures in that folder and chooses the ones whose name says receipt, invoice or bill; tick others yourself. Press **Read**, compare each amount with its receipt, clear the ones you don't want, then press **Make a spreadsheet**. It opens in your spreadsheet app and is saved in Documents, in the Jump Master folder.
+Type `make a spreadsheet from the receipts in my Downloads`, `make an expense report from my receipts` or `add up the invoices on my desktop`. A window lists the PDFs, pictures and Word files in that folder and chooses the ones whose name says receipt, invoice or bill; tick others yourself. Press **Read**, compare each amount with its receipt, clear the ones you don't want, then press **Make a spreadsheet**. It opens in your spreadsheet app and is saved in Documents, in the Jump Master folder.
 
 - It has a row for each receipt, with the day, who was paid, what for, the amount, the currency and the file. Below them is a total for each currency, as a formula, so it stays right when you correct an amount. Currencies are never converted.
-- What is sent and what it costs are the same as for naming files. No file is changed. Word files, files that are only in the cloud and files over 100 MB are left out. At most 40 files fit at a time, the likely ones first.
+- What is sent and what it costs are the same as for naming files. No file is changed. Of a Word file about the first four pages go along. Older Word files (.doc), files that are only in the cloud and files over 100 MB are left out. At most 40 files fit at a time, the likely ones first.
 - The model can misread an amount. One it cannot read is left empty, and the window says how many are not in the total. It also says when two receipts have the same day and amount.
 - Only the first page of a PDF is read. A total on a later page is missed, so check long invoices.
 

@@ -281,10 +281,10 @@ static class Program {
         Directory.CreateDirectory(root);
         try{
             Func<string,string> at=n=>Path.Combine(root,n);
-            foreach(var n in new[]{"scan1.pdf","scan2.pdf","scan3.pdf","Lease.pdf","IMG_1.heic","IMG_1.aae","pic.png","notes.txt","Bill.pdf"})File.WriteAllText(at(n),"me: "+n);
+            foreach(var n in new[]{"scan1.pdf","scan2.pdf","scan3.pdf","Lease.pdf","IMG_1.heic","IMG_1.aae","pic.png","notes.txt","Bill.pdf","Document (3).docx","old.doc"})File.WriteAllText(at(n),"me: "+n);
             File.WriteAllText(at("empty.pdf"),"");
             var plan=NameRules.Find(NameRules.Match("rename the files in my downloads"),root);
-            Expect(String.Join(",",plan.Files.Select(f=>f.Name).OrderBy(n=>n,StringComparer.Ordinal))=="Bill.pdf,Lease.pdf,pic.png,scan1.pdf,scan2.pdf,scan3.pdf" && plan.Left==2,"the files to read: "+String.Join(",",plan.Files.Select(f=>f.Name))+" and "+plan.Left);
+            Expect(String.Join(",",plan.Files.Select(f=>f.Name).OrderBy(n=>n,StringComparer.Ordinal))=="Bill.pdf,Document (3).docx,Lease.pdf,pic.png,scan1.pdf,scan2.pdf,scan3.pdf" && plan.Left==2,"the files to read: "+String.Join(",",plan.Files.Select(f=>f.Name))+" and "+plan.Left);
             Expect(NameRules.Find(new TidyAsk{Kind="PDFs",Place="Downloads"},root).Files.Count==5,"only the PDFs");
             var want=new Dictionary<TidyFile,string>();
             foreach(var f in plan.Files.Where(f=>f.Name.StartsWith("scan")))want[f]="Bill.pdf";
@@ -292,7 +292,7 @@ static class Program {
             File.AppendAllText(at("scan3.pdf"),"more");
             TidyRules.Move(plan,new[]{""});
             string all=String.Join(",",Directory.GetFiles(root).Select(Path.GetFileName).OrderBy(n=>n,StringComparer.Ordinal));
-            Expect(plan.Files.Count(f=>f.Moved!=null)==2 && all.EndsWith("Bill.pdf,IMG_1.aae,IMG_1.heic,Lease.pdf,empty.pdf,notes.txt,pic.png,scan3.pdf") && File.ReadAllText(at("Bill.pdf"))=="me: Bill.pdf","after renaming: "+all);
+            Expect(plan.Files.Count(f=>f.Moved!=null)==2 && all.EndsWith("Bill.pdf,Document (3).docx,IMG_1.aae,IMG_1.heic,Lease.pdf,empty.pdf,notes.txt,old.doc,pic.png,scan3.pdf") && File.ReadAllText(at("Bill.pdf"))=="me: Bill.pdf","after renaming: "+all);
             Expect(NameRules.Done(plan,2,false)=="Renamed 2 files. scan3.pdf has changed since.",NameRules.Done(plan,2,false));
             TidyRules.Undo(plan);
             Expect(File.ReadAllText(at("scan1.pdf"))=="me: scan1.pdf" && File.ReadAllText(at("scan2.pdf"))=="me: scan2.pdf" && NameRules.Done(plan,2,true)=="2 files have their old names again.","undo of the names: "+NameRules.Done(plan,2,true));
@@ -318,8 +318,8 @@ static class Program {
         }
         foreach(var s in new[]{"put these receipts in a spreadsheet","make a spreadsheet of the receipts on this page","add up the receipts","send my receipts to Ana","make a spreadsheet from my receipts and email it","find my receipts","make a spreadsheet","create a spreadsheet for my bills","make a Google sheet from my receipts",""})
             Expect(ReceiptRules.Match(s)==null,"taken as receipts: \""+s+"\"");
-        foreach(var s in new[]{"receipt.pdf","Uber eReceipt 12.pdf","invoice_8391.pdf","INVOICE-1.PDF","Hotel folio.pdf","电子发票.pdf","Hotelrechnung.pdf","Quittungen.pdf","facturas.pdf","PG&E bill.pdf","receipt from Bill.jpg"})Expect(ReceiptRules.Likely(s),s+" is not chosen");
-        foreach(var s in new[]{"IMG_0001.jpg","Billboard.png","scan1.pdf","passport.pdf","billing plan.pdf","Bill and me at the beach.jpg"})Expect(!ReceiptRules.Likely(s),s+" is chosen");
+        foreach(var s in new[]{"receipt.pdf","Uber eReceipt 12.pdf","invoice_8391.pdf","INVOICE-1.PDF","Hotel folio.pdf","电子发票.pdf","Hotelrechnung.pdf","Quittungen.pdf","facturas.pdf","PG&E bill.pdf","receipt from Bill.jpg","Invoice 12.docx"})Expect(ReceiptRules.Likely(s),s+" is not chosen");
+        foreach(var s in new[]{"IMG_0001.jpg","Billboard.png","scan1.pdf","passport.pdf","billing plan.pdf","Bill and me at the beach.jpg","Letter to Bill.docx"})Expect(!ReceiptRules.Likely(s),s+" is chosen");
 
         var now=new DateTime(2026,12,23);
         Func<string,ReceiptRules.Row> read=line=>{var p=line.Split('|');return ReceiptRules.Read(p[0],p[1],p[2],p[3],p[4],"a.pdf",now);};
