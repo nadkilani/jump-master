@@ -98,7 +98,7 @@ pub const SETTLE_GAP: Duration = Duration::from_millis(90);
 const FOCUS_ID_LIMIT: usize = 200;
 /// The pointer is compared this coarsely, to keep traffic low (as on macOS).
 const POINTER_STEP: f64 = 50.0;
-const KEEP_TABLES: usize = 8;
+const KEEP_TABLES: usize = 32;
 /// Steps an `ax.query` `reveal` takes at most: each one scroll or one look
 /// at where the element is now.
 pub const REVEAL_TRIES: u32 = 8;
@@ -126,6 +126,9 @@ struct QueryRead {
 /// element table with each) go out at the fastest rate for this long: an
 /// app that just opened fills in its window over the next moments.
 pub const FRONT_SETTLE: Duration = Duration::from_secs(2);
+/// After an action, frames go out at the fastest rate for this long: a page
+/// often answers just after the first frame, and the brain waits 1.5 s for it.
+pub const ACT_SETTLE: Duration = Duration::from_secs(2);
 /// Past [`FRONT_SETTLE`], frames stay at the fastest rate up to this long
 /// after the window in front changed while its part of the table is still
 /// filling in: it gave no element, or differs from the read before. A
@@ -308,6 +311,8 @@ pub struct Client<T: Transport> {
     /// ([`Client::watch_front`]), and when it last changed.
     front_seen: Option<Option<u64>>,
     front_moved: Option<Instant>,
+    /// When the last action was posted, or was about to be.
+    acted: Option<Instant>,
     /// The last whole-desktop read: the window in front gave no element, or
     /// the table differs from the one before ([`FRONT_FILL`]).
     front_filling: bool,
@@ -378,6 +383,7 @@ impl<T: Transport> Client<T> {
             brain_closed: false,
             front_seen: None,
             front_moved: None,
+            acted: None,
             front_filling: false,
         }
     }
@@ -570,6 +576,7 @@ impl<T: Transport> Client<T> {
         while self.frames.len() > KEEP_REVIEWED {
             self.frames.pop_front();
         }
+        self.last_frame_bytes = frame.jpeg.len() as u64;
         if self.desktop_elements() && !self.send_desktop_table(seq, plan.region, size)? {
             return Ok(true);
         }
@@ -578,7 +585,6 @@ impl<T: Transport> Client<T> {
                 return Ok(true);
             }
             let mapping = Mapping { region: plan.region, frame: size };
-            self.last_frame_bytes = frame.jpeg.len() as u64;
             let serial = self.table_serial;
             match self.stable.as_mut().filter(|view| view.mapping == mapping && view.table == serial) {
                 Some(view) => {
@@ -856,6 +862,10 @@ impl<T: Transport> Client<T> {
             let since = at.elapsed();
             since < FRONT_SETTLE || (self.front_filling && since < FRONT_FILL)
         }) {
+            *idle = 0;
+            return self.fastest_refresh();
+        }
+        if self.acted.is_some_and(|at| at.elapsed() < ACT_SETTLE) {
             *idle = 0;
             return self.fastest_refresh();
         }
@@ -1537,7 +1547,9 @@ impl<T: Transport> Client<T> {
             self.recheck(seq)?;
         }
         self.before_post()?;
-        match self.post_paced(&line, &events, target) {
+        let posted = self.post_paced(&line, &events, target);
+        self.expect_answer(); // slow typing may have taken longer than that
+        match posted {
             Ok(via) => Ok(json!({ "via": via })),
             Err(e) => {
                 // Part of the events may have gone out: let go of anything
@@ -1692,6 +1704,7 @@ impl<T: Transport> Client<T> {
             return Err("stale_target".into());
         }
         let via = self.b.input.open(&target, self.cfg.mode == Mode::Drive)?;
+        self.expect_answer();
         Ok(json!({ "via": via, "open": target.kind() }))
     }
 
@@ -1702,8 +1715,14 @@ impl<T: Transport> Client<T> {
         if self.hold.is_some() || self.input_reaches_site()? {
             return Err("stale_target".into());
         }
-        self.refresh_due = true;
+        self.expect_answer();
         Ok(())
+    }
+
+    /// Something was done, or is about to be: look now, and often for [`ACT_SETTLE`].
+    fn expect_answer(&mut self) {
+        self.refresh_due = true;
+        self.acted = Some(Instant::now());
     }
 
     fn run_element(&mut self, c: &WireCommand, line: &Line) -> Result<Value, String> {
@@ -1802,7 +1821,9 @@ impl<T: Transport> Client<T> {
             return Ok(json!({ "via": "dry-run", "planned": [format!("ax {verb} #{n}")], "element": read_back }));
         }
         self.before_post()?;
-        let via = self.b.ax.act(target, &current, &action)?;
+        let done = self.b.ax.act(target, &current, &action);
+        self.expect_answer();
+        let via = done?;
         Ok(json!({ "via": via, "element": read_back }))
     }
 
@@ -2242,6 +2263,12 @@ mod tests {
         client.last_frame_bytes = 1_000;
         client.stable = Some(StableView { first: 1, mapping: m, table: 1, jpeg: vec![1; 1_000], still: true });
         let mut idle = 4;
+        assert_eq!(client.refresh_interval(&mut idle), Duration::from_millis(1500));
+        // An action ends that: the page may answer after the first frame.
+        client.before_post().unwrap();
+        assert_eq!((client.refresh_interval(&mut idle), idle), (MIN_REFRESH, 0));
+        client.acted = Some(Instant::now() - ACT_SETTLE);
+        idle = 4;
         assert_eq!(client.refresh_interval(&mut idle), Duration::from_millis(1500));
     }
 
