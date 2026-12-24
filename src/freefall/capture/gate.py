@@ -44,6 +44,21 @@ def diff_score(a: Image.Image | None, b: Image.Image) -> float:
     return float(ImageStat.Stat(ImageChops.difference(a, b)).mean[0])
 
 
+def picture_change(a: bytes, b: bytes) -> tuple[tuple[int, int, int, int] | None, float] | None:
+    """What differs between two encoded pictures of one size: the box around it
+    (None: nothing the eye would see) and the share of 16-pixel tiles it
+    touches, which two specks far apart do not inflate. None: not readable."""
+    try:
+        with Image.open(io.BytesIO(a)) as x, Image.open(io.BytesIO(b)) as y:
+            red, green, blue = ImageChops.difference(x.convert("RGB"), y.convert("RGB")).split()
+    except (OSError, ValueError):
+        return None
+    # Above what JPEG adds around a thin line.
+    seen = ImageChops.lighter(red, ImageChops.lighter(green, blue)).point(lambda v: 255 if v > 40 else 0)
+    tiles = seen.reduce(16).point(lambda v: 255 if v else 0)
+    return seen.getbbox(), tiles.histogram()[255] / (tiles.width * tiles.height)
+
+
 class ChangeGate:
     """Keep a frame when it differs enough from the last kept frame, or when
     `heartbeat_s` has passed so the model never works from a stale view."""
