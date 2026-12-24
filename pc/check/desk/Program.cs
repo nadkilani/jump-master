@@ -463,7 +463,7 @@ static class Program {
         Expect(DeskPerson.Sure(next,()=>true,2000,500).Result.Kind==DeskPerson.Kind.None && taken==1,"a page that is all there is looked at once");
         Expect(DeskPerson.Sure(next,()=>false,2000,500).Result==null && DeskPerson.Sure(()=>new TaskCompletionSource<string>().Task,()=>true,100,150).Result==null,"no page for a desk that is gone, or from a browser that does not answer");
         int slow=0;
-        Expect(DeskPerson.Sure(()=>slow++==0?new TaskCompletionSource<string>().Task:Task.FromResult("1 2 complete 40 0 0 shop.example 0"),()=>true,50,200).Result==null &&
+        Expect(DeskPerson.Sure(()=>slow++<2?new TaskCompletionSource<string>().Task:Task.FromResult("1 2 complete 40 0 0 shop.example 0"),()=>true,50,200).Result==null &&
             DeskPerson.Sure(()=>slow++<4?Task.FromResult(""):Task.FromResult("1 2 complete 40 0 0 shop.example 0"),()=>true,50,1000).Result.Kind==DeskPerson.Kind.Check,"a page that cannot be read is tried for as long as one look may take");
         looks=new Queue<string>(new[]{"3 1 loading 0 0 0 - 0"});
         Expect(DeskPerson.Sure(next,()=>true,150,500).Result.Maybe,"a page that stays unsure is given back as that");

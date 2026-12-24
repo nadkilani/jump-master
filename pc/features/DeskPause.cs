@@ -217,8 +217,9 @@ partial class Desktop {
         var link=d.Link;
         if(d.Stopping || d.Taken || d.Halted || closing || link==null || !link.Open)return;
         link.AnswersDialogs=true;
+        link.Post("Page.handleJavaScriptDialog",DeskLink.Args("accept",false));   // one that is open already keeps the page from answering
         Func<bool> mine=()=>d.Link==link && link.Open && !d.Stopping && !d.Taken && !closing;
-        var page=await DeskPerson.Sure(()=>link.ReadApart(DeskPerson.Look),mine,DeskMaybeMs,DeskUnreadMs);
+        var page=await DeskPerson.Sure(()=>link.HasPage?link.ReadApart(DeskPerson.Look):Task.FromResult(""),mine,DeskMaybeMs,DeskUnreadMs);
         if(page==null){if(mine())DeskUnread(d);return;}
         d.Doc=page.Doc;
         if(DeskStands(d,page))DeskCall(d,true,page.Kind==DeskPerson.Kind.Refused);
