@@ -55,5 +55,12 @@ def test_a_job_on_a_chosen_file_goes_through_request_privacy():
 def test_a_dropped_file_goes_only_to_the_service_its_window_names():
     drop = SOURCES["FileDrop.cs"].partition("void DropShow(")[2].partition("void DropGive(")[0]
     assert 'Names[named]+" gets its first pages' in drop
-    check = re.search(r'if\(cfg\.Vendor!=named \|\| AddressFor\(named\)!=at\)Add\("Issue",[^;]*;\s*else DropGive\(file,words\);', drop)
+    check = re.search(r'if\(OwnMoved\(named,at\)!=null\)Add\("Issue",[^;]*;\s*else DropGive\(file,words\);', drop)
     assert check and drop.count("DropGive(") == 1
+
+
+def test_files_to_name_go_only_to_the_address_their_window_named():
+    own, files = SOURCES["OwnWorker.cs"], SOURCES["FileNames.cs"]
+    assert "return vendor!=cfg.Vendor || address!=AddressFor(vendor)?" in own
+    assert "nameVendor=cfg.Vendor;nameAddress=AddressFor(nameVendor);" in files.partition("void NamesShow(")[2].partition("view.Show();")[0]
+    assert "string not=OwnMoved(nameVendor,nameAddress)??" in files.partition("async Task NamesRead(){")[2].partition("await OwnWork(")[0]

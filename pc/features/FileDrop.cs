@@ -80,7 +80,7 @@ partial class Desktop {
             var choose=Ui.Plain(o.Label,o.Label,delegate{
                 view.Close();
                 // The file goes to the service this window names, or nowhere.
-                if(cfg.Vendor!=named || AddressFor(named)!=at)Add("Issue","You chose another model service since. Drop the file again.");
+                if(OwnMoved(named,at)!=null)Add("Issue","You chose another model service since. Drop the file again.");
                 else DropGive(file,words);
             });
             choose.ToolTip="Same as typing: "+words;choose.Content=new TextBlock{Text=o.Label,TextWrapping=TextWrapping.Wrap};
