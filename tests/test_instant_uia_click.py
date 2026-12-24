@@ -53,3 +53,28 @@ def test_re_resolution_tracks_shifted_element_id():
     intent = instant.match_element("click Export", ELEMENTS)
     assert intent is not None
     assert instant.resolve_element(intent.text, intent.role_hint, shifted) == 14
+
+
+def _pressed(said, *names, off=()):
+    table = {
+        n: {"role": "link" if name.startswith("Insert.") else "button", "title": name, "enabled": name not in off}
+        for n, name in enumerate(names, 1)
+    }
+    intent = instant.match_element(said, table)
+    return intent and names[instant.resolve_element(intent.text, intent.role_hint, table) - 1]
+
+
+def test_the_dots_of_a_menu_entry_are_part_of_its_name():
+    both = ("Font", "Font...")
+    for said in ("Font...", "Font…", "font ...", "Font….", "Font...?", "Font....", '"Font..."', "the Font... button"):
+        assert _pressed(f"click {said}", *both) == "Font...", said
+        assert _pressed(f"please click {said} please", *both) == "Font...", said
+        assert _pressed(f"click {said}", *both, off=("Font...",)) is None, said
+        assert _pressed(f"click {said}", "Font") is None, said
+    for said in ("Font", "Font.", "Font?", '"Font"', "the Font button"):
+        assert _pressed(f"click {said}", *both) == "Font", said
+        assert _pressed(f"click {said}", "Font...") is None, said
+    assert _pressed("click Save As...", "Save As …", "Save") == "Save As …"
+    assert _pressed("click Save As...", "Save As...", "Save As…") is None  # two of them
+    assert _pressed("click Save As...", "Save As!…") is _pressed("click Masse", "Maße") is None  # other names
+    assert _pressed("click Insert Link...", "Insert...", "Insert Link...") == "Insert Link..."

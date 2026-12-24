@@ -2,6 +2,8 @@
 from collections import Counter
 import re
 
+from freefall.instant import name_key, without_ending
+
 # Windows maps the UI Automation name to title and help text to label.
 # Never read edit values, document content, rows or automation ids.
 FIELDS = ("title", "label", "placeholder")
@@ -21,8 +23,13 @@ def names(el):
             if isinstance(v := el.get(field), str) and v.strip()}
 
 
+def called(name, elements):
+    """The controls that can be used and have exactly this name. "Font..." is not "Font"."""
+    return [el for el in elements if available(el) and name_key(name).casefold() in map(name_key, names(el))]
+
+
 def discover(text, elements):
-    command = text.strip().rstrip(".!?")
+    command = without_ending(text).removesuffix("...")
     if not command.isprintable() or len(command) > 200:
         return None
     match = re.fullmatch(r"(?:list controls|find controls (.+))", command, re.I)

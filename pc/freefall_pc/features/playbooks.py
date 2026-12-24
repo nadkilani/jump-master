@@ -1,8 +1,9 @@
 """A taught step must still resolve to one named control of the same role."""
 import re
 
+from freefall.instant import without_ending
 from freefall_pc import hooks
-from freefall_pc.discovery import available, names, ROLES
+from freefall_pc.discovery import ROLES, called
 
 COMMAND = re.compile(r"(?:click|tap|select)\s+(.+)", re.I)
 
@@ -19,16 +20,17 @@ hooks.request_field("playbook_role", validate)
 
 
 def match(task, expected, elements):
-    parsed = COMMAND.fullmatch(task.strip().rstrip(".!?"))
+    parsed = COMMAND.fullmatch(without_ending(task))
     if not parsed:
         return None
     name = parsed[1].strip()
     if len(name) > 96 or not name.isprintable() or not name:
         return None
-    controls = [e for e in elements if available(e) and name.casefold() in names(e)]
+    controls = called(name, elements)
     if len(controls) != 1:
         return None
     role = controls[0].get("role")
     if role not in ROLES or (expected and role != expected):
         return None
-    return name, role
+    # As one character: a playbook file refuses a label that ends in a full stop (PlaybookExchange.cs).
+    return name.removesuffix("...") + "…" if name.endswith("...") else name, role
