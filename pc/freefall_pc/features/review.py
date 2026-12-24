@@ -149,7 +149,7 @@ async def _mismatch(ctx, session, step, data):
 
 def _state(ctx):
     return ctx.state.setdefault("review", {"latest": None, "elements": [], "data": None, "partial": False,
-                                           "reviewed": {}, "fresh": asyncio.Event()})
+                                           "reviewed": {}, "approved": set(), "fresh": asyncio.Event()})
 
 
 def _clean(text):
@@ -163,19 +163,29 @@ def _raw_name(el):
     return " ".join(str(el.get(k) or "") for k in ("label", "title", "placeholder"))
 
 
+def _same(step, elements):
+    """A step and what the visible fields hold, the same for the same button with the same contents: without the
+    number or the place of the control, which change with every screen."""
+    step = re.sub(r"^(\w+) (?:#\d+|\d+ \d+(?: left)?)(?= \()", "", _clean(step))
+    return step, tuple(sorted((_name(el), _clean(el["value"])) for el in elements if _shown(el)))
+
+
 def _name(el):
     return _clean(_raw_name(el))
 
 
+HOLDS = ("field", "combobox")  # what holds a value of its own: a text field, and a list with its chosen entry
+
+
 def _private(el):
     """A field held back: marked secure, or named like a secret as written or as read."""
-    return el.get("role") == "field" and bool(
+    return el.get("role") in HOLDS and bool(
         el.get("secure") or (el.get("value") and (SECRET.search(_name(el)) or SECRET.search(_raw_name(el)))))
 
 
 def _shown(el):
     """A field whose value the review may show: not secure, not named like a secret."""
-    return el.get("role") == "field" and el.get("value") and not _private(el)
+    return el.get("role") in HOLDS and el.get("value") and not _private(el)
 
 
 MOST_FIELDS = 5   # the fields a review shows; the rest are counted
@@ -185,6 +195,7 @@ RECIPIENT_CHARS = 36  # the least a recipient is shortened to, so that its domai
 DESK_CHARS = 600  # the most a desk's tile shows (pc/features/DeskBrowser.cs ReviewChars)
 UNREAD = "The fields could not be read in time."
 PARTIAL = "There may be more fields than Jump Master could read."
+AGAIN = "You approved a step of this name with the same fields before in this task. Check that it is not done twice."
 NO_RECIPIENT = "Jump Master could not read who this goes to. Check that in the app."
 # A step that sends: a control named so, or the send shortcut of a mail or chat app.
 SENDS = re.compile(r'\((?:button|menu ?item|link) "\W*(?:re-?)?(?:send|envoyer|enviar|senden|invia|verzenden|versturen)\b|'
@@ -301,7 +312,7 @@ def review_text(step, elements, missing="", most=None):
     missing: those past MOST_FIELDS (counted in the heading), private ones (counted, never named) and
     `missing`. Recipients come first. With `most`, the other values are shortened alike, then the step and the
     names, then recipients, until all of it fits; last, fewer fields are shown and more counted."""
-    shown = sorted((el for el in elements if _shown(el)), key=_rank)
+    shown = sorted((el for el in elements if _shown(el)), key=lambda el: (_rank(el), el["role"] != "field"))
     held = sum(1 for el in elements if _private(el))
     notes = [f"{held} field{'s are' if held > 1 else ' is'} not shown because {'they look' if held > 1 else 'it looks'}"
              " private."] if held else []
@@ -342,7 +353,7 @@ def destination(elements, summary=""):
         return "Opens · " + opened[1]
     for el in elements:
         name = _name(el)
-        if _shown(el) and DESTINATION.match(name):
+        if el.get("role") == "field" and _shown(el) and DESTINATION.match(name):
             return (name[:40] + " · " + _fit(_read(el["value"], not _rank(el)), VALUE_CHARS)).strip()
     return None
 
@@ -433,6 +444,9 @@ async def review(ctx, event):
             region = _region(frames.get(seq)) if bound else None
             if missing != UNREAD:
                 missing = "\n".join(filter(None, (missing, unread_recipient(elements, data["summary"]))))
+            same = _same(data["summary"], elements)
+            if same in s["approved"] and missing != UNREAD:
+                missing = "\n".join(filter(None, (AGAIN, missing)))
             # Too long for the window is a decline, on a desk too, where less of it is shown.
             whole = review_text(data["summary"], elements, missing)
             where = destination(elements, data["summary"])
@@ -442,6 +456,7 @@ async def review(ctx, event):
                 approved = await ask(ctx, summary, region, where, answer_s(ctx.request, bool(elements) and not s["partial"]),
                                      _mismatch(ctx, session, data["summary"], seen))
                 if approved:
+                    s["approved"].add(same)
                     # None: comes back alone with this id, sent without reviewed_seq.
                     s["reviewed"][data["cmd_id"]] = seq if bound else None
         except asyncio.TimeoutError:

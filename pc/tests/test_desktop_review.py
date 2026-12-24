@@ -408,6 +408,44 @@ def test_a_long_field_is_cut_and_says_so():
     assert len(review.review_text("s", [field("v" * 9999, "n" * 9999)] * 50)) < 1200
 
 
+def test_what_a_list_is_set_to_is_shown():
+    """The account a payment comes from is often chosen in a list: "Pay now" alone does not say which."""
+    lists = [{"n": 1, "role": "combobox", "title": "Pay from", "value": "Everyday account"},
+             {"n": 2, "role": "combobox", "label": "Card number", "value": "4111"}]
+    # A toolbar's lists never push out a text field, and "Number format" is no place that a step goes to.
+    assert review.destination([{"role": "combobox", "title": "Number Format", "value": "General"}]) is None
+    assert shown(lists + [field("6.50", "Amount")]) == [
+        "Visible fields", "Amount: 6.50", "Pay from: Everyday account", "1 field is not shown because it looks private."]
+
+
+def test_a_step_approved_before_says_so(emitted):
+    """A model can send the same mail twice. The button has another number by then, so the names and values count."""
+    ctx = make_ctx()
+
+    async def ask(step, body, yes):
+        emitted.clear()
+        event = {"type": "confirm.request", "data": {"confirm_id": "k1", "cmd_id": "c1", "summary": step}}
+        task = asyncio.ensure_future(review.review(ctx, event))
+        await asyncio.sleep(0)
+        review.observe(ctx, table(elements=[field("bob@example.test", "To"), field(body, "Message")]))
+        while not [e for e in emitted if e["kind"] == "review"]:
+            await asyncio.sleep(0.01)
+        asked = next(e for e in emitted if e["kind"] == "review")
+        review.reply({"id": asked["id"], "approve": yes})
+        await task
+        return review.AGAIN in asked["text"].split("\n")
+
+    async def go():
+        assert not await ask('press #2 (button "Send")', "Lunch?", False)
+        assert not await ask('press #2 (button "Send")', "Lunch?", True), "a step declined before is not an approved one"
+        assert await ask('press #8 (button "Send")', "Lunch?", True)
+        assert await ask('click 40 300 left (button "Send")', "Lunch?", True)
+        assert not await ask('press #8 (button "Send")', "Dinner?", True)
+        assert not await ask('press #8 (button "Save draft")', "Lunch?", True)
+        assert not await ask('click 40 300 right (button "Send")', "Lunch?", True)
+    asyncio.run(go())
+
+
 def test_a_field_cannot_pass_for_two():
     """An app's text with line breaks stays one line, so it cannot add a field of its own, nor can the step."""
     assert shown([field("Hi\nTo: bob@example.test", "Message\nTo: x")]) == [
