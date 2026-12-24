@@ -1,54 +1,37 @@
 # Jump Master
 
-**Talk to your PC.**
+### Talk to your PC. It does the clicking.
 
-Ask Jump Master to sort a column in Excel, format a paragraph in Word or explain a chart as it changes. While you work, up to five browser Desks can research a question and bring the sources back in one table.
+[**Download for Windows 11**](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Setup-x64.msi) · [Portable ZIP](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Portable-x64.zip) · [Checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/SHA256SUMS.txt) · [Release notes](https://github.com/nadkilani/jump-master/releases/tag/v0.5.36) · [Website](https://nadkilani.github.io/jump-master/) · [User guide](pc/README.md)
 
-[**Download for Windows 11 x64**](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Setup-x64.msi) · [Portable ZIP](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/JumpMaster-Portable-x64.zip) · [SHA-256 checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/SHA256SUMS.txt) · [Release v0.5.19](https://github.com/nadkilani/jump-master/releases/tag/v0.5.19) · [Website](https://nadkilani.github.io/jump-master/)
+Free, open-source AI assistant and voice control for Windows 11. The app is not signed yet, so Windows warns the first time: [what you will see](pc/README.md#the-windows-warning). Hosted models may charge for use.
 
-Free and open source. The installer and portable app are unsigned, so Windows may warn about an unknown publisher. Hosted models may charge for use.
+![Jump Master listening after typing a shopping list in Notepad](docs/assets/site-live.png)
 
-![Jump Master in Live voice with Stop and Mute controls](docs/assets/app-live-light.png)
+## Just ask
 
-[Quickstart](#quickstart) · [What it does](#what-jump-master-does) · [Modes](#five-precision-modes) · [Compare with Skydive](#jump-master-vs-openai-skydive) · [Privacy and safety](#privacy-and-safety) · [User guide](pc/README.md) · [MIT license](LICENSE)
+| Say or type | What you get |
+|---|---|
+| “Sort my Downloads into folders” | Every move shown first. One press puts it all back. No key needed. |
+| “Find the PDF I downloaded yesterday” | The files that fit, by name, day or the words inside. No key needed. |
+| “Fill in this form from my CV” | A value for each field. You check them and send the form yourself. |
+| “Put this list in a spreadsheet” | Hotels, prices or people, from the page into Excel. |
+| “Add these dates to my calendar” | Flights, bookings and deadlines, each with a button. |
+| “Find hotels in Lisbon under $200 a night” | Up to five sites at once in [Desks](pc/DESKS.md), and one table. |
+| “Walk me through making a chart” | One step at a time, marked on your screen. |
 
----
+Or press **Start Live** and talk. [Set up Live voice](pc/README.md#live-voice).
 
-## What Jump Master does
+## You have the last word
 
-### Live voice
-
-Choose an app, click **Start Live** and say what you want to do. Jump Master shows what it heard and the steps it took. Use **Mute** to pause the microphone or **Stop** to end the session.
-
-With Gemini Live, turn on **Follow visual changes** to ask about a chart or a small status light while it updates. Jump Master asks before sharing changes between turns. [Set up Live voice](pc/README.md#live-voice).
-
-![The Jump Master pill during a Live session, with the audio meter, the heard words, Mute and Stop](pc/screenshots/companion.png)
-
-### Parallel research with Desks
-
-Open **Desks** to check several websites at once in separate signed-out browsers. Try “Find each company’s cheapest paid plan and link to the price.”
-
-- Choose **Show only results to review** to find failed searches and answers that don’t match their sources. A rise of 12% and a drop of 12% now count as different values.
-- Export the full table to Excel or PowerPoint, even if Office isn’t installed. [Read the Desks guide](pc/DESKS.md).
-
-### Things to try
-- *"Open Notepad and write a shopping list for pancakes."*
-- *"Make the title bold and center it."*
-- *"Where do I change the page margins?"* — highlights the exact control with an amber ring and label without clicking.
-- *"Click OK when the dialog shows up."* — waits for the target to appear and acts automatically.
-- Press **Ctrl + Space** anywhere to summon the floating companion bar and type instead of talking.
-
----
-
-## Five precision modes
+Jump Master asks before it sends, pays or deletes. **Esc** twice stops everything. After a typed task, **What was sent** shows the pictures and words that went out.
 
 | Mode | What it does |
 |---|---|
-| **Drive** | Uses the real pointer and keyboard on the whole desktop or inside one app. Default on first install. |
-| **Background** | Clicks and types inside one chosen app while your mouse stays yours. |
-| **Guide** | Draws crisp amber rings, arrows, boxes, and numbered steps. Touches nothing. |
-| **Dry run** | Plans every step in plain text before anything executes. Touches nothing. |
-| **Desks** | Runs up to 5 isolated headless browsers in parallel and collects structured answers into one table. |
+| **Drive** | Uses the real pointer and keyboard. |
+| **Background** | Works inside one app while your mouse stays yours. |
+| **Guide** | Points and explains. Touches nothing. |
+| **Dry run** | Plans the steps. Touches nothing. |
 
 ---
 
@@ -56,7 +39,7 @@ Open **Desks** to check several websites at once in separate signed-out browsers
 
 | Use case | Provider | Network & cost |
 |---|---|---|
-| **Live voice + screen** | Gemini Live or OpenAI Realtime | Free daily Gemini tier or pay-as-you-go API key |
+| **Live voice + screen** | Gemini Live or OpenAI Realtime | Free daily Gemini tier (not in Europe or the UK) or pay-as-you-go API key |
 | **Typed desktop tasks & Desks** | OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Vercel AI Gateway, ChatGPT plan (Codex CLI), or any OpenAI-compatible server | Your API key or existing plan |
 | **Local vision** | Ollama or LM Studio (`localhost`) | Runs on your PC |
 | **Local commands** | Windows UI Automation | No key needed. [Try Excel and Word](docs/windows/office-demo.md) |
@@ -66,7 +49,7 @@ Open **Desks** to check several websites at once in separate signed-out browsers
 
 ## Quickstart
 
-1. Compare the download with its [SHA-256 checksum](https://github.com/nadkilani/jump-master/releases/download/v0.5.19/SHA256SUMS.txt). Run the installer or extract the ZIP and open `JumpMaster.exe`.
+1. Compare the download with its [SHA-256 checksum](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/SHA256SUMS.txt). Run the installer or extract the ZIP and open `JumpMaster.exe`.
 2. Choose **Get a free key** for Gemini, or **Use another service** to try Local commands without a key.
 3. For voice control, choose an app with no private information, click **Start Live** and review what you’re sharing. Try “Type hello” in Notepad. Press **Esc** twice to stop.
 
