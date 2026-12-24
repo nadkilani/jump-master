@@ -424,13 +424,26 @@ _CLICKABLE_ELEMENT_ROLES = frozenset().union(*_ELEMENT_ROLE_HINTS.values())
 _ALSO_CLICKED = frozenset({"AXRow", "AXTextField", "AXSearchField", "AXComboBox", "row", "field", "combobox"})
 
 
+def without_ending(text: str) -> str:
+    """`text` without the end of its sentence. Three dots stay: "Save As..." is another menu entry than "Save As"."""
+    text = text.replace("…", "...").strip()
+    name = text.rstrip(".!? \t\r\n")
+    return name + "..." if "..." in text[len(name) :] else name
+
+
+def name_key(name: str) -> str:
+    """A control's name as names are compared, but for its case: spacing and the way its dots are written do not count."""
+    name = " ".join(name.replace("…", "...").split())
+    return name[:-3].rstrip() + "..." if name.endswith("...") else name
+
+
 def resolve_element(label: str, role_hint: str, elements: dict[int, dict] | None) -> int | None:
     """Return the unique pressable enabled element id `#N` matching `label`, else None."""
     if not elements or not label:
         return None
     from .commands import element_name
 
-    want = " ".join(label.split()).lower()
+    want = name_key(label).lower()
     if not want:
         return None
     allowed_roles = _ELEMENT_ROLE_HINTS.get(" ".join(role_hint.split()).lower()) if role_hint else _CLICKABLE_ELEMENT_ROLES
@@ -444,7 +457,7 @@ def resolve_element(label: str, role_hint: str, elements: dict[int, dict] | None
         if role not in allowed_roles and (role_hint or role not in _ALSO_CLICKED):
             continue
         names = {
-            " ".join(str(v).split()).lower()
+            name_key(v).lower()
             for v in (element_name(el), el.get("title"), el.get("label"))
             if isinstance(v, str) and v.strip()
         }
@@ -465,7 +478,7 @@ def match_element(text: str, elements: dict[int, dict] | None) -> Intent | None:
         return None
     s = _POLITE.sub("", s).strip()
     s = _PLEASE_SUFFIX.sub("", s).strip()
-    s = s.rstrip(".!?").strip()
+    s = without_ending(s)
     m = _CLICK_ELEMENT.match(s)
     if not m:
         return None
