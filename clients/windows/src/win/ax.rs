@@ -851,7 +851,8 @@ impl WinAx {
             let opens = list
                 .GetCurrentPatternAs::<IUIAutomationExpandCollapsePattern>(UIA_ExpandCollapsePatternId)
                 .ok();
-            if option.is_err() && opens.as_ref().is_some_and(|p| p.Expand().is_ok()) {
+            let asked_to_open = option.is_err() && opens.is_some();
+            if asked_to_open && opens.as_ref().is_some_and(|p| p.Expand().is_ok()) {
                 within(LIST_WAIT, || {
                     option = find();
                     (!matches!(&option, Err(e) if e.starts_with("no_option: "))).then_some(())
@@ -884,7 +885,11 @@ impl WinAx {
             {
                 let _ = p.Collapse();
             }
-            chosen
+            if asked_to_open {
+                chosen.map_err(uia::after_opening)
+            } else {
+                chosen
+            }
         }
     }
 }

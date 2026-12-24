@@ -1027,10 +1027,19 @@ pub fn shows(now: &str, want: &str) -> bool {
     pick_option(&[now.to_string()], want).is_ok()
 }
 
+/// The refusal of a list box that was opened to look for the option, which may
+/// have moved the focus: not one that says that nothing happened.
+pub fn after_opening(refusal: String) -> String {
+    match refusal.strip_prefix("no_option: ") {
+        Some(why) => format!("list_opened: the list was opened to look and closed again; {why}"),
+        None => refusal,
+    }
+}
+
 /// The refusal of a list box that was written to before and did not show it.
 /// The text may still land, so none that says that nothing happened.
 pub fn after_writing(refusal: String) -> String {
-    for code in ["no_option: ", "background_focus: "] {
+    for code in ["no_option: ", "list_opened: ", "background_focus: "] {
         if let Some(why) = refusal.strip_prefix(code) {
             return format!("option_not_kept: the text was written, but the box does not show it; {why}");
         }
@@ -2066,6 +2075,14 @@ mod tests {
         );
         assert!(after_writing(LIST_STAYS_SHUT.into()).starts_with("option_not_kept: "));
         assert_eq!(after_writing("uia: options: x".into()), "uia: options: x");
+        // Nor once the list was opened.
+        let opened = after_opening(pick_option(&list(&["Abbey"]), "x").unwrap_err());
+        assert_eq!(
+            opened,
+            r#"list_opened: the list was opened to look and closed again; the list has "Abbey""#
+        );
+        assert!(after_writing(opened).starts_with("option_not_kept: "));
+        assert_eq!(after_opening(OPTION_NOT_KEPT.into()), OPTION_NOT_KEPT);
     }
 
     #[test]

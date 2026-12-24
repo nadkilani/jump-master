@@ -166,6 +166,14 @@ def test_a_choice_the_list_did_not_keep_may_have_been_taken():
         assert recoverable(error, "guide") is None
 
 
+def test_a_list_that_was_opened_to_look_is_not_said_to_be_untouched():
+    # Opening it may have moved the focus, yet nothing was chosen: the task goes on, in Drive mode too.
+    opened = 'list_opened: the list was opened to look and closed again; the list has "Abbey"'
+    assert not unposted(opened)
+    assert recoverable(opened, "background") and recoverable(opened, "drive")
+    assert recoverable(opened, "guide") is None
+
+
 @pytest.mark.parametrize(
     ("first", "sent"),
     [
