@@ -1688,6 +1688,11 @@ partial class Desktop {
         }
         if(failure!=null)failure.Throw();
     }
+    // What a failed check of a desk needs to be understood: whether the page was ever opened, and what the app's own link shows.
+    static string DeskTold(Desk d,DeskCheckServer server,DeskLink link){
+        return d.State+" "+d.Problem+" "+d.Outcome+", "+server.Asked+" requests, "+server.Hits("/gate")+" gate loads, "+d.Steps+" steps, last: "+d.Step+", fault: "+d.StepFault+
+            ", link: "+(link==null?"none":(link.Open?"open":"closed")+(link.HasPage?" at ":" without a page, last at ")+link.Address)+", sights "+d.Sights+(d.Looking?", looking":"");
+    }
     // A page that asks for a person: the desk waits, no answer is taken from there, and it goes on by
     // itself once the person has done the check. Or the person opens the page in their own browser.
     async Task DeskCheckPerson(DeskCheckServer server){
@@ -1695,7 +1700,8 @@ partial class Desktop {
         server.Plan("open \"GATE\"","done \"rate: 99; source: GATE\"");
         DesksBegin("Find the rate",new string[0],new[]{"rate"},1,300);
         var asked=desks[desks.Count-1];
-        DeskExpect(await DeskUntil(()=>asked.State==DeskYours || asked.Ended,180000) && asked.State==DeskYours,"a desk at a check for a person did not wait for them: "+asked.State+" "+asked.Problem+" "+asked.Outcome);
+        DeskLink had=null;   // the desk lets go of its link as it ends
+        DeskExpect(await DeskUntil(()=>{had=asked.Link??had;return asked.State==DeskYours || asked.Ended;},180000) && asked.State==DeskYours,"a desk at a check for a person did not wait for them: "+DeskTold(asked,server,had));
         deskWindow.UpdateLayout();
         DeskExpect(asked.Check=="127.0.0.1" && asked.CheckUrl==server.Url+"/gate" && asked.Browser!=null && asked.Browser.Running && asked.Worker==null && DeskTable().Count==1,"a desk that waits at a check lost its browser, or reports something from there: "+asked.Check+" "+asked.CheckUrl);
         DeskExpect(DeskStateWords(asked).StartsWith("127.0.0.1 wants to check that you are a person.") && asked.Ask.IsVisible && asked.Ask.Text.Contains("Some sites do not allow automated tools") &&
@@ -1727,7 +1733,8 @@ partial class Desktop {
         server.Plan("open \"GATE\"","wait 2000");
         DesksBegin("Find the rate",new string[0],new[]{"rate"},1,300);
         var own=desks[desks.Count-1];
-        DeskExpect(await DeskUntil(()=>own.State==DeskYours || own.Ended,180000) && own.State==DeskYours && own.CheckSeen,"a check was not seen on the page: "+own.State+" "+own.Problem);
+        had=null;
+        DeskExpect(await DeskUntil(()=>{had=own.Link??had;return own.State==DeskYours || own.Ended;},180000) && own.State==DeskYours && own.CheckSeen,"a check was not seen on the page: "+DeskTold(own,server,had));
         var savedLink=openLink;
         string went=null;
         openLink=delegate(string url){went=url;};
@@ -1752,7 +1759,7 @@ partial class Desktop {
         server.Plan("open \"GATE\"","open \""+server.Url+"/pass\"","done \"rate: 99; source: GATE\"");
         DesksBegin("Find the rate",new string[0],new[]{"rate"},1,300);
         var past=desks[desks.Count-1];
-        DeskExpect(await DeskUntil(()=>past.State==DeskYours || past.Ended,180000) && past.State==DeskYours && past.CheckUrl==server.Url+"/gate" && server.Hits("/pass")==passes,"a model left a check for another page: "+past.State+" "+past.CheckUrl+" "+past.Problem);
+        DeskExpect(await DeskUntil(()=>past.State==DeskYours || past.Ended,180000) && past.State==DeskYours && past.CheckUrl==server.Url+"/gate" && server.Hits("/pass")==passes,"a model left a check for another page: "+past.CheckUrl+", "+DeskTold(past,server,past.Link));
         // The same where the app sees the check before the client says that it held the step back.
         past.State=DeskWorking;past.Taken=false;past.Check=null;
         DeskEvent(past,new Dictionary<string,object>{{"kind","step"},{"text","open \""+server.Url+"/pass\""}});
