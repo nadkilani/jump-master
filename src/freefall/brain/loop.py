@@ -2176,7 +2176,8 @@ class Brain:
             confirmed=self.confirmed,
             feedback=self.feedback,
             tasks_summary=self.tasks.summary(),
-            notes=self.tasks.notes(a.id) if a and a.status != "done" else [],  # notes(None) includes every task
+            # All of them (-1): build_context keeps what fits. notes(None) includes every task.
+            notes=self.tasks.notes(a.id, limit=-1) if a and a.status != "done" else [],
             transcript=self.transcript,
             cursor_px=cursor_px,
             hints=hints,
