@@ -109,7 +109,7 @@ const FIELDS: &str = r#"<!doctype html><meta charset=utf-8><title>Fields</title>
 <p><textarea id=note aria-label="Note">First line</textarea></p>
 <p><select id=bank aria-label="Bank"><option value="" disabled selected hidden>Choose</option><option value=a>Abbey</option>
 <option value=c>  Castle
-  Street </option><optgroup label="Closed" disabled><option value=d>Dale</option></optgroup><option value=e disabled>Eastern</option></select>
+  Street </option><optgroup label="Closed" disabled><option value=d>Dale</option></optgroup><optgroup label="Gone" style="display:none"><option value=f>Fernhill</option></optgroup><option value=e disabled>Eastern</option></select>
 <select id=back aria-label="Back"><option>One</option><option>Two</option></select>
 <select id=go aria-label="Go"><option>Here</option><option>Second</option></select>
 <select id=several aria-label="Several" multiple size=2><option>One</option><option>Two</option></select></p>
@@ -846,7 +846,7 @@ fn a_desk_types_over_one_line_adds_to_a_longer_text_and_chooses_from_a_list() {
         "chosen already: nothing happens"
     );
     // Not in the list, a part of an option, or one that is off: the error names what can be chosen.
-    for missing in ["Dale", "Eastern", "Castle", "Choose"] {
+    for missing in ["Dale", "Fernhill", "Eastern", "Castle", "Choose"] {
         let (done, said) = put("combobox", "Bank", missing);
         let error = done.unwrap_err();
         assert!(error.starts_with("no_option: the list has "), "{error}");
@@ -854,7 +854,9 @@ fn a_desk_types_over_one_line_adds_to_a_longer_text_and_chooses_from_a_list() {
             error.contains("\"Abbey\"") && error.contains("\"Castle Street\""),
             "{error}"
         );
-        assert!(!error.contains("Dale") && !error.contains("Choose"), "{error}");
+        for off in ["Dale", "Fernhill", "Choose"] {
+            assert!(!error.contains(off), "{error}");
+        }
         assert_eq!(said, "", "nothing was chosen");
     }
     // A page that puts its list back is not taken for one that kept the choice.

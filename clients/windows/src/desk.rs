@@ -545,9 +545,10 @@ function editor(el){
 }
 // A list box's options a person could choose: [where it is, what it reads, is it chosen].
 function options(el){
+  function gone(e){return el.ownerDocument.defaultView.getComputedStyle(e).display==='none';}
   return [].map.call(el.options,function(o,i){
-    var g=o.parentElement,off=o.disabled||(g.tagName==='OPTGROUP'&&g.disabled);
-    return off||el.ownerDocument.defaultView.getComputedStyle(o).display==='none'?null:[i,o.label,i===el.selectedIndex];
+    var g=o.parentElement,off=o.disabled||(g.tagName==='OPTGROUP'&&(g.disabled||gone(g)));
+    return off||gone(o)?null:[i,o.label,i===el.selectedIndex];
   }).filter(Boolean);
 }
 "#
