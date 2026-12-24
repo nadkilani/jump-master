@@ -39,7 +39,8 @@ partial class Desktop {
         win.PreviewDragEnter+=over;win.PreviewDragOver+=over;
         win.PreviewDrop+=(s,e)=>{
             if(!e.Data.GetDataPresent(DataFormats.FileDrop))return;
-            e.Effects=DragDropEffects.Copy;e.Handled=true;dropGone.Stop();   // never a move, which would take the file awaydropVeil.Visibility=Visibility.Collapsed;
+            e.Effects=DragDropEffects.Copy;e.Handled=true;   // never a move, which would take the file away
+            dropGone.Stop();dropVeil.Visibility=Visibility.Collapsed;
             string[] files=null;
             try{files=e.Data.GetData(DataFormats.FileDrop) as string[];}catch(Exception x){if(!(x is System.Runtime.InteropServices.COMException || x is IOException || x is OutOfMemoryException))throw;}
             // The app the file came from waits until this returns.
