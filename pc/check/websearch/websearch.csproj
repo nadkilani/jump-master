@@ -18,6 +18,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../features/WebSearchRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/MailRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/TableRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../features/FileTableRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/TidyRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/NameRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../features/FindRules.cs" />

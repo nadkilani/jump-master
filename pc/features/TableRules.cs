@@ -21,6 +21,7 @@ static class TableRules {
     // A second step, or work inside a sheet: an ordinary task.
     static readonly Regex Other=new Regex(@"(?:\b(?:and|then)|,) (?:then |also )?(?:e-?mail (?:it|this|them)|send|share|sort|chart|plot|open|save|upload|print|format|add|fill|paste|type|click|press|delete|remove|book (?:the|a|one|it)|reply|close|highlight|colou?r)\b|"+
         @"\bmy (?:budget|existing|old|other)\b|\b(?:existing|called|named)\b|\b(?:bold|wider|formula|pivot|chart|slides?|powerpoint|how|insert|times table|button|shortcut)\b",Plain);
+    public static bool Second(string text){return Other.IsMatch(text);}   // also for the table in a file (FileTableRules.cs)
     static readonly string[] SheetApps={"excel","et","soffice","soffice.bin","scalc"};
 
     // app: the process name of the chosen app; null with none chosen, "" for a whole screen.
