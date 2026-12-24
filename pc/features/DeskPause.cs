@@ -216,11 +216,8 @@ partial class Desktop {
         var link=d.Link;
         if(d.Stopping || d.Taken || d.Halted || closing || link==null || !link.HasPage)return;
         link.AnswersDialogs=true;
-        var look=link.ReadApart(DeskPerson.Look);
-        DeskLater(look);
-        await Task.WhenAny(look,Task.Delay(3000));
-        if(look.Status!=TaskStatus.RanToCompletion || d.Link!=link || d.Stopping || d.Taken || closing)return;
-        var page=DeskPerson.Read(look.Result);
+        var page=await DeskPerson.Sure(()=>link.ReadApart(DeskPerson.Look),()=>d.Link==link && link.Open && !d.Stopping && !d.Taken && !closing,DeskMaybeMs,3000);
+        if(page==null)return;
         d.Doc=page.Doc;
         if(DeskStands(d,page))DeskCall(d,true,page.Kind==DeskPerson.Kind.Refused);
     }
@@ -252,16 +249,9 @@ partial class Desktop {
         int run=d.Run;
         d.Handing=true;
         try{
-            DeskPerson.Page page;
-            for(var clock=Stopwatch.StartNew();;await Task.Delay(100)){
-                page=null;
-                try{page=DeskPerson.Read(await link.ReadApart(DeskPerson.Look));}
-                catch(InvalidOperationException){}   // the page changed under the look
-                catch(TimeoutException){}
-                if(d.Link!=link || d.Run!=run || d.State!=DeskYours || d.Check==null || d.Stopping || closing)return;
-                if(page!=null && page.Doc=="")page=null;
-                if((page!=null && !page.Maybe) || clock.ElapsedMilliseconds>=DeskMaybeMs)break;
-            }
+            Func<bool> mine=()=>d.Link==link && d.Run==run && d.State==DeskYours && d.Check!=null && !d.Stopping && !closing;
+            var page=await DeskPerson.Sure(()=>link.ReadApart(DeskPerson.Look),mine,DeskMaybeMs,3000);
+            if(!mine())return;
             if(page!=null && page.Kind==DeskPerson.Kind.None){DeskGoOn(d);return;}
             d.CheckStays=true;d.CheckGone=false;d.Sights=0;d.CheckSince=DateTime.UtcNow;
             if(page!=null){d.CheckSeen=true;d.CheckRefused=page.Kind==DeskPerson.Kind.Refused;}

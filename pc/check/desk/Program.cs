@@ -449,6 +449,21 @@ static class Program {
         Expect(DeskPerson.Stays("shop.example",false)=="shop.example still looks like a check that you are a person, so the desk cannot go on there. Finish here yourself, or open it in your own browser." &&
             DeskPerson.Stays("shop.example",true).StartsWith("shop.example still refuses this desk's browser, so") && DeskPerson.Left("shop.example").EndsWith("Nothing was read there."),"the words for a page that is handed back and still looks like a check");
         Expect(DeskPerson.Read("").Kind==DeskPerson.Kind.None && DeskPerson.Read(null).Kind==DeskPerson.Kind.None && !DeskPerson.Read("complete").Ready,"a look that brought nothing is no check");
+        // The end of a task: the page may be changing or still loading as it is looked at.
+        var looks=new Queue<string>(new[]{"changed","","3 1 loading 0 0 0 - 0","1 2 complete 40 0 0 shop.example 0"});
+        int taken=0;
+        Func<Task<string>> next=()=>{
+            taken++;string said=looks.Count>1?looks.Dequeue():looks.Peek();
+            var one=new TaskCompletionSource<string>();
+            if(said=="changed")one.SetException(new InvalidOperationException("the page changed"));else one.SetResult(said);
+            return one.Task;
+        };
+        Expect(DeskPerson.Sure(next,()=>true,2000,500).Result.Kind==DeskPerson.Kind.Check && taken==4,"a check that comes up as the page is looked at is seen");
+        taken=0;looks=new Queue<string>(new[]{"0 1 complete 900 0 0 - 0"});
+        Expect(DeskPerson.Sure(next,()=>true,2000,500).Result.Kind==DeskPerson.Kind.None && taken==1,"a page that is all there is looked at once");
+        Expect(DeskPerson.Sure(next,()=>false,2000,500).Result==null && DeskPerson.Sure(()=>new TaskCompletionSource<string>().Task,()=>true,100,150).Result==null,"no page for a desk that is gone, or from a browser that does not answer");
+        looks=new Queue<string>(new[]{"3 1 loading 0 0 0 - 0"});
+        Expect(DeskPerson.Sure(next,()=>true,150,500).Result.Maybe,"a page that stays unsure is given back as that");
         Expect(DeskPerson.Site("https://www.shop.example/a?b")=="shop.example" && DeskPerson.Site("about:blank")=="This page" && DeskPerson.Site(null)=="This page","a site by its name");
         Expect(DeskPerson.Said("shop.example asks for a check that you are a person") && !DeskPerson.Said("Which person do you mean?") && !DeskPerson.Said(null),"the model's own word for a check");
         Expect(DeskPerson.Wants("shop.example",false)=="shop.example wants to check that you are a person." && DeskPerson.NobodyCame("shop.example",false).EndsWith("nobody did it in 5 minutes. Nothing was read there.") &&

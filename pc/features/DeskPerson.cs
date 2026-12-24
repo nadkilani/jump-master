@@ -3,8 +3,10 @@
 // that the known check services put on it. Jump Master never answers such a check, never sends it
 // anywhere and never makes the browser look like another. It stops the desk and calls the person.
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 static class DeskPerson {
     public enum Kind {None,Check,Refused}
@@ -189,6 +191,22 @@ return [kind,performance.timeOrigin,d.readyState,length,fields,hit,location.host
         var p=(look??"").Split(' ');
         if(p.Length<8)return new Page();
         return new Page{Kind=p[0]=="1"?Kind.Check:p[0]=="2"?Kind.Refused:Kind.None,Doc=p[1],Ready=p[2]=="complete",Length=Number(p[3]),Fields=Number(p[4]),Maybe=p[0]=="3",Secret=p[7]=="1"};
+    }
+    // A look that can be relied on: taken again while the page changes under it, is loading or may still
+    // become a check. null when nothing could be read, or the desk is no longer this one (`mine`).
+    public static async Task<Page> Sure(Func<Task<string>> look,Func<bool> mine,int settle,int each){
+        for(var clock=Stopwatch.StartNew();;await Task.Delay(100)){
+            Page page=null;
+            try{
+                var one=look();
+                var ignored=one.ContinueWith(t=>t.Exception,TaskContinuationOptions.OnlyOnFaulted);
+                if(await Task.WhenAny(one,Task.Delay(each))==one)page=Read(await one);
+            }catch(InvalidOperationException){}   // the page changed under the look
+            catch(TimeoutException){}
+            if(!mine())return null;
+            if(page!=null && page.Doc=="")page=null;
+            if((page!=null && !page.Maybe) || clock.ElapsedMilliseconds>=settle)return page;
+        }
     }
     static int Number(string text){int n;return Int32.TryParse(text,NumberStyles.None,CultureInfo.InvariantCulture,out n)?n:0;}
     const RegexOptions Plain=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
