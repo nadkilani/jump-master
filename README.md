@@ -4,7 +4,7 @@
 
 [**Download for Windows 11**](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Setup-x64.msi) · [Portable ZIP](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/JumpMaster-Portable-x64.zip) · [Checksums](https://github.com/nadkilani/jump-master/releases/download/v0.5.36/SHA256SUMS.txt) · [Website](https://nadkilani.github.io/jump-master/) · [User guide](pc/README.md)
 
-Free, open-source AI assistant and voice control for Windows 11. The app is unsigned, so Windows may warn you. Hosted models may charge for use.
+Free, open-source AI assistant and voice control for Windows 11. The app is not signed yet, so Windows warns the first time: [what you will see](pc/README.md#the-windows-warning). Hosted models may charge for use.
 
 ![Jump Master listening after typing a shopping list in Notepad](docs/assets/site-live.png)
 
