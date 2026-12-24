@@ -197,6 +197,15 @@ Type `rename the scans in my Downloads by what they are` or `give my screenshots
 - Nothing is renamed before you press **Rename**, no file is replaced, and the contents and the ending of a file never change.
 - Word files, files that are only in the cloud, files over 100 MB and a photo with its edits saved beside it are left out.
 
+## Check what is on the screen against a file
+
+Show an email, an essay or a booking in its app, choose that app, and type `check this email against the price list`, `does this essay follow the rubric` or `compare this page with my booking confirmation`. Jump Master asks which file you mean: a PDF or a picture. Then it lists what does not agree: what it is, what the screen says, what the file says and on which page. For a file with requirements, such as an assignment, it also lists what the screen seems to miss. Nothing is pressed, typed or changed.
+
+- It needs a model that takes several pictures at once; a small one on your own PC may miss pages. The picture and the words of the window go to it, as with any task, and the first 8 pages of the file with everything on them. The name of the file is not sent, unless you type it. It is one model request, but one with more pictures than usual, so it costs more than most.
+- Only what is on the screen is compared. For a long text, scroll and ask again.
+- The model can miss a difference or see one that is none. A value of the screen that is not in the words the window gives is marked "check". Values from the file are not marked, so look at the page it names.
+- Word files and TIFF scans are not read. Save them as a PDF first.
+
 ## Put receipts in a spreadsheet
 
 Type `make a spreadsheet from the receipts in my Downloads`, `make an expense report from my receipts` or `add up the invoices on my desktop`. A window lists the PDFs and pictures in that folder and chooses the ones whose name says receipt, invoice or bill; tick others yourself. Press **Read**, compare each amount with its receipt, clear the ones you don't want, then press **Make a spreadsheet**. It opens in your spreadsheet app and is saved in Documents, in the Jump Master folder.

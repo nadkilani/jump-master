@@ -1,7 +1,7 @@
-//! One file as a picture for a model: the first page of a PDF, or a photo,
+//! One file as a picture for a model: a page of a PDF, or a photo,
 //! at most [`SIDE`] pixels on its longer side. Windows does the reading (its
 //! PDF renderer and Imaging Component), in a process that does nothing else
-//! and ends after it: `freefall-windows --picture PATH`, a JPEG on stdout.
+//! and ends after it: `freefall-windows --picture PATH [PAGE]`, a JPEG on stdout.
 
 use windows::Data::Pdf::{PdfDocument, PdfPageRenderOptions};
 use windows::Storage::StorageFile;
@@ -70,26 +70,36 @@ fn fit(width: f64, height: f64, most: f64) -> (u32, u32) {
     )
 }
 
-/// Call `win::init` first.
-pub fn picture(path: &str) -> Result<Vec<u8>, String> {
+/// Page `number` (from 0) of a PDF, or a photo, which is one page. None: it
+/// has no such page. Call `win::init` first.
+pub fn picture(path: &str, number: u32) -> Result<Option<Vec<u8>>, String> {
     let is_pdf = path.to_ascii_lowercase().ends_with(".pdf");
     let jpeg = Jpeg::new()?;
-    jpeg.encode(&if is_pdf {
-        jpeg.decode(&page(path)?)?
+    let shown = if is_pdf {
+        match page(path, number)? {
+            Some(png) => jpeg.decode(&png)?,
+            None => return Ok(None),
+        }
+    } else if number > 0 {
+        return Ok(None);
     } else {
         photo(path)?
-    })
+    };
+    jpeg.encode(&shown).map(Some)
 }
 
-/// The first page of a PDF, as Windows draws it (a PNG).
-fn page(path: &str) -> Result<Vec<u8>, String> {
+/// A page of a PDF, as Windows draws it (a PNG).
+fn page(path: &str, number: u32) -> Result<Option<Vec<u8>>, String> {
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))
         .and_then(|f| f.join())
         .map_err(err("open"))?;
     let document = PdfDocument::LoadFromFileAsync(&file)
         .and_then(|d| d.join())
         .map_err(err("read the PDF"))?;
-    let page = document.GetPage(0).map_err(err("first page"))?;
+    if number > 0 && number >= document.PageCount().map_err(err("count the pages"))? {
+        return Ok(None);
+    }
+    let page = document.GetPage(number).map_err(err("page"))?;
     let size = page.Size().map_err(err("page size"))?;
     let (width, height) = fit(size.Width as f64, size.Height as f64, 4.0);
     let options = PdfPageRenderOptions::new().map_err(err("options"))?;
@@ -107,7 +117,7 @@ fn page(path: &str) -> Result<Vec<u8>, String> {
     let read = reader.LoadAsync(len).and_then(|r| r.join()).map_err(err("load"))?;
     let mut out = vec![0u8; read as usize];
     reader.ReadBytes(&mut out).map_err(err("bytes"))?;
-    Ok(out)
+    Ok(Some(out))
 }
 
 fn photo(path: &str) -> Result<Bgra, String> {
@@ -194,7 +204,9 @@ mod tests {
 
         let path = folder.join("Übersicht 1.pdf");
         std::fs::write(&path, pdf()).unwrap();
-        let shown = jpeg.decode(&picture(path.to_str().unwrap()).unwrap()).unwrap();
+        let first = |path: &std::path::Path| jpeg.decode(&picture(path.to_str().unwrap(), 0).unwrap().unwrap()).unwrap();
+        let shown = first(&path);
+        assert_eq!(picture(path.to_str().unwrap(), 1).unwrap(), None, "it has one page");
         assert!(
             shown.width.abs_diff(2 * shown.height) <= 1 && (600..=SIDE).contains(&shown.width),
             "{} wide",
@@ -209,8 +221,9 @@ mod tests {
         };
         let path = folder.join("photo.jpg");
         std::fs::write(&path, jpeg.encode(&big).unwrap()).unwrap();
-        let shown = jpeg.decode(&picture(path.to_str().unwrap()).unwrap()).unwrap();
+        let shown = first(&path);
         assert_eq!((shown.width, shown.height), (1400, 350));
+        assert_eq!(picture(path.to_str().unwrap(), 1).unwrap(), None);
 
         // The same photo as a phone that was held upright writes it: EXIF says to turn it by 90 degrees.
         let mut upright = std::fs::read(&path).unwrap();
@@ -221,13 +234,13 @@ mod tests {
         upright.splice(2..2, exif.iter().copied());
         let path = folder.join("upright.jpg");
         std::fs::write(&path, upright).unwrap();
-        let shown = jpeg.decode(&picture(path.to_str().unwrap()).unwrap()).unwrap();
+        let shown = first(&path);
         assert_eq!((shown.width, shown.height), (350, 1400));
 
         for bad in ["broken.pdf", "broken.jpg"] {
             let path = folder.join(bad);
             std::fs::write(&path, b"no such thing").unwrap();
-            assert!(picture(path.to_str().unwrap()).is_err());
+            assert!(picture(path.to_str().unwrap(), 0).is_err());
         }
         std::fs::remove_dir_all(&folder).unwrap();
     }

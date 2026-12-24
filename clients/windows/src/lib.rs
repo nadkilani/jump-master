@@ -93,10 +93,17 @@ pub fn disclosure(a: &Args) -> String {
 /// Windows backends (Windows only).
 pub fn main() -> i32 {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    if let [flag, path] = &args[..]
+    if let [flag, path, page @ ..] = &args[..]
         && flag == "--picture"
     {
-        return picture(path);
+        return match page {
+            [] => picture(path, 0),
+            [n] if n.parse::<u32>().is_ok_and(|n| n > 0) => picture(path, n.parse::<u32>().unwrap_or(1) - 1),
+            _ => {
+                eprintln!("--picture takes a file and a page number");
+                2
+            }
+        };
     }
     // An empty task goes with a Live session, which needs none.
     if let Ok(task) = std::env::var("FREEFALL_PC_TASK")
@@ -125,12 +132,17 @@ pub fn main() -> i32 {
     runner::exit_code(result)
 }
 
-/// `--picture PATH`: one file as a JPEG on stdout (`win::picture`). Nothing
-/// else starts: no session, no capture, no network.
+/// `--picture PATH [PAGE]`: one file as a JPEG on stdout (`win::picture`), of
+/// a PDF the page with that number, or the first. Exit code 3: it has no such
+/// page. Nothing else starts: no session, no capture, no network.
 #[cfg(windows)]
-fn picture(path: &str) -> i32 {
+fn picture(path: &str, page: u32) -> i32 {
     use std::io::Write;
-    let made = win::init().and_then(|()| win::picture::picture(path));
+    let made = match win::init().and_then(|()| win::picture::picture(path, page)) {
+        Ok(Some(jpeg)) => Ok(jpeg),
+        Ok(None) => return 3,
+        Err(e) => Err(e),
+    };
     match made.and_then(|jpeg| std::io::stdout().write_all(&jpeg).map_err(|e| e.to_string())) {
         Ok(()) => 0,
         Err(e) => {
@@ -141,7 +153,7 @@ fn picture(path: &str) -> i32 {
 }
 
 #[cfg(not(windows))]
-fn picture(_path: &str) -> i32 {
+fn picture(_path: &str, _page: u32) -> i32 {
     eprintln!("Pictures of files are made on Windows only.");
     2
 }

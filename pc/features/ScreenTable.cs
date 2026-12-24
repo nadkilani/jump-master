@@ -28,8 +28,8 @@ partial class Desktop {
     bool TableAdding{get{return tableMore && tableWindow!=null;}}
 
     void Init_ScreenTable(){
-        AddApprovalLine(delegate(RunPlan plan){return tableRun && plan.Task==tableTask?"You get a table of what is on the screen. Nothing is pressed or changed.":null;});
-        AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> fields){if(tableRun && plan.Task==tableTask)fields["screen_table"]=TableAdding?(object)tableRows[0]:true;});
+        AddApprovalLine(delegate(RunPlan plan){return tableRun && plan.Task==tableTask?(tableFile!=null?CheckRules.Shares(Path.GetFileName(tableFile)):"You get a table of what is on the screen. Nothing is pressed or changed."):null;});
+        AddRequestFields(delegate(RunPlan plan,Dictionary<string,object> fields){if(tableRun && plan.Task==tableTask){fields["screen_table"]=TableAdding?(object)tableRows[0]:true;if(tableFile!=null)fields["check_file"]=tableFile;}});
         On("screen_table",e=>TableShow(e.Data));
         AppClosing+=TableClose;ConversationCleared+=TableClose;
         // Before a model is shown a whole screen, as with the other lists.
@@ -56,7 +56,8 @@ partial class Desktop {
         else{var t=TableRun(index,task);}
         return true;
     }
-    async Task TableRun(int index,string task,bool resume=false,bool more=false){
+    async Task TableRun(int index,string task,bool resume=false,bool more=false,string file=null){
+        if(!resume)tableFile=file;   // features/CheckFile.cs
         int before=mode;
         tableRun=true;tableMore=more;tableFrom=AppTitle(index);tableTask=task;SetMode(1);
         try{await Run(resume);}catch(Exception ex){Add("Issue",ex.Message);}
@@ -118,9 +119,10 @@ partial class Desktop {
             return;
         }
         TableClose();
+        tableChecked=tableFile==null?null:Path.GetFileName(tableFile);tablePages=(int)(UsageInt(data,"pages")??0);tablePagesMore=Flag(data,"more");tableLeft=(int)(UsageInt(data,"left")??0);
         tableSource=tableFrom;tableAimed=Flag(data,"aimed");tableChecks=doubt.Count;
         tableRows=new[]{columns.ToArray()}.Concat(read).ToList();
-        var view=tableWindow=new Window{Title="Table from the screen",Width=Math.Min(columns.Count>3?Theme.DeskWidth:Theme.PageWidth,SystemParameters.WorkArea.Width),
+        var view=tableWindow=new Window{Title=tableChecked!=null?"Checked against a file":"Table from the screen",Width=Math.Min(columns.Count>3?Theme.DeskWidth:Theme.PageWidth,SystemParameters.WorkArea.Width),
             Height=Math.Min(Theme.PageWidth,SystemParameters.WorkArea.Height),MinWidth=Theme.PracticeWidth,MinHeight=Theme.DialogWidth,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,UseLayoutRounding=true};
         DeskStyle(view);
@@ -132,17 +134,18 @@ partial class Desktop {
     }
     void TableFill(Window view,string task){
         int count=tableRows.Count-1;
-        tableNotes=TableRules.Notes(tableChecks,tableAimed);
+        tableNotes=tableChecked!=null?CheckRules.Notes(tableChecks,tableAimed,tablePages,tablePagesMore,tableLeft):TableRules.Notes(tableChecks,tableAimed);
         var pane=new DockPanel{Margin=Theme.WindowPad};
         var head=new StackPanel();DeskDock(pane,head,Theme.Below);
-        head.Children.Add(Ui.Text("Table from the screen",Theme.SayLarge,Token.Ink));
-        head.Children.Add(DeskGap(Ui.FactLine(tableSource,count+(count==1?" row":" rows"),"Read at "+DateTime.Now.ToString("t")),Theme.NoteGap));
+        head.Children.Add(Ui.Text(tableChecked!=null?"Checked against a file":"Table from the screen",Theme.SayLarge,Token.Ink));
+        head.Children.Add(DeskGap(Ui.FactLine(tableChecked==null?tableSource:tableSource+" and "+tableChecked,count+(tableChecked!=null?" to look at":count==1?" row":" rows"),"Read at "+DateTime.Now.ToString("t")),Theme.NoteGap));
         foreach(string line in tableNotes)head.Children.Add(Ui.Note(line));
         var foot=new StackPanel{Margin=Theme.Above};DockPanel.SetDock(foot,Dock.Bottom);pane.Children.Add(foot);
         var actions=new WrapPanel();foot.Children.Add(actions);
         var copy=Ui.Primary("Copy table","Copy the table to paste into a spreadsheet",TableCopy);copy.Margin=Theme.After;actions.Children.Add(copy);
         var open=Ui.Secondary("Open in Excel","Save the table as a new workbook and open it",delegate{TableOpen(task,tableSource);});open.Margin=Theme.After;actions.Children.Add(open);
         tableAdd=Ui.Secondary("Add from the screen","Read what the app shows now and add the new rows",delegate{var t=TableMore(task);});actions.Children.Add(tableAdd);
+        tableAdd.Visibility=Show(tableChecked==null);
         tableSaid=Ui.Note("");foot.Children.Add(tableSaid);
         var grid=new Grid();
         foreach(string c in tableRows[0])grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=Theme.RowLabelWidth});
