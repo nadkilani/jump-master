@@ -61,7 +61,7 @@ static class TidyRules {
         if(by=="" && (place=="Pictures" || place=="Videos" || place=="Screenshots")){dated=true;by=place=="Screenshots"?"month":"year";}
         return new TidyAsk{Place=place,Kind=kind,By=!dated?TidyBy.Type:by=="year"?TidyBy.Year:TidyBy.Month};
     }
-    static string Place(string word){
+    public static string Place(string word){
         word=word.ToLowerInvariant();
         return word==""?"":word=="photos"?"Pictures":Char.ToUpperInvariant(word[0])+word.Substring(1);
     }
