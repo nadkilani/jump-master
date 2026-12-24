@@ -236,6 +236,8 @@ Show the form in its app, choose that app, and type `fill in this form from my C
 
 Show a flight, a hotel booking, an email or a syllabus in its app, choose that app, and type `add this flight to my calendar` or `put these deadlines in my calendar`. Jump Master lists the dates it found, with the time where each thing happens and, when that differs, the time on your PC. **Google Calendar** opens one of them in your browser as a new event, filled in; you save it there. **Open in calendar app** saves the ticked ones as one calendar file in `Documents\Jump Master` and opens it in Outlook or whatever opens such files. **Import into Google Calendar** saves the same file and opens the page where Google Calendar imports it: choose the file there.
 
+For the table in a file, type `put the table in this PDF into Excel` or `make a spreadsheet from bank-statement.pdf` and choose the file: a PDF, a picture or a Word file. When the file prints a total, Jump Master adds up the rows and says whether they agree. **Open in Excel** saves a new workbook, and **Copy table** is for a sheet you have. At most the first 20 pages are read, and a very long table can end early; the window says so.
+
 For dates in a file, type `add the deadlines in this PDF to my calendar` or `add the dates from syllabus.pdf to my calendar` and choose the file: a PDF, a picture or a Word file. No app has to be open. Dates in the past come unticked, and at most 60 fit at a time.
 
 - Jump Master adds nothing to a calendar itself, and it doesn't look for a date that is in your calendar already.

@@ -20,6 +20,7 @@ static class ExampleRules {
         new AskLine(Files,"Sort my Downloads into folders","Shows where each file would go first. You can undo it.",AskSite.Desktop),
         new AskLine(Files,"Find the PDF I downloaded yesterday","By name, day or the words inside. Works without a key.",AskSite.Desktop),
         new AskLine(Files,"Make a spreadsheet from the receipts in my Downloads","Reads the files you tick and adds up the amounts.",AskSite.Desktop),
+        new AskLine(Files,"Put the table in a PDF into Excel","A statement, a price list, a timetable. Amounts are checked against the total in the file.",AskSite.Desktop,AskSite.Sheet),
         new AskLine(Files,"Make slides from a PDF","Or from a Word file, or about any subject. You correct them, then PowerPoint opens.",AskSite.Desktop,AskSite.Writing),
         new AskLine(Files,"Make a study guide from a PDF","Or a summary, a quiz or a letter from your CV. You correct it, then Word opens.",AskSite.Writing),
         new AskLine(Files,"Add the dates in a PDF to my calendar","The deadlines of a syllabus, or a trip. You save them yourself.",AskSite.Desktop),
