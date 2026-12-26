@@ -58,7 +58,27 @@ It passes when all four hold:
 3. Compressed, it loses at most 2 points in 100 on each.
 4. The middle request takes 1.5 s or less on the 4-core server used above.
 
-Untrained Qwen3.5-4B in this format: 39 of 95 with 22 wrong, and 135 of 305 with 76 wrong.
+| Qwen3.5-4B in this format | Personal (95) | Wrong without stopping | Ten unseen apps (305) |
+| --- | --- | --- | --- |
+| Untrained | 39 | 22 | 135 |
+| **First try** | **88** | **7** | **292** |
+| the same, compressed | 88 | 7 | 72 of 77 tried; the full model also gets 72 of those |
+
+**The first try of the 4B does not pass.** It misses point 1 by two silent mistakes and point 4 by a lot: the middle personal
+request took 3.0 s. Points 2 and 3 hold. Four of the seven silent mistakes are "Ingrid Voss and me" copied whole as the
+name; the others are "By Tuesday", "At the studio" and one wrong category.
+
+Size decides the speed. Fifteen requests on the same server, each model made to write the same answers, with the app already read:
+
+| | Read 24 tokens | Write 9 tokens | Middle request |
+| --- | --- | --- | --- |
+| 4B with its add-on | 0.51 s | 1.56 s | 2.1 s |
+| 4B | 0.45 s | 1.41 s | 1.9 s |
+| 2B | 0.19 s | 0.62 s | 0.8 s |
+| 0.8B | 0.10 s | 0.37 s | 0.5 s |
+
+So the 2B is next. Tinker does not offer it. `kaggle.ipynb` trains the 2B and the 0.8B on Kaggle's free cards with
+`gpu_train.py`. That script has done two tiny steps on a CPU, and its add-on converts to GGUF; it has not run on a graphics card.
 
 ## How it works
 
