@@ -1,6 +1,7 @@
 # Can one small model run Jump Master offline, with no key?
 
-A research experiment, not product code. **In progress: the second training run and the compressed check are not in yet.**
+A research experiment, not product code. **Result: close, but not a pass.** The full model meets the bar; the compressed file
+a PC would run misses the general part by one request. Both allowed training runs are used.
 
 [../personal_model](../personal_model/README.md) trained a model on one person's tasks. Here one model is trained, once,
 to follow whatever skills or notes are in the prompt, so the same file could go to everyone.
@@ -15,20 +16,32 @@ control of the skill is missing, the notes prompt is used. At most two training 
 3. Personal answers that are wrong without stopping: 13 or fewer (hosted: 13).
 4. The compressed file loses at most 3 personal and 1 general request against the full model.
 
-## Results so far, 26 December 2026
+## Results, 26 December 2026
 
-One seed, simulated apps, full-precision models on Tinker. Nothing was run on a real PC.
+One seed for the tests, simulated apps. Nothing was run on a real PC.
 
 | Model | Personal (95) | Wrong without stopping | General (23) |
 | --- | --- | --- | --- |
+| Hosted GLM-5.3-Flash, untrained (issue #463) | 82 | 13 | 22 |
 | Qwen3.5-4B, untrained | 50 | 45 | 17 |
 | Qwen3.5-9B, untrained | 63 | 32 | 15 |
 | Inkling-2-Mini, untrained (about 20 GB) | 80 | 15 | 22 |
-| Qwen3.5-4B, first training run | 86 | 9 | 20 |
+| Qwen3.5-4B, first run | 86 | 9 | 20, see below |
+| the same, compressed | 85 | 10 | 19 |
+| **Qwen3.5-4B, second run** | **82** | **13** | **21** |
+| **the same, compressed** | **83** | **12** | **19** |
 
-**The first run is not a clean pass of point 2.** Its training data held "open Calculator", which is also a general test.
-Without that test it is 19 of 22. The request is now removed and `make_examples.py` refuses to write data that holds a
-test request. `results/` has the answers of the four rows; the first run's data also had 36 trial screens not kept here.
+- **Points 1 to 3 pass for the full second model, 1 and 3 with no room to spare.** Two runs of one recipe gave 86 and 82,
+  so expect a few points either way.
+- **Point 4 fails.** Compressed, the second model loses two general requests; one was allowed. Three of its four general
+  misses are one request, "Open the link.", asked on three screens: it answers `none` and touches nothing.
+- **The first run is not clean.** Its training data held "open Calculator", which is also a general test. Without it the
+  score is 19 of 22. `make_examples.py` now refuses to write data that holds a test request. That run also had 36 trial
+  screens that are not kept here. The second run is what these files make.
+- **Speed.** Compressed, on 4 server cores with no graphics chip: 4.6 s for a skill, 7.6 s with notes, 8.1 s for a general
+  request (medians), with the fixed part of the prompt read once and reused. Not measured on a laptop or a graphics chip.
+
+The second model is on Tinker as `tinker://41d677f5-6bff-5d74-9a3a-da8a42b20ef4:train:0/sampler_weights/final`.
 
 ## How it works
 
