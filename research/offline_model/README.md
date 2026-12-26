@@ -1,0 +1,43 @@
+# Can one small model run Jump Master offline, with no key?
+
+A research experiment, not product code. **In progress: the second training run and the compressed check are not in yet.**
+
+[../personal_model](../personal_model/README.md) trained a model on one person's tasks. Here one model is trained, once,
+to follow whatever skills or notes are in the prompt, so the same file could go to everyone.
+
+## The pass bar, written before any training
+
+The tests are the ones in `../personal_model`: 95 personal requests and 23 general ones. Skills are tried first; when a
+control of the skill is missing, the notes prompt is used. At most two training runs.
+
+1. Personal: 80 or more of 95 right (hosted GLM-5.3-Flash, untrained: 82).
+2. General: 20 or more of 23 right (hosted: 22).
+3. Personal answers that are wrong without stopping: 13 or fewer (hosted: 13).
+4. The compressed file loses at most 3 personal and 1 general request against the full model.
+
+## Results so far, 26 December 2026
+
+One seed, simulated apps, full-precision models on Tinker. Nothing was run on a real PC.
+
+| Model | Personal (95) | Wrong without stopping | General (23) |
+| --- | --- | --- | --- |
+| Qwen3.5-4B, untrained | 50 | 45 | 17 |
+| Qwen3.5-9B, untrained | 63 | 32 | 15 |
+| Inkling-2-Mini, untrained (about 20 GB) | 80 | 15 | 22 |
+| Qwen3.5-4B, first training run | 86 | 9 | 20 |
+
+**The first run is not a clean pass of point 2.** Its training data held "open Calculator", which is also a general test.
+Without that test it is 19 of 22. The request is now removed and `make_examples.py` refuses to write data that holds a
+test request. `results/` has the answers of the four rows; the first run's data also had 36 trial screens not kept here.
+
+## How it works
+
+1. `make_apps.py`: GLM-5.3-Flash (MIT) invents small apps, a person's habits and exceptions. Code drops what the
+   simulator cannot run. The 207 apps used are in `apps.jsonl`.
+2. `make_screens.py`: it also invents ordinary Windows screens and answers each request twice; equal answers are kept, in
+   `screens.jsonl`. These answers are the model's, not checked truth.
+3. `make_examples.py`: turns both into prompts in the formats of `../personal_model`. The answers for the apps are made
+   by code and run in the simulator.
+4. `train.py`: one pass on Tinker, 11 minutes, about $2.50 at list prices.
+5. `tinker_check.py` scores a model there. `merge_layers.py` and llama.cpp's `convert_lora_to_gguf.py` make an add-on of
+   155 MB for the ordinary 2.7 GB compressed Qwen3.5-4B; `local_check.py` scores that on this PC's processor.
