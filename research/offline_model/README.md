@@ -43,6 +43,23 @@ One seed for the tests, simulated apps. Nothing was run on a real PC.
 
 The second model is on Tinker as `tinker://41d677f5-6bff-5d74-9a3a-da8a42b20ef4:train:0/sampler_weights/final`.
 
+## Next question: fast enough for integrated graphics?
+
+Asked on 26 December 2026, with its own budget of two tries for each model size. Written before any result of it was in.
+
+`fast.py` changes what the model reads and writes. An app's skills and control names are read once and kept, the model
+then reads only the request, and it answers `1 | taxi | 43 | Reimbursable=off`. If a control has gone, one more question
+asks for its new name and code repairs the skill. General commands are not part of this.
+
+It passes when all four hold:
+
+1. Personal requests: 88 or more of 95 right, and 5 or fewer done wrong without stopping.
+2. Requests on ten made-up apps never trained on (305): 90% or more right.
+3. Compressed, it loses at most 2 points in 100 on each.
+4. The middle request takes 1.5 s or less on the 4-core server used above.
+
+Untrained Qwen3.5-4B in this format: 39 of 95 with 22 wrong, and 135 of 305 with 76 wrong.
+
 ## How it works
 
 1. `make_apps.py`: GLM-5.3-Flash (MIT) invents small apps, a person's habits and exceptions. Code drops what the
